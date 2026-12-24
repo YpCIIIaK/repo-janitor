@@ -10,7 +10,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --dts",
+    "build": "tsup src/index.ts --format esm,cjs --target node22 --dts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

@@ -50,8 +50,12 @@ export const MOODLE_TEXT = /\bPARAM_(?:RAW|RAW_TRIMMED|TEXT|NOTAGS|URL|LOCALURL|
 /** Laravel rules that leave no free text. */
 export const TYPED_RULE = /(?:^|\|)(?:integer|int|numeric|boolean|bool|date|date_format|uuid|ulid|ip|digits|alpha|alpha_num|alpha_dash|accepted|in|exists|enum|decimal|file|image|mimes|array)(?::|\||$)/
 
+/** Asked at every `$this->x` of a file: the answer about the file is kept for as long as it is the same one. */
+let livewire = { content: "", yes: false }
 export function livewireProperty(name: string, content: string): boolean {
-  if (!name || !/\bLivewire\\/.test(content) || !/\bextends\s+\\?[\w\\]*Component\b/.test(content)) return false
+  if (!name) return false
+  if (livewire.content !== content) livewire = { content, yes: /\bLivewire\\/.test(content) && /\bextends\s+\\?[\w\\]*Component\b/.test(content) }
+  if (!livewire.yes) return false
   const at = new RegExp(`^([^\\n]*)\\bpublic\\s+(?:\\??string\\s+)?\\$${name}\\b`, "m").exec(content)
   return !!at && !/Locked/.test(content.slice(Math.max(0, at.index - 80), at.index + at[0].length).split(/;|\{/).pop() ?? "")
 }

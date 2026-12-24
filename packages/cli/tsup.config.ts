@@ -9,6 +9,9 @@ export default defineConfig({
   entry: ["src/index.ts", "src/context.ts"],
   format: ["esm", "cjs"],
   dts: true,
+  // package.json asks for Node 22. Without this the root tsconfig's ES6 applies, and every object
+  // spread and optional chain in the engines runs through a helper.
+  target: "node22",
   // Bundle the workspace core in: it ships raw .ts (main → src/index.ts),
   // so leaving it external makes Node fail with ERR_UNKNOWN_FILE_EXTENSION.
   // Everything else (commander/tinyglobby/simple-git/zod) stays a real dep.

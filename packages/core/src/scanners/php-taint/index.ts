@@ -59,8 +59,10 @@ export const phpTaintScanner: Scanner = {
         const second = new Project()
         second.storedSources = project.storedWrites
         for (const f of project.allFiles()) second.add(f.file, f.content, f.ast)
-        second.run()
+        second.startFrom(project)
+        // The first run's summaries are no longer needed: on a large app they are half the memory.
         project = second
+        second.run()
       }
     }
 

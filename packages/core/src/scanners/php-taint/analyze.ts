@@ -171,9 +171,41 @@ const parser = new Engine({
   lexer: { short_tags: true, asp_tags: false },
 })
 
+/** Where a node stands, as four numbers. The parser keeps three objects per node for it: half the memory of a large app's trees. */
+class Place {
+  constructor(private line: number, private offset: number, private endLine: number, private endOffset: number) {}
+  get start() { return { line: this.line, offset: this.offset } }
+  get end() { return { line: this.endLine, offset: this.endOffset } }
+}
+
+function compact(root: Node): Node {
+  const stack: Node[] = [root]
+  while (stack.length) {
+    const n = stack.pop()
+    if (Array.isArray(n)) { for (const c of n) if (c && typeof c === "object") stack.push(c); continue }
+    const at = n.loc
+    // A comment hangs on two nodes: the second time its place is already short.
+    if (at instanceof Place) continue
+    if (at?.start && at.end) n.loc = new Place(at.start.line, at.start.offset, at.end.line, at.end.offset)
+    for (const k in n) if (k !== "loc" && n[k] && typeof n[k] === "object") stack.push(n[k])
+  }
+  return root
+}
+
+/** The last few files cut into lines: the same file is asked about many times in a row. */
+const cut = new Map<string, string[]>()
+export function linesOf(content: string): string[] {
+  let l = cut.get(content)
+  if (!l) {
+    if (cut.size >= 8) cut.delete(cut.keys().next().value!)
+    cut.set(content, (l = content.split(/\r?\n/)))
+  }
+  return l
+}
+
 export function parsePhp(content: string, file: string): Node | null {
   try {
-    return parser.parseCode(content, file)
+    return compact(parser.parseCode(content, file))
   } catch {
     return null
   }
@@ -195,7 +227,46 @@ const KNOWN_MAP = /allow|whitelist|valid|permitted|supported|routes|handlers|map
 /** A long path keeps where it began and how it ended. */
 const keepSteps = (l: Step[]): Step[] => (l.length > MAX_STEPS ? [...l.slice(0, 2), ...l.slice(2 - MAX_STEPS)] : l)
 
+const safeBit = new Map<string, number>()
+/** A set of sink kinds as one number. */
+function safeBits(safe: Set<SafeKind>): number {
+  let bits = 0
+  for (const k of safe) {
+    let b = safeBit.get(k)
+    if (b === undefined) safeBit.set(k, (b = 1 << safeBit.size))
+    bits |= b
+  }
+  return bits
+}
+const stepKeys = new WeakMap<Step, string>()
+function stepKey(x: Step | undefined): string {
+  if (!x) return ""
+  let k = stepKeys.get(x)
+  if (k === undefined) stepKeys.set(x, (k = `${x.file ?? ""}:${x.line}:${x.text}`))
+  return k
+}
+
+/** What makes a fact the same as another. Facts are never changed once made, so it is written once. */
+const factKeys = new WeakMap<Fact, string>()
+function factKey(f: Fact): string {
+  let k = factKeys.get(f)
+  if (k === undefined) {
+    // The file a path starts in is part of its identity: the same $_GET key read in
+    // low.php and in high.php are two places to fix, not one (bounded by MAX_FACTS).
+    // Steps inside the current file carry no file name, so the first steps themselves identify the start.
+    const from = `${stepKey(f.steps[0])}>${stepKey(f.steps[1])}`
+    k = `${f.src ?? ""}|${f.param ?? ""}|${f.at ?? ""}|${f.sel ?? ""}|${(f.loose ? 1 : 0) + (f.keys ? 2 : 0) + (f.weak ? 4 : 0) + (f.noSlash ? 8 : 0)}|${safeBits(f.safe)}|${from}`
+    factKeys.set(f, k)
+  }
+  return k
+}
+
 function merge(...vals: Value[]): Value {
+  // Most joins have one fact on one side and nothing on the other.
+  let only: Fact | null = null, count = 0
+  for (const v of vals) if ((count += v.length) && v.length) only = v[0]
+  if (!only) return []
+  if (count === 1) return only.safe.size >= ALL_SAFE.length && ALL_SAFE.every((k) => only.safe.has(k)) ? [] : [only]
   const out: Value = []
   const seen = new Set<string>()
   const slots = new Map<string, number>()
@@ -204,11 +275,7 @@ function merge(...vals: Value[]): Value {
       // Safe for every sink: carries nothing, and would only take a slot from a live fact
       // (DVWA's guestbook: the escaped branch's rows crowded out medium.php's stored name).
       if (f.safe.size >= ALL_SAFE.length && ALL_SAFE.every((k) => f.safe.has(k))) continue
-      // The file a path starts in is part of its identity: the same $_GET key read in
-      // low.php and in high.php are two places to fix, not one (bounded by MAX_FACTS).
-      // Steps inside the current file carry no file name, so the first steps themselves identify the start.
-      const from = f.steps.slice(0, 2).map((x) => `${x.file ?? ""}:${x.line}:${x.text}`).join(">")
-      const key = `${f.src ?? ""}|${f.param ?? ""}|${f.at ?? ""}|${f.sel ?? ""}|${f.loose ? 1 : 0}|${f.keys ? 1 : 0}|${[...f.safe].sort().join(",")}|${f.weak}|${f.noSlash ? 1 : 0}|${from}`
+      const key = factKey(f)
       if (seen.has(key)) continue
       // The limit is per element: `['a' => …, 'b' => …]` keeps both.
       const slot = `${f.at ?? ""}|${f.sel ?? ""}`
@@ -336,10 +403,66 @@ const shortName = (n: unknown): string => (typeof n === "string" ? n.split("\\")
 interface ClassInfo { name: string; parent: string; uses: string[]; implements: string[]; props: Map<string, string> }
 
 /** The request data an env holds, as text: equal texts mean an included file sees the same input. */
-function taintOf(env: Env): string {
+/** `$a->b`, `a[b]` → `a`. */
+const rootName = (k: string): string => /^\$?(\w*)/.exec(k)![1]
+
+/** The variables a file's own code names, functions aside; null when it can name any (`$$x`, extract(), compact()). */
+function namesRead(ast: Node): { names: Set<string>; targets: Node[] } | null {
+  const names = new Set(["this"]), targets: Node[] = [], stack: Node[] = [ast]
+  while (stack.length) {
+    const n = stack.pop()
+    if (Array.isArray(n)) { for (const c of n) if (c && typeof c === "object") stack.push(c); continue }
+    if (n.kind === "function" || n.kind === "class" || n.kind === "trait" || n.kind === "interface") continue
+    if (n.kind === "variable") {
+      if (typeof n.name !== "string" || n.name === "GLOBALS") return null
+      names.add(n.name.toLowerCase())
+    }
+    if (n.kind === "call" && /^(?:extract|compact|parse_str|get_defined_vars)$/.test(lower(nameOf(n.what)))) return null
+    if (n.kind === "eval") return null
+    if (n.kind === "include") targets.push(n.target)
+    for (const k in n) if (k !== "loc" && n[k] && typeof n[k] === "object") stack.push(n[k])
+  }
+  return { names, targets }
+}
+
+/** A short number for each different fact, so that a scope can be named without spelling out every path in it. */
+class FactIds {
+  private known = new WeakMap<Fact, number>()
+  private byText = new Map<string, number>()
+  of(f: Fact): number {
+    let id = this.known.get(f)
+    if (id === undefined) {
+      const text = `${f.src ?? f.param}/${f.at ?? ""}/${f.sel ?? ""}${f.keys ? "#" : ""}/${f.weak ? 1 : 0}/${safeBits(f.safe)}/${f.steps.map((x) => `${x.file}:${x.line}`).join(">")}`
+      id = this.byText.get(text)
+      if (id === undefined) this.byText.set(text, (id = this.byText.size))
+      this.known.set(f, id)
+    }
+    return id
+  }
+}
+
+/** 128 bits of a text and its length: enough to tell a few thousand scopes apart. */
+function digest(t: string): string {
+  let a = 0xdeadbeef, b = 0x41c6ce57, c = 0x9e3779b9, d = 0x7f4a7c15
+  for (let i = 0; i < t.length; i++) {
+    const x = t.charCodeAt(i)
+    a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677)
+    c = Math.imul(c ^ x, 3266489909) + b; d = Math.imul(d ^ x, 668265263) + a
+  }
+  return [t.length, a >>> 0, b >>> 0, c >>> 0, d >>> 0].map((x) => x.toString(36)).join(".")
+}
+function taintOf(env: Env, ids: FactIds, reads: Set<string> | null): string {
   const out: string[] = []
-  for (const [k, v] of env) if (v.length) out.push(`${k}=${v.map((f) => `${f.src ?? f.param}/${f.at ?? ""}/${f.sel ?? ""}${f.keys ? "#" : ""}/${f.weak ? 1 : 0}/${[...f.safe].sort().join("+")}/${f.steps.map((x) => `${x.file}:${x.line}`).join(">")}`).join(",")}`)
-  return out.sort().join(";")
+  // A check on `$x` also clears what was made from `$x`, so a value counts when a name on its way does.
+  const seen = (k: string, v: Value) => !reads || k.startsWith("#") || reads.has(rootName(k)) || v.some((f) => f.steps.some((x) => x.text.startsWith("$") && reads.has(rootName(x.text.toLowerCase()))))
+  for (const [k, v] of env) {
+    if (!v.length || !seen(k, v)) continue
+    let t = k + "="
+    for (const f of v) t += ids.of(f) + ","
+    out.push(t)
+  }
+  // The text of a big page's scope runs to a hundred kilobytes, and thousands of them are kept as keys.
+  return digest(out.sort().join(";"))
 }
 
 /** The same parameter in the same sink, by at most a few different paths: callers multiply what is left. */
@@ -465,7 +588,9 @@ export class Project {
 
   /** define('NAME', <request data>) anywhere in the project. */
   taintConstant(name: string, f: Fact) {
-    if (!this.constants.has(name)) this.constants.set(name, f)
+    if (this.constants.has(name)) return
+    this.constants.set(name, f)
+    this.learned(`c:${name}`)
   }
 
   private defineSites = new Map<string, number>()
@@ -473,7 +598,7 @@ export class Project {
   /** A constant is request data project-wide only when it is defined in exactly one place. */
   constant(name: string): Fact | undefined {
     const f = this.constants.get(name)
-    if (!f) return undefined
+    if (!f) { this.missed.add(`c:${name}`); return undefined }
     let n = this.defineSites.get(name)
     if (n === undefined) {
       const re = new RegExp(`\\bdefine\\s*\\(\\s*['"]${name.replace(/[^\w]/g, "")}['"]`, "g")
@@ -486,24 +611,40 @@ export class Project {
   /** `$this->p = <request data>` / `self::$p = ...` in any method of the class. */
   taintField(cls: string, prop: string, f: Fact) {
     const key = `${cls}::${prop}`
-    if (!this.fields.has(key)) this.fields.set(key, f)
+    if (this.fields.has(key)) return
+    this.fields.set(key, f)
+    this.learned(`f:${key}`)
   }
 
   field(cls: string, prop: string): Fact | undefined {
-    return this.fields.get(`${cls}::${prop}`)
+    const key = `${cls}::${prop}`, f = this.fields.get(key)
+    if (!f) this.missed.add(`f:${key}`)
+    return f
   }
 
-  /** Whether another pass is needed because cross-scope stores changed. */
-  storesSize() {
-    return this.sessionKeys.size + this.constants.size + this.fields.size
+  /** Looked up while nothing was known about it. */
+  private missed = new Set<string>()
+  /** Something looked up earlier has since been learned: whoever asked has to ask again. */
+  private stale = false
+  private learned(key: string) { if (this.missed.has(key)) this.stale = true }
+
+  /** Start from what another run over the same files put into the session, constants and fields. */
+  startFrom(other: Project) {
+    this.sessionKeys = new Map(other.sessionKeys)
+    this.constants = new Map(other.constants)
+    this.fields = new Map(other.fields)
   }
 
   taintSession(key: string, f: Fact, file: string, line: number) {
-    if (!this.sessionKeys.has(key)) this.sessionKeys.set(key, { src: f.src!, safe: f.safe, weak: f.weak, file, line })
+    if (this.sessionKeys.has(key)) return
+    this.sessionKeys.set(key, { src: f.src!, safe: f.safe, weak: f.weak, file, line })
+    this.learned(`s:${key}`)
   }
 
   session(key: string) {
-    return this.sessionKeys.get(key)
+    const s = this.sessionKeys.get(key)
+    if (!s) this.missed.add(`s:${key}`)
+    return s
   }
 
   /** Project files an include target can name (literal parts, wildcard elsewhere). */
@@ -580,6 +721,8 @@ export class Project {
     this.files.push({ file, content, ast })
     this.byPath.set(file, { file, content, ast })
     this.baseIndex = null
+    this.defsByFile = null
+    this.byClass = null
     this.includeCache.clear()
     this.index(ast, file, content, "")
     return true
@@ -656,10 +799,24 @@ export class Project {
 
   private implementors: Map<string, string[]> | null = null
 
+  private byClass: Map<string, FnDef[]> | null = null
+  private ownMethods(cls: string, method: string): FnDef[] {
+    if (!this.byClass) {
+      this.byClass = new Map()
+      for (const [m, defs] of this.methods) for (const d of defs) {
+        if (!d.node.body) continue
+        const k = `${d.cls}::${m}`, l = this.byClass.get(k)
+        if (l) l.push(d)
+        else this.byClass.set(k, [d])
+      }
+    }
+    return this.byClass.get(`${cls}::${method}`) ?? []
+  }
+
   /** `method` of `cls`: its own, its traits', its parents'; for an interface, its only implementation. */
   methodOf(cls: string, method: string, hops = 0): FnDef | null {
     if (!cls || hops > 6) return null
-    const own = (this.methods.get(method) ?? []).filter((d) => d.cls === cls && d.node.body)
+    const own = this.ownMethods(cls, method)
     if (own.length === 1) return own[0]
     const c = this.classInfo(cls)
     if (!c || own.length) return null
@@ -740,12 +897,16 @@ export class Project {
   }
 
   private markRoutes() {
+    const withRoutes = new Map<string, boolean>()
     const action = (d: FnDef) => ({
       params: d.params, content: d.content, cls: d.cls, start: Number(d.node.loc?.start?.offset ?? 0),
       text: d.params.map((_, i) => i).filter((i) => { const t = d.node.arguments?.[i]?.type; return !t || /^string$/i.test(String(t.name ?? t.raw ?? "")) }),
     })
     for (const defs of this.methods.values()) for (const d of defs) {
-      if (!d.params.length || !/Route\s*\(|MapQueryParameter/.test(d.content)) continue
+      if (!d.params.length) continue
+      let routed = withRoutes.get(d.file)
+      if (routed === undefined) withRoutes.set(d.file, (routed = /Route\s*\(|MapQueryParameter/.test(d.content)))
+      if (!routed) continue
       const found = annotatedParams(action(d))
       if (found.size) d.route = found
     }
@@ -773,10 +934,10 @@ export class Project {
     this.markRoutes()
     this.markClosures()
     // Request data stored in the session, a constant or an object field is read back
-    // elsewhere: run again while those stores keep growing (at most three passes).
-    let before = -1
-    for (let i = 0; i < 3 && this.storesSize() !== before; i++) {
-      before = this.storesSize()
+    // elsewhere: run again when something was read before it was stored (at most three passes).
+    for (let i = 0; i < 3 && (!i || this.stale); i++) {
+      this.stale = false
+      this.missed.clear()
       if (i) for (const defs of [...this.fns.values(), ...this.methods.values()]) for (const d of defs) d.summary = undefined
       this.pass()
     }
@@ -786,6 +947,26 @@ export class Project {
   readonly failed = new Set<string>()
 
   /** Included files already run in this pass, by file and the data in scope: what they wrote, or null if they exit. */
+  readonly factIds = new FactIds()
+  private readsOf = new Map<string, ReturnType<typeof namesRead>>()
+  private allReads = new Map<string, Set<string> | null>()
+  /** The variables that running `file` can look at, in it or in what it includes. */
+  reads(file: string): Set<string> | null {
+    const known = this.allReads.get(file)
+    if (known !== undefined) return known
+    let out: Set<string> | null = new Set<string>()
+    const seen = new Set([file]), todo = [file]
+    while (todo.length && out) {
+      const at = todo.pop()!
+      let own = this.readsOf.get(at)
+      if (own === undefined) this.readsOf.set(at, (own = namesRead(this.byPath.get(at)?.ast)))
+      if (!own) { out = null; break }
+      for (const x of own.names) out.add(x)
+      for (const t of own.targets) for (const h of this.resolveInclude(at, t)) if (!seen.has(h.file)) { seen.add(h.file); todo.push(h.file) }
+    }
+    this.allReads.set(file, out)
+    return out
+  }
   readonly includeRuns = new Map<string, Map<string, Value | undefined> | null>()
 
   private pass() {
@@ -823,7 +1004,11 @@ export class Project {
       // Other origins into the same sink are separate places to fix (DVWA's low/medium/high.php).
       if ((kept.alt?.length ?? 0) >= MAX_ALT) return
       const seen = [kept, ...(kept.alt ?? [])].map(originOf)
-      if (!seen.includes(originOf(f)) && (kept.alt?.length ?? 0) < MAX_ALT) kept.alt = [...(kept.alt ?? []), { ...f, alt: undefined }]
+      if (seen.includes(originOf(f))) return
+      // A request that reaches the sink by itself is shown before one that has to pass through the session.
+      const viaSession = (x: Finding) => x.steps.some((st) => /\$_SESSION\b/.test(st.text))
+      if (viaSession(kept) && !viaSession(f) && !f.weak) this.findings[at] = { ...f, alt: [{ ...kept, alt: undefined }, ...(kept.alt ?? [])] }
+      else kept.alt = [...(kept.alt ?? []), { ...f, alt: undefined }]
       return
     }
     this.reported.set(key, this.findings.length)
@@ -839,11 +1024,19 @@ export class Project {
     return [...this.fns.values(), ...this.methods.values()].flat()
   }
 
+  private defsByFile: Map<string, FnDef[]> | null = null
   /** The innermost function or method containing file:line. */
   defAt(file: string, line: number): FnDef | null {
     let best: FnDef | null = null
-    for (const d of this.allDefs()) {
-      if (d.file !== file) continue
+    if (!this.defsByFile) {
+      this.defsByFile = new Map()
+      for (const d of this.allDefs()) {
+        const l = this.defsByFile.get(d.file)
+        if (l) l.push(d)
+        else this.defsByFile.set(d.file, [d])
+      }
+    }
+    for (const d of this.defsByFile.get(file) ?? []) {
       const a = d.node?.loc?.start?.line ?? 0, b = d.node?.loc?.end?.line ?? 0
       if (line >= a && line <= b && (!best || a >= (best.node.loc.start.line ?? 0))) best = d
     }
@@ -1237,6 +1430,7 @@ class Ctx {
       let a = this.aliases.get(n)
       for (let i = 0; a && i < 3; i++, a = this.aliases.get(a)) all.push(a)
     }
+    let scope: [string, Value][] | null = null
     for (const n of all) {
       // An element is validated on its own; read it from its base when not yet tracked.
       const base = n.replace(/\[[^\]]*\]$|->[^>]*$/, "")
@@ -1244,8 +1438,8 @@ class Ctx {
       if (v) env.set(n, makeSafe(v, ALL_SAFE))
       // Values derived only from the validated variable are covered too ($name = $ext . '.jpg').
       const mark = `$${n}`
-      for (const [k, val] of env) {
-        if (k === n || !val.length) continue
+      for (const [k, val] of (scope ??= [...env].filter(([, x]) => x.length))) {
+        if (k === n) continue
         if (val.every((f) => f.steps.some((st) => st.text.toLowerCase() === mark))) env.set(k, makeSafe(val, ALL_SAFE))
       }
     }
@@ -1298,6 +1492,7 @@ class Ctx {
    * Keyed `field:<name>` next to the tables, so pass 2 links any read of that field back to the write.
    */
   private recordFieldWrite(name: string, v: Value, at: Node, recv: string, persists = false) {
+    if (!v.length) return
     // Not a model: static calls (AmpConfig::set), and runtime holders — config, session, cache, views, responses.
     if (/::/.test(recv) && !persists) return
     if (RUNTIME_HOLDER.test(recv.replace(/[^A-Za-z0-9]/g, ""))) return
@@ -1324,7 +1519,7 @@ class Ctx {
   private savedNear(recv: string, line: number): boolean {
     const v = /^\$(\w+)$/.exec(recv)?.[1]
     if (!v) return false
-    const near = this.content.split("\n").slice(Math.max(0, line - 5), line + 40).join("\n")
+    const near = linesOf(this.content).slice(Math.max(0, line - 5), line + 40).join("\n")
     const own = new RegExp(`\\$${v}\\s*->\\s*(?:save|store|persist|update|insert|commit|create|flush|saveOrFail|push)\\s*\\(`, "i")
     const handed = new RegExp(`->\\s*(?:persist|save|store|insert|update|add)\\s*\\(\\s*\\$${v}\\b`, "i")
     return own.test(near) || handed.test(near)
@@ -1671,9 +1866,8 @@ class Ctx {
             // Every page of an app starts by including the same files. With the same data in scope they do
             // the same thing: run them once per pass and repeat only what they wrote.
             const known = this.summary ? null : this.project.includeRuns
-            const sig = known ? `${this.includeDepth}|${this.cls}|${taintOf(env)}` : ""
             for (const h of hits) {
-              const key = `${h.file}|${sig}`
+              const key = known ? `${h.file}|${this.includeDepth}|${this.cls}|${taintOf(env, this.project.factIds, this.project.reads(h.file))}` : ""
               const ran = known?.get(key)
               if (ran !== undefined) {
                 if (ran) {
@@ -2183,7 +2377,7 @@ class Ctx {
     // A hand-made HTML encoder: `<` becomes `&lt;` here, written inline or in the table just above.
     if (/^(?:str_i?replace|preg_replace|strtr)$/.test(fn)) {
       const table = argNodes[fn === "strtr" ? 1 : 0], inline = table?.kind !== "variable" && argNodes[1]?.kind !== "variable"
-      const text = inline ? this.content.slice(n.loc?.start?.offset ?? 0, n.loc?.end?.offset ?? 0) : this.content.split("\n").slice(Math.max(0, line - 7), line).join("\n")
+      const text = inline ? this.content.slice(n.loc?.start?.offset ?? 0, n.loc?.end?.offset ?? 0) : linesOf(this.content).slice(Math.max(0, line - 7), line).join("\n")
       if (/["']&lt;["']/.test(text)) return withStep(makeSafe(flat(args[fn === "strtr" ? 0 : 2] ?? []), ["xss"]), here)
     }
     // Taking every `<` out leaves no way to open a tag; quotes are still there.
