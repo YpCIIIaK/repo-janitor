@@ -120373,6 +120373,27 @@ function common2(sets) {
   return new Set([...sets[0] ?? []].filter((k2) => sets.every((s) => s.has(k2))));
 }
 
+// ../core/src/scanners/merge-paths.ts
+var MANY_CALLERS2 = 8;
+function mergeSamePath2(issues, inside) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const [i, k2] of inside) groups.set(k2, [...groups.get(k2) ?? [], i]);
+  const drop = /* @__PURE__ */ new Set();
+  const rank3 = { high: 0, medium: 1, low: 2 };
+  for (const l3 of groups.values()) {
+    if (l3.length < MANY_CALLERS2) continue;
+    const [best, ...rest] = [...l3].sort((a, b3) => (rank3[a.confidence ?? "high"] ?? 0) - (rank3[b3.confidence ?? "high"] ?? 0));
+    for (const i of rest) drop.add(i);
+    const named = rest.slice(0, 10).map((i) => i.location).join(", ");
+    best.detail += ` The same path is also entered from ${named}${rest.length > 10 ? ` and ${rest.length - 10} more places` : ""}.`;
+  }
+  if (drop.size) issues.splice(0, issues.length, ...issues.filter((i) => !drop.has(i)));
+}
+function builtAt(kind, sink, steps) {
+  const s = steps.find((x3) => /(?:^|\.)(?:join|resolve|joinpath)\(\)|^Path \/$/.test(x3.text));
+  return kind === "file" && s && s.line > 0 && (s.file !== sink.file || s.line !== sink.line) ? `${kind}|${s.file}:${s.line}` : void 0;
+}
+
 // ../core/src/scanners/redirect-check.ts
 function weakRedirectCheck2(window2) {
   if (pinnedSite2(window2)) return false;
@@ -123948,21 +123969,6 @@ var phpTaintScanner2 = {
     return issues;
   }
 };
-var MANY_CALLERS2 = 8;
-function mergeSamePath2(issues, inside) {
-  const groups = /* @__PURE__ */ new Map();
-  for (const [i, k2] of inside) groups.set(k2, [...groups.get(k2) ?? [], i]);
-  const drop = /* @__PURE__ */ new Set();
-  const rank3 = { high: 0, medium: 1, low: 2 };
-  for (const l3 of groups.values()) {
-    if (l3.length < MANY_CALLERS2) continue;
-    const [best, ...rest] = [...l3].sort((a, b3) => (rank3[a.confidence ?? "high"] ?? 0) - (rank3[b3.confidence ?? "high"] ?? 0));
-    for (const i of rest) drop.add(i);
-    const named = rest.slice(0, 10).map((i) => i.location).join(", ");
-    best.detail += ` The same path is also entered from ${named}${rest.length > 10 ? ` and ${rest.length - 10} more places` : ""}.`;
-  }
-  if (drop.size) issues.splice(0, issues.length, ...issues.filter((i) => !drop.has(i)));
-}
 function byPlace2(a, b3) {
   return a.file.localeCompare(b3.file) || a.line - b3.line;
 }
@@ -125672,7 +125678,7 @@ var Ctx5 = class _Ctx4 {
       }
     }
     if (/^(?:parse|parseAsync|cast)$/.test(method) && !recvVal.length && args[0]?.length && /[sS]chema|^z\b|Dto|validator/.test(recv)) return withStep5(makeSafe5(args[0], ["nosql"]), line);
-    if (isNew && ct2 === "URL") return withStep5(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead3(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line).concat(withStep5((args[1] ?? []).filter((f3) => !WHOLE_URL2.test(f3.src) && !/headers|\.host$|origin/i.test(f3.src)), line));
+    if (isNew && ct2 === "URL") return withStep5(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead3(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line).concat(withStep5((args[1] ?? []).filter((f3) => !WHOLE_URL2.test(f3.src) && !/headers|\.host$|origin|baseURI$/i.test(f3.src)), line));
     if (isNew && /^(?:URLSearchParams|String|Buffer|Set|Map|Array|Object|Request|NextRequest)$/.test(ct2)) return withStep5(merge5(...args), line);
     if (PASS_FUNCS3.has(ct2) || PASS_FUNCS3.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep5(merge5(...args), line);
     if (args.some((a) => a.length)) {
@@ -125926,6 +125932,7 @@ function guardedBy3(window2, key, kind, content = window2) {
   if (k2.length > 1 && kind !== "xss" && new RegExp(`\\b(?:is|has|assert|ensure|check|validate|verify|guard|require|reject|block|match)\\w*(?:Safe|Allow|Valid|Trust|Local|Private|Internal|Public|Within|Inside|Relative|Same|Origin|Host|Domain|Url|URL|Path|Redirect|Ssrf|SSRF|Permitted|Name|Id)\\w*\\s*\\([^;{}]{0,120}\\b${k2}\\b`).test(window2)) return true;
   if (kind === "nosql" && key && new RegExp(`typeof\\s+[\\w.]*\\b${key.replace(/[^\w]/g, "")}\\b\\s*!==?\\s*['"]string`).test(window2)) return true;
   if (kind === "file" && /\.startsWith\s*\(|path\.relative\s*\(|includes\s*\(\s*['"]\.\.['"]|isPathInside|isSubPath|realpath/.test(window2)) return true;
+  if (kind === "ssrf" && /\blookup\s*:|\b(?:pinned|guarded|safe)\w*Lookup\b|\bvet\w*\s*\(/.test(window2)) return true;
   if (kind === "redirect" && pinnedSite2(window2)) return true;
   if (kind === "redirect" && /\.startsWith\s*\(\s*['"]\/|allowed\w*\.(?:includes|has)\s*\(|new URL\([^)]*\)\.(?:host|origin)\s*[!=]==/.test(window2)) return true;
   if (key && key.length > 2 && new RegExp(`\\.(?:find|some|findIndex|filter)\\([^)]*===\\s*${key.replace(/[^\w]/g, "")}\\b`).test(window2)) return true;
@@ -125997,7 +126004,7 @@ var jsTaintScanner2 = {
       }
     }
     const issues = [];
-    const byId = /* @__PURE__ */ new Map();
+    const byId = /* @__PURE__ */ new Map(), shared = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line)) {
       const rule = f3.prefix && f3.guarded ? { ...RULES11[f3.kind], ...f3.kind === "redirect" ? WEAK_REDIRECT_RULE3 : PREFIX_RULE3 } : RULES11[f3.kind];
       const id = `${rule.id}-${f3.file}:${f3.line}`;
@@ -126041,8 +126048,11 @@ var jsTaintScanner2 = {
       };
       byId.set(id, issue2);
       issues.push(issue2);
+      const built = confidence === "low" ? void 0 : builtAt(f3.kind, f3, f3.fact.steps);
+      if (built) shared.set(issue2, built);
     }
     if (issues.length >= MAX_FINDINGS7) ctx.log(`[js-taint] stopped at ${MAX_FINDINGS7} findings: the report is incomplete`);
+    mergeSamePath2(issues, shared);
     return issues;
   }
 };
@@ -128838,7 +128848,7 @@ var pyTaintScanner2 = {
       c3.fn({ type: "FunctionDef", line: 0, name: "<module>", params: [], body: f3.body, decorators: [] }, [], new Env2());
     }
     const issues = [];
-    const byId = /* @__PURE__ */ new Map();
+    const byId = /* @__PURE__ */ new Map(), shared = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line)) {
       const rule = f3.prefix && f3.guarded ? { ...RULES12[f3.kind], ...f3.kind === "redirect" ? WEAK_REDIRECT_RULE4 : PREFIX_RULE4 } : RULES12[f3.kind];
       const id = `${rule.id}-${f3.file}:${f3.line}`;
@@ -128883,8 +128893,11 @@ var pyTaintScanner2 = {
       };
       byId.set(id, issue2);
       issues.push(issue2);
+      const built = confidence === "low" ? void 0 : builtAt(f3.kind, f3, f3.fact.steps);
+      if (built) shared.set(issue2, built);
     }
     if (issues.length >= MAX_FINDINGS8) ctx.log(`[py-taint] stopped at ${MAX_FINDINGS8} findings: the report is incomplete`);
+    mergeSamePath2(issues, shared);
     return issues;
   }
 };

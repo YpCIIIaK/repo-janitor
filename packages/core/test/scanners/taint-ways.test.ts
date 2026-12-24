@@ -405,3 +405,23 @@ describe("php-taint — where in the page an escaped value lands", () => {
     `<script src="a.js"></script>\n<b><?= htmlspecialchars(${Q}) ?></b>`,
   ])("%s is fine", async (s) => { expect(await php(s)).toBe("") })
 })
+
+describe("one shared line that builds the path is one finding", () => {
+  const uses = (n: number, line: (i: number) => string) => Array.from({ length: n }, (_, i) => line(i)).join("\n  ")
+  const js = (n: number) => rules("js-taint", {
+    "p.js": "const path = require('path')\nfunction wikiPath(d) { return path.join('/data', d, 'wiki') }\nmodule.exports = { wikiPath }\n",
+    "a.js": `const fs = require('fs'), path = require('path')\nconst { wikiPath } = require('./p')\napp.get('/x', (req, res) => {\n  const d = req.query.d\n  ${uses(n, (i) => `fs.readFile(path.join(wikiPath(d), 'f${i}'))`)}\n})\n`,
+  })
+  const py = (n: number) => rules("py-taint", {
+    "p.py": "import os\ndef wiki_path(d):\n    return os.path.join('/data', d, 'wiki')\n",
+    "a.py": `from flask import Flask, request\nfrom p import wiki_path\napp = Flask(__name__)\n@app.route('/x')\ndef x():\n    d = request.args.get('d')\n    ${uses(n, (i) => `  open(wiki_path(d) + '/f${i}')`.trim()).replaceAll("\n  ", "\n    ")}\n`,
+  })
+  it("many uses become one", async () => { expect((await js(9)).length).toBe(1); expect((await py(9)).length).toBe(1) })
+  it("a few stay as they are", async () => { expect((await js(3)).length).toBe(3); expect((await py(3)).length).toBe(3) })
+})
+
+describe("js-taint — an address looked up and checked before connecting", () => {
+  it("a pinned lookup is a check", async () => {
+    expect(await rules("js-taint", { "a.js": "const { fetch: undiciFetch, Agent } = require('undici')\napp.get('/x', async (req, res) => {\n  const url = req.query.url\n  const dispatcher = new Agent({ connect: { lookup: pinnedLookup(url) } })\n  await undiciFetch(url, { dispatcher })\n})\n" })).toEqual([])
+  })
+})

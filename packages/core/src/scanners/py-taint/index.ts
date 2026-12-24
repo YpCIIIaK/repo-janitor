@@ -1,4 +1,5 @@
 import { pathHelpers } from "../path-helpers"
+import { builtAt, mergeSamePath } from "../merge-paths"
 import { weakPrefixCheck } from "../path-prefix"
 import { callSource, frameworkParam, isFramed, memberSource, typedFields, UrlTable, type FrameworkSource } from "./sources"
 import { siteFixed, weakRedirectCheck } from "../redirect-check"
@@ -1397,7 +1398,7 @@ export const pyTaintScanner: Scanner = {
     }
 
     const issues: Issue[] = []
-    const byId = new Map<string, Issue>()
+    const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
       const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
@@ -1436,8 +1437,11 @@ export const pyTaintScanner: Scanner = {
       }
       byId.set(id, issue)
       issues.push(issue)
+      const built = confidence === "low" ? undefined : builtAt(f.kind, f, f.fact.steps)
+      if (built) shared.set(issue, built)
     }
     if (issues.length >= MAX_FINDINGS) ctx.log(`[py-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
+    mergeSamePath(issues, shared)
     return issues
   },
 }

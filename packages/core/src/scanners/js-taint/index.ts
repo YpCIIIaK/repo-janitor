@@ -1,4 +1,5 @@
 import { pathHelpers } from "../path-helpers"
+import { builtAt, mergeSamePath } from "../merge-paths"
 import type { Scanner, ScanContext } from "../../scanner"
 import { weakPrefixCheck } from "../path-prefix"
 import { handlerParams, type Given } from "./sources"
@@ -1037,7 +1038,7 @@ class Ctx {
     if (/^(?:parse|parseAsync|cast)$/.test(method) && !recvVal.length && args[0]?.length && /[sS]chema|^z\b|Dto|validator/.test(recv)) return withStep(makeSafe(args[0], ["nosql"]), line)
     // new URL('/login', request.url): the base only supplies our own origin.
     if (isNew && ct === "URL") return withStep(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line)
-      .concat(withStep((args[1] ?? []).filter((f) => !WHOLE_URL.test(f.src) && !/headers|\.host$|origin/i.test(f.src)), line))
+      .concat(withStep((args[1] ?? []).filter((f) => !WHOLE_URL.test(f.src) && !/headers|\.host$|origin|baseURI$/i.test(f.src)), line))
     if (isNew && /^(?:URLSearchParams|String|Buffer|Set|Map|Array|Object|Request|NextRequest)$/.test(ct)) return withStep(merge(...args), line)
     if (PASS_FUNCS.has(ct) || PASS_FUNCS.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep(merge(...args), line)
 
@@ -1366,6 +1367,8 @@ function guardedBy(window: string, key: string, kind: Kind, content = window): b
   // `if (typeof req.body.id !== 'string')`: an operator object cannot get past a type check.
   if (kind === "nosql" && key && new RegExp(`typeof\\s+[\\w.]*\\b${key.replace(/[^\w]/g, "")}\\b\\s*!==?\\s*['"]string`).test(window)) return true
   if ((kind === "file") && /\.startsWith\s*\(|path\.relative\s*\(|includes\s*\(\s*['"]\.\.['"]|isPathInside|isSubPath|realpath/.test(window)) return true
+  // The connection goes to an address that was looked up and checked first: `connect: { lookup: pinnedLookup(host, addresses) }`.
+  if (kind === "ssrf" && /\blookup\s*:|\b(?:pinned|guarded|safe)\w*Lookup\b|\bvet\w*\s*\(/.test(window)) return true
   if (kind === "redirect" && pinnedSite(window)) return true
   if (kind === "redirect" && /\.startsWith\s*\(\s*['"]\/|allowed\w*\.(?:includes|has)\s*\(|new URL\([^)]*\)\.(?:host|origin)\s*[!=]==/.test(window)) return true
   // A lookup in a known list: games.find((g) => g.filename === remixId).
@@ -1447,7 +1450,7 @@ export const jsTaintScanner: Scanner = {
     }
 
     const issues: Issue[] = []
-    const byId = new Map<string, Issue>()
+    const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
       const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
@@ -1483,8 +1486,11 @@ export const jsTaintScanner: Scanner = {
       }
       byId.set(id, issue)
       issues.push(issue)
+      const built = confidence === "low" ? undefined : builtAt(f.kind, f, f.fact.steps)
+      if (built) shared.set(issue, built)
     }
     if (issues.length >= MAX_FINDINGS) ctx.log(`[js-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
+    mergeSamePath(issues, shared)
     return issues
   },
 }

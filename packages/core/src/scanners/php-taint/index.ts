@@ -1,4 +1,5 @@
 import { mayGuard } from "../narrow"
+import { mergeSamePath } from "../merge-paths"
 import { pinnedSite } from "../redirect-check"
 import type { FlowStep, Issue } from "../../schema"
 import type { Scanner, ScanContext } from "../../scanner"
@@ -196,27 +197,6 @@ export const phpTaintScanner: Scanner = {
     if (issues.length >= MAX_FINDINGS) ctx.log(`[php-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
     return issues
   },
-}
-
-/**
- * A framework that reads the request and opens the file itself, called from 196 pages, is one thing to fix, not 196:
- * findings built or ending in the same line become the most certain one, which names the other callers.
- */
-const MANY_CALLERS = 8
-function mergeSamePath(issues: Issue[], inside: Map<Issue, string>) {
-  const groups = new Map<string, Issue[]>()
-  for (const [i, k] of inside) groups.set(k, [...(groups.get(k) ?? []), i])
-  const drop = new Set<Issue>()
-  const rank = { high: 0, medium: 1, low: 2 } as Record<string, number>
-  for (const l of groups.values()) {
-    // A few callers may each need their own check; many mean that the shared code is the place to fix.
-    if (l.length < MANY_CALLERS) continue
-    const [best, ...rest] = [...l].sort((a, b) => (rank[a.confidence ?? "high"] ?? 0) - (rank[b.confidence ?? "high"] ?? 0))
-    for (const i of rest) drop.add(i)
-    const named = rest.slice(0, 10).map((i) => i.location).join(", ")
-    best.detail += ` The same path is also entered from ${named}${rest.length > 10 ? ` and ${rest.length - 10} more places` : ""}.`
-  }
-  if (drop.size) issues.splice(0, issues.length, ...issues.filter((i) => !drop.has(i)))
 }
 
 function byPlace(a: Finding, b: Finding) {
