@@ -1,6 +1,8 @@
 import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
+import { Env as EnvMap } from "../php-taint/env"
 import { parsePython, type PyNode, type Expr, type Stmt } from "./parse"
+import { Modules, type FnDef } from "./modules"
 
 /**
  * Deep Python analysis (py-taint, beta, opt-in like php-taint and js-taint).
@@ -37,11 +39,19 @@ interface Fact {
   segment?: boolean
   /** An uploaded file object: only its `.filename` is a name the client chose. */
   upload?: boolean
+  /** Pasted into a string; `html` when the text around it is markup. */
+  str?: boolean
+  html?: boolean
+  /** An argument of an AI agent's tool: chosen by the model, and by whoever writes what it reads. */
+  tool?: boolean
   /** A parameter of a library's public function (library mode): whoever calls it chooses the value. */
   lib?: boolean
 }
 type Value = Fact[]
-type Env = Map<string, Value>
+type Env = EnvMap<Value>
+
+/** The value was pasted into this literal text. */
+const pasted = (v: Value, lit: string): Value => (v.length ? v.map((f) => ({ ...f, str: true, html: f.html || HTML_TEXT.test(lit) })) : v)
 
 interface Finding { kind: Kind; file: string; line: number; sink: string; fact: Fact; guarded: boolean }
 
@@ -100,11 +110,14 @@ const PY_FILE = /\.py$/i
 const SKIP_PATH = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations|scripts|tools)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|setup|noxfile|fabfile)\.py$/i
 const MAX_FILES = 4000
 const MAX_BYTES = 300_000
-const MAX_DEPTH = 4
+const MAX_DEPTH = 6
 const MAX_FACTS = 6
 /** A safety net, not a sample: an application is reported in full (AVideo has ~500 findings). */
 const MAX_FINDINGS = 20_000
-const MAX_WORK = 600_000
+/** Steps for the whole project, and for one entry point: a heavy file must not starve the ones after it. */
+const MAX_WORK = 60_000_000
+const ROOT_WORK = 1_500_000
+const HTML_TEXT = /<\/?[a-zA-Z][^<>]*>|<[a-zA-Z][\w-]*\s[^<>]*=\s*["']?\s*(?:\{\}|%s)|<!DOCTYPE/i
 
 /** request.<member> that carries client data (Flask, Django, DRF, Starlette, aiohttp, Bottle, Tornado). */
 const REQ_MEMBER = /^(?:args|form|values|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|full_path|path|raw_post_data|content|text|POST_data)$/
@@ -206,16 +219,21 @@ const pick = (v: Value, key: string | undefined): Value =>
 const withStep = (v: Value, s: Step): Value => v.map((f) => ({ ...f, steps: f.steps.length > 24 ? [...f.steps.slice(0, 6), ...f.steps.slice(-15), s] : [...f.steps, s] }))
 const makeSafe = (v: Value, kinds: Kind[]): Value => v.map((f) => ({ ...f, safe: new Set([...f.safe, ...kinds]) }))
 
-interface FnDef { name: string; node: Stmt; file: string; content: string; cls?: string }
-
 const GENERIC = new Set(["get", "set", "run", "main", "init", "handler", "handle", "render", "load", "save", "find", "create", "update", "delete", "remove", "add", "call", "apply", "exec", "execute", "query", "send", "fetch", "request", "start", "stop", "close", "open", "write", "read", "parse", "post", "put", "patch", "dispatch", "process", "validate", "clean", "__init__", "__call__", "setup", "list", "retrieve", "destroy", "perform_create", "get_queryset", "get_object", "form_valid", "get_context_data", "to_representation", "to_internal_value", "items", "keys", "values", "format", "join", "split", "strip", "replace", "lower", "upper", "encode", "decode", "copy", "pop", "append", "extend"])
 
 class Project {
   readonly fns = new Map<string, FnDef[]>()
   readonly findings: Finding[] = []
   readonly contents = new Map<string, string>()
+  readonly modules = new Modules()
+  readonly memo = new Map<Stmt, Map<string, Value>>()
   private reported = new Set<string>()
   work = 0
+  budget = ROOT_WORK
+  spend(): boolean {
+    this.work++
+    return --this.budget > 0 && this.work <= MAX_WORK
+  }
 
   define(def: FnDef) {
     // Class.method is specific enough even for generic names (Student.create, self.get).
@@ -294,6 +312,10 @@ class Ctx {
   /** Library mode: the file serves no requests, so public functions' parameters are the inputs. */
   lib = false
   libParams = false
+  /** Local names holding an object of one of the project's classes. */
+  types = new Map<string, string>()
+  /** What `self` holds after the body ran (constructors). */
+  self: Value = []
   constructor(private project: Project, private file: string, private content: string, private depth: number, private callStack: Set<object>, private route = false) {}
 
   private step(n: PyNode | undefined, t: string): Step {
@@ -306,7 +328,7 @@ class Ctx {
 
   /** Analyse a function body with `args` bound to its parameters; returns what it returns. */
   fn(node: Stmt, args: Value[], closure: Env, kwargs: Map<string, Value> = new Map()): Value {
-    const env: Env = new Map(closure)
+    const env: Env = closure.fork()
     const params = (node.params as PyNode[]) ?? []
     const route = routeOf(node)
     // GraphQL resolvers (Graphene, Strawberry, Ariadne): arguments after `info` come from the query.
@@ -316,11 +338,17 @@ class Ctx {
     for (const p of params) {
       const name = String(p.name)
       let v: Value = []
+      const own = annText(p.annotation as Expr).replace(/^Optional\[(.*)\]$/, "$1")
+      if (own && this.project.modules.isClass(own)) this.types.set(name, own)
       if (p.kind === "pos") v = args[pos++] ?? kwargs.get(name) ?? []
       else if (p.kind === "kwonly") v = kwargs.get(name) ?? []
       else if (p.kind === "varargs") v = merge(...args.slice(pos))
       else if (p.kind === "kwargs") v = merge(...kwargs.values())
       if (!v.length && route && this.depth === 0) v = this.routeParam(node, p, route.path)
+      if (!v.length && this.depth === 0 && this.cls !== undefined && p.kind === "pos" && this.viewParam(node, name, p)) v = [{ ...this.fact(p, `url parameter ${name}`), segment: true }]
+      if (!v.length && this.depth === 0 && !this.cls && names[0] === "request" && name !== "request" && p.kind === "pos" && !p.default && /(?:^|\/)views?(?:\/|[^/]*\.py$)/.test(this.file) && /\bdjango\b/.test(this.content) && !NON_TEXT_TYPE.test(annText(p.annotation as Expr)) && !/(?:^|_)(?:id|pk)$/.test(name))
+        v = [{ ...this.fact(p, `url parameter ${name}`), segment: true }]
+      if (!v.length && this.depth === 0 && isTool(node) && !/^(?:self|cls|ctx|context)$/.test(name) && !NON_TEXT_TYPE.test(annText(p.annotation as Expr))) v = [{ ...this.fact(p, `tool argument ${name}`), tool: true }]
       if (!v.length && this.libParams && libParam(p)) v = [{ ...this.fact(p, `parameter ${name}`), lib: true }]
       if (!v.length && gql >= 0 && names.indexOf(name) > gql && !NON_TEXT_TYPE.test(annText(p.annotation as Expr))) v = [this.fact(p, `graphql arg ${name}`)]
       if (p.default) v = merge(v, this.expr(p.default as Expr, env).filter(() => false))
@@ -331,7 +359,16 @@ class Ctx {
     if (node.type === "Lambda") this.returns = merge(this.returns, this.expr(node.body as Expr, env))
     else this.block((node.body as Stmt[]) ?? [], env)
     this.route = prev
+    this.self = env.get("self") ?? []
     return this.returns
+  }
+
+  /** URL parameters of class-based views: Django/DRF `get(self, request, slug)`, Tornado and Flask `get(self, path)`. */
+  private viewParam(node: Stmt, name: string, p: PyNode): boolean {
+    if (!/^(?:get|post|put|patch|delete|head|options)$/.test(String(node.name)) || /^(?:self|cls|request|req|_)$/.test(name) || /(?:^|_)(?:id|pk)$/.test(name)) return false
+    if (NON_TEXT_TYPE.test(annText(p.annotation as Expr))) return false
+    return (/Handler\b/.test(this.clsBases) && /tornado/.test(this.content)) || (/\b(?:Resource|MethodView)\b/.test(this.clsBases) && /flask/i.test(this.content)) ||
+      (/View\b|ViewSet\b/.test(this.clsBases) && String((node.params as PyNode[])[1]?.name) === "request")
   }
 
   /** A route handler's own parameter, filled from the URL or the body by the framework. */
@@ -353,8 +390,10 @@ class Ctx {
     if (!isFastApi) return []
     if (!ann && !dflt) return [this.fact(p, `query ${name}`)]
     if (/UploadFile/.test(ann) || /^(?:File)$/.test(dfltCall.replace(/^\w+\./, "")) && !/str/.test(ann)) return [{ ...this.fact(p, `upload ${name}`), upload: true, safe: new Set<Kind>(UPLOAD_SAFE) }]
-    if (/^(?:str|Optional\[str\]|str \| None|Any|bytes|List\[str\]|list\[str\])$/.test(ann) || /^(?:Query|Form|Body|Path)$/.test(dfltCall.replace(/^\w+\./, ""))) return [this.fact(p, `param ${name}`)]
+    if (/^(?:str|Optional\[(?:str|dict|Dict|Any).*\]|(?:str|dict) \| None|Any|bytes|List\[str\]|list\[str\]|dict|Dict|Dict\[.*\]|dict\[.*\]|Annotated\[(?:str|Optional\[str\]).*)$/.test(ann) || /^(?:Query|Form|Body|Path)$/.test(dfltCall.replace(/^\w+\./, ""))) return [this.fact(p, `param ${name}`)]
     // A Pydantic body model: its str fields are client text.
+    const model = ann.replace(/^(?:Optional|List|list|Annotated)\[([\w.]+).*$/, "$1").replace(/\s*\|\s*None$/, "").split(".").pop() ?? ""
+    if (this.project.modules.isModel(model)) return [this.fact(p, `body ${name}`)]
     if (/^[A-Z]\w*$/.test(ann) && new RegExp(`class\\s+${ann}\\s*\\(\\s*(?:BaseModel|Schema|\\w*Model|\\w*Schema)`).test(this.content)) return [this.fact(p, `body ${name}`)]
     return []
   }
@@ -377,7 +416,7 @@ class Ctx {
         if (t.type === "Subscript") this.expr(t.index as Expr, env)
         if (root.type === "Name" && v.length) {
           const k = String(root.id)
-          const key = t.type === "Subscript" && (t.index as Expr)?.type === "Str" && (t.value as Expr) === root ? String((t.index as Expr).value) : undefined
+          const key = (t.value as Expr) !== root ? undefined : t.type === "Attribute" ? String(t.attr) : (t.index as Expr)?.type === "Str" ? String((t.index as Expr).value) : undefined
           const tagged = key ? v.map((f) => ({ ...f, field: key })) : v
           env.set(k, merge(env.get(k) ?? [], withStep(tagged, this.step(t, text(t)))))
         }
@@ -393,20 +432,25 @@ class Ctx {
   private branch(blocks: Stmt[][], env: Env) {
     const outs: Env[] = []
     for (const b of blocks) {
-      const e: Env = new Map(env)
+      const e = env.fork()
       this.block(b, e)
-      outs.push(e)
+      // `if bad: return`: what happened inside never reaches the code below.
+      if (!leaves(b)) outs.push(e)
     }
-    for (const e of outs) for (const [k, v] of e) env.set(k, merge(env.get(k) ?? [], v))
+    if (outs.length) env.adopt(EnvMap.join(outs, merge))
   }
 
   private stmt(s: Stmt | undefined, env: Env) {
-    if (!s || ++this.project.work > MAX_WORK) return
+    if (!s || !this.project.spend()) return
     switch (s.type) {
       case "ExprStmt": this.expr(s.value as Expr, env); return
       case "Assign": {
         const v = this.expr(s.value as Expr, env)
-        for (const t of (s.targets as Expr[]) ?? []) this.bind(t, v, env)
+        const made = this.project.modules.classOf(s.value as Expr, this.file)
+        for (const t of (s.targets as Expr[]) ?? []) {
+          this.bind(t, v, env)
+          if (t.type === "Name") { if (made) this.types.set(String(t.id), made); else this.types.delete(String(t.id)) }
+        }
         return
       }
       case "AugAssign": {
@@ -459,7 +503,12 @@ class Ctx {
   /** What a route returns is the response body: an HTML string built from input is reflected XSS. */
   private ret(e: Expr, env: Env): Value {
     const v = this.expr(e, env)
-    if (this.route && this.depth === 0 && v.length && /<[a-zA-Z!/][^>]*>/.test(literalAll(e))) this.sink("xss", v, e, "return html")
+    if (this.route && this.depth === 0 && v.length) {
+      if (/<[a-zA-Z!/][^>]*>/.test(literalAll(e))) this.sink("xss", v, e, "return html")
+      // Flask and Bottle send a returned string as text/html.
+      else if (/\b(?:flask|bottle)\b/i.test(this.content) && !/mimetype|content_type|jsonify\(/.test(this.content.split(/\r?\n/).slice(Math.max(0, e.line - 6), e.line + 2).join("\n")))
+        this.sink("xss", v.filter((f) => (f.html || f.str) && (f.field === undefined || f.field === "#0")), e, "return text")
+    }
     return v
   }
 
@@ -467,8 +516,9 @@ class Ctx {
     if (this.depth >= MAX_DEPTH || this.callStack.has(fn)) return []
     const stack = new Set(this.callStack).add(fn)
     // Nested defs and methods keep the depth of a root when they are handlers (`def create_app(): @app.route …`, class views).
-    const root = (routeOf(fn) || cls) && !args.length
+    const root = (routeOf(fn) || cls || isTool(fn) || this.callStack.size === 0) && !args.length
     const c = new Ctx(this.project, this.file, this.content, root ? 0 : this.depth + 1, stack, root ? false : this.route)
+    c.types = new Map(this.types)
     c.cls = cls ?? this.cls
     c.clsBases = bases ?? this.clsBases
     c.lib = this.lib
@@ -503,7 +553,7 @@ class Ctx {
   }
 
   expr(n: Expr | undefined, env: Env): Value {
-    if (!n || ++this.project.work > MAX_WORK) return []
+    if (!n || !this.project.spend()) return []
     switch (n.type) {
       case "Name": return env.get(String(n.id)) ?? []
       case "Attribute": {
@@ -512,11 +562,12 @@ class Ctx {
         const obj = this.expr(n.value as Expr, env)
         if (!obj.length) return []
         const attr = String(n.attr)
+        if (/^(?:validated_data|cleaned_data|initial_data)$/.test(attr)) return withStep(pick(obj, undefined), this.step(n, `.${attr}`))
         if (/^(?:__len__|__class__|__name__|size|status_code|ok|id|pk|is_authenticated|is_staff|is_superuser|count|length|content_type|headers|mimetype)$/.test(attr)) return []
         // request.files['f'].filename / UploadFile.filename: the client's chosen name, now a full source.
         if (attr === "filename" && obj.some((f) => f.upload)) return withStep(obj.map((f) => (f.upload ? { ...f, upload: false, safe: new Set<Kind>() } : f)), this.step(n, text(n)))
         // Path(x).suffix / .name / .stem: one path component, no separator in it.
-        if (NAME_PART.test(attr)) return withStep(makeSafe(pick(obj, attr), ["file"]), this.step(n, `.${attr}`))
+        if (NAME_PART.test(attr) && !obj.some((f) => f.field === attr)) return withStep(makeSafe(pick(obj, attr), ["file"]), this.step(n, `.${attr}`))
         return pick(obj, attr)
       }
       case "Subscript": {
@@ -543,7 +594,7 @@ class Ctx {
           else if (i > 0 || lead) hostOpen = SCHEME_ONLY.test(lead) || lead === ""
           return v
         })
-        return withStep(pick(merge(...vals), undefined), this.step(n, 'f"…{}"'))
+        return pasted(withStep(pick(merge(...vals), undefined), this.step(n, 'f"…{}"')), String(n.value))
       }
       case "BinOp": {
         const l = this.expr(n.left as Expr, env)
@@ -552,13 +603,13 @@ class Ctx {
           // "https://api.x.com/" + q, base_url + "/" + q: the right side comes after the host.
           const leftLead = literalAll(n.left as Expr)
           const leftFixed = (n.left as Expr).type === "Str" ? !SCHEME_ONLY.test(leftLead) && leftLead !== "" : !l.length || l.every((f) => f.safe.has("ssrf"))
-          return merge(l, leftFixed ? makeSafe(r, ["ssrf", "redirect"]) : r)
+          return pasted(merge(l, leftFixed ? makeSafe(r, ["ssrf", "redirect"]) : r), `${leftLead} ${literalAll(n.right as Expr)}`)
         }
         if (n.op === "%") {
           // "… %s …" % x pastes x; a number format (%d) does not carry text.
           const lit = literalAll(n.left as Expr)
           if (lit && !/%(?:\([^)]*\))?[-#0 +]*\d*(?:\.\d+)?[sr]/.test(lit)) return []
-          return withStep(pick(merge(l, r), undefined), this.step(n, "% format"))
+          return pasted(withStep(pick(merge(l, r), undefined), this.step(n, "% format")), lit)
         }
         if (n.op === "/" && l.length) return l // Path(a) / b
         if (n.op === "/" && r.length && /Path|path|DIR|dir|root|ROOT|base|BASE/.test(text(n.left as Expr))) return withStep(r, this.step(n, "Path /"))
@@ -590,7 +641,7 @@ class Ctx {
         return merge(...out)
       }
       case "ListComp": case "SetComp": case "GeneratorExp": case "DictComp": {
-        const inner: Env = new Map(env)
+        const inner: Env = env.fork()
         for (const g of (n.gens as PyNode[]) ?? []) {
           this.bind(g.target as Expr, pick(this.expr(g.iter as Expr, inner), undefined), inner)
           for (const c of (g.ifs as Expr[]) ?? []) this.expr(c, inner)
@@ -604,6 +655,26 @@ class Ctx {
     }
   }
 
+  /** One of the project's functions with these arguments; the same input is analysed once.
+   * For a constructor (`asSelf`) the result is the new object: what `self` holds at the end. */
+  private invoke(def: FnDef, args: Value[], kwVals: Map<string, Value>, line: Step, on?: string, asSelf = false): Value {
+    if (this.depth >= MAX_DEPTH || this.callStack.has(def.node)) return []
+    const sig = (a: Value) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.str ? 1 : 0}${f.html ? 1 : 0}${f.upload ? 1 : 0}`).join(",")
+    const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k, v]) => `${k}=${sig(v)}`).join("|")}${asSelf ? "!" : ""}~${on ?? ""}`
+    const seen = this.project.memo.get(def.node) ?? new Map<string, Value>()
+    this.project.memo.set(def.node, seen)
+    const hit = seen.get(key)
+    if (hit) return hit
+    seen.set(key, [])
+    const c = new Ctx(this.project, def.file, def.content, this.depth + 1, new Set(this.callStack).add(def.node))
+    // A method inherited by the object's class: `self.other()` starts from that class.
+    c.cls = on ?? def.cls
+    let ret = c.fn(def.node, args.map((a) => withStep(a, line)), new EnvMap(), new Map([...kwVals].map(([k, v]) => [k, withStep(v, line)])))
+    if (asSelf) ret = c.self
+    seen.set(key, ret)
+    return ret
+  }
+
   private call(n: Expr, env: Env): Value {
     const func = n.func as Expr
     const argNodes = ((n.args as PyNode[]) ?? [])
@@ -614,10 +685,12 @@ class Ctx {
     const kwVals = new Map<string, Value>()
     for (const [k, v] of kw) kwVals.set(k, this.expr(v, env))
     const starVals = argNodes.filter((a) => a.star).map((a) => this.expr(a.value as Expr, env))
-    const ct = text(func)
-    const method = func?.type === "Attribute" ? String(func.attr) : ct
+    const written = text(func)
+    // A library member goes by its library's name, whatever the file imported it as.
+    const ct = this.project.modules.canonical(written, this.file)
+    const method = ct !== written ? ct.split(".").pop() ?? ct : func?.type === "Attribute" ? String(func.attr) : ct
     const recvNode = func?.type === "Attribute" ? (func.value as Expr) : undefined
-    const recv = recvNode ? text(recvNode) : ""
+    const recv = ct !== written ? ct.split(".").slice(0, -1).join(".") : recvNode ? text(recvNode) : ""
     const recvVal = recvNode ? this.expr(recvNode, env) : []
     const line = this.step(n, `${ct.length > 50 ? method : ct}()`)
     const allArgs = merge(...args, ...kwVals.values(), ...starVals)
@@ -633,6 +706,7 @@ class Ctx {
     if (recv === "self" && TORNADO_GET.test(method) && /\btornado\b/.test(this.content)) return [this.fact(n, `self.${method}(${pos[0]?.type === "Str" ? `'${pos[0].value}'` : ""})`)]
     // Django forms read straight from the request: form.cleaned_data comes back with whatever it was given.
 
+    if (method === "parse_args" && /reqparse|webargs/.test(this.content)) return [this.fact(n, `${recv}.parse_args()`)]
     if (CLEAN_FUNCS.test(ct)) return []
     // In-memory file objects: the bytes inside, never a path.
     if (/^(?:io\.)?(?:BytesIO|StringIO)$/.test(ct)) return withStep(makeSafe(merge(...args), ["file", "cmd", "sql", "ssrf", "redirect"]), line)
@@ -662,9 +736,9 @@ class Ctx {
     }
     if (!recvVal.length && method === "format" && recvNode?.type === "Str") {
       const lead = String(recvNode.value).split("{")[0]
-      return withStep(pick(lead && !SCHEME_ONLY.test(lead) ? makeSafe(allArgs, ["ssrf", "redirect"]) : allArgs, undefined), line)
+      return pasted(withStep(pick(lead && !SCHEME_ONLY.test(lead) ? makeSafe(allArgs, ["ssrf", "redirect"]) : allArgs, undefined), line), String(recvNode.value))
     }
-    if (!recvVal.length && method === "join" && recvNode?.type === "Str") return withStep(pick(allArgs, undefined), line)
+    if (!recvVal.length && method === "join" && recvNode?.type === "Str") return pasted(withStep(pick(allArgs, undefined), line), String(recvNode.value))
     // Flask/Werkzeug FileStorage.save(dst): the destination path.
     if (method === "save" && recvVal.some((f) => f.upload) && args[0]?.length) this.sink("file", args[0], n, `${recv.length > 20 ? "file" : recv}.save()`)
     // pathlib: Path(x).read_text(), (base / name).unlink()
@@ -686,17 +760,24 @@ class Ctx {
     }
 
     // The project's own functions: analysed with these arguments.
+    const mods = this.project.modules
+    const known = recvVal.length && recv !== "self" ? undefined : mods.resolve(func, this.file, this.cls, this.types)
+    if (known && "ctor" in known) {
+      if (!allArgs.length) return []
+      // An object of ours: what its constructor stored, by attribute; a data class stores its arguments.
+      const init = known.ctor
+      if (init) return withStep(this.invoke(init, [[], ...args], kwVals, line, known.on, true), line)
+      return withStep(merge(...args, ...[...kwVals].map(([k, v]) => v.map((f) => ({ ...f, field: k })))), line)
+    }
     const qualified = recv === "self" || recv === "cls" ? (this.cls ? `${this.cls}.${method}` : "") : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : ""
-    const def = recvVal.length ? undefined : (qualified ? this.project.lookup(qualified) : undefined) ??
-      (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : undefined)
-    if (def && this.depth < MAX_DEPTH && !this.callStack.has(def.node) && (args.some((a) => a.length) || [...kwVals.values()].some((v) => v.length))) {
-      const stack = new Set(this.callStack).add(def.node)
+    const def = known?.fn ?? (recvVal.length ? undefined : (qualified ? this.project.lookup(qualified) : undefined) ??
+      (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : undefined))
+    // Flask's request is global: a helper without tainted arguments may read it itself.
+    if (def && (allArgs.length || (def === known?.fn && mods.readsRequest(def)))) {
       const first = String((def.node.params as PyNode[])?.[0]?.name ?? "")
       const bound = !!def.cls && (first === "self" || first === "cls") && !((def.node.decorators as Expr[]) ?? []).some((d) => text(d) === "staticmethod")
-      const callArgs = bound ? [[], ...args] : args
-      const kwArgs = new Map([...kwVals].map(([k, v]) => [k, withStep(v, line)]))
-      const ret = new Ctx(this.project, def.file, def.content, this.depth + 1, stack).fn(def.node, callArgs.map((a) => withStep(a, line)), new Map(), kwArgs)
-      return withStep(ret, line)
+      const self = recv === "self" ? env.get("self") ?? [] : []
+      return withStep(this.invoke(def, bound ? [self, ...args] : args, kwVals, line, known?.fn ? known.on : undefined), line)
     }
     // Value wrappers whose instance is still the text it was built from.
     if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) return withStep(allArgs, line)
@@ -769,7 +850,7 @@ class Ctx {
     if (/^(?:send_from_directory|flask\.send_from_directory)$/.test(ct) && a0.length) this.sink("file", a0, n, `${ct}(directory)`)
 
     // Outgoing requests
-    const urlCall = /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http)$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) ||
+    const urlCall = /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http|self\._(?:session|client|http)|_?(?:session|client)|requests\.[sS]ession\(\)|httpx\.(?:Async)?Client\(\))$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) ||
       /^(?:urlopen|urllib\.request\.urlopen|urllib2\.urlopen|request\.urlopen|urlretrieve|urllib\.request\.urlretrieve|requests\.request|httpx\.request|pycurl|urllib\.request\.Request|Request)$/.test(ct)
     if (urlCall) {
       const i = method === "request" && pos.length > 1 ? 1 : 0
@@ -789,12 +870,12 @@ class Ctx {
     if (/^(?:HTMLResponse|responses\.HTMLResponse)$/.test(ct) && (a0.length || kwVals.get("content")?.length)) this.sink("xss", a0.length ? a0 : kwVals.get("content")!, n, `${ct}()`)
     if (/^(?:HttpResponse|make_response|Response|web\.Response|flask\.Response)$/.test(ct) && a0.length) {
       const ctype = literalAll(kw.get("content_type") ?? kw.get("mimetype") ?? kw.get("media_type"))
-      const html = /<[a-zA-Z!/][^>]*>/.test(literalAll(node0))
+      const html = /<[a-zA-Z!/][^>]*>/.test(literalAll(node0)) || a0.some((f) => f.html && !f.safe.has("xss"))
       if (html && (!ctype || /html/.test(ctype))) this.sink("xss", a0, n, `${ct}(html)`)
       // Django's HttpResponse(user text) is text/html by default.
-      else if (ct === "HttpResponse" && !ctype && a0.some((f) => f.steps.length <= 3)) this.sink("xss", a0, n, `${ct}(input)`)
+      else if (ct === "HttpResponse" && !ctype && a0.some((f) => f.str || f.steps.length <= 3)) this.sink("xss", a0, n, `${ct}(input)`)
     }
-    if (method === "write" && recv === "self" && /tornado/.test(this.content) && a0.length && /<[a-zA-Z!/]/.test(literalAll(node0))) this.sink("xss", a0, n, "self.write(html)")
+    if (method === "write" && recv === "self" && /tornado/.test(this.content) && a0.length && (/<[a-zA-Z!/]/.test(literalAll(node0)) || a0.some((f) => f.html))) this.sink("xss", a0, n, "self.write(html)")
   }
 
   /** The URL's host is chosen by the input: the value starts it, or it follows only a scheme. */
@@ -890,6 +971,14 @@ function guardedBy(window: string, key: string, kind: Kind): boolean {
   return false
 }
 
+/** The block never falls through: it ends in return or raise. */
+function leaves(b: Stmt[]): boolean {
+  const s = b?.at(-1)
+  if (!s) return false
+  if (s.type === "Return" || s.type === "Raise") return true
+  return s.type === "If" && leaves((s.body as Stmt[]) ?? []) && leaves((s.orelse as Stmt[]) ?? [])
+}
+
 /** Re-number a node parsed out of one line so its lines match the file (line index i → line i+1). */
 function shift(n: unknown, i: number) {
   if (!n || typeof n !== "object") return
@@ -923,7 +1012,10 @@ function libParam(p: PyNode): boolean {
   return true
 }
 
-const ROOT = /\b(?:request|req)\b|RequestHandler|\binfo\b|@\w+\.(?:route|get|post|put|patch|delete)\b|get_argument|get_query_argument|self\.request/
+/** `@mcp.tool()`, `@server.tool`, `@tool`: a function an AI agent calls. */
+const isTool = (fn: Stmt): boolean => ((fn.decorators as Expr[]) ?? []).some((d) => /^(?:\w*(?:mcp|server|agent|app)\w*\.tool|tool|function_tool)$/i.test(text(d.type === "Call" ? (d.func as Expr) : d)))
+
+const ROOT = /@(?:\w+\.)?(?:function_)?tool\b|parse_args|\b(?:request|req)\b|RequestHandler|\binfo\b|@\w+\.(?:route|get|post|put|patch|delete)\b|get_argument|get_query_argument|self\.request/
 
 export const pyTaintScanner: Scanner = {
   id: "py-taint",
@@ -942,14 +1034,16 @@ export const pyTaintScanner: Scanner = {
       const body = parsePython(content)
       if (!body) continue
       index(project, body, norm, content)
+      project.modules.add(norm, content, body)
       project.contents.set(norm, content)
       files.push({ file: norm, content, body })
     }
     for (const f of files) {
       if (project.work > MAX_WORK) break
+      project.budget = ROOT_WORK
       const c = new Ctx(project, f.file, f.content, 0, new Set())
       c.lib = !ROOT.test(f.content)
-      c.fn({ type: "FunctionDef", line: 0, name: "<module>", params: [], body: f.body, decorators: [] }, [], new Map())
+      c.fn({ type: "FunctionDef", line: 0, name: "<module>", params: [], body: f.body, decorators: [] }, [], new EnvMap())
     }
 
     const issues: Issue[] = []
@@ -972,6 +1066,8 @@ export const pyTaintScanner: Scanner = {
       if (f.kind === "file" && f.fact.segment) confidence = "low"
       // Library mode: whether a caller passes untrusted text is not known here.
       if (f.fact.lib) confidence = "low"
+      // File and network tools of an AI agent do what they are asked: only a missing boundary makes it a bug.
+      if (f.fact.tool) confidence = f.guarded || f.kind === "file" || f.kind === "ssrf" || f.kind === "code" ? "low" : "medium"
       // Headers, cookies and the request's own URL are set by the attacker in their own request:
       // reflecting them back needs another bug first.
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f.fact.src) && confidence !== "low") confidence = "low"

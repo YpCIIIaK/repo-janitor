@@ -6,6 +6,8 @@ import { auditLogic, LOGIC_RULES } from "./logic"
 import { RULES, SKIP_PATH } from "./model"
 
 const PHP_FILE = /\.(?:php|phtml|php[3-8]|inc)$/i
+/** Anything beyond assignments of literals: request data, functions, objects, includes, output. */
+const RUNS_CODE = /\$_[A-Z]|\bfunction\b\s*&?\s*\w*\s*\(|->\s*\w|\w\s*::\s*[\w$]|\b(?:include|require)(?:_once)?\b\s*[('"$_A-Z]|\b(?:echo|print)\b\s*[$('"]|\beval\s*\(|<\?=|\bdefine\s*\(|`/
 const MAX_BYTES = 1_000_000
 const MAX_FILES = 8000
 /** A safety net, not a sample: an application is reported in full (AVideo has ~500 findings). */
@@ -36,6 +38,8 @@ export const phpTaintScanner: Scanner = {
       if (size != null && size > MAX_BYTES) continue
       const content = await ctx.readFile(file)
       if (!content || content.length > MAX_BYTES) continue
+      // Translation and data tables: megabytes of literals with nothing to run, half the parse time of some apps.
+      if (content.length > 15_000 && !RUNS_CODE.test(content)) continue
       if (project.add(norm, content)) {
         contents.set(norm, content)
         files++
@@ -46,11 +50,11 @@ export const phpTaintScanner: Scanner = {
     // Stored XSS: pass 1 saw request data written into tables; pass 2 reads them back as sources.
     if (project.storedWrites.size) {
       const tables = [...project.storedWrites.keys()]
-      const readsBack = tables.some((t) => t.startsWith("field:")) || [...contents.values()].some((c) => tables.some((t) => new RegExp(`\\bFROM\\s+[\`"]?${t}\\b`, "i").test(c)))
+      const readsBack = tables.some((t) => t.startsWith("field:")) || tables.map((t) => new RegExp(`\\bFROM\\s+[\`"]?${t}\\b`, "i")).some((re) => [...contents.values()].some((c) => re.test(c)))
       if (readsBack) {
         const second = new Project()
         second.storedSources = project.storedWrites
-        for (const [norm, content] of contents) second.add(norm, content)
+        for (const f of project.allFiles()) second.add(f.file, f.content, f.ast)
         second.run()
         project = second
       }

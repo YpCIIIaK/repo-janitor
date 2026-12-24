@@ -230,8 +230,12 @@ function changedFiles(a, b) {
   return [...rel].filter((f) => !f.startsWith(".git/"))
 }
 
+/** Advisories file shell injection under CWE-94 as often as under CWE-78: either finding names the bug. */
+const SAME_BUG = { cmdi: "code-injection", "code-injection": "cmdi" }
+const names = (rule, cls) => { const k = classOf(rule); return k === cls || (!!k && SAME_BUG[k] === cls) }
+
 export function judge(c, vulnFindings, fixedFindings, files) {
-  const inScope = (f) => touches(f, files) && classOf(ruleOf(f)) === c.class
+  const inScope = (f) => touches(f, files) && names(ruleOf(f), c.class)
   const v = vulnFindings.filter(inScope)
   const x = fixedFindings.filter(inScope)
   const count = (list) => list.reduce((m, f) => m.set(f.file, (m.get(f.file) ?? 0) + 1), new Map())

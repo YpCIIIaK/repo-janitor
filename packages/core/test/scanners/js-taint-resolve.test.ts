@@ -1,0 +1,96 @@
+import { describe, it, expect } from "vitest"
+import { jsTaintScanner } from "../../src/scanners/js-taint"
+import { makeContext } from "../helpers"
+
+const run = async (files: Record<string, string>) => jsTaintScanner.run(makeContext({ files }))
+const rules = async (files: Record<string, string>) => (await run(files)).map((i) => `${i.rule}@${i.location}`)
+
+describe("js-taint — name resolution", () => {
+  it("renamed imports: join, promisify(exec), readFile from fs/promises", async () => {
+    const src = `import { join as j } from 'node:path'
+import { readFile as rf } from 'node:fs/promises'
+import { promisify } from 'util'
+import cp from 'child_process'
+const sh = promisify(cp.exec)
+export async function handler(req, res) {
+  await rf(j('/data', req.query.name))
+  await sh('ls ' + req.query.dir)
+}
+`
+    const out = await rules({ "src/a.js": src })
+    expect(out).toContain("js-taint-path-traversal@src/a.js:7")
+    expect(out).toContain("js-taint-cmdi@src/a.js:8")
+  })
+
+  it("a method of an injected service, by its type", async () => {
+    const ctl = `import { FilesService } from './files.service'
+export class FilesController {
+  constructor(private readonly files: FilesService) {}
+  @Get(':name')
+  read(@Param('name') name: string) { return this.files.get(name) }
+}
+`
+    const svc = `import * as fs from 'fs'
+export class FilesService {
+  get(name: string) { return fs.readFileSync('/srv/' + name) }
+}
+`
+    const out = await run({ "src/files.controller.ts": ctl, "src/files.service.ts": svc })
+    expect(out.map((i) => `${i.rule}@${i.location}`)).toContain("js-taint-path-traversal@src/files.service.ts:3")
+  })
+
+  it("our own exec() is not the shell's", async () => {
+    const src = `import { exec } from './queue'\nimport x from 'child_process'\napp.get('/', (req, res) => { exec(req.query.job) })\n`
+    expect(await rules({ "a.js": src, "queue.js": `export function exec(job) { jobs.push(job) }\n` })).toEqual([])
+  })
+})
+
+describe("js-taint — sources", () => {
+  it("destructured handler parameters", async () => {
+    const src = `const fs = require('fs')\nrouter.get('/f', ({ query, params }, res) => {\n  fs.readFile('/data/' + query.name, () => {})\n})\n`
+    expect(await rules({ "a.js": src })).toContain("js-taint-path-traversal@a.js:3")
+  })
+  it("a numeric Nest parameter is not text", async () => {
+    const src = `import * as fs from 'fs'\nexport class C {\n  @Get()\n  a(@Param('id') id: number) { return fs.readFileSync('/srv/' + id) }\n}\n`
+    expect(await rules({ "c.ts": src })).toEqual([])
+  })
+  it("websocket messages", async () => {
+    const src = `const { exec } = require('child_process')\nio.on('connection', (socket) => {\n  socket.on('ping', () => {})\n  socket.on('run', (host) => { exec('ping ' + host) })\n})\n`
+    expect(await rules({ "ws.js": src })).toContain("js-taint-cmdi@ws.js:4")
+  })
+  it("MCP tool arguments reach a shell", async () => {
+    const src = `import { exec } from 'child_process'\nserver.tool('ping', { host: z.string() }, async ({ host }) => { exec(\`ping \${host}\`) })\n`
+    const out = await run({ "src/index.ts": src })
+    expect(out.map((i) => i.rule)).toContain("js-taint-cmdi")
+  })
+})
+
+describe("js-taint — HTML responses", () => {
+  it("markup built in a variable and sent later", async () => {
+    const src = `app.get('/', (req, res) => {\n  let page = '<h1>'\n  page += '<p>' + req.query.q + '</p>'\n  res.send(page)\n})\n`
+    expect(await rules({ "a.js": src })).toContain("js-taint-xss@a.js:4")
+  })
+  it("the same text served as JSON or escaped is fine", async () => {
+    const json = `app.get('/', (req, res) => {\n  res.type('json')\n  res.send('x' + req.query.q)\n})\n`
+    expect(await rules({ "a.js": json })).toEqual([])
+    const esc = `const escapeHtml = require('escape-html')\napp.get('/', (req, res) => {\n  res.send('<p>' + escapeHtml(req.query.q) + '</p>')\n})\n`
+    expect(await rules({ "b.js": esc })).toEqual([])
+  })
+})
+
+describe("js-taint — control flow", () => {
+  it("a branch that returns does not leak its values below", async () => {
+    const src = `app.get('/', (req, res) => {\n  let to = '/home'\n  if (req.query.x) { to = req.query.x; return res.json(to) }\n  res.redirect(to)\n})\n`
+    expect(await rules({ "a.js": src })).toEqual([])
+  })
+  it("spawn('sh', ['-c', text]) is a shell, spawn('git', [arg]) is not", async () => {
+    const src = `const { spawn } = require('child_process')\napp.get('/', (req, res) => {\n  spawn('sh', ['-c', 'ls ' + req.query.d])\n  spawn('git', ['log', req.query.d])\n})\n`
+    expect(await rules({ "a.js": src })).toEqual(["js-taint-cmdi@a.js:3"])
+  })
+  it("a redirect to the raw path can leave the site, a fixed prefix cannot", async () => {
+    const bad = `module.exports = (req, res) => {\n  res.redirect(req.url.replace(/\\/$/, ''))\n}\n`
+    expect(await rules({ "a.js": bad })).toContain("js-taint-open-redirect@a.js:2")
+    const ok = `module.exports = (req, res) => {\n  res.redirect('/en' + req.url)\n}\n`
+    expect(await rules({ "a.js": ok })).toEqual([])
+  })
+})

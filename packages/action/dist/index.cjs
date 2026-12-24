@@ -12800,8 +12800,8 @@ var require_lib3 = __commonJS({
         return method;
       }
       tsParseTypeParameterName() {
-        const typeName = this.parseIdentifier();
-        return typeName.name;
+        const typeName2 = this.parseIdentifier();
+        return typeName2.name;
       }
       shouldParseAsAmbientContext() {
         return !!this.getPluginOption("typescript", "dts");
@@ -14574,21 +14574,21 @@ var require_lib3 = __commonJS({
           const {
             key
           } = prop;
-          const keyName = key.name;
-          if (keyName === "async" && !this.hasPrecedingLineBreak()) {
+          const keyName2 = key.name;
+          if (keyName2 === "async" && !this.hasPrecedingLineBreak()) {
             isAsync = true;
             this.resetPreviousNodeTrailingComments(key);
             isGenerator = this.eat(55);
             this.parsePropertyName(prop);
           }
-          if (keyName === "get" || keyName === "set") {
+          if (keyName2 === "get" || keyName2 === "set") {
             isAccessor = true;
             this.resetPreviousNodeTrailingComments(key);
-            prop.kind = keyName;
+            prop.kind = keyName2;
             if (this.match(55)) {
               isGenerator = true;
               this.raise(Errors.AccessorIsGenerator, this.state.curPosition(), {
-                kind: keyName
+                kind: keyName2
               });
               this.next();
             }
@@ -16955,15 +16955,15 @@ var require_lib3 = __commonJS({
             break;
           }
           const node2 = this.startNode();
-          const keyName = this.state.value;
-          if (attrNames.has(keyName)) {
+          const keyName2 = this.state.value;
+          if (attrNames.has(keyName2)) {
             this.raise(Errors.ModuleAttributesWithDuplicateKeys, this.state.startLoc, {
-              key: keyName
+              key: keyName2
             });
           }
-          attrNames.add(keyName);
+          attrNames.add(keyName2);
           if (this.match(134)) {
-            node2.key = this.parseStringLiteral(keyName);
+            node2.key = this.parseStringLiteral(keyName2);
           } else {
             node2.key = this.parseIdentifier(true);
           }
@@ -17211,8 +17211,8 @@ var require_lib3 = __commonJS({
     }
     function generateExportedTokenTypes(internalTokenTypes) {
       const tokenTypes2 = {};
-      for (const typeName of Object.keys(internalTokenTypes)) {
-        tokenTypes2[typeName] = getExportedToken(internalTokenTypes[typeName]);
+      for (const typeName2 of Object.keys(internalTokenTypes)) {
+        tokenTypes2[typeName2] = getExportedToken(internalTokenTypes[typeName2]);
       }
       return tokenTypes2;
     }
@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-HGT324AW.js
+// ../cli/dist/chunk-ARCXAI2L.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 
@@ -50240,11 +50240,11 @@ var error37 = () => {
       case "too_small": {
         const adj = issue2.inclusive ? ">=" : ">";
         const sizing = getSizing(issue2.origin);
-        const shortName = issue2.origin === "date" ? "vroeg" : issue2.origin === "string" ? "kort" : "klein";
+        const shortName2 = issue2.origin === "date" ? "vroeg" : issue2.origin === "string" ? "kort" : "klein";
         if (sizing) {
-          return `Te ${shortName}: verwacht dat ${issue2.origin} ${adj}${issue2.minimum.toString()} ${sizing.unit} ${sizing.verb}`;
+          return `Te ${shortName2}: verwacht dat ${issue2.origin} ${adj}${issue2.minimum.toString()} ${sizing.unit} ${sizing.verb}`;
         }
-        return `Te ${shortName}: verwacht dat ${issue2.origin} ${adj}${issue2.minimum.toString()} is`;
+        return `Te ${shortName2}: verwacht dat ${issue2.origin} ${adj}${issue2.minimum.toString()} is`;
       }
       case "invalid_format": {
         const _issue = issue2;
@@ -59984,7 +59984,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-HGT324AW.js
+// ../cli/dist/chunk-ARCXAI2L.js
 var import_path3 = require("path");
 var import_promises = require("dns/promises");
 var import_net = require("net");
@@ -70192,8 +70192,8 @@ var require_lib = __commonJS2({
         return method;
       }
       tsParseTypeParameterName() {
-        const typeName = this.parseIdentifier();
-        return typeName.name;
+        const typeName2 = this.parseIdentifier();
+        return typeName2.name;
       }
       shouldParseAsAmbientContext() {
         return !!this.getPluginOption("typescript", "dts");
@@ -71966,21 +71966,21 @@ var require_lib = __commonJS2({
           const {
             key
           } = prop;
-          const keyName = key.name;
-          if (keyName === "async" && !this.hasPrecedingLineBreak()) {
+          const keyName2 = key.name;
+          if (keyName2 === "async" && !this.hasPrecedingLineBreak()) {
             isAsync = true;
             this.resetPreviousNodeTrailingComments(key);
             isGenerator = this.eat(55);
             this.parsePropertyName(prop);
           }
-          if (keyName === "get" || keyName === "set") {
+          if (keyName2 === "get" || keyName2 === "set") {
             isAccessor = true;
             this.resetPreviousNodeTrailingComments(key);
-            prop.kind = keyName;
+            prop.kind = keyName2;
             if (this.match(55)) {
               isGenerator = true;
               this.raise(Errors.AccessorIsGenerator, this.state.curPosition(), {
-                kind: keyName
+                kind: keyName2
               });
               this.next();
             }
@@ -74347,15 +74347,15 @@ var require_lib = __commonJS2({
             break;
           }
           const node2 = this.startNode();
-          const keyName = this.state.value;
-          if (attrNames.has(keyName)) {
+          const keyName2 = this.state.value;
+          if (attrNames.has(keyName2)) {
             this.raise(Errors.ModuleAttributesWithDuplicateKeys, this.state.startLoc, {
-              key: keyName
+              key: keyName2
             });
           }
-          attrNames.add(keyName);
+          attrNames.add(keyName2);
           if (this.match(134)) {
-            node2.key = this.parseStringLiteral(keyName);
+            node2.key = this.parseStringLiteral(keyName2);
           } else {
             node2.key = this.parseIdentifier(true);
           }
@@ -74603,8 +74603,8 @@ var require_lib = __commonJS2({
     }
     function generateExportedTokenTypes(internalTokenTypes) {
       const tokenTypes2 = {};
-      for (const typeName of Object.keys(internalTokenTypes)) {
-        tokenTypes2[typeName] = getExportedToken(internalTokenTypes[typeName]);
+      for (const typeName2 of Object.keys(internalTokenTypes)) {
+        tokenTypes2[typeName2] = getExportedToken(internalTokenTypes[typeName2]);
       }
       return tokenTypes2;
     }
@@ -93267,7 +93267,9 @@ var scanReportSchema = external_exports.object({
     failedScanners: external_exports.array(external_exports.string()),
     history: external_exports.enum(["shallow", "available", "unavailable"]),
     /** Wall time of each scanner in milliseconds, to find the slow ones. */
-    durations: external_exports.record(external_exports.string(), external_exports.number()).optional()
+    durations: external_exports.record(external_exports.string(), external_exports.number()).optional(),
+    /** Scanners not run on purpose, with the reason (deep analysis of a generated or dumped repository). */
+    skippedScanners: external_exports.array(external_exports.object({ id: external_exports.string(), reason: external_exports.string() })).optional()
   }).optional(),
   /**
    * Effective scan configuration echoed into the report. Lets the dashboard
@@ -93613,14 +93615,14 @@ var RULE_PRECISION = {
   "insecure-cpp-tls-validation-disabled": { tp: 2, fp: 0 },
   "insecure-document-write-dynamic": { tp: 0, fp: 3 },
   "insecure-dotnet-deserialization": { tp: 0, fp: 2 },
-  "insecure-eval-dynamic": { tp: 2, fp: 10 },
+  "insecure-eval-dynamic": { tp: 2, fp: 9 },
   "insecure-exec-interpolated": { tp: 5, fp: 26 },
-  "insecure-go-template-html": { tp: 0, fp: 10 },
+  "insecure-go-template-html": { tp: 0, fp: 8 },
   "insecure-innerhtml-dynamic": { tp: 0, fp: 15 },
   "insecure-java-deserialization": { tp: 2, fp: 4 },
-  "insecure-java-xxe": { tp: 4, fp: 16 },
+  "insecure-java-xxe": { tp: 4, fp: 11 },
   "insecure-localstorage-secret": { tp: 2, fp: 10 },
-  "insecure-new-function": { tp: 3, fp: 15 },
+  "insecure-new-function": { tp: 3, fp: 9 },
   "insecure-php-path-traversal": { tp: 4, fp: 0 },
   "insecure-php-reflected-xss": { tp: 4, fp: 2 },
   "insecure-php-unserialize": { tp: 2, fp: 8 },
@@ -93631,17 +93633,17 @@ var RULE_PRECISION = {
   "insecure-py-shell-true": { tp: 1, fp: 8 },
   "insecure-py-verify-false": { tp: 1, fp: 1 },
   "insecure-py-yaml-load": { tp: 0, fp: 4 },
-  "insecure-random-for-secret": { tp: 1, fp: 8 },
+  "insecure-random-for-secret": { tp: 1, fp: 7 },
   "insecure-react-dangerous-html": { tp: 2, fp: 17 },
   "insecure-ruby-dynamic-dispatch": { tp: 0, fp: 3 },
   "insecure-ruby-marshal-load": { tp: 0, fp: 5 },
   "insecure-rust-tls-validation-disabled": { tp: 3, fp: 2 },
   "insecure-sql-interpolated": { tp: 28, fp: 66 },
-  "insecure-ssrf": { tp: 5, fp: 78 },
+  "insecure-ssrf": { tp: 5, fp: 77 },
   "insecure-swift-plaintext-credential-storage": { tp: 1, fp: 0 },
   "insecure-swift-webview-html": { tp: 1, fp: 0 },
-  "insecure-tls-verification-off": { tp: 2, fp: 35 },
-  "insecure-weak-hash": { tp: 0, fp: 8 },
+  "insecure-tls-verification-off": { tp: 2, fp: 25 },
+  "insecure-weak-hash": { tp: 0, fp: 5 },
   "insecure-weak-password-hash": { tp: 29, fp: 7 },
   "insecure-weak-secret-mac": { tp: 8, fp: 2 },
   "license-network": { tp: 2, fp: 4 },
@@ -99888,11 +99890,11 @@ function capFindings(issues, max) {
   const provisional = (rule) => PROVISIONAL_SINK_RULES.has(rule.replace(/^insecure-/, ""));
   for (const pass of [false, true]) {
     const lists = [...byRule].filter(([rule]) => provisional(rule) === pass).map(([, list]) => list);
-    for (let round = 0; out.length < max; round++) {
+    for (let round2 = 0; out.length < max; round2++) {
       let took = false;
       for (const list of lists) {
-        if (round < list.length && out.length < max) {
-          out.push(list[round]);
+        if (round2 < list.length && out.length < max) {
+          out.push(list[round2]);
           took = true;
         }
       }
@@ -101055,21 +101057,21 @@ function findFilenameConflicts(files) {
   const sorted = [...dirs.entries()].sort(([a], [b3]) => a.localeCompare(b3));
   for (const [dir, bucket] of sorted) {
     const has = (name) => bucket.get(name);
-    const join2 = (name) => bucket.get(name);
+    const join22 = (name) => bucket.get(name);
     const locks = Object.keys(LOCKFILES3).filter((n) => bucket.has(n));
     const managers = [...new Set(locks.map((n) => LOCKFILES3[n]))];
     if (managers.length > 1) {
-      out.push({ kind: "lockfiles", dir, files: locks.map(join2), labels: managers });
+      out.push({ kind: "lockfiles", dir, files: locks.map(join22), labels: managers });
     }
     const flat = ESLINT_FLAT.find(has);
     const legacy = ESLINT_LEGACY.find(has);
     if (flat && legacy) {
-      out.push({ kind: "eslint", dir, files: [join2(legacy), join2(flat)], labels: [] });
+      out.push({ kind: "eslint", dir, files: [join22(legacy), join22(flat)], labels: [] });
     }
     const babelRoot = BABEL_ROOT.find(has);
     const babelLegacy = BABEL_LEGACY.find(has);
     if (babelRoot && babelLegacy) {
-      out.push({ kind: "babel", dir, files: [join2(babelLegacy), join2(babelRoot)], labels: [] });
+      out.push({ kind: "babel", dir, files: [join22(babelLegacy), join22(babelRoot)], labels: [] });
     }
   }
   const norm = files.map((f3) => f3.replace(/\\/g, "/"));
@@ -101960,6 +101962,133 @@ var duplicateCodeScanner = {
     });
   }
 };
+var DEL = /* @__PURE__ */ Symbol("deleted");
+var MAX_DEPTH = 24;
+var rootOf = (k2) => k2.replace(/(?:\[|->)[^]*$/, "");
+var Env = class _Env {
+  constructor(parent = null) {
+    this.own = /* @__PURE__ */ new Map();
+    this.roots = null;
+    this.parent = parent;
+    this.depth = parent ? parent.depth + 1 : 0;
+  }
+  get(k2) {
+    const mine = this.own.get(k2);
+    if (mine !== void 0) return mine === DEL ? void 0 : mine;
+    for (let e = this.parent; e; e = e.parent) {
+      const v2 = e.own.get(k2);
+      if (v2 !== void 0) return v2 === DEL ? void 0 : v2;
+    }
+    return void 0;
+  }
+  has(k2) {
+    return this.get(k2) !== void 0;
+  }
+  set(k2, v2) {
+    this.own.set(k2, v2);
+    return this;
+  }
+  delete(k2) {
+    var _a22;
+    if ((_a22 = this.parent) == null ? void 0 : _a22.has(k2)) this.own.set(k2, DEL);
+    else this.own.delete(k2);
+  }
+  clear() {
+    this.own = /* @__PURE__ */ new Map();
+    this.parent = null;
+    this.depth = 0;
+  }
+  /** Every live entry, from the root down (a snapshot: writing while iterating is safe). */
+  flat() {
+    const layers = [this, ...this.ancestors()];
+    const out = /* @__PURE__ */ new Map();
+    for (let i = layers.length - 1; i >= 0; i--) {
+      for (const [k2, v2] of layers[i].own) {
+        if (v2 === DEL) out.delete(k2);
+        else out.set(k2, v2);
+      }
+    }
+    return out;
+  }
+  [Symbol.iterator]() {
+    return this.flat()[Symbol.iterator]();
+  }
+  /** Live keys whose root variable is the root of `key` (`$a[x]`, `$a->p` for `a`). */
+  keysUnder(key) {
+    var _a22, _b;
+    const root = rootOf(key);
+    const seen = /* @__PURE__ */ new Set();
+    for (const k2 of this.own.keys()) if (rootOf(k2) === root) seen.add(k2);
+    for (const e of this.ancestors()) {
+      if (!e.roots) {
+        e.roots = /* @__PURE__ */ new Map();
+        for (const k2 of e.own.keys()) {
+          const r2 = rootOf(k2);
+          const list = (_a22 = e.roots.get(r2)) != null ? _a22 : [];
+          list.push(k2);
+          e.roots.set(r2, list);
+        }
+      }
+      for (const k2 of (_b = e.roots.get(root)) != null ? _b : []) seen.add(k2);
+    }
+    return [...seen].filter((k2) => this.get(k2) !== void 0);
+  }
+  /** A branch: the returned env starts equal to this one; writes to either stay apart. */
+  fork() {
+    if (this.depth >= MAX_DEPTH) {
+      const all = this.flat();
+      this.parent = null;
+      this.depth = 0;
+      this.own = all;
+    }
+    if (this.own.size || !this.parent) {
+      const frozen = new _Env(this.parent);
+      frozen.own = this.own;
+      this.parent = frozen;
+      this.depth = frozen.depth + 1;
+      this.own = /* @__PURE__ */ new Map();
+    }
+    return new _Env(this.parent);
+  }
+  /** Keys written in this env's layers below `stop` (exclusive). */
+  writtenAbove(stop, into) {
+    for (const k2 of this.own.keys()) into.add(k2);
+    for (let e = this.parent; e && e !== stop; e = e.parent) for (const k2 of e.own.keys()) into.add(k2);
+  }
+  ancestors() {
+    const out = [];
+    for (let e = this.parent; e; e = e.parent) out.push(e);
+    return out;
+  }
+  /**
+   * Join of branch envs: a key keeps every value any branch gave it. `combine`
+   * merges two values; values shared by reference are taken as they are.
+   */
+  static join(envs, combine) {
+    var _a22;
+    if (!envs.length) return new _Env();
+    if (envs.length === 1) return envs[0];
+    const others = envs.slice(1).map((e) => new Set(e.ancestors()));
+    const base = (_a22 = envs[0].ancestors().find((a) => others.every((s) => s.has(a)))) != null ? _a22 : null;
+    const keys = /* @__PURE__ */ new Set();
+    for (const e of envs) e.writtenAbove(base, keys);
+    const out = new _Env(base);
+    for (const k2 of keys) {
+      let joined;
+      let present = false;
+      for (const e of envs) {
+        const v2 = e.get(k2);
+        if (v2 === void 0) continue;
+        present = true;
+        if (!v2.length || joined === v2) continue;
+        joined = (joined == null ? void 0 : joined.length) ? combine(joined, v2) : v2;
+      }
+      if (present) out.own.set(k2, joined != null ? joined : []);
+      else if (base == null ? void 0 : base.has(k2)) out.own.set(k2, DEL);
+    }
+    return out;
+  }
+};
 var import_php_parser = __toESM2(require_src3(), 1);
 var ALL_SAFE = ["sql", "sqlq", "cmd", "code", "include", "file", "ssrf", "xss", "redirect", "deser", "ldap", "upload", "account", "privesc"];
 var RULES4 = {
@@ -102506,6 +102635,9 @@ var DB_RECEIVER = {
 var SQL_TEXT = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|replace\s+into|drop\s+table|create\s+table|alter\s+table|where\s|order\s+by|union\s+select)\b/i;
 var SKIP_PATH2 = /(?:^|\/)(?:vendor|vendor[-_]prefixed|node_modules|third[-_]?party|thirdparty|bower_components|freemius|tests?|specs?|fixtures?|__tests__|docs?|examples?|demos?|payloads?|static|resources\/static)\//i;
 var posix2 = {
+  basename(p2) {
+    return p2.slice(p2.lastIndexOf("/") + 1);
+  },
   dirname(p2) {
     const i = p2.lastIndexOf("/");
     return i < 0 ? "." : i === 0 ? "/" : p2.slice(0, i);
@@ -102613,15 +102745,12 @@ function flattenConcat(n) {
   return out;
 }
 function cloneEnv(env) {
-  return new Map(env);
+  return env.fork();
 }
 function mergeEnvs(envs) {
-  var _a22;
   const live = envs.filter(Boolean);
-  if (!live.length) return /* @__PURE__ */ new Map();
-  const out = /* @__PURE__ */ new Map();
-  for (const env of live) for (const [k2, v2] of env) out.set(k2, merge2((_a22 = out.get(k2)) != null ? _a22 : [], v2));
-  return out;
+  if (live.length === 1) return live[0].fork();
+  return Env.join(live, (a, b3) => merge2(a, b3));
 }
 function exprText(n) {
   var _a22;
@@ -102672,6 +102801,17 @@ function leadingLiteral(n) {
   if (n.kind === "bin" && n.type === ".") return leadingLiteral(n.left);
   return "";
 }
+var fieldName = (name) => name.replace(/_/g, "").toLowerCase();
+var compoundField = (name) => /[a-z0-9][A-Z]|[A-Za-z0-9][_-][A-Za-z]/.test(name);
+var ownerHint = (recv) => recv.replace(/^.*(?:->|::|\\)/, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase().replace(/(?:model|entity|obj|object|record|row|item|instance)$/, "") || null;
+var NON_TEXT_FIELD = /(?:id|ids|count|total|num|number|size|(?:created|updated|deleted|published|modified|expires?)at|date|time|timestamp|order|weight|priority|level|flag)$|^(?:is|has|can|should|display|include|show|enable|enabled|use|allow|hide|visible)/;
+var GENERIC_FIELD = /^(?:id|uid|pk|key|type|status|state|count|page|limit|offset|order|sort|lang|locale|token|action|mode|format|password|hash|salt|created|updated|createdat|updatedat|deletedat|date|time|version|position|enabled|active|visible|data|value|values|options|params|config|attributes|item|items|result|response|request)$/;
+var MODEL_ARRAY_WRITE = /^(?:fill|forcefill|update|create|insert|save|updateorcreate|firstorcreate|firstornew|make|setattributes|setdata|setvalues|assign)$/;
+var KEYED_SET = /^(?:set|setvalue|setattribute|setfield|setdata|setparam|setmeta|setoption|setsetting|put)$/;
+var RUNTIME_HOLDER = /(?:config|conf|cfg|settings?|options?|prefs|session|cache|registry|container|view|template|tpl|smarty|twig|response|request|helper|context|ctx|params?|args?|env)$/i;
+var OWN_REQUEST = /REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|HTTP_HOST|SERVER_NAME|getCurrentUrl/i;
+var PERSIST_ARRAY = /^(?:update|create|insert|save|updateorcreate|firstorcreate)$/;
+var KEYED_GET = /^(?:get|getvalue|getattribute|getfield|getdata|getparam|getmeta|getoption|getsetting)$/;
 var Project = class {
   constructor() {
     this.storedWrites = /* @__PURE__ */ new Map();
@@ -102685,6 +102825,9 @@ var Project = class {
     this.constants = /* @__PURE__ */ new Map();
     this.fields = /* @__PURE__ */ new Map();
     this.defineSites = /* @__PURE__ */ new Map();
+    this.includeCache = /* @__PURE__ */ new Map();
+    this.jsonFiles = /* @__PURE__ */ new Map();
+    this.baseIndex = null;
     this.failed = /* @__PURE__ */ new Set();
   }
   /** define('NAME', <request data>) anywhere in the project. */
@@ -102751,19 +102894,47 @@ var Project = class {
         if (hit) return [hit];
       }
       const tail = raw.replace(/^(?:\.\.?\/)+/, "");
-      const hits2 = [...this.byPath.values()].filter((f3) => f3.file === tail || f3.file.endsWith(`/${tail}`));
-      return hits2.length === 1 ? hits2 : [];
+      return this.cachedInclude(`tail:${tail}`, () => {
+        const hits = this.byBase(tail).filter((f3) => f3.file === tail || f3.file.endsWith(`/${tail}`));
+        return hits.length === 1 ? hits : [];
+      });
     }
     const esc2 = (t2) => t2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re2 = new RegExp(`(?:^|/)${parts.map((p2) => p2 === null ? "[^]*" : esc2(p2.replace(/\\/g, "/").replace(/^(?:\.\.?\/)+/, ""))).join("")}$`);
-    const hits = [...this.byPath.values()].filter((f3) => re2.test(f3.file));
-    return hits.length >= 1 && hits.length <= 6 ? hits : [];
+    const source = `(?:^|/)${parts.map((p2) => p2 === null ? "[^]*" : esc2(p2.replace(/\\/g, "/").replace(/^(?:\.\.?\/)+/, ""))).join("")}$`;
+    return this.cachedInclude(`re:${source}`, () => {
+      const re2 = new RegExp(source);
+      const last = parts.at(-1);
+      const name = last != null && /[^/]\.\w+$/.test(last) ? posix2.basename(last.replace(/\\/g, "/")) : null;
+      const hits = (name ? this.byBase(name) : [...this.byPath.values()]).filter((f3) => re2.test(f3.file));
+      return hits.length >= 1 && hits.length <= 6 ? hits : [];
+    });
+  }
+  cachedInclude(key, run) {
+    let hit = this.includeCache.get(key);
+    if (!hit) this.includeCache.set(key, hit = run());
+    return hit;
+  }
+  /** Project files whose name is the last segment of `path`. */
+  byBase(path) {
+    var _a22, _b;
+    if (!this.baseIndex) {
+      this.baseIndex = /* @__PURE__ */ new Map();
+      for (const f3 of this.byPath.values()) {
+        const b3 = posix2.basename(f3.file);
+        const list = (_a22 = this.baseIndex.get(b3)) != null ? _a22 : [];
+        list.push(f3);
+        this.baseIndex.set(b3, list);
+      }
+    }
+    return (_b = this.baseIndex.get(posix2.basename(path))) != null ? _b : [];
   }
   add(file2, content) {
     const ast = parsePhp(content, file2);
     if (!ast) return false;
     this.files.push({ file: file2, content, ast });
     this.byPath.set(file2, { file: file2, content, ast });
+    this.baseIndex = null;
+    this.includeCache.clear();
     this.index(ast, file2, content, "");
     return true;
   }
@@ -102837,7 +103008,7 @@ var Project = class {
     for (const { file: file2, content, ast } of this.files) {
       try {
         const ctx = new Ctx(this, file2, content, null);
-        ctx.block((_a22 = ast.children) != null ? _a22 : [], /* @__PURE__ */ new Map());
+        ctx.block((_a22 = ast.children) != null ? _a22 : [], new Env());
       } catch (e) {
         this.failed.add(file2);
       }
@@ -102933,9 +103104,12 @@ var Project = class {
     def.busy = true;
     const ctx = new Ctx(this, def.file, def.content, { returns: [], sinks: [] });
     ctx.cls = def.cls;
-    const env = /* @__PURE__ */ new Map();
+    const env = new Env();
     def.params.forEach((p2, i) => {
-      const param = { param: i, safe: /* @__PURE__ */ new Set(), steps: [{ line: lineOf5(def.node), text: `$${p2}`, file: def.file }], weak: false };
+      var _a32, _b2, _c, _d;
+      const typed = (_b2 = (_a32 = def.node.arguments) == null ? void 0 : _a32[i]) == null ? void 0 : _b2.type;
+      const scalar = /^(?:int|float|bool|false|true)$/i.test(String((_d = (_c = typed == null ? void 0 : typed.name) != null ? _c : typed == null ? void 0 : typed.raw) != null ? _d : ""));
+      const param = { param: i, safe: new Set(scalar ? ALL_SAFE : []), steps: [{ line: lineOf5(def.node), text: `$${p2}`, file: def.file }], weak: false };
       const author = def.shortcode && i < 2 ? [{ src: `shortcode ${i ? "content" : "attributes"} ($${p2})`, safe: /* @__PURE__ */ new Set(), steps: [{ line: lineOf5(def.node), text: `$${p2}`, file: def.file }], weak: true }] : def.rest && i === 0 ? [{ src: `REST request ($${p2})`, safe: /* @__PURE__ */ new Set(), steps: [{ line: lineOf5(def.node), text: `$${p2}`, file: def.file }], weak: false }] : [];
       env.set(p2, [param, ...author]);
     });
@@ -102958,7 +103132,12 @@ var Ctx = class _Ctx {
     this.aliases = /* @__PURE__ */ new Map();
     this.prefixedVars = /* @__PURE__ */ new Map();
     this.currentEnv = null;
-    this.jsonResponse = /content-type\s*:\s*(?:application\/(?:json|xml|octet-stream)|text\/(?:plain|csv|xml))/i.test(content) || /->json\s*\(|wp_send_json|JsonResponse/.test(content);
+    let json2 = this.project.jsonFiles.get(file2);
+    if (json2 === void 0) {
+      json2 = /content-type\s*:\s*(?:application\/(?:json|xml|octet-stream)|text\/(?:plain|csv|xml))/i.test(content) || /->json\s*\(|wp_send_json|JsonResponse/.test(content);
+      this.project.jsonFiles.set(file2, json2);
+    }
+    this.jsonResponse = json2;
   }
   /** Runs statements; returns the env after them, or null when every path exits. */
   block(nodes, env) {
@@ -103223,6 +103402,67 @@ var Ctx = class _Ctx {
       this.project.storedWrites.set(table, list);
     }
   }
+  /**
+   * Stored XSS through models, write side: request data set on a model field
+   * ($site->setSiteName($_POST['n']), $m->title = $request->input('t'), Post::create(['title' => …])).
+   * Keyed `field:<name>` next to the tables, so pass 2 links any read of that field back to the write.
+   */
+  recordFieldWrite(name, v2, at2, recv, persists = false) {
+    var _a22;
+    if (/::/.test(recv) && !persists) return;
+    if (RUNTIME_HOLDER.test(recv.replace(/[^A-Za-z0-9]/g, ""))) return;
+    if (!persists && !this.savedNear(recv, lineOf5(at2))) return;
+    const key = this.fieldKey(name, recv);
+    if (!key) return;
+    for (const f3 of v2) {
+      if (!f3.src || f3.safe.has("xss") || f3.src.includes(" stored in ")) continue;
+      if (OWN_REQUEST.test(f3.src)) continue;
+      const list = (_a22 = this.project.storedWrites.get(key)) != null ? _a22 : [];
+      const fact = __spreadProps(__spreadValues({}, f3), { steps: [...f3.steps, this.step(at2, `->${name} = \u2026`)] });
+      const id = (x3) => {
+        var _a32, _b;
+        return `${x3.src}|${(_a32 = x3.steps[x3.steps.length - 1]) == null ? void 0 : _a32.file}:${(_b = x3.steps[x3.steps.length - 1]) == null ? void 0 : _b.line}`;
+      };
+      if (list.some((x3) => id(x3) === id(fact))) continue;
+      if (list.length >= 12) return;
+      list.push(fact);
+      this.project.storedWrites.set(key, list);
+    }
+  }
+  /** Stored XSS through models, read side (pass 2): a read of a field request data was set on. */
+  /** `$obj->save()`, `$em->persist($obj)`, `$obj->store()`… within 40 lines of a write to `$obj`. */
+  savedNear(recv, line) {
+    var _a22;
+    const v2 = (_a22 = /^\$(\w+)$/.exec(recv)) == null ? void 0 : _a22[1];
+    if (!v2) return false;
+    const near22 = this.content.split("\n").slice(Math.max(0, line - 5), line + 40).join("\n");
+    const own2 = new RegExp(`\\$${v2}\\s*->\\s*(?:save|store|persist|update|insert|commit|create|flush|saveOrFail|push)\\s*\\(`, "i");
+    const handed = new RegExp(`->\\s*(?:persist|save|store|insert|update|add)\\s*\\(\\s*\\$${v2}\\b`, "i");
+    return own2.test(near22) || handed.test(near22);
+  }
+  /**
+   * `field:<name>` for compound names (siteName); `field:<name>@<owner>` for one-word names, which only
+   * link the same kind of object ($post->title written, $post->title read — not $user->name to $tag->name).
+   */
+  fieldKey(name, recv) {
+    const field = fieldName(name);
+    if (field.length < 3 || GENERIC_FIELD.test(field) || NON_TEXT_FIELD.test(field)) return null;
+    if (compoundField(name)) return `field:${field}`;
+    const owner = ownerHint(recv);
+    return owner && owner.length >= 3 ? `field:${field}@${owner}` : null;
+  }
+  fieldRead(name, at2, recv) {
+    var _a22;
+    const key = this.fieldKey(name, recv);
+    const writes = key ? (_a22 = this.project.storedSources) == null ? void 0 : _a22.get(key) : void 0;
+    if (!writes) return [];
+    const notXss = ALL_SAFE.filter((k2) => k2 !== "xss");
+    return writes.map((w2) => {
+      var _a32, _b;
+      const put = w2.steps[w2.steps.length - 1];
+      return __spreadProps(__spreadValues({}, w2), { src: `${w2.src} stored in field ${fieldName(name)} at ${(_a32 = put == null ? void 0 : put.file) != null ? _a32 : this.file}:${(_b = put == null ? void 0 : put.line) != null ? _b : 0}`, safe: /* @__PURE__ */ new Set([...w2.safe, ...notXss]), weak: true, steps: [...w2.steps, this.step(at2, `->${name}`)] });
+    });
+  }
   /** Stored XSS, read side (pass 2): a SELECT from a table request data was written into. */
   storedRead(argNode, at2) {
     var _a22, _b;
@@ -103242,7 +103482,7 @@ var Ctx = class _Ctx {
     return { line: lineOf5(n), text: text42, file: this.file };
   }
   assignTo(target, v2, env, append = false) {
-    var _a22, _b, _c, _d, _e2, _f;
+    var _a22, _b, _c, _d, _e2, _f, _g, _h;
     if (!target) return;
     if (target.kind === "variable" && typeof target.name === "string") {
       const key = target.name.toLowerCase();
@@ -103265,16 +103505,18 @@ var Ctx = class _Ctx {
       const owner = this.fieldOwner(target);
       const src = v2.find((f3) => f3.src);
       if (owner && src) this.project.taintField(owner.cls, owner.prop, __spreadProps(__spreadValues({}, src), { steps: [...src.steps, this.step(target, exprText(target))].slice(-MAX_STEPS) }));
+      if (!owner && target.kind !== "staticlookup" && !(((_e2 = target.what) == null ? void 0 : _e2.kind) === "variable" && target.what.name === "this") && typeof ((_f = target.offset) == null ? void 0 : _f.name) === "string")
+        this.recordFieldWrite(target.offset.name, v2, target, exprText(target.what));
       const key = exprText(target).toLowerCase();
       const val = withStep(v2, this.step(target, exprText(target)));
-      env.set(key, append ? merge2((_e2 = env.get(key)) != null ? _e2 : [], val) : val);
+      env.set(key, append ? merge2((_g = env.get(key)) != null ? _g : [], val) : val);
     } else if (target.kind === "list" || target.kind === "array") {
-      for (const item of (_f = target.items) != null ? _f : []) this.assignTo((item == null ? void 0 : item.kind) === "entry" ? item.value : item, v2, env);
+      for (const item of (_h = target.items) != null ? _h : []) this.assignTo((item == null ? void 0 : item.kind) === "entry" ? item.value : item, v2, env);
     }
   }
   /** Request data in `n`, after evaluating any sinks inside it. */
   expr(n, env) {
-    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E2;
+    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E2, _F, _G;
     if (!n || typeof n !== "object") return [];
     switch (n.kind) {
       case "variable": {
@@ -103320,7 +103562,11 @@ var Ctx = class _Ctx {
           const stored = this.project.field(owner.cls, owner.prop);
           if (stored) return [__spreadProps(__spreadValues({}, stored), { steps: [...stored.steps, this.step(n, exprText(n))].slice(-MAX_STEPS) })];
         }
-        if (n.kind !== "staticlookup" && ((_g = n.what) == null ? void 0 : _g.kind) !== "variable" || ((_h = n.what) == null ? void 0 : _h.kind) === "variable" && n.what.name !== "this") {
+        if (!owner && n.kind !== "staticlookup" && !(((_g = n.what) == null ? void 0 : _g.kind) === "variable" && n.what.name === "this") && typeof ((_h = n.offset) == null ? void 0 : _h.name) === "string") {
+          const read = this.fieldRead(n.offset.name, n, exprText(n.what));
+          if (read.length) return read;
+        }
+        if (n.kind !== "staticlookup" && ((_i = n.what) == null ? void 0 : _i.kind) !== "variable" || ((_j = n.what) == null ? void 0 : _j.kind) === "variable" && n.what.name !== "this") {
           const inner = this.expr(n.what, env);
           if (inner.length) return withStep(inner, this.step(n, exprText(n)));
         }
@@ -103362,10 +103608,10 @@ var Ctx = class _Ctx {
         this.expr(n.what, env);
         return [];
       case "cast":
-        return ["string", "array", "object"].includes(n.type) ? this.expr((_i = n.expr) != null ? _i : n.what, env) : (this.expr((_j = n.expr) != null ? _j : n.what, env), []);
+        return ["string", "array", "object"].includes(n.type) ? this.expr((_k = n.expr) != null ? _k : n.what, env) : (this.expr((_l = n.expr) != null ? _l : n.what, env), []);
       case "silent":
       case "parenthesis":
-        return this.expr((_k = n.expr) != null ? _k : n.inner, env);
+        return this.expr((_m = n.expr) != null ? _m : n.inner, env);
       case "clone":
         return this.expr(n.what, env);
       case "retif":
@@ -103375,28 +103621,28 @@ var Ctx = class _Ctx {
       }
       case "isset":
       case "empty":
-        for (const v2 of (_l = n.variables) != null ? _l : n.expression ? [n.expression] : []) this.expr(v2, env);
+        for (const v2 of (_n2 = n.variables) != null ? _n2 : n.expression ? [n.expression] : []) this.expr(v2, env);
         return [];
       case "assign": {
         const v2 = this.expr(n.right, env);
         if (n.operator === "=" || n.operator === "??=") this.assignTo(n.left, v2, env, n.operator === "??=");
-        if (n.operator === "=" && ((_m = n.left) == null ? void 0 : _m.kind) === "variable" && typeof n.left.name === "string" && leadingLiteral(n.right)) this.prefixedVars.set(n.left.name.toLowerCase(), true);
-        if (n.operator === "=" && ((_n2 = n.left) == null ? void 0 : _n2.kind) === "variable" && typeof n.left.name === "string") {
-          const r2 = ((_o = n.right) == null ? void 0 : _o.kind) === "call" && /^(?:realpath|wp_normalize_path|trim|rtrim|untrailingslashit|trailingslashit|str_replace|wp_unslash|stripslashes|urldecode|rawurldecode)$/.test(lower(nameOf(n.right.what))) ? (_p = n.right.arguments) == null ? void 0 : _p[n.right.what && lower(nameOf(n.right.what)) === "str_replace" ? 2 : 0] : null;
+        if (n.operator === "=" && ((_o = n.left) == null ? void 0 : _o.kind) === "variable" && typeof n.left.name === "string" && leadingLiteral(n.right)) this.prefixedVars.set(n.left.name.toLowerCase(), true);
+        if (n.operator === "=" && ((_p = n.left) == null ? void 0 : _p.kind) === "variable" && typeof n.left.name === "string") {
+          const r2 = ((_q = n.right) == null ? void 0 : _q.kind) === "call" && /^(?:realpath|wp_normalize_path|trim|rtrim|untrailingslashit|trailingslashit|str_replace|wp_unslash|stripslashes|urldecode|rawurldecode)$/.test(lower(nameOf(n.right.what))) ? (_r2 = n.right.arguments) == null ? void 0 : _r2[n.right.what && lower(nameOf(n.right.what)) === "str_replace" ? 2 : 0] : null;
           const src = (r2 == null ? void 0 : r2.kind) === "variable" && typeof r2.name === "string" ? r2.name.toLowerCase() : null;
           if (src) this.aliases.set(n.left.name.toLowerCase(), src);
           else this.aliases.delete(n.left.name.toLowerCase());
         }
         const target = keyOf(n.left);
-        if (n.operator === "=" && target && ((_q = n.right) == null ? void 0 : _q.kind) === "array") {
-          for (const [k2] of env) if (k2.startsWith(`${target}[`) || k2.startsWith(`${target}->`)) env.delete(k2);
-          for (const item of (_r2 = n.right.items) != null ? _r2 : []) {
-            if ((item == null ? void 0 : item.kind) === "entry" && (((_s2 = item.key) == null ? void 0 : _s2.kind) === "string" || ((_t2 = item.key) == null ? void 0 : _t2.kind) === "number")) {
+        if (n.operator === "=" && target && ((_s2 = n.right) == null ? void 0 : _s2.kind) === "array") {
+          for (const k2 of env.keysUnder(target)) if (k2.startsWith(`${target}[`) || k2.startsWith(`${target}->`)) env.delete(k2);
+          for (const item of (_t2 = n.right.items) != null ? _t2 : []) {
+            if ((item == null ? void 0 : item.kind) === "entry" && (((_u = item.key) == null ? void 0 : _u.kind) === "string" || ((_v = item.key) == null ? void 0 : _v.kind) === "number")) {
               env.set(`${target}[${String(item.key.value).toLowerCase()}]`, this.expr(item.value, env));
             }
           }
         } else if (n.operator === "=" && target) {
-          for (const [k2] of env) if (k2.startsWith(`${target}[`)) env.delete(k2);
+          for (const k2 of env.keysUnder(target)) if (k2.startsWith(`${target}[`)) env.delete(k2);
         } else if (n.operator === ".=") {
           this.assignTo(n.left, this.concat([n.left, n.right], env, n), env);
         } else this.assignTo(n.left, [], env);
@@ -103406,7 +103652,7 @@ var Ctx = class _Ctx {
         return this.expr({ kind: "assign", left: n.left, right: n.right, operator: "=" }, env);
       case "array": {
         let out = [];
-        for (const item of (_u = n.items) != null ? _u : []) {
+        for (const item of (_w = n.items) != null ? _w : []) {
           if (!item) continue;
           if (item.kind === "entry") {
             this.expr(item.key, env);
@@ -103425,7 +103671,7 @@ var Ctx = class _Ctx {
             for (const h3 of hits) {
               const ctx = new _Ctx(this.project, h3.file, h3.content, this.summary, this.includeDepth + 1, /* @__PURE__ */ new Set([...this.including, this.file, h3.file]));
               ctx.cls = this.cls;
-              const out = ctx.block((_v = h3.ast.children) != null ? _v : [], cloneEnv(env));
+              const out = ctx.block((_x = h3.ast.children) != null ? _x : [], cloneEnv(env));
               if (out) outs.push(out);
             }
             if (outs.length) {
@@ -103443,7 +103689,7 @@ var Ctx = class _Ctx {
         return [];
       }
       case "shell": {
-        const v2 = this.concat(((_x = (_w = n.value) == null ? void 0 : _w.value) != null ? _x : []).map((p2) => {
+        const v2 = this.concat(((_z = (_y = n.value) == null ? void 0 : _y.value) != null ? _z : []).map((p2) => {
           var _a32;
           return (_a32 = p2.expression) != null ? _a32 : p2;
         }), env, n);
@@ -103456,24 +103702,24 @@ var Ctx = class _Ctx {
         return [];
       }
       case "exit": {
-        const v2 = this.expr((_y = n.expression) != null ? _y : n.status, env);
+        const v2 = this.expr((_A = n.expression) != null ? _A : n.status, env);
         if (n.expression && n.expression.kind !== "number") this.sink("xss", v2, n.expression, n, n.useDie ? "die" : "exit");
         return [];
       }
       case "closure":
       case "arrowfunc": {
-        const inner = /* @__PURE__ */ new Map();
-        for (const u2 of (_z = n.uses) != null ? _z : []) if (typeof u2.name === "string") inner.set(u2.name.toLowerCase(), (_A = env.get(u2.name.toLowerCase())) != null ? _A : []);
+        const inner = new Env();
+        for (const u2 of (_B = n.uses) != null ? _B : []) if (typeof u2.name === "string") inner.set(u2.name.toLowerCase(), (_C = env.get(u2.name.toLowerCase())) != null ? _C : []);
         if (n.kind === "arrowfunc") for (const [k2, v2] of env) inner.set(k2, v2);
         const ctx = new _Ctx(this.project, this.file, this.content, null);
         if (n.kind === "arrowfunc") ctx.expr(n.body, inner);
-        else ctx.block((_C = (_B = n.body) == null ? void 0 : _B.children) != null ? _C : [], inner);
+        else ctx.block((_E2 = (_D = n.body) == null ? void 0 : _D.children) != null ? _E2 : [], inner);
         return [];
       }
       case "match": {
         this.expr(n.cond, env);
         let out = [];
-        for (const arm of (_D = n.arms) != null ? _D : []) out = merge2(out, this.expr(arm.body, env));
+        for (const arm of (_F = n.arms) != null ? _F : []) out = merge2(out, this.expr(arm.body, env));
         return out;
       }
       case "new":
@@ -103482,7 +103728,7 @@ var Ctx = class _Ctx {
         return this.call(n, env);
       case "yield":
       case "yieldfrom":
-        return this.expr((_E2 = n.value) != null ? _E2 : n.expression, env);
+        return this.expr((_G = n.value) != null ? _G : n.expression, env);
       default:
         return [];
     }
@@ -103549,8 +103795,22 @@ var Ctx = class _Ctx {
     if (/(?:^|\\)pdo$/.test(cls)) return [];
     return [];
   }
+  /**
+   * A filter constant handed to any call decides what comes back, whoever implements it:
+   * phpMyFAQ's Filter::filterInput(INPUT_GET, 'id', FILTER_VALIDATE_INT) wraps filter_input with the
+   * filter in a parameter, so the wrapper's own body cannot tell an integer from raw text.
+   */
   call(n, env) {
-    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E2, _F, _G, _H, _I, _J, _K, _L, _M, _N, _O;
+    var _a22;
+    const v2 = this.callInner(n, env);
+    if (!v2.length) return v2;
+    const filters = ((_a22 = n.arguments) != null ? _a22 : []).map((a) => exprText(a) + nameOf(a)).join(" ");
+    if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP|EMAIL|MAC)\b|FILTER_SANITIZE_NUMBER_(?:INT|FLOAT)\b/.test(filters)) return [];
+    if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)\b/.test(filters)) return makeSafe(v2, ["xss"]);
+    return v2;
+  }
+  callInner(n, env) {
+    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E2, _F, _G, _H, _I, _J, _K, _L, _M, _N, _O, _P, _Q, _R, _S, _T, _U, _V;
     const what = n.what;
     const args = this.args(n, env);
     const line = lineOf5(n);
@@ -103572,35 +103832,46 @@ var Ctx = class _Ctx {
         const label2 = `${recv}->${nameOf(what.offset)}()`;
         return [{ src: label2, safe: /* @__PURE__ */ new Set(), steps: [{ line, text: label2, file: this.file }], weak: false }];
       }
+      if (recv !== "$this" && !REQUEST_RECEIVER.test(recv)) {
+        const raw = String(nameOf(what.offset));
+        const keyArg = ((_c = argNodes[0]) == null ? void 0 : _c.kind) === "string" ? String(argNodes[0].value) : null;
+        if (KEYED_SET.test(method) && keyArg && ((_d = args[1]) == null ? void 0 : _d.length)) this.recordFieldWrite(keyArg, args[1], n, recv);
+        else if (/^set[A-Z_]/.test(raw) && ((_e2 = args[0]) == null ? void 0 : _e2.length)) this.recordFieldWrite(raw.slice(3), args[0], n, recv);
+        if (MODEL_ARRAY_WRITE.test(method) && ((_f = argNodes[0]) == null ? void 0 : _f.kind) === "array") {
+          for (const item of (_g = argNodes[0].items) != null ? _g : []) if ((item == null ? void 0 : item.kind) === "entry" && ((_h = item.key) == null ? void 0 : _h.kind) === "string") this.recordFieldWrite(String(item.key.value), this.expr(item.value, env), n, recv, PERSIST_ARRAY.test(method));
+        }
+        const read = KEYED_GET.test(method) && keyArg ? this.fieldRead(keyArg, n, recv) : /^get[A-Z_]/.test(raw) && !argNodes.length ? this.fieldRead(raw.slice(3), n, recv) : [];
+        if (read.length) return read;
+      }
       if (method === "esc_like" || method === "escape_like_str") return withStep(merge2(...args), { line, text: `${recv}->${method}()`, file: this.file });
       if (["quote", "escape", "escape_string", "real_escape_string", "escape_str", "prepare"].includes(method) && DB_RECEIVER.test(recv)) {
         if (method === "prepare" && /wpdb/i.test(recv)) {
           const first = argNodes[0];
-          if ((_c = args[0]) == null ? void 0 : _c.length) this.sink("sql", args[0], first, n, "$wpdb->prepare");
+          if ((_i = args[0]) == null ? void 0 : _i.length) this.sink("sql", args[0], first, n, "$wpdb->prepare");
           return makeSafe(merge2(...args.slice(1)), ["sql"]);
         }
         if (method === "prepare") {
-          this.sink("sql", (_d = args[0]) != null ? _d : [], argNodes[0], n, `${recv}->prepare`);
+          this.sink("sql", (_j = args[0]) != null ? _j : [], argNodes[0], n, `${recv}->prepare`);
           return [];
         }
-        return makeSafe(merge2(...args), (_e2 = SANITIZERS[method]) != null ? _e2 : ["sqlq"]);
+        return makeSafe(merge2(...args), (_k = SANITIZERS[method]) != null ? _k : ["sqlq"]);
       }
-      if (/^(?:where|orwhere|andwhere|having|orhaving|order|orderby|group|groupby|set|join|innerjoin|leftjoin|rightjoin|outerjoin|select|from)$/.test(method) && argNodes.length === 1 && (((_f = argNodes[0]) == null ? void 0 : _f.kind) === "bin" || ((_g = argNodes[0]) == null ? void 0 : _g.kind) === "encapsed") && /query|qb|builder|db/i.test(recv)) {
-        this.sink("sql", (_h = args[0]) != null ? _h : [], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`);
+      if (/^(?:where|orwhere|andwhere|having|orhaving|order|orderby|group|groupby|set|join|innerjoin|leftjoin|rightjoin|outerjoin|select|from)$/.test(method) && argNodes.length === 1 && (((_l = argNodes[0]) == null ? void 0 : _l.kind) === "bin" || ((_m = argNodes[0]) == null ? void 0 : _m.kind) === "encapsed") && /query|qb|builder|db/i.test(recv)) {
+        this.sink("sql", (_n2 = args[0]) != null ? _n2 : [], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`);
         return [];
       }
-      if (SQL_METHODS.has(method) && ((_i = argNodes[0]) == null ? void 0 : _i.kind) === "array") return [];
+      if (SQL_METHODS.has(method) && ((_o = argNodes[0]) == null ? void 0 : _o.kind) === "array") return [];
       if (SQL_METHODS.has(method)) {
         const sqlLike = SQL_TEXT.test(literalText(argNodes[0]));
         const dbLike = DB_RECEIVER.test(recv) || /^(?:DB|\\?Illuminate\\Support\\Facades\\DB)$/i.test(recv);
         if ((sqlLike || dbLike) && (!SQL_METHOD_NEEDS_DB.has(method) || dbLike || sqlLike)) {
-          this.sink("sql", (_j = args[0]) != null ? _j : [], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`);
+          this.sink("sql", (_p = args[0]) != null ? _p : [], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`);
           return this.storedRead(argNodes[0], n);
         }
       }
       if (/filesystem|wp_fs|\$fs$/i.test(recv)) {
         const fsArg = { get_contents: [0], get_contents_array: [0], put_contents: [0], delete: [0], move: [0, 1], copy: [0, 1], mkdir: [0], rmdir: [0], chmod: [0], touch: [0] };
-        for (const i of (_k = fsArg[method]) != null ? _k : []) this.sink("file", (_l = args[i]) != null ? _l : [], argNodes[i], n, `${recv}->${method}()`);
+        for (const i of (_q = fsArg[method]) != null ? _q : []) this.sink("file", (_r2 = args[i]) != null ? _r2 : [], argNodes[i], n, `${recv}->${method}()`);
         if (method === "get_contents" || method === "get_contents_array") return [];
       }
       if (/^fetch(?:_?(?:assoc|array|row|object|all|column|one))?$|^fetchall(?:associative)?$|^row_array$|^result_array$/i.test(method)) {
@@ -103612,16 +103883,16 @@ var Ctx = class _Ctx {
         if (recvVal.length) return withStep(recvVal, { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file });
       }
       if (method === "set_role" || method === "add_role" || method === "add_cap") {
-        this.sink("privesc", (_m = args[0]) != null ? _m : [], argNodes[0], n, `${recv}->${method}()`);
+        this.sink("privesc", (_s2 = args[0]) != null ? _s2 : [], argNodes[0], n, `${recv}->${method}()`);
         return [];
       }
-      if (method === "setopt" || method === "seturl" && /curl|http|client|request|fetch|guzzle/i.test(recv)) this.sink("ssrf", (_n2 = args[method === "setopt" ? 1 : 0]) != null ? _n2 : [], argNodes[method === "setopt" ? 1 : 0], n, `${recv}->${method}()`);
+      if (method === "setopt" || method === "seturl" && /curl|http|client|request|fetch|guzzle/i.test(recv)) this.sink("ssrf", (_t2 = args[method === "setopt" ? 1 : 0]) != null ? _t2 : [], argNodes[method === "setopt" ? 1 : 0], n, `${recv}->${method}()`);
       if (/^(?:request|get|post|put|delete|head|patch)$/.test(method) && /(?:client|guzzle|http)$/i.test(recv)) {
         const urlArg = method === "request" ? 1 : 0;
-        this.sink("ssrf", (_o = args[urlArg]) != null ? _o : [], argNodes[urlArg], n, `${recv}->${method}()`);
+        this.sink("ssrf", (_u = args[urlArg]) != null ? _u : [], argNodes[urlArg], n, `${recv}->${method}()`);
         return [];
       }
-      if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", (_p = args[0]) != null ? _p : [], argNodes[0], n, `${recv}->${method}()`);
+      if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", (_v = args[0]) != null ? _v : [], argNodes[0], n, `${recv}->${method}()`);
       if (method === "loadxml" || method === "load") return [];
       const def2 = this.project.lookup(method, true);
       if (def2) return this.applyCallee(def2, args, n, `${recv}->${nameOf(what.offset)}()`);
@@ -103639,32 +103910,32 @@ var Ctx = class _Ctx {
       const filter = exprText(argNodes[2]) + nameOf(argNodes[2]);
       if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP|EMAIL)|FILTER_SANITIZE_NUMBER/i.test(filter)) return [];
       const safe = /FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter) ? ["xss"] : [];
-      return [{ src: `filter_input(${nameOf(argNodes[0])}, ${((_q = argNodes[1]) == null ? void 0 : _q.kind) === "string" ? `'${argNodes[1].value}'` : "\u2026"})`, safe: new Set(safe), steps: [{ line, text: label, file: this.file }], weak: false }];
+      return [{ src: `filter_input(${nameOf(argNodes[0])}, ${((_w = argNodes[1]) == null ? void 0 : _w.kind) === "string" ? `'${argNodes[1].value}'` : "\u2026"})`, safe: new Set(safe), steps: [{ line, text: label, file: this.file }], weak: false }];
     }
     if (SOURCE_FUNCTIONS.has(fn2) && (!this.project.lookup(fn2, false) || ["getallheaders", "apache_request_headers"].includes(fn2))) {
       if ((fn2 === "request" || fn2 === "input") && !argNodes.length) return [];
       return [{ src: label, safe: /* @__PURE__ */ new Set(), steps: [{ line, text: label, file: this.file }], weak: fn2 === "get_query_var" }];
     }
     if ((fn2 === "wp_insert_user" || fn2 === "wp_update_user" || fn2 === "wp_insert_post" || fn2 === "wp_update_post") && argNodes[0]) {
-      const whole = ((_r2 = args[0]) != null ? _r2 : []).filter((f3) => f3.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f3.src));
+      const whole = ((_x = args[0]) != null ? _x : []).filter((f3) => f3.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f3.src));
       if (whole.length) this.sink("privesc", whole, argNodes[0], n, `${label} with the whole request`);
       const target = keyOf(argNodes[0]);
-      const roleNode = argNodes[0].kind === "array" ? (_t2 = (_s2 = argNodes[0].items) == null ? void 0 : _s2.find((i) => {
+      const roleNode = argNodes[0].kind === "array" ? (_z = (_y = argNodes[0].items) == null ? void 0 : _y.find((i) => {
         var _a32;
         return (i == null ? void 0 : i.kind) === "entry" && ((_a32 = i.key) == null ? void 0 : _a32.kind) === "string" && /^(?:role|user_level|wp_capabilities)$/.test(i.key.value);
-      })) == null ? void 0 : _t2.value : null;
-      const role = roleNode ? this.expr(roleNode, env) : target ? (_u = env.get(`${target}[role]`)) != null ? _u : [] : [];
+      })) == null ? void 0 : _z.value : null;
+      const role = roleNode ? this.expr(roleNode, env) : target ? (_A = env.get(`${target}[role]`)) != null ? _A : [] : [];
       if (role.length && fn2.includes("user")) this.sink("privesc", role, roleNode != null ? roleNode : argNodes[0], n, `${label} role`);
     }
-    if (fn2 === "define" && ((_v = argNodes[0]) == null ? void 0 : _v.kind) === "string") {
-      env.set(`#${String(argNodes[0].value)}`, (_w = args[1]) != null ? _w : []);
-      const src = (_x = args[1]) == null ? void 0 : _x.find((f3) => f3.src);
+    if (fn2 === "define" && ((_B = argNodes[0]) == null ? void 0 : _B.kind) === "string") {
+      env.set(`#${String(argNodes[0].value)}`, (_C = args[1]) != null ? _C : []);
+      const src = (_D = args[1]) == null ? void 0 : _D.find((f3) => f3.src);
       if (src) this.project.taintConstant(String(argNodes[0].value), __spreadProps(__spreadValues({}, src), { steps: [...src.steps, { line, text: `define('${argNodes[0].value}')`, file: this.file }].slice(-MAX_STEPS) }));
       return [];
     }
     if (fn2 === "extract" || fn2 === "parse_str" && argNodes.length === 1) {
-      const direct = ((_y = argNodes[0]) == null ? void 0 : _y.kind) === "variable" && /^_(?:GET|POST|REQUEST|COOKIE|SERVER)$/i.test(String(argNodes[0].name)) || fn2 === "parse_str" && ((_z = args[0]) == null ? void 0 : _z.some((f3) => f3.src));
-      if (direct && ((_A = args[0]) == null ? void 0 : _A.length)) this.sink("code", args[0], argNodes[0], n, label);
+      const direct = ((_E2 = argNodes[0]) == null ? void 0 : _E2.kind) === "variable" && /^_(?:GET|POST|REQUEST|COOKIE|SERVER)$/i.test(String(argNodes[0].name)) || fn2 === "parse_str" && ((_F = args[0]) == null ? void 0 : _F.some((f3) => f3.src));
+      if (direct && ((_G = args[0]) == null ? void 0 : _G.length)) this.sink("code", args[0], argNodes[0], n, label);
       return [];
     }
     const sinks = FUNCTION_SINKS[fn2];
@@ -103673,13 +103944,13 @@ var Ctx = class _Ctx {
         const i = s.arg === "last" ? args.length - 1 : s.arg;
         if (i < 0 || i >= args.length) continue;
         let kind = s.kind;
-        if ((fn2 === "array_map" || fn2 === "usort") && ((_B = argNodes[i]) == null ? void 0 : _B.kind) !== "variable") continue;
+        if ((fn2 === "array_map" || fn2 === "usort") && ((_H = argNodes[i]) == null ? void 0 : _H.kind) !== "variable") continue;
         if (fn2 === "unserialize" && argNodes[1] && /allowed_classes/.test(literalText(argNodes[1]) + JSON.stringify(argNodes[1]).slice(0, 400))) continue;
         if (fn2 === "mail" && i === 4) kind = "cmd";
         if (kind === "file" && /^(?:https?|ftp):\/\//i.test(leadingLiteral(argNodes[i]))) kind = "ssrf";
         if (fn2 === "fopen" && argNodes[0] && literalText(argNodes[0]) === "php://input") continue;
         if (fn2 === "redirect" && i === 0 && !argNodes.length) continue;
-        if (kind === "privesc" && (leadingLiteral(argNodes[i]) || ((_C = argNodes[i]) == null ? void 0 : _C.kind) === "bin" || ((_D = argNodes[i]) == null ? void 0 : _D.kind) === "encapsed")) continue;
+        if (kind === "privesc" && (leadingLiteral(argNodes[i]) || ((_I = argNodes[i]) == null ? void 0 : _I.kind) === "bin" || ((_J = argNodes[i]) == null ? void 0 : _J.kind) === "encapsed")) continue;
         this.sink(kind, args[i], argNodes[i], n, label);
       }
       if (fn2 === "file_get_contents" || fn2 === "fread" || fn2 === "file") return [];
@@ -103693,16 +103964,16 @@ var Ctx = class _Ctx {
     }
     if (fn2 === "header") {
       const lead = leadingLiteral(argNodes[0]);
-      if (/^\s*location\s*:/i.test(lead) || ((_E2 = argNodes[0]) == null ? void 0 : _E2.kind) !== "string" && !lead && ((_F = args[0]) == null ? void 0 : _F.length)) {
-        if (/^\s*location\s*:\s*$/i.test(lead) || !lead) this.sink("redirect", (_G = args[0]) != null ? _G : [], argNodes[0], n, "header('Location: \u2026')");
+      if (/^\s*location\s*:/i.test(lead) || ((_K = argNodes[0]) == null ? void 0 : _K.kind) !== "string" && !lead && ((_L = args[0]) == null ? void 0 : _L.length)) {
+        if (/^\s*location\s*:\s*$/i.test(lead) || !lead) this.sink("redirect", (_M = args[0]) != null ? _M : [], argNodes[0], n, "header('Location: \u2026')");
       }
       return [];
     }
     if (fn2 === "curl_setopt" || fn2 === "curl_setopt_array") {
-      if (fn2 === "curl_setopt" && /CURLOPT_URL/i.test(nameOf(argNodes[1]) || exprText(argNodes[1]))) this.sink("ssrf", (_H = args[2]) != null ? _H : [], argNodes[2], n, "curl_setopt(CURLOPT_URL)");
+      if (fn2 === "curl_setopt" && /CURLOPT_URL/i.test(nameOf(argNodes[1]) || exprText(argNodes[1]))) this.sink("ssrf", (_N = args[2]) != null ? _N : [], argNodes[2], n, "curl_setopt(CURLOPT_URL)");
       return [];
     }
-    if (fn2 === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", (_I = args[1]) != null ? _I : [], argNodes[1], n, "preg_replace /e");
+    if (fn2 === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", (_O = args[1]) != null ? _O : [], argNodes[1], n, "preg_replace /e");
     if (fn2 === "preg_replace" && /^\/\[\^[\w\\.\- ]+\]\+?\/[a-z]*$/i.test(literalText(argNodes[0])) && literalText(argNodes[1]) === "") return [];
     if (/^(?:sanitize|resolve|clean|validate|normali[sz]e|whitelist|allowlist)_/i.test(fn2)) return withStep(makeSafe(merge2(...args), ["xss", "file", "include", "redirect"]), { line, text: label, file: this.file });
     const def = this.project.lookup(fn2, false);
@@ -103710,17 +103981,27 @@ var Ctx = class _Ctx {
     if (fn2 === "filter_var") {
       const filter = exprText(argNodes[1]) + nameOf(argNodes[1]);
       if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP)|FILTER_SANITIZE_NUMBER/i.test(filter)) return [];
-      if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter)) return makeSafe((_J = args[0]) != null ? _J : [], ["xss"]);
-      return withStep((_K = args[0]) != null ? _K : [], { line, text: label, file: this.file });
+      if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter)) return makeSafe((_P = args[0]) != null ? _P : [], ["xss"]);
+      return withStep((_Q = args[0]) != null ? _Q : [], { line, text: label, file: this.file });
     }
-    if (fn2 === "pathinfo" && /PATHINFO_(?:FILENAME|EXTENSION)/.test(nameOf(argNodes[1]))) return makeSafe((_L = args[0]) != null ? _L : [], ["file", "include"]);
-    if (/^(?:apply_filters|apply_filters_ref_array|apply_filters_deprecated)$/.test(fn2)) return withStep((_M = args[1]) != null ? _M : [], { line, text: label, file: this.file });
+    if (fn2 === "pathinfo" && /PATHINFO_(?:FILENAME|EXTENSION)/.test(nameOf(argNodes[1]))) return makeSafe((_R = args[0]) != null ? _R : [], ["file", "include"]);
+    if (/^(?:apply_filters|apply_filters_ref_array|apply_filters_deprecated)$/.test(fn2)) return withStep((_S = args[1]) != null ? _S : [], { line, text: label, file: this.file });
     if (/^(?:wp_parse_args|shortcode_atts|map_deep|wc_clean|wc_sanitize_textarea|stripslashes_deep|wp_slash|wp_unslash|maybe_serialize|wp_json_encode|array_merge_recursive|wp_list_pluck)$/.test(fn2)) {
-      const v2 = fn2 === "shortcode_atts" ? (_N = args[1]) != null ? _N : [] : fn2 === "wp_list_pluck" ? (_O = args[0]) != null ? _O : [] : merge2(...args);
+      const v2 = fn2 === "shortcode_atts" ? (_T = args[1]) != null ? _T : [] : fn2 === "wp_list_pluck" ? (_U = args[0]) != null ? _U : [] : merge2(...args);
       return withStep(fn2 === "wc_clean" ? makeSafe(v2, ["xss"]) : fn2 === "wp_json_encode" ? makeSafe(v2, ["xss"]) : v2, { line, text: label, file: this.file });
     }
     if (CLEAN_FUNCTIONS.has(fn2)) return [];
     if (fn2 in SANITIZERS) return withStep(makeSafe(merge2(...args), SANITIZERS[fn2]), { line, text: label, file: this.file });
+    if (fn2 === "sprintf" && ((_V = argNodes[0]) == null ? void 0 : _V.kind) === "string") {
+      const numeric = /* @__PURE__ */ new Set(), text42 = /* @__PURE__ */ new Set();
+      let next = 1;
+      for (const m2 of String(argNodes[0].value).matchAll(/%(?:(\d+)\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?([bcdeEfFgGosuxX%])/g)) {
+        if (m2[2] === "%") continue;
+        const i = m2[1] ? Number(m2[1]) : next++;
+        (/[bcdeEfFgGouxX]/.test(m2[2]) ? numeric : text42).add(i);
+      }
+      return withStep(merge2(...args.map((a, i) => i > 0 && numeric.has(i) && !text42.has(i) ? [] : a)), { line, text: label, file: this.file });
+    }
     if (PASSTHROUGH.has(fn2)) return withStep(merge2(...args), { line, text: label, file: this.file });
     return [];
   }
@@ -104349,7 +104630,7 @@ function auditLogic(project) {
 var PHP_FILE = /\.(?:php|phtml|php[3-8]|inc)$/i;
 var MAX_BYTES3 = 1e6;
 var MAX_FILES2 = 8e3;
-var MAX_FINDINGS2 = 400;
+var MAX_FINDINGS2 = 2e4;
 var phpTaintScanner = {
   id: "php-taint",
   category: "security",
@@ -104376,7 +104657,7 @@ var phpTaintScanner = {
       project.run();
       if (project.storedWrites.size) {
         const tables = [...project.storedWrites.keys()];
-        const readsBack = [...contents.values()].some((c3) => tables.some((t2) => new RegExp(`\\bFROM\\s+[\`"]?${t2}\\b`, "i").test(c3)));
+        const readsBack = tables.some((t2) => t2.startsWith("field:")) || [...contents.values()].some((c3) => tables.some((t2) => new RegExp(`\\bFROM\\s+[\`"]?${t2}\\b`, "i").test(c3)));
         if (readsBack) {
           const second = new Project();
           second.storedSources = project.storedWrites;
@@ -104422,6 +104703,7 @@ var phpTaintScanner = {
         if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f3.source) && f3.kind !== "sql" && f3.kind !== "cmd") confidence = "low";
         if (guardedNearby((_l = contents.get(f3.file)) != null ? _l : "", f3.line, f3.source, f3.kind)) confidence = "low";
         if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
+        if (/ stored in field \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
         if (f3.kind === "redirect" && f3.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low";
         const where = entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : "";
         issues.push(__spreadValues(__spreadProps(__spreadValues({
@@ -104501,6 +104783,7 @@ var phpTaintScanner = {
           confidence: l3.kind === "public-sensitive-file" ? "low" : l3.weak ? "medium" : "high"
         }));
       }
+      if (issues.length >= MAX_FINDINGS2) ctx.log(`[php-taint] stopped at ${MAX_FINDINGS2} findings: the report is incomplete`);
       return issues;
     });
   }
@@ -104618,9 +104901,9 @@ var JS_FILE = /\.(?:[cm]?[jt]sx?)$/i;
 var SKIP_PATH3 = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i;
 var MAX_FILES3 = 4e3;
 var MAX_BYTES4 = 3e5;
-var MAX_DEPTH = 4;
+var MAX_DEPTH2 = 4;
 var MAX_FACTS2 = 6;
-var MAX_FINDINGS3 = 200;
+var MAX_FINDINGS3 = 2e4;
 var MAX_WORK = 4e5;
 var REQ_NAME = /^(?:req|request|ctx|context|c|event|evt|r)$/;
 var REQ_MEMBER = /^(?:query|body|params|headers|cookies|signedCookies|url|originalUrl|path|files|file|rawBody|search|searchParams|hash|pathParameters|queryStringParameters|multiValueQueryStringParameters)$/;
@@ -104972,7 +105255,7 @@ var Ctx2 = class _Ctx2 {
   }
   /** A nested function seen during analysis: analysed now, with the enclosing variables in scope. */
   closure(fn2, env, args = []) {
-    if (this.depth >= MAX_DEPTH || this.callStack.has(fn2)) return [];
+    if (this.depth >= MAX_DEPTH2 || this.callStack.has(fn2)) return [];
     const stack = new Set(this.callStack).add(fn2);
     return new _Ctx2(this.project, this.file, this.content, this.depth + 1, stack).fn(fn2, args, env);
   }
@@ -105167,7 +105450,7 @@ var Ctx2 = class _Ctx2 {
       if (new RegExp(`\\.(?:has|includes)\\(\\s*${id}\\s*\\)|\\b${id}\\s*===?\\s*['"\`]`).test(lines)) args[i] = makeSafe2(args[i], ["file", "redirect", "ssrf", "cmd", "code", "sql", "xss", "nosql"]);
     }
     const def = !isNew && !recvVal.length ? this.project.lookup(method) : void 0;
-    if (def && this.depth < MAX_DEPTH && !this.callStack.has(def.node) && args.some((a) => a.length)) {
+    if (def && this.depth < MAX_DEPTH2 && !this.callStack.has(def.node) && args.some((a) => a.length)) {
       const fnNode = def.node.type === "VariableDeclarator" ? def.node.init : def.node;
       const stack = new Set(this.callStack).add(fnNode);
       const ret = new _Ctx2(this.project, def.file, def.content, this.depth + 1, stack).fn(fnNode, args.map((a) => withStep2(a, line)), /* @__PURE__ */ new Map());
@@ -105355,10 +105638,98 @@ var jsTaintScanner = {
         byId.set(id, issue2);
         issues.push(issue2);
       }
+      if (issues.length >= MAX_FINDINGS3) ctx.log(`[js-taint] stopped at ${MAX_FINDINGS3} findings: the report is incomplete`);
       return issues;
     });
   }
 };
+var SOURCE2 = /\.(?:php|phtml|py|[cm]?jsx?|tsx?|rb|go|java|kt|cs|c|cc|cpp|h|hpp|swift|rs|html?|vue|svelte)$/i;
+var GENERATED_NAME2 = /(?:^|\/)[^/]*(?:\.min\.[a-z]+|[.-]bundle\.[a-z]+|\.generated\.[a-z]+|_pb2(?:_grpc)?\.py|\.pb\.go|\.g\.dart)$|(?:^|\/)chunk-[\w-]+\.js$/i;
+var SKIP_DIR = /(?:^|\/)(?:node_modules|vendor|third[-_]?party|bower_components|site-packages)\//;
+var EXERCISE = /(?:^|[-_ /])(?:day|week|lesson|lecture|exercise|exercises|ex|task|lab|homework|hw|assignment|problem|kata|challenge|leetcode|hackerrank|codewars|practice|tutorial|chapter|ch|session|module)[-_ ]?\d+/i;
+var MANIFEST = /(?:^|\/)(?:package\.json|composer\.json|pyproject\.toml|setup\.py|requirements\.txt|go\.mod|pom\.xml|build\.gradle(?:\.kts)?|Cargo\.toml|Gemfile|[^/]+\.csproj)$/i;
+var MAX_READ = 3e3;
+var MAX_BYTES5 = 512 * 1024;
+function hash22(s) {
+  let h3 = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h3 ^= s.charCodeAt(i);
+    h3 = Math.imul(h3, 16777619) >>> 0;
+  }
+  return `${h3.toString(36)}:${s.length}`;
+}
+var share = (n, d2) => d2 ? n / d2 : 0;
+var round = (x3) => Math.round(x3 * 100) / 100;
+function profileRepo(ctx) {
+  return __async(this, null, function* () {
+    var _a22, _b, _c, _d, _e2;
+    const files = ctx.files.map((f3) => f3.replace(/\\/g, "/")).filter((f3) => SOURCE2.test(f3) && !SKIP_DIR.test(f3));
+    let bytes = 0, generatedBytes = 0, read = 0, minified = 0;
+    const exact = /* @__PURE__ */ new Map(), shape = /* @__PURE__ */ new Map();
+    const texts = [];
+    for (const f3 of files) {
+      const size = (_b = yield (_a22 = ctx.fileSize) == null ? void 0 : _a22.call(ctx, f3)) != null ? _b : 0;
+      if (GENERATED_NAME2.test(f3)) {
+        generatedBytes += size;
+        bytes += size;
+        continue;
+      }
+      if (read >= MAX_READ || size > MAX_BYTES5) {
+        bytes += size;
+        continue;
+      }
+      const text42 = yield ctx.readFile(f3);
+      if (text42 == null) continue;
+      read++;
+      const len = size || text42.length;
+      bytes += len;
+      const lines = text42.split("\n");
+      if (len > 2e3 && len / lines.length > 250) {
+        generatedBytes += len;
+        minified++;
+        continue;
+      }
+      if (len < 200) continue;
+      const e = hash22(text42.replace(/\s+/g, ""));
+      const s = hash22(text42.replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, "S").replace(/\d+/g, "0").replace(/\s+/g, ""));
+      exact.set(e, ((_c = exact.get(e)) != null ? _c : 0) + 1);
+      shape.set(s, ((_d = shape.get(s)) != null ? _d : 0) + 1);
+      texts.push({ exact: e, shape: s });
+    }
+    const duplicate = share(texts.filter((t2) => exact.get(t2.exact) > 1).length, texts.length);
+    const byTop = /* @__PURE__ */ new Map();
+    for (const f3 of ctx.files) {
+      const slash = f3.indexOf("/");
+      if (slash < 0) continue;
+      const top = f3.slice(0, slash);
+      const d2 = (_e2 = byTop.get(top)) != null ? _e2 : { src: 0, manifest: false };
+      if (SOURCE2.test(f3)) d2.src++;
+      if (MANIFEST.test(f3)) d2.manifest = true;
+      byTop.set(top, d2);
+    }
+    const loose = [...byTop].filter(([, d2]) => d2.src > 0 && d2.src <= 3 && !d2.manifest);
+    const exerciseDirs = share(loose.filter(([name]) => EXERCISE.test(name)).length, loose.length);
+    const metrics = {
+      sourceFiles: files.length,
+      sourceBytes: bytes,
+      generated: round(share(generatedBytes, bytes)),
+      handwritten: read - minified,
+      duplicate: round(duplicate),
+      distinct: round(share(exact.size, texts.length)),
+      distinctShapes: round(share(shape.size, texts.length)),
+      looseDirs: loose.length,
+      exerciseDirs: round(exerciseDirs)
+    };
+    const reasons = [];
+    if (files.length >= 30) {
+      if (metrics.generated >= 0.6 && metrics.handwritten < 20) reasons.push(`${Math.round(metrics.generated * 100)}% of the source is generated or minified, ${metrics.handwritten} files written by hand`);
+      if (texts.length >= 200 && metrics.distinct <= 0.2) reasons.push(`${texts.length} source files hold only ${exact.size} distinct texts`);
+      else if (texts.length >= 200 && metrics.distinctShapes <= 0.1) reasons.push(`${texts.length} source files are ${shape.size} templates with different text`);
+      if (loose.length >= 20 && exerciseDirs >= 0.5) reasons.push(`${loose.length} loose top-level folders of exercise scripts`);
+    }
+    return { junk: reasons.length > 0, reasons, metrics };
+  });
+}
 var OPS = [
   "**=",
   "//=",
@@ -106439,10 +106810,10 @@ var RULES6 = {
 var PY_FILE = /\.py$/i;
 var SKIP_PATH4 = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations|scripts|tools)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|setup|noxfile|fabfile)\.py$/i;
 var MAX_FILES4 = 4e3;
-var MAX_BYTES5 = 3e5;
-var MAX_DEPTH2 = 4;
+var MAX_BYTES6 = 3e5;
+var MAX_DEPTH3 = 4;
 var MAX_FACTS3 = 6;
-var MAX_FINDINGS4 = 200;
+var MAX_FINDINGS4 = 2e4;
 var MAX_WORK2 = 6e5;
 var REQ_MEMBER2 = /^(?:args|form|values|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|full_path|path|raw_post_data|content|text|POST_data)$/;
 var REQ_NAME2 = /^(?:request|req|self\.request|flask\.request|bottle\.request|r)$/;
@@ -106590,7 +106961,7 @@ var SANITIZE2 = [
   [/(?:^|\.)(?:escape_string|escape_like|literal|mogrify|sql\.Identifier|sql\.Literal|Identifier|quote_ident|quote_identifier)$/, ["sql"]]
 ];
 var DB_RECV = /(?:^|\.|_)(?:cursor|cur|curs|c|conn|connection|con|db|database|session|engine|sess|tx|txn|transaction|client|pool|sqlite|sqlite3|mysql|pg|psycopg2?|duckdb|dbapi|connection\.cursor\(\)|cursor\(\)|db\.session|self\.db|self\.conn|self\.cursor|self\.cur|self\.session|db_session)$/i;
-var SQL_TEXT3 = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select|create\s+table|drop\s+table|alter\s+table|pragma\s)\b/i;
+var SQL_TEXT3 = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select|create\s+table|drop\s+table|alter\s+table|pragma\s|describe\s+\S|truncate\s+(?:table\s+)?\S)\b/i;
 function text3(n, depth = 0) {
   if (!n || depth > 8) return "";
   switch (n.type) {
@@ -106732,6 +107103,8 @@ var Ctx3 = class _Ctx3 {
     this.route = route;
     this.returns = [];
     this.clsBases = "";
+    this.lib = false;
+    this.libParams = false;
   }
   step(n, t2) {
     var _a22;
@@ -106757,6 +107130,7 @@ var Ctx3 = class _Ctx3 {
       else if (p2.kind === "varargs") v2 = merge3(...args.slice(pos));
       else if (p2.kind === "kwargs") v2 = merge3(...kwargs.values());
       if (!v2.length && route && this.depth === 0) v2 = this.routeParam(node2, p2, route.path);
+      if (!v2.length && this.libParams && libParam(p2)) v2 = [__spreadProps(__spreadValues({}, this.fact(p2, `parameter ${name}`)), { lib: true })];
       if (!v2.length && gql >= 0 && names.indexOf(name) > gql && !NON_TEXT_TYPE.test(annText(p2.annotation))) v2 = [this.fact(p2, `graphql arg ${name}`)];
       if (p2.default) v2 = merge3(v2, this.expr(p2.default, env).filter(() => false));
       env.set(name, v2.length ? withStep3(v2, this.step(p2, name)) : []);
@@ -106896,11 +107270,11 @@ var Ctx3 = class _Ctx3 {
         return;
       }
       case "FunctionDef":
-        this.closure(s, env);
+        this.closure(s, env, [], void 0, void 0, true);
         return;
       case "ClassDef":
         for (const m2 of (_p = s.body) != null ? _p : []) {
-          if (m2.type === "FunctionDef") this.closure(m2, env, [], String(s.name), ((_q = s.bases) != null ? _q : []).map((b3) => text3(b3.value)).join(","));
+          if (m2.type === "FunctionDef") this.closure(m2, env, [], String(s.name), ((_q = s.bases) != null ? _q : []).map((b3) => text3(b3.value)).join(","), true);
           else if (m2.type !== "ClassDef") this.stmt(m2, env);
         }
         return;
@@ -106918,13 +107292,15 @@ var Ctx3 = class _Ctx3 {
     if (this.route && this.depth === 0 && v2.length && /<[a-zA-Z!/][^>]*>/.test(literalAll2(e))) this.sink("xss", v2, e, "return html");
     return v2;
   }
-  closure(fn2, env, args = [], cls, bases) {
-    if (this.depth >= MAX_DEPTH2 || this.callStack.has(fn2)) return [];
+  closure(fn2, env, args = [], cls, bases, defined = false) {
+    if (this.depth >= MAX_DEPTH3 || this.callStack.has(fn2)) return [];
     const stack = new Set(this.callStack).add(fn2);
     const root = (routeOf(fn2) || cls) && !args.length;
     const c3 = new _Ctx3(this.project, this.file, this.content, root ? 0 : this.depth + 1, stack, root ? false : this.route);
     c3.cls = cls != null ? cls : this.cls;
     c3.clsBases = bases != null ? bases : this.clsBases;
+    c3.lib = this.lib;
+    c3.libParams = this.lib && defined && !args.length && isPublic(String(fn2.name)) && (!cls || isPublic(cls));
     return c3.fn(fn2, args, env);
   }
   source(n) {
@@ -107105,12 +107481,12 @@ var Ctx3 = class _Ctx3 {
     if (/^(?:yaml\.safe_load|json\.dumps|jsonify|JsonResponse|Response\.json)$/.test(ct2)) return [];
     if (PASS_FUNCS2.has(ct2) || PASS_FUNCS2.has(method) && /^(?:os\.path|posixpath|json|base64|urllib\.parse|parse|copy|codecs)$/.test(recv)) return withStep3(merge3(...args, ...starVals), line);
     if (recvVal.length && STRING_METHODS2.has(method)) {
-      const pasted = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : [];
+      const pasted2 = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : [];
       if (method === "get" || method === "getlist" || method === "pop" || method === "setdefault") {
         const key = ((_h = pos[0]) == null ? void 0 : _h.type) === "Str" ? String(pos[0].value) : void 0;
         return withStep3(merge3(pick22(recvVal, key), (_i = args[1]) != null ? _i : []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
       }
-      return withStep3(merge3(pick22(recvVal, void 0), pasted), line);
+      return withStep3(merge3(pick22(recvVal, void 0), pasted2), line);
     }
     if (!recvVal.length && method === "format" && (recvNode == null ? void 0 : recvNode.type) === "Str") {
       const lead = String(recvNode.value).split("{")[0];
@@ -107133,7 +107509,7 @@ var Ctx3 = class _Ctx3 {
     }
     const qualified = recv === "self" || recv === "cls" ? this.cls ? `${this.cls}.${method}` : "" : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : "";
     const def = recvVal.length ? void 0 : (_l = qualified ? this.project.lookup(qualified) : void 0) != null ? _l : !recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0;
-    if (def && this.depth < MAX_DEPTH2 && !this.callStack.has(def.node) && (args.some((a) => a.length) || [...kwVals.values()].some((v2) => v2.length))) {
+    if (def && this.depth < MAX_DEPTH3 && !this.callStack.has(def.node) && (args.some((a) => a.length) || [...kwVals.values()].some((v2) => v2.length))) {
       const stack = new Set(this.callStack).add(def.node);
       const first = String((_o = (_n2 = (_m = def.node.params) == null ? void 0 : _m[0]) == null ? void 0 : _n2.name) != null ? _o : "");
       const bound = !!def.cls && (first === "self" || first === "cls") && !((_p = def.node.decorators) != null ? _p : []).some((d2) => text3(d2) === "staticmethod");
@@ -107157,8 +107533,8 @@ var Ctx3 = class _Ctx3 {
       const sqlLike = SQL_TEXT3.test(lit);
       const dbLike = DB_RECV.test(recv) || /^(?:pd|pandas)$/.test(recv) || /\.objects$/.test(recv);
       const builtSql = sqlLike || (node0 == null ? void 0 : node0.type) === "Name" && new RegExp(`\\b${String(node0.id)}\\s*\\+?=\\s*[fFrRbBuU]{0,2}(?:'''|"""|'|")[^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM)\\b`, "i").test(this.content);
-      const pasted = a0.some((f3) => f3.steps.some((s) => /f"…\{\}"|% format|\.format\(\)|\.join\(\)|\+/.test(s.text))) || sqlLike;
-      if ((dbLike || builtSql) && (!generic || builtSql || dbLike && pasted) && node0 && !/^(?:Dict|List|Tuple)$/.test(node0.type))
+      const pasted2 = a0.some((f3) => f3.steps.some((s) => /f"…\{\}"|% format|\.format\(\)|\.join\(\)|\+/.test(s.text))) || sqlLike || (node0 == null ? void 0 : node0.type) === "BinOp" || (node0 == null ? void 0 : node0.type) === "Str" && Array.isArray(node0.parts);
+      if ((dbLike || builtSql) && (!generic || builtSql || dbLike && pasted2) && node0 && !/^(?:Dict|List|Tuple)$/.test(node0.type))
         this.sink("sql", a0, n, `${recv ? `${recv.length > 30 ? "\u2026" : recv}.` : ""}${method}()`);
     }
     if (/^(?:text|sqlalchemy\.text|sa\.text|RawSQL|literal_column|sql\.SQL)$/.test(ct2) && a0.length && /sqlalchemy|RawSQL|psycopg/.test(this.content)) this.sink("sql", a0, n, `${ct2}()`);
@@ -107269,6 +107645,7 @@ var Ctx3 = class _Ctx3 {
     const line = at2.line;
     for (const f3 of v2) {
       if (f3.safe.has(kind)) continue;
+      if (f3.lib && (!LIB_KINDS.has(kind) || /\[program/.test(label))) continue;
       this.project.report({
         kind,
         file: this.file,
@@ -107322,6 +107699,18 @@ function flowOf3(f3) {
     text: s.text
   }, s.file ? { file: s.file } : {}), s.line ? { line: s.line } : {}));
 }
+var LIB_KINDS = /* @__PURE__ */ new Set(["sql", "cmd", "code"]);
+var isPublic = (name) => name === "__init__" || name === "__call__" || !name.startsWith("_");
+function libParam(p2) {
+  const name = String(p2.name);
+  if (p2.kind !== "pos" && p2.kind !== "kwonly") return false;
+  if (/^(?:self|cls|mcs|request|req|ctx|context|config|cfg|settings|options|opts|logger|log|session|conn|connection|cursor|engine|db|client|model|callback|cb|fn|func)$/.test(name)) return false;
+  const ann = annText(p2.annotation);
+  if (ann && !/^(?:str|Optional\[str\]|str \| None|Any|Text|AnyStr|Union\[str[^\]]*\])$/.test(ann)) return false;
+  const d2 = p2.default;
+  if (d2 && (d2.type === "Num" || d2.type === "Const" && d2.value !== "None" || d2.type === "Dict" || d2.type === "List" || d2.type === "Tuple")) return false;
+  return true;
+}
 var ROOT = /\b(?:request|req)\b|RequestHandler|\binfo\b|@\w+\.(?:route|get|post|put|patch|delete)\b|get_argument|get_query_argument|self\.request/;
 var pyTaintScanner = {
   id: "py-taint",
@@ -107336,9 +107725,9 @@ var pyTaintScanner = {
         if (!PY_FILE.test(norm) || SKIP_PATH4.test(norm)) continue;
         if (files.length >= MAX_FILES4) break;
         const size = yield (_a22 = ctx.fileSize) == null ? void 0 : _a22.call(ctx, file2);
-        if (size != null && size > MAX_BYTES5) continue;
+        if (size != null && size > MAX_BYTES6) continue;
         const content = yield ctx.readFile(file2);
-        if (!content || content.length > MAX_BYTES5) continue;
+        if (!content || content.length > MAX_BYTES6) continue;
         const body = parsePython(content);
         if (!body) continue;
         index2(project, body, norm, content);
@@ -107347,8 +107736,8 @@ var pyTaintScanner = {
       }
       for (const f3 of files) {
         if (project.work > MAX_WORK2) break;
-        if (!ROOT.test(f3.content)) continue;
         const c3 = new Ctx3(project, f3.file, f3.content, 0, /* @__PURE__ */ new Set());
+        c3.lib = !ROOT.test(f3.content);
         c3.fn({ type: "FunctionDef", line: 0, name: "<module>", params: [], body: f3.body, decorators: [] }, [], /* @__PURE__ */ new Map());
       }
       const issues = [];
@@ -107368,6 +107757,7 @@ var pyTaintScanner = {
         const crossFile = f3.fact.steps.some((s) => s.file !== f3.file);
         let confidence = f3.guarded ? "low" : crossFile ? "medium" : "high";
         if (f3.kind === "file" && f3.fact.segment) confidence = "low";
+        if (f3.fact.lib) confidence = "low";
         if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f3.fact.src) && confidence !== "low") confidence = "low";
         let ageDays = 0;
         try {
@@ -107392,6 +107782,7 @@ var pyTaintScanner = {
         byId.set(id, issue2);
         issues.push(issue2);
       }
+      if (issues.length >= MAX_FINDINGS4) ctx.log(`[py-taint] stopped at ${MAX_FINDINGS4} findings: the report is incomplete`);
       return issues;
     });
   }
@@ -107646,6 +108037,17 @@ function runScan(_0) {
     const completedScanners = [];
     const failedScanners = [];
     const durations = {};
+    const skippedScanners = [];
+    const deep = new Set(addonScanners);
+    if (scanners.some((s) => deep.has(s))) {
+      const profile2 = yield profileRepo(ctx);
+      if (profile2.junk) {
+        const reason = `not an application to analyse in depth: ${profile2.reasons.join("; ")}`;
+        for (const s of scanners) if (deep.has(s)) skippedScanners.push({ id: s.id, reason });
+        scanners = scanners.filter((s) => !deep.has(s));
+        ctx.log(`[repo-anti-rot] deep analysis skipped \u2014 ${reason}`);
+      }
+    }
     const total = scanners.length;
     onProgress == null ? void 0 : onProgress({ completed: 0, total });
     let completed = 0;
@@ -107684,7 +108086,7 @@ function runScan(_0) {
       grade: scoreToGrade(score),
       issues: confident
     }, lowConfidence.length ? { lowConfidence } : {}), {
-      diagnostics: { completedScanners, failedScanners, history: (_g = ctx.history) != null ? _g : "unavailable", durations },
+      diagnostics: __spreadValues({ completedScanners, failedScanners, history: (_g = ctx.history) != null ? _g : "unavailable", durations }, skippedScanners.length ? { skippedScanners } : {}),
       // Echo effective weights so the dashboard recomputes the score identically.
       config: { weights },
       metrics: { linesOfCode },
@@ -107979,7 +108381,7 @@ function buildScanContext(root) {
                   result.push({ name: branchName, lastCommit: "unknown", behind: 0, ageDays: 0 });
                   continue;
                 }
-                const [hash22, timestampStr] = logLines[0].split(",");
+                const [hash32, timestampStr] = logLines[0].split(",");
                 const timestamp = parseInt(timestampStr, 10) * 1e3;
                 const ageDays = Math.max(0, Math.floor((Date.now() - timestamp) / (1e3 * 60 * 60 * 24)));
                 let behind = 0;
@@ -107992,7 +108394,7 @@ function buildScanContext(root) {
                   behind = Math.max(0, parseInt(count.trim(), 10) || 0);
                 } catch (e) {
                 }
-                result.push({ name: branchName, lastCommit: hash22, behind, ageDays });
+                result.push({ name: branchName, lastCommit: hash32, behind, ageDays });
               } catch (e) {
                 result.push({ name: branchName, lastCommit: "unknown", behind: 0, ageDays: 0 });
               }
@@ -108293,7 +108695,9 @@ var scanReportSchema2 = external_exports.object({
     failedScanners: external_exports.array(external_exports.string()),
     history: external_exports.enum(["shallow", "available", "unavailable"]),
     /** Wall time of each scanner in milliseconds, to find the slow ones. */
-    durations: external_exports.record(external_exports.string(), external_exports.number()).optional()
+    durations: external_exports.record(external_exports.string(), external_exports.number()).optional(),
+    /** Scanners not run on purpose, with the reason (deep analysis of a generated or dumped repository). */
+    skippedScanners: external_exports.array(external_exports.object({ id: external_exports.string(), reason: external_exports.string() })).optional()
   }).optional(),
   /**
    * Effective scan configuration echoed into the report. Lets the dashboard
@@ -108497,11 +108901,11 @@ function pluginsFor2(file2) {
   if (file2.endsWith(".tsx")) return ["typescript", "jsx"];
   return ["jsx"];
 }
-var GENERATED_NAME2 = /(?:^|\/)(?:min|dist|bundles?)\/|\.(?:min|bundle|packed)\.(?:js|mjs|cjs|ts)$|\.js\.map$/i;
+var GENERATED_NAME3 = /(?:^|\/)(?:min|dist|bundles?)\/|\.(?:min|bundle|packed)\.(?:js|mjs|cjs|ts)$|\.js\.map$/i;
 var HUGE_SOURCE_BYTES2 = 512 * 1024;
 var MINIFIED_AVG_LINE2 = 200;
 function looksGenerated2(content, file2) {
-  if (GENERATED_NAME2.test(file2)) return true;
+  if (GENERATED_NAME3.test(file2)) return true;
   if (content.length > HUGE_SOURCE_BYTES2) return true;
   let newlines = 0;
   for (let i = 0; i < content.length; i++) if (content.charCodeAt(i) === 10) newlines++;
@@ -108978,7 +109382,7 @@ var KNOWN_EXAMPLE_RE2 = /EXAMPLE/;
 var BINARY_EXT2 = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tar|woff2?|ttf|eot|mp[34]|mov|wasm)$/i;
 var SKIP_NAME2 = /(?:^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
 var NUL2 = String.fromCharCode(0);
-var MAX_BYTES6 = 1e6;
+var MAX_BYTES7 = 1e6;
 var LOW_CONFIDENCE_DIR2 = /(?:^|\/)(?:t|tests?|test_certs|cassettes|_examples|test_files|vectors|[\w-]*_vectors|interop|__tests__|__mocks__|spec|specs?|e2e|integration|testserver|test-utils|fixtures?|__fixtures__|testdata|mocks?|examples?|samples?|docs?)\//i;
 var LOW_CONFIDENCE_NAME2 = /(?:^|[/._-])(?:test|tests|spec|specs|example|examples|sample|samples|fixture|fixtures|mock|mocks|dummy|stub|demo)\.[a-z0-9]+$/i;
 function isLowConfidenceSecretFile2(file2) {
@@ -109039,7 +109443,7 @@ var secretsScanner2 = {
     for (const file2 of ctx.files) {
       if (isSkippedSecretFile2(file2)) continue;
       const content = await ctx.readFile(file2);
-      if (!content || content.length > MAX_BYTES6 || content.includes(NUL2)) continue;
+      if (!content || content.length > MAX_BYTES7 || content.includes(NUL2)) continue;
       const lowConf = isLowConfidenceSecretFile2(file2);
       const lines = content.split("\n");
       for (let i = 0; i < lines.length; i++) {
@@ -109086,7 +109490,7 @@ var secretsScanner2 = {
       for (const add of additions) {
         if (count >= HISTORY_MAX_FINDINGS2) break;
         if (isSkippedSecretFile2(add.file)) continue;
-        if (add.text.length > MAX_BYTES6 || add.text.includes(NUL2)) continue;
+        if (add.text.length > MAX_BYTES7 || add.text.includes(NUL2)) continue;
         const lowConf = isLowConfidenceSecretFile2(add.file);
         for (const hit of findSecretsInLine2(add.text)) {
           if (hit.entropyHit && lowConf) continue;
@@ -112559,7 +112963,7 @@ var commentedCodeScanner2 = {
 
 // ../core/src/scanners/insecure-scala.ts
 var SQL3 = /\b(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|WITH)\b/i;
-var SOURCE2 = /\b(?:req|request)\s*\.\s*(?:queryString\b|getQueryString\s*\(|body\s*\.\s*asText\b)/;
+var SOURCE3 = /\b(?:req|request)\s*\.\s*(?:queryString\b|getQueryString\s*\(|body\s*\.\s*asText\b)/;
 function literalAt2(source, start) {
   const delimiter = source.startsWith('"""', start) ? '"""' : '"';
   const prefix = /[A-Za-z_]\w*$/.exec(source.slice(0, start))?.[0] ?? "";
@@ -112695,7 +113099,7 @@ function scanScalaSource2(content) {
     if (/\.(?:toInt|toLong|toShort|toByte|toFloat|toDouble|toBoolean)(?:Option)?\b/.test(outside)) return false;
     const calls = [...outside.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)];
     if (calls.some((m2) => !/^(?:queryString|getQueryString|getOrElse|mkString)$/.test(m2[1]))) return false;
-    return SOURCE2.test(outside) || [...tainted].some((name) => new RegExp(`\\b${name}\\b`).test(outside)) || literals2(expression).some((literal2) => literal2.expressions.some((part) => (!(literal2.prefix === "sql" || literal2.prefix === "sqlu") || part.raw) && carries(part.value)));
+    return SOURCE3.test(outside) || [...tainted].some((name) => new RegExp(`\\b${name}\\b`).test(outside)) || literals2(expression).some((literal2) => literal2.expressions.some((part) => (!(literal2.prefix === "sql" || literal2.prefix === "sqlu") || part.raw) && carries(part.value)));
   };
   const isQuery = (expression) => literals2(expression).some((l3) => SQL3.test(l3.text)) || [...queries].some((name) => new RegExp(`\\b${name}\\b`).test(maskStrings2(expression)));
   for (const statement of statements2(uncomment3(content))) {
@@ -113216,7 +113620,7 @@ var MAX_PER_FILE10 = 6;
 var MAX_TOTAL16 = 60;
 var MAX_COLLECT2 = 2e3;
 var CONFIDENCE_RANK2 = { high: 2, medium: 1, low: 0 };
-var MAX_BYTES7 = 4e5;
+var MAX_BYTES8 = 4e5;
 var PHP_JAVA_RULES2 = [
   // --- Python SQL (VAmPI: f"SELECT … '{username}'") ---------------------------
   {
@@ -114433,11 +114837,11 @@ function capFindings2(issues, max) {
   const provisional = (rule) => PROVISIONAL_SINK_RULES2.has(rule.replace(/^insecure-/, ""));
   for (const pass of [false, true]) {
     const lists = [...byRule].filter(([rule]) => provisional(rule) === pass).map(([, list]) => list);
-    for (let round = 0; out.length < max; round++) {
+    for (let round2 = 0; out.length < max; round2++) {
       let took = false;
       for (const list of lists) {
-        if (round < list.length && out.length < max) {
-          out.push(list[round]);
+        if (round2 < list.length && out.length < max) {
+          out.push(list[round2]);
           took = true;
         }
       }
@@ -114464,7 +114868,7 @@ var insecureCodeScanner2 = {
       if (/\.(?:rs|c|cc|cpp|cxx|h|hpp|hxx)$/i.test(norm)) {
         if (TEST_RE7.test(norm) || /(?:^|\/)(?:test|tests)\.(?:rs|c|cc|cpp|cxx)$|_test\.(?:rs|c|cc|cpp|cxx)$/i.test(norm)) continue;
         const size2 = await ctx.fileSize?.(file2);
-        if (size2 !== null && size2 !== void 0 && size2 > MAX_BYTES7) continue;
+        if (size2 !== null && size2 !== void 0 && size2 > MAX_BYTES8) continue;
         const content2 = await ctx.readFile(file2);
         if (!content2) continue;
         const nativeHits = /\.rs$/i.test(norm) ? scanRustTlsSource2(content2) : scanCppTlsSource2(content2);
@@ -114491,7 +114895,7 @@ var insecureCodeScanner2 = {
       const lang = langOf2(norm);
       if (!lang && !/\.(?:swift|scala)$/i.test(norm)) continue;
       const size = await ctx.fileSize?.(file2);
-      if (size !== null && size !== void 0 && size > MAX_BYTES7) continue;
+      if (size !== null && size !== void 0 && size > MAX_BYTES8) continue;
       const content = await ctx.readFile(file2);
       if (!content) continue;
       if (!lang) {
@@ -115593,21 +115997,21 @@ function findFilenameConflicts2(files) {
   const sorted = [...dirs.entries()].sort(([a], [b3]) => a.localeCompare(b3));
   for (const [dir, bucket] of sorted) {
     const has = (name) => bucket.get(name);
-    const join2 = (name) => bucket.get(name);
+    const join3 = (name) => bucket.get(name);
     const locks = Object.keys(LOCKFILES6).filter((n) => bucket.has(n));
     const managers = [...new Set(locks.map((n) => LOCKFILES6[n]))];
     if (managers.length > 1) {
-      out.push({ kind: "lockfiles", dir, files: locks.map(join2), labels: managers });
+      out.push({ kind: "lockfiles", dir, files: locks.map(join3), labels: managers });
     }
     const flat = ESLINT_FLAT2.find(has);
     const legacy = ESLINT_LEGACY2.find(has);
     if (flat && legacy) {
-      out.push({ kind: "eslint", dir, files: [join2(legacy), join2(flat)], labels: [] });
+      out.push({ kind: "eslint", dir, files: [join3(legacy), join3(flat)], labels: [] });
     }
     const babelRoot = BABEL_ROOT2.find(has);
     const babelLegacy = BABEL_LEGACY2.find(has);
     if (babelRoot && babelLegacy) {
-      out.push({ kind: "babel", dir, files: [join2(babelLegacy), join2(babelRoot)], labels: [] });
+      out.push({ kind: "babel", dir, files: [join3(babelLegacy), join3(babelRoot)], labels: [] });
     }
   }
   const norm = files.map((f3) => f3.replace(/\\/g, "/"));
@@ -116477,6 +116881,168 @@ var duplicateCodeScanner2 = {
   }
 };
 
+// ../core/src/scanners/php-taint/env.ts
+var DEL2 = /* @__PURE__ */ Symbol("deleted");
+var MAX_DEPTH4 = 24;
+var Env2 = class _Env2 {
+  constructor(parent = null) {
+    this.own = /* @__PURE__ */ new Map();
+    /** This layer's compound keys by every prefix they extend: `a` and `a[k]` for `a[k][x]`. */
+    this.kids = null;
+    this.parent = parent;
+    this.depth = parent ? parent.depth + 1 : 0;
+  }
+  get(k2) {
+    const mine = this.own.get(k2);
+    if (mine !== void 0) return mine === DEL2 ? void 0 : mine;
+    for (let e = this.parent; e; e = e.parent) {
+      const v2 = e.own.get(k2);
+      if (v2 !== void 0) return v2 === DEL2 ? void 0 : v2;
+    }
+    return void 0;
+  }
+  has(k2) {
+    return this.get(k2) !== void 0;
+  }
+  set(k2, v2) {
+    this.put(k2, v2);
+    return this;
+  }
+  delete(k2) {
+    if (this.parent?.has(k2)) this.put(k2, DEL2);
+    else this.own.delete(k2);
+  }
+  clear() {
+    this.own = /* @__PURE__ */ new Map();
+    this.kids = null;
+    this.parent = null;
+    this.depth = 0;
+  }
+  /** Every live entry, from the root down (a snapshot: writing while iterating is safe). */
+  flat() {
+    const layers = [this, ...this.ancestors()];
+    const out = /* @__PURE__ */ new Map();
+    for (let i = layers.length - 1; i >= 0; i--) {
+      for (const [k2, v2] of layers[i].own) {
+        if (v2 === DEL2) out.delete(k2);
+        else out.set(k2, v2);
+      }
+    }
+    return out;
+  }
+  [Symbol.iterator]() {
+    return this.flat()[Symbol.iterator]();
+  }
+  /** Every write to `own` goes through here so that `kids` stays complete. */
+  put(k2, v2) {
+    const fresh = !this.own.has(k2);
+    this.own.set(k2, v2);
+    if (!fresh) return;
+    for (let i = 1; i < k2.length; i++) {
+      const c3 = k2.charCodeAt(i);
+      if (c3 !== 91 && !(c3 === 45 && k2.charCodeAt(i + 1) === 62)) continue;
+      const p2 = k2.slice(0, i);
+      this.kids ??= /* @__PURE__ */ new Map();
+      const l3 = this.kids.get(p2);
+      if (l3) l3.push(k2);
+      else this.kids.set(p2, [k2]);
+    }
+  }
+  /** Live keys that extend `key`: `$a[x]`, `$a->p` for `a`. */
+  keysUnder(key) {
+    const seen = /* @__PURE__ */ new Set();
+    for (let e = this; e; e = e.parent) for (const k2 of e.kids?.get(key) ?? []) seen.add(k2);
+    return seen.size ? [...seen].filter((k2) => this.get(k2) !== void 0) : [];
+  }
+  /** A branch: the returned env starts equal to this one; writes to either stay apart. */
+  fork() {
+    if (this.depth >= MAX_DEPTH4) {
+      const all = this.flat();
+      this.parent = null;
+      this.depth = 0;
+      this.own = /* @__PURE__ */ new Map();
+      this.kids = null;
+      for (const [k2, v2] of all) this.put(k2, v2);
+    }
+    if (this.own.size || !this.parent) {
+      const frozen = new _Env2(this.parent);
+      frozen.own = this.own;
+      frozen.kids = this.kids;
+      this.kids = null;
+      this.parent = frozen;
+      this.depth = frozen.depth + 1;
+      this.own = /* @__PURE__ */ new Map();
+    }
+    return new _Env2(this.parent);
+  }
+  /** Become `other`, which nobody else may use afterwards (the result of a join written back in place). */
+  adopt(other) {
+    this.own = other.own;
+    this.parent = other.parent;
+    this.depth = other.depth;
+    this.kids = other.kids;
+  }
+  /**
+   * What was written since this env was forked from `from`: key → value, undefined for a deleted key.
+   * Null when the two no longer share a layer (a long chain was flattened).
+   */
+  delta(from) {
+    const shared = from.parent;
+    if (from.own.size || !shared) return null;
+    if (this.parent !== shared && !this.ancestors().includes(shared)) return null;
+    const keys = /* @__PURE__ */ new Set();
+    this.writtenAbove(shared, keys);
+    const out = /* @__PURE__ */ new Map();
+    for (const k2 of keys) out.set(k2, this.get(k2));
+    return out;
+  }
+  /** This env was joined on top of `before`: did any key end up with something else in it? */
+  differs(before, same) {
+    for (const [k2, v2] of this.own) {
+      const old = before.get(k2);
+      if (v2 === DEL2 ? old !== void 0 : old === void 0 || !same(v2, old)) return true;
+    }
+    return false;
+  }
+  /** Keys written in this env's layers below `stop` (exclusive). */
+  writtenAbove(stop, into) {
+    for (const k2 of this.own.keys()) into.add(k2);
+    for (let e = this.parent; e && e !== stop; e = e.parent) for (const k2 of e.own.keys()) into.add(k2);
+  }
+  ancestors() {
+    const out = [];
+    for (let e = this.parent; e; e = e.parent) out.push(e);
+    return out;
+  }
+  /**
+   * Join of branch envs: a key keeps every value any branch gave it. `combine`
+   * merges two values; values shared by reference are taken as they are.
+   */
+  static join(envs, combine) {
+    if (!envs.length) return new _Env2();
+    if (envs.length === 1) return envs[0];
+    const others = envs.slice(1).map((e) => new Set(e.ancestors()));
+    const base = envs[0].ancestors().find((a) => others.every((s) => s.has(a))) ?? null;
+    const keys = /* @__PURE__ */ new Set();
+    for (const e of envs) e.writtenAbove(base, keys);
+    const out = new _Env2(base);
+    for (const k2 of keys) {
+      let joined;
+      let present = false;
+      for (const e of envs) {
+        const v2 = e.get(k2);
+        if (v2 === void 0) continue;
+        present = true;
+        if (!v2.length || joined === v2) continue;
+        joined = joined?.length ? combine(joined, v2) : v2;
+      }
+      if (present) out.put(k2, joined ?? []);
+      else if (base?.has(k2)) out.put(k2, DEL2);
+    }
+    return out;
+  }
+};
+
 // ../core/src/scanners/php-taint/analyze.ts
 var import_php_parser2 = __toESM(require_src4(), 1);
 
@@ -117027,6 +117593,9 @@ var SKIP_PATH6 = /(?:^|\/)(?:vendor|vendor[-_]prefixed|node_modules|third[-_]?pa
 
 // ../core/src/scanners/php-taint/analyze.ts
 var posix3 = {
+  basename(p2) {
+    return p2.slice(p2.lastIndexOf("/") + 1);
+  },
   dirname(p2) {
     const i = p2.lastIndexOf("/");
     return i < 0 ? "." : i === 0 ? "/" : p2.slice(0, i);
@@ -117047,7 +117616,13 @@ var posix3 = {
   }
 };
 var MAX_ALT2 = 5;
-var originOf2 = (f3) => `${f3.source}|${f3.steps.filter((x3) => x3.line).map((x3) => `${x3.file ?? f3.file}:${x3.line}`).join(">")}`;
+var origins = /* @__PURE__ */ new WeakMap();
+function originOf2(f3) {
+  let o2 = origins.get(f3);
+  if (o2 === void 0) origins.set(f3, o2 = originText(f3));
+  return o2;
+}
+var originText = (f3) => `${f3.source}|${f3.steps.filter((x3) => x3.line).map((x3) => `${x3.file ?? f3.file}:${x3.line}`).join(">")}`;
 var MAX_FACTS4 = 6;
 var MAX_STEPS2 = 8;
 var parser2 = new import_php_parser2.Engine({
@@ -117118,15 +117693,39 @@ function flattenConcat2(n) {
   }
   return out;
 }
+function sameFacts(a, b3) {
+  if (a === b3) return true;
+  if (a.length !== b3.length) return false;
+  return a.every((f3, i) => {
+    const g2 = b3[i];
+    return f3 === g2 || f3.src === g2.src && f3.param === g2.param && f3.weak === g2.weak && f3.safe.size === g2.safe.size && [...f3.safe].every((k2) => g2.safe.has(k2));
+  });
+}
+var shortName = (n) => typeof n === "string" ? n.split("\\").pop().toLowerCase() : "";
+function taintOf(env) {
+  const out = [];
+  for (const [k2, v2] of env) if (v2.length) out.push(`${k2}=${v2.map((f3) => `${f3.src ?? f3.param}/${f3.weak ? 1 : 0}/${[...f3.safe].sort().join("+")}/${f3.steps.map((x3) => `${x3.file}:${x3.line}`).join(">")}`).join(",")}`);
+  return out.sort().join(";");
+}
+function distinctUses(uses) {
+  const seen = /* @__PURE__ */ new Map();
+  return uses.filter((u2) => {
+    const key = `${u2.param}|${u2.kind}|${u2.file}|${u2.line}|${u2.weak ? 1 : 0}|${[...u2.safe].sort().join("+")}`;
+    const paths = seen.get(key) ?? /* @__PURE__ */ new Set();
+    const path = u2.steps.map((x3) => `${x3.file}:${x3.line}`).join(">");
+    if (paths.has(path) || paths.size > MAX_ALT2) return false;
+    paths.add(path);
+    seen.set(key, paths);
+    return true;
+  });
+}
 function cloneEnv2(env) {
-  return new Map(env);
+  return env.fork();
 }
 function mergeEnvs2(envs) {
   const live = envs.filter(Boolean);
-  if (!live.length) return /* @__PURE__ */ new Map();
-  const out = /* @__PURE__ */ new Map();
-  for (const env of live) for (const [k2, v2] of env) out.set(k2, merge4(out.get(k2) ?? [], v2));
-  return out;
+  if (live.length === 1) return live[0].fork();
+  return Env2.join(live, (a, b3) => merge4(a, b3));
 }
 function exprText2(n) {
   if (!n) return "";
@@ -117171,6 +117770,17 @@ function leadingLiteral2(n) {
   if (n.kind === "bin" && n.type === ".") return leadingLiteral2(n.left);
   return "";
 }
+var fieldName2 = (name) => name.replace(/_/g, "").toLowerCase();
+var compoundField2 = (name) => /[a-z0-9][A-Z]|[A-Za-z0-9][_-][A-Za-z]/.test(name);
+var ownerHint2 = (recv) => recv.replace(/^.*(?:->|::|\\)/, "").replace(/[^A-Za-z0-9]/g, "").toLowerCase().replace(/(?:model|entity|obj|object|record|row|item|instance)$/, "") || null;
+var NON_TEXT_FIELD2 = /(?:id|ids|count|total|num|number|size|(?:created|updated|deleted|published|modified|expires?)at|date|time|timestamp|order|weight|priority|level|flag)$|^(?:is|has|can|should|display|include|show|enable|enabled|use|allow|hide|visible)/;
+var GENERIC_FIELD2 = /^(?:id|uid|pk|key|type|status|state|count|page|limit|offset|order|sort|lang|locale|token|action|mode|format|password|hash|salt|created|updated|createdat|updatedat|deletedat|date|time|version|position|enabled|active|visible|data|value|values|options|params|config|attributes|item|items|result|response|request)$/;
+var MODEL_ARRAY_WRITE2 = /^(?:fill|forcefill|update|create|insert|save|updateorcreate|firstorcreate|firstornew|make|setattributes|setdata|setvalues|assign)$/;
+var KEYED_SET2 = /^(?:set|setvalue|setattribute|setfield|setdata|setparam|setmeta|setoption|setsetting|put)$/;
+var RUNTIME_HOLDER2 = /(?:config|conf|cfg|settings?|options?|prefs|session|cache|registry|container|view|template|tpl|smarty|twig|response|request|helper|context|ctx|params?|args?|env)$/i;
+var OWN_REQUEST2 = /REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|HTTP_HOST|SERVER_NAME|getCurrentUrl/i;
+var PERSIST_ARRAY2 = /^(?:update|create|insert|save|updateorcreate|firstorcreate)$/;
+var KEYED_GET2 = /^(?:get|getvalue|getattribute|getfield|getdata|getparam|getmeta|getoption|getsetting)$/;
 var Project4 = class {
   constructor() {
     /** Request data written to a table: table → the facts that reached the INSERT/UPDATE (pass 1). */
@@ -117185,8 +117795,16 @@ var Project4 = class {
     this.constants = /* @__PURE__ */ new Map();
     this.fields = /* @__PURE__ */ new Map();
     this.defineSites = /* @__PURE__ */ new Map();
+    this.includeCache = /* @__PURE__ */ new Map();
+    /** Files that answer with JSON or another non-HTML type, tested once per file. */
+    this.jsonFiles = /* @__PURE__ */ new Map();
+    this.baseIndex = null;
+    this.classes = /* @__PURE__ */ new Map();
+    this.implementors = null;
     /** Files the analysis gave up on (too deep / malformed). */
     this.failed = /* @__PURE__ */ new Set();
+    /** Included files already run in this pass, by file and the data in scope: what they wrote, or null if they exit. */
+    this.includeRuns = /* @__PURE__ */ new Map();
   }
   /** define('NAME', <request data>) anywhere in the project. */
   taintConstant(name, f3) {
@@ -117248,19 +117866,46 @@ var Project4 = class {
         if (hit) return [hit];
       }
       const tail = raw.replace(/^(?:\.\.?\/)+/, "");
-      const hits2 = [...this.byPath.values()].filter((f3) => f3.file === tail || f3.file.endsWith(`/${tail}`));
-      return hits2.length === 1 ? hits2 : [];
+      return this.cachedInclude(`tail:${tail}`, () => {
+        const hits = this.byBase(tail).filter((f3) => f3.file === tail || f3.file.endsWith(`/${tail}`));
+        return hits.length === 1 ? hits : [];
+      });
     }
     const esc2 = (t2) => t2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const re2 = new RegExp(`(?:^|/)${parts.map((p2) => p2 === null ? "[^]*" : esc2(p2.replace(/\\/g, "/").replace(/^(?:\.\.?\/)+/, ""))).join("")}$`);
-    const hits = [...this.byPath.values()].filter((f3) => re2.test(f3.file));
-    return hits.length >= 1 && hits.length <= 6 ? hits : [];
+    const source = `(?:^|/)${parts.map((p2) => p2 === null ? "[^]*" : esc2(p2.replace(/\\/g, "/").replace(/^(?:\.\.?\/)+/, ""))).join("")}$`;
+    return this.cachedInclude(`re:${source}`, () => {
+      const re2 = new RegExp(source);
+      const last = parts.at(-1);
+      const name = last != null && /[^/]\.\w+$/.test(last) ? posix3.basename(last.replace(/\\/g, "/")) : null;
+      const hits = (name ? this.byBase(name) : [...this.byPath.values()]).filter((f3) => re2.test(f3.file));
+      return hits.length >= 1 && hits.length <= 6 ? hits : [];
+    });
   }
-  add(file2, content) {
-    const ast = parsePhp2(content, file2);
+  cachedInclude(key, run) {
+    let hit = this.includeCache.get(key);
+    if (!hit) this.includeCache.set(key, hit = run());
+    return hit;
+  }
+  /** Project files whose name is the last segment of `path`. */
+  byBase(path) {
+    if (!this.baseIndex) {
+      this.baseIndex = /* @__PURE__ */ new Map();
+      for (const f3 of this.byPath.values()) {
+        const b3 = posix3.basename(f3.file);
+        const list = this.baseIndex.get(b3) ?? [];
+        list.push(f3);
+        this.baseIndex.set(b3, list);
+      }
+    }
+    return this.baseIndex.get(posix3.basename(path)) ?? [];
+  }
+  add(file2, content, parsed) {
+    const ast = parsed ?? parsePhp2(content, file2);
     if (!ast) return false;
     this.files.push({ file: file2, content, ast });
     this.byPath.set(file2, { file: file2, content, ast });
+    this.baseIndex = null;
+    this.includeCache.clear();
     this.index(ast, file2, content, "");
     return true;
   }
@@ -117270,6 +117915,7 @@ var Project4 = class {
       for (const c3 of node2) this.index(c3, file2, content, cls);
       return;
     }
+    if (node2.kind === "class" || node2.kind === "trait" || node2.kind === "interface") this.addClass(node2);
     if (node2.kind === "function") {
       const def = { node: node2, cls: "", file: file2, content, params: (node2.arguments ?? []).map((p2) => lower4(p2.name)) };
       const key = lower4(node2.name);
@@ -117281,8 +117927,67 @@ var Project4 = class {
     }
     for (const k2 of ["children", "body"]) {
       const c3 = node2[k2];
-      if (c3 && typeof c3 === "object") this.index(c3, file2, content, node2.kind === "class" ? lower4(node2.name) : cls);
+      if (c3 && typeof c3 === "object") this.index(c3, file2, content, node2.kind === "class" || node2.kind === "trait" ? lower4(node2.name) : cls);
     }
+  }
+  addClass(n) {
+    const name = lower4(n.name);
+    if (!name) return;
+    const info = { name, parent: shortName(n.extends && !Array.isArray(n.extends) ? n.extends.name : ""), uses: [], implements: (n.implements ?? []).map((i) => shortName(i?.name)), props: /* @__PURE__ */ new Map() };
+    const typeOf = (t2) => t2?.kind === "name" || t2?.kind === "typereference" ? shortName(t2.name) : "";
+    const made = /* @__PURE__ */ new Map();
+    for (const m2 of n.body ?? []) {
+      if (m2?.kind === "traituse") for (const t2 of m2.traits ?? []) info.uses.push(shortName(t2?.name));
+      if (m2?.kind === "propertystatement") for (const p2 of m2.properties ?? []) {
+        const doc = /@var\s+\\?([\w\\]+)/.exec((m2.leadingComments ?? p2.leadingComments ?? []).map((c3) => c3.value).join(" "))?.[1];
+        const t2 = typeOf(p2.type) || shortName(doc ?? "");
+        if (t2) info.props.set(lower4(p2.name?.name ?? p2.name), t2);
+      }
+      if (m2?.kind !== "method") continue;
+      const params = /* @__PURE__ */ new Map();
+      for (const a of m2.arguments ?? []) {
+        const t2 = typeOf(a.type), pn2 = lower4(a.name?.name ?? a.name);
+        if (!t2) continue;
+        params.set(pn2, t2);
+        if (a.flags) made.set(pn2, t2);
+      }
+      for (const st2 of m2.body?.children ?? []) {
+        const e = st2?.kind === "expressionstatement" ? st2.expression : null;
+        if (e?.kind !== "assign" || e.left?.kind !== "propertylookup" || e.left.what?.name !== "this") continue;
+        const t2 = e.right?.kind === "new" ? shortName(e.right.what?.name) : e.right?.kind === "variable" ? params.get(lower4(e.right.name)) : "";
+        if (t2) made.set(lower4(nameOf2(e.left.offset)), t2);
+      }
+    }
+    for (const [k2, t2] of made) if (!info.props.has(k2)) info.props.set(k2, t2);
+    this.classes.set(name, [...this.classes.get(name) ?? [], info]);
+  }
+  /** One class of that name, or null: two classes sharing a short name are not told apart. */
+  classInfo(name) {
+    const l3 = this.classes.get(name);
+    return l3?.length === 1 ? l3[0] : null;
+  }
+  propType(cls, prop, hops = 0) {
+    const c3 = this.classInfo(cls);
+    if (!c3 || hops > 6) return "";
+    return c3.props.get(prop) ?? [...c3.uses, c3.parent].filter(Boolean).map((p2) => this.propType(p2, prop, hops + 1)).find(Boolean) ?? "";
+  }
+  /** `method` of `cls`: its own, its traits', its parents'; for an interface, its only implementation. */
+  methodOf(cls, method, hops = 0) {
+    if (!cls || hops > 6) return null;
+    const own2 = (this.methods.get(method) ?? []).filter((d2) => d2.cls === cls && d2.node.body);
+    if (own2.length === 1) return own2[0];
+    const c3 = this.classInfo(cls);
+    if (!c3 || own2.length) return null;
+    for (const p2 of [...c3.uses, c3.parent]) {
+      const m2 = p2 ? this.methodOf(p2, method, hops + 1) : null;
+      if (m2) return m2;
+    }
+    if (!this.implementors) {
+      this.implementors = /* @__PURE__ */ new Map();
+      for (const l3 of this.classes.values()) for (const i of l3) for (const f3 of i.implements) this.implementors.set(f3, [...this.implementors.get(f3) ?? [], i.name]);
+    }
+    const impl = this.implementors.get(cls);
+    return impl?.length === 1 ? this.methodOf(impl[0], method, hops + 1) : null;
   }
   /** Marks add_shortcode callbacks so their attributes count as (author-level) input. */
   markShortcodes() {
@@ -117325,10 +118030,11 @@ var Project4 = class {
     }
   }
   pass() {
+    this.includeRuns.clear();
     for (const { file: file2, content, ast } of this.files) {
       try {
         const ctx = new Ctx4(this, file2, content, null);
-        ctx.block(ast.children ?? [], /* @__PURE__ */ new Map());
+        ctx.block(ast.children ?? [], new Env2());
       } catch {
         this.failed.add(file2);
       }
@@ -117354,6 +118060,7 @@ var Project4 = class {
         this.findings[at2] = { ...f3, alt: kept.alt };
         return;
       }
+      if ((kept.alt?.length ?? 0) >= MAX_ALT2) return;
       const seen = [kept, ...kept.alt ?? []].map(originOf2);
       if (!seen.includes(originOf2(f3)) && (kept.alt?.length ?? 0) < MAX_ALT2) kept.alt = [...kept.alt ?? [], { ...f3, alt: void 0 }];
       return;
@@ -117420,14 +118127,18 @@ var Project4 = class {
     def.busy = true;
     const ctx = new Ctx4(this, def.file, def.content, { returns: [], sinks: [] });
     ctx.cls = def.cls;
-    const env = /* @__PURE__ */ new Map();
+    const env = new Env2();
     def.params.forEach((p2, i) => {
-      const param = { param: i, safe: /* @__PURE__ */ new Set(), steps: [{ line: lineOf11(def.node), text: `$${p2}`, file: def.file }], weak: false };
+      const t2 = def.node.arguments?.[i]?.type;
+      if (t2?.kind === "name") ctx.varTypes.set(p2, shortName(t2.name));
+      const typed = def.node.arguments?.[i]?.type;
+      const scalar = /^(?:int|float|bool|false|true)$/i.test(String(typed?.name ?? typed?.raw ?? ""));
+      const param = { param: i, safe: new Set(scalar ? ALL_SAFE2 : []), steps: [{ line: lineOf11(def.node), text: `$${p2}`, file: def.file }], weak: false };
       const author = def.shortcode && i < 2 ? [{ src: `shortcode ${i ? "content" : "attributes"} ($${p2})`, safe: /* @__PURE__ */ new Set(), steps: [{ line: lineOf11(def.node), text: `$${p2}`, file: def.file }], weak: true }] : def.rest && i === 0 ? [{ src: `REST request ($${p2})`, safe: /* @__PURE__ */ new Set(), steps: [{ line: lineOf11(def.node), text: `$${p2}`, file: def.file }], weak: false }] : [];
       env.set(p2, [param, ...author]);
     });
     ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env);
-    def.summary = ctx.summary;
+    def.summary = { returns: ctx.summary.returns, sinks: distinctUses(ctx.summary.sinks) };
     def.busy = false;
     return def.summary;
   }
@@ -117446,11 +118157,18 @@ var Ctx4 = class _Ctx4 {
     this.cls = "";
     /** `$real = realpath($path)`: validating $real validates $path (canonical form of the same value). */
     this.aliases = /* @__PURE__ */ new Map();
+    /** Local variables holding an object of a known class. */
+    this.varTypes = /* @__PURE__ */ new Map();
     /** Variables last assigned a string with a literal prefix. */
     this.prefixedVars = /* @__PURE__ */ new Map();
     /** Env of the expression being evaluated (for sink-side checks). */
     this.currentEnv = null;
-    this.jsonResponse = /content-type\s*:\s*(?:application\/(?:json|xml|octet-stream)|text\/(?:plain|csv|xml))/i.test(content) || /->json\s*\(|wp_send_json|JsonResponse/.test(content);
+    let json2 = this.project.jsonFiles.get(file2);
+    if (json2 === void 0) {
+      json2 = /content-type\s*:\s*(?:application\/(?:json|xml|octet-stream)|text\/(?:plain|csv|xml))/i.test(content) || /->json\s*\(|wp_send_json|JsonResponse/.test(content);
+      this.project.jsonFiles.set(file2, json2);
+    }
+    this.jsonResponse = json2;
   }
   /** Runs statements; returns the env after them, or null when every path exits. */
   block(nodes, env) {
@@ -117504,24 +118222,15 @@ var Ctx4 = class _Ctx4 {
       case "do": {
         for (const e of [n.init, n.test, n.increment].flat().filter(Boolean)) this.expr(e, env);
         if (n.test && !Array.isArray(n.test)) this.expr(n.test, env);
-        let cur = cloneEnv2(env);
-        for (let i = 0; i < 2; i++) {
-          const after = this.body(n.body, cloneEnv2(cur));
-          cur = mergeEnvs2([cur, after ?? cur]);
-        }
-        return cur;
+        return this.loop(n.body, cloneEnv2(env));
       }
       case "foreach": {
         const src = this.expr(n.source, env);
-        let cur = cloneEnv2(env);
+        const cur = cloneEnv2(env);
         const line = lineOf11(n);
         if (n.key) this.assignTo(n.key, withStep4(src, { line, text: `foreach key`, file: this.file }), cur);
         if (n.value) this.assignTo(n.value, withStep4(src, { line, text: `foreach value`, file: this.file }), cur);
-        for (let i = 0; i < 2; i++) {
-          const after = this.body(n.body, cloneEnv2(cur));
-          cur = mergeEnvs2([cur, after ?? cur]);
-        }
-        return cur;
+        return this.loop(n.body, cur);
       }
       case "try": {
         const after = this.body(n.body, cloneEnv2(env));
@@ -117576,6 +118285,19 @@ var Ctx4 = class _Ctx4 {
         if (n.expression) this.expr(n.expression, env);
         return env;
     }
+  }
+  /** A loop body, and once more only if the first round put something new into a variable:
+   * nested loops would otherwise double the work at every level. */
+  loop(body, start) {
+    let cur = start;
+    for (let i = 0; i < 2; i++) {
+      const after = this.body(body, cloneEnv2(cur));
+      if (!after) return cur;
+      const joined = mergeEnvs2([cur, after]);
+      if (!joined.differs(cur, sameFacts)) return cur;
+      cur = joined;
+    }
+    return cur;
   }
   exits(e) {
     return e?.kind === "exit" || e?.kind === "throw" || e?.kind === "call" && ["die", "exit", "wp_die", "abort", "trigger_error"].includes(lower4(nameOf2(e.what))) && lower4(nameOf2(e.what)) !== "trigger_error";
@@ -117705,6 +118427,60 @@ var Ctx4 = class _Ctx4 {
       this.project.storedWrites.set(table, list);
     }
   }
+  /**
+   * Stored XSS through models, write side: request data set on a model field
+   * ($site->setSiteName($_POST['n']), $m->title = $request->input('t'), Post::create(['title' => …])).
+   * Keyed `field:<name>` next to the tables, so pass 2 links any read of that field back to the write.
+   */
+  recordFieldWrite(name, v2, at2, recv, persists = false) {
+    if (/::/.test(recv) && !persists) return;
+    if (RUNTIME_HOLDER2.test(recv.replace(/[^A-Za-z0-9]/g, ""))) return;
+    if (!persists && !this.savedNear(recv, lineOf11(at2))) return;
+    const key = this.fieldKey(name, recv);
+    if (!key) return;
+    for (const f3 of v2) {
+      if (!f3.src || f3.safe.has("xss") || f3.src.includes(" stored in ")) continue;
+      if (OWN_REQUEST2.test(f3.src)) continue;
+      const list = this.project.storedWrites.get(key) ?? [];
+      const fact = { ...f3, steps: [...f3.steps, this.step(at2, `->${name} = \u2026`)] };
+      const id = (x3) => `${x3.src}|${x3.steps[x3.steps.length - 1]?.file}:${x3.steps[x3.steps.length - 1]?.line}`;
+      if (list.some((x3) => id(x3) === id(fact))) continue;
+      if (list.length >= 12) return;
+      list.push(fact);
+      this.project.storedWrites.set(key, list);
+    }
+  }
+  /** Stored XSS through models, read side (pass 2): a read of a field request data was set on. */
+  /** `$obj->save()`, `$em->persist($obj)`, `$obj->store()`… within 40 lines of a write to `$obj`. */
+  savedNear(recv, line) {
+    const v2 = /^\$(\w+)$/.exec(recv)?.[1];
+    if (!v2) return false;
+    const near3 = this.content.split("\n").slice(Math.max(0, line - 5), line + 40).join("\n");
+    const own2 = new RegExp(`\\$${v2}\\s*->\\s*(?:save|store|persist|update|insert|commit|create|flush|saveOrFail|push)\\s*\\(`, "i");
+    const handed = new RegExp(`->\\s*(?:persist|save|store|insert|update|add)\\s*\\(\\s*\\$${v2}\\b`, "i");
+    return own2.test(near3) || handed.test(near3);
+  }
+  /**
+   * `field:<name>` for compound names (siteName); `field:<name>@<owner>` for one-word names, which only
+   * link the same kind of object ($post->title written, $post->title read — not $user->name to $tag->name).
+   */
+  fieldKey(name, recv) {
+    const field = fieldName2(name);
+    if (field.length < 3 || GENERIC_FIELD2.test(field) || NON_TEXT_FIELD2.test(field)) return null;
+    if (compoundField2(name)) return `field:${field}`;
+    const owner = ownerHint2(recv);
+    return owner && owner.length >= 3 ? `field:${field}@${owner}` : null;
+  }
+  fieldRead(name, at2, recv) {
+    const key = this.fieldKey(name, recv);
+    const writes = key ? this.project.storedSources?.get(key) : void 0;
+    if (!writes) return [];
+    const notXss = ALL_SAFE2.filter((k2) => k2 !== "xss");
+    return writes.map((w2) => {
+      const put = w2.steps[w2.steps.length - 1];
+      return { ...w2, src: `${w2.src} stored in field ${fieldName2(name)} at ${put?.file ?? this.file}:${put?.line ?? 0}`, safe: /* @__PURE__ */ new Set([...w2.safe, ...notXss]), weak: true, steps: [...w2.steps, this.step(at2, `->${name}`)] };
+    });
+  }
   /** Stored XSS, read side (pass 2): a SELECT from a table request data was written into. */
   storedRead(argNode, at2) {
     const stored = this.project.storedSources;
@@ -117744,6 +118520,8 @@ var Ctx4 = class _Ctx4 {
       const owner = this.fieldOwner(target);
       const src = v2.find((f3) => f3.src);
       if (owner && src) this.project.taintField(owner.cls, owner.prop, { ...src, steps: [...src.steps, this.step(target, exprText2(target))].slice(-MAX_STEPS2) });
+      if (!owner && target.kind !== "staticlookup" && !(target.what?.kind === "variable" && target.what.name === "this") && typeof target.offset?.name === "string")
+        this.recordFieldWrite(target.offset.name, v2, target, exprText2(target.what));
       const key = exprText2(target).toLowerCase();
       const val = withStep4(v2, this.step(target, exprText2(target)));
       env.set(key, append ? merge4(env.get(key) ?? [], val) : val);
@@ -117797,6 +118575,10 @@ var Ctx4 = class _Ctx4 {
         if (owner) {
           const stored = this.project.field(owner.cls, owner.prop);
           if (stored) return [{ ...stored, steps: [...stored.steps, this.step(n, exprText2(n))].slice(-MAX_STEPS2) }];
+        }
+        if (!owner && n.kind !== "staticlookup" && !(n.what?.kind === "variable" && n.what.name === "this") && typeof n.offset?.name === "string") {
+          const read = this.fieldRead(n.offset.name, n, exprText2(n.what));
+          if (read.length) return read;
         }
         if (n.kind !== "staticlookup" && n.what?.kind !== "variable" || n.what?.kind === "variable" && n.what.name !== "this") {
           const inner = this.expr(n.what, env);
@@ -117854,6 +118636,11 @@ var Ctx4 = class _Ctx4 {
         return [];
       case "assign": {
         const v2 = this.expr(n.right, env);
+        if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string") {
+          const t2 = n.right?.kind === "variable" || n.right?.kind === "name" ? this.classOf(n.right.kind === "variable" ? n.right : null) : this.classOf(n.right);
+          if (t2) this.varTypes.set(n.left.name.toLowerCase(), t2);
+          else this.varTypes.delete(n.left.name.toLowerCase());
+        }
         if (n.operator === "=" || n.operator === "??=") this.assignTo(n.left, v2, env, n.operator === "??=");
         if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string" && leadingLiteral2(n.right)) this.prefixedVars.set(n.left.name.toLowerCase(), true);
         if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string") {
@@ -117864,14 +118651,14 @@ var Ctx4 = class _Ctx4 {
         }
         const target = keyOf2(n.left);
         if (n.operator === "=" && target && n.right?.kind === "array") {
-          for (const [k2] of env) if (k2.startsWith(`${target}[`) || k2.startsWith(`${target}->`)) env.delete(k2);
+          for (const k2 of env.keysUnder(target)) if (k2.startsWith(`${target}[`) || k2.startsWith(`${target}->`)) env.delete(k2);
           for (const item of n.right.items ?? []) {
             if (item?.kind === "entry" && (item.key?.kind === "string" || item.key?.kind === "number")) {
               env.set(`${target}[${String(item.key.value).toLowerCase()}]`, this.expr(item.value, env));
             }
           }
         } else if (n.operator === "=" && target) {
-          for (const [k2] of env) if (k2.startsWith(`${target}[`)) env.delete(k2);
+          for (const k2 of env.keysUnder(target)) if (k2.startsWith(`${target}[`)) env.delete(k2);
         } else if (n.operator === ".=") {
           this.assignTo(n.left, this.concat([n.left, n.right], env, n), env);
         } else this.assignTo(n.left, [], env);
@@ -117897,16 +118684,30 @@ var Ctx4 = class _Ctx4 {
           const hits = this.project.resolveInclude(this.file, n.target).filter((h3) => !this.including.has(h3.file));
           if (hits.length) {
             const outs = [];
+            const known = this.summary ? null : this.project.includeRuns;
+            const sig = known ? `${this.includeDepth}|${this.cls}|${taintOf(env)}` : "";
             for (const h3 of hits) {
+              const key = `${h3.file}|${sig}`;
+              const ran = known?.get(key);
+              if (ran !== void 0) {
+                if (ran) {
+                  const e = cloneEnv2(env);
+                  for (const [k2, v3] of ran) if (v3 === void 0) e.delete(k2);
+                  else e.set(k2, v3);
+                  outs.push(e);
+                }
+                continue;
+              }
+              const start = cloneEnv2(env);
               const ctx = new _Ctx4(this.project, h3.file, h3.content, this.summary, this.includeDepth + 1, /* @__PURE__ */ new Set([...this.including, this.file, h3.file]));
               ctx.cls = this.cls;
-              const out = ctx.block(h3.ast.children ?? [], cloneEnv2(env));
+              const out = ctx.block(h3.ast.children ?? [], start);
               if (out) outs.push(out);
+              const wrote = out?.delta(env);
+              if (known && (!out || wrote)) known.set(key, wrote ?? null);
             }
             if (outs.length) {
-              const merged = mergeEnvs2(hits.length === 1 && outs.length === 1 ? outs : [...outs]);
-              env.clear();
-              for (const [k2, val] of merged) env.set(k2, val);
+              env.adopt(mergeEnvs2(outs));
             }
           }
         }
@@ -117934,7 +118735,7 @@ var Ctx4 = class _Ctx4 {
       }
       case "closure":
       case "arrowfunc": {
-        const inner = /* @__PURE__ */ new Map();
+        const inner = new Env2();
         for (const u2 of n.uses ?? []) if (typeof u2.name === "string") inner.set(u2.name.toLowerCase(), env.get(u2.name.toLowerCase()) ?? []);
         if (n.kind === "arrowfunc") for (const [k2, v2] of env) inner.set(k2, v2);
         const ctx = new _Ctx4(this.project, this.file, this.content, null);
@@ -118015,9 +118816,24 @@ var Ctx4 = class _Ctx4 {
     if (/(?:^|\\)(?:splfileobject|splfileinfo|directoryiterator|ziparchive)$/.test(cls)) this.sink("file", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf2(n.what)}`);
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf2(n.what)}`);
     if (/(?:^|\\)pdo$/.test(cls)) return [];
+    const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null;
+    if (ctor) this.applyCallee(ctor, args, n, `new ${nameOf2(n.what)}()`);
     return [];
   }
+  /**
+   * A filter constant handed to any call decides what comes back, whoever implements it:
+   * phpMyFAQ's Filter::filterInput(INPUT_GET, 'id', FILTER_VALIDATE_INT) wraps filter_input with the
+   * filter in a parameter, so the wrapper's own body cannot tell an integer from raw text.
+   */
   call(n, env) {
+    const v2 = this.callInner(n, env);
+    if (!v2.length) return v2;
+    const filters = (n.arguments ?? []).map((a) => exprText2(a) + nameOf2(a)).join(" ");
+    if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP|EMAIL|MAC)\b|FILTER_SANITIZE_NUMBER_(?:INT|FLOAT)\b/.test(filters)) return [];
+    if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)\b/.test(filters)) return makeSafe4(v2, ["xss"]);
+    return v2;
+  }
+  callInner(n, env) {
     const what = n.what;
     const args = this.args(n, env);
     const line = lineOf11(n);
@@ -118025,7 +118841,7 @@ var Ctx4 = class _Ctx4 {
     if (what?.kind === "propertylookup" || what?.kind === "nullsafepropertylookup" || what?.kind === "staticlookup") {
       const method = lower4(nameOf2(what.offset));
       const recv = exprText2(what.what);
-      this.expr(what.what, env);
+      const recvAll = this.expr(what.what, env);
       if (!method) {
         if (!this.prefixed(what.offset, env)) this.sink("code", this.expr(what.offset, env), what.offset, n, "$obj->$method()");
         return [];
@@ -118038,6 +118854,17 @@ var Ctx4 = class _Ctx4 {
       if (SOURCE_METHODS2.has(method) && /->(?:query|request|attributes|cookies|headers)$/i.test(recv) && /request/i.test(recv)) {
         const label2 = `${recv}->${nameOf2(what.offset)}()`;
         return [{ src: label2, safe: /* @__PURE__ */ new Set(), steps: [{ line, text: label2, file: this.file }], weak: false }];
+      }
+      if (recv !== "$this" && !REQUEST_RECEIVER2.test(recv)) {
+        const raw = String(nameOf2(what.offset));
+        const keyArg = argNodes[0]?.kind === "string" ? String(argNodes[0].value) : null;
+        if (KEYED_SET2.test(method) && keyArg && args[1]?.length) this.recordFieldWrite(keyArg, args[1], n, recv);
+        else if (/^set[A-Z_]/.test(raw) && args[0]?.length) this.recordFieldWrite(raw.slice(3), args[0], n, recv);
+        if (MODEL_ARRAY_WRITE2.test(method) && argNodes[0]?.kind === "array") {
+          for (const item of argNodes[0].items ?? []) if (item?.kind === "entry" && item.key?.kind === "string") this.recordFieldWrite(String(item.key.value), this.expr(item.value, env), n, recv, PERSIST_ARRAY2.test(method));
+        }
+        const read = KEYED_GET2.test(method) && keyArg ? this.fieldRead(keyArg, n, recv) : /^get[A-Z_]/.test(raw) && !argNodes.length ? this.fieldRead(raw.slice(3), n, recv) : [];
+        if (read.length) return read;
       }
       if (method === "esc_like" || method === "escape_like_str") return withStep4(merge4(...args), { line, text: `${recv}->${method}()`, file: this.file });
       if (["quote", "escape", "escape_string", "real_escape_string", "escape_str", "prepare"].includes(method) && DB_RECEIVER2.test(recv)) {
@@ -118071,11 +118898,11 @@ var Ctx4 = class _Ctx4 {
         if (method === "get_contents" || method === "get_contents_array") return [];
       }
       if (/^fetch(?:_?(?:assoc|array|row|object|all|column|one))?$|^fetchall(?:associative)?$|^row_array$|^result_array$/i.test(method)) {
-        const recvVal = this.expr(what.what, env).filter((f3) => f3.src);
+        const recvVal = recvAll.filter((f3) => f3.src);
         if (recvVal.length) return withStep4(recvVal, { line, text: `${recv}->${method}()`, file: this.file });
       }
       if (SOURCE_METHODS2.has(method)) {
-        const recvVal = this.expr(what.what, env).filter((f3) => f3.src);
+        const recvVal = recvAll.filter((f3) => f3.src);
         if (recvVal.length) return withStep4(recvVal, { line, text: `${recv}->${nameOf2(what.offset)}()`, file: this.file });
       }
       if (method === "set_role" || method === "add_role" || method === "add_cap") {
@@ -118090,7 +118917,8 @@ var Ctx4 = class _Ctx4 {
       }
       if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`);
       if (method === "loadxml" || method === "load") return [];
-      const def2 = this.project.lookup(method, true);
+      const cls = this.classOf(what.what);
+      const def2 = cls && this.project.methodOf(cls, method) || this.project.lookup(method, true);
       if (def2) return this.applyCallee(def2, args, n, `${recv}->${nameOf2(what.offset)}()`);
       return [];
     }
@@ -118185,8 +119013,46 @@ var Ctx4 = class _Ctx4 {
     }
     if (CLEAN_FUNCTIONS2.has(fn2)) return [];
     if (fn2 in SANITIZERS2) return withStep4(makeSafe4(merge4(...args), SANITIZERS2[fn2]), { line, text: label, file: this.file });
+    if (fn2 === "sprintf" && argNodes[0]?.kind === "string") {
+      const numeric = /* @__PURE__ */ new Set(), text7 = /* @__PURE__ */ new Set();
+      let next = 1;
+      for (const m2 of String(argNodes[0].value).matchAll(/%(?:(\d+)\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?([bcdeEfFgGosuxX%])/g)) {
+        if (m2[2] === "%") continue;
+        const i = m2[1] ? Number(m2[1]) : next++;
+        (/[bcdeEfFgGouxX]/.test(m2[2]) ? numeric : text7).add(i);
+      }
+      return withStep4(merge4(...args.map((a, i) => i > 0 && numeric.has(i) && !text7.has(i) ? [] : a)), { line, text: label, file: this.file });
+    }
     if (PASSTHROUGH2.has(fn2)) return withStep4(merge4(...args), { line, text: label, file: this.file });
     return [];
+  }
+  /** The project class an expression is an object of (or names), when the text says so. */
+  classOf(n) {
+    switch (n?.kind) {
+      case "variable":
+        return n.name === "this" ? this.cls : typeof n.name === "string" ? this.varTypes.get(n.name.toLowerCase()) ?? "" : "";
+      case "selfreference":
+      case "staticreference":
+        return this.cls;
+      case "parentreference":
+        return this.project.classInfo(this.cls)?.parent ?? "";
+      case "name":
+        return shortName(n.name);
+      case "new":
+        return shortName(n.what?.name);
+      case "parenthesis":
+        return this.classOf(n.inner ?? n.expr);
+      case "propertylookup":
+      case "nullsafepropertylookup": {
+        const c3 = this.classOf(n.what);
+        return c3 ? this.project.propType(c3, lower4(nameOf2(n.offset))) : "";
+      }
+      // Mailer::getInstance()->send(): the usual singleton.
+      case "call":
+        return n.what?.kind === "staticlookup" && /^(?:get)?(?:instance|singleton|self)$|^make$|^create$/i.test(nameOf2(n.what.offset)) ? this.classOf(n.what.what) : "";
+      default:
+        return "";
+    }
   }
   /** Apply a project function's summary at a call site. */
   applyCallee(def, args, call, label) {
@@ -118785,9 +119651,10 @@ function auditLogic2(project) {
 
 // ../core/src/scanners/php-taint/index.ts
 var PHP_FILE2 = /\.(?:php|phtml|php[3-8]|inc)$/i;
-var MAX_BYTES8 = 1e6;
+var RUNS_CODE = /\$_[A-Z]|\bfunction\b\s*&?\s*\w*\s*\(|->\s*\w|\w\s*::\s*[\w$]|\b(?:include|require)(?:_once)?\b\s*[('"$_A-Z]|\b(?:echo|print)\b\s*[$('"]|\beval\s*\(|<\?=|\bdefine\s*\(|`/;
+var MAX_BYTES9 = 1e6;
 var MAX_FILES6 = 8e3;
-var MAX_FINDINGS6 = 400;
+var MAX_FINDINGS6 = 2e4;
 var phpTaintScanner2 = {
   id: "php-taint",
   category: "security",
@@ -118800,9 +119667,10 @@ var phpTaintScanner2 = {
       if (!PHP_FILE2.test(norm) || SKIP_PATH6.test(norm)) continue;
       if (files >= MAX_FILES6) break;
       const size = await ctx.fileSize?.(file2);
-      if (size != null && size > MAX_BYTES8) continue;
+      if (size != null && size > MAX_BYTES9) continue;
       const content = await ctx.readFile(file2);
-      if (!content || content.length > MAX_BYTES8) continue;
+      if (!content || content.length > MAX_BYTES9) continue;
+      if (content.length > 15e3 && !RUNS_CODE.test(content)) continue;
       if (project.add(norm, content)) {
         contents.set(norm, content);
         files++;
@@ -118812,11 +119680,11 @@ var phpTaintScanner2 = {
     project.run();
     if (project.storedWrites.size) {
       const tables = [...project.storedWrites.keys()];
-      const readsBack = [...contents.values()].some((c3) => tables.some((t2) => new RegExp(`\\bFROM\\s+[\`"]?${t2}\\b`, "i").test(c3)));
+      const readsBack = tables.some((t2) => t2.startsWith("field:")) || tables.map((t2) => new RegExp(`\\bFROM\\s+[\`"]?${t2}\\b`, "i")).some((re2) => [...contents.values()].some((c3) => re2.test(c3)));
       if (readsBack) {
         const second = new Project4();
         second.storedSources = project.storedWrites;
-        for (const [norm, content] of contents) second.add(norm, content);
+        for (const f3 of project.allFiles()) second.add(f3.file, f3.content, f3.ast);
         second.run();
         project = second;
       }
@@ -118855,6 +119723,7 @@ var phpTaintScanner2 = {
       if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f3.source) && f3.kind !== "sql" && f3.kind !== "cmd") confidence = "low";
       if (guardedNearby2(contents.get(f3.file) ?? "", f3.line, f3.source, f3.kind)) confidence = "low";
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
+      if (/ stored in field \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
       if (f3.kind === "redirect" && f3.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low";
       const where = entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : "";
       issues.push({
@@ -118935,6 +119804,7 @@ var phpTaintScanner2 = {
         confidence: l3.kind === "public-sensitive-file" ? "low" : l3.weak ? "medium" : "high"
       });
     }
+    if (issues.length >= MAX_FINDINGS6) ctx.log(`[php-taint] stopped at ${MAX_FINDINGS6} findings: the report is incomplete`);
     return issues;
   }
 };
@@ -118990,6 +119860,386 @@ function guardedNearby2(content, line, source, kind) {
 
 // ../core/src/scanners/js-taint/index.ts
 var import_parser4 = __toESM(require_lib3(), 1);
+
+// ../core/src/scanners/js-taint/modules.ts
+var MAX_HOPS = 12;
+var isFn = (n) => !!n && /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod|ClassPrivateMethod)$/.test(String(n.type));
+var keyName = (n) => n?.type === "Identifier" ? String(n.name) : n?.type === "StringLiteral" ? String(n.value) : n?.type === "PrivateName" ? `#${String(n.id?.name)}` : void 0;
+var unwrap = (n) => {
+  let x3 = n;
+  while (x3 && /^(?:TSAsExpression|TSNonNullExpression|TSSatisfiesExpression|TSTypeAssertion|ParenthesizedExpression|AwaitExpression|TypeCastExpression)$/.test(String(x3.type))) x3 = x3.expression ?? x3.argument;
+  return x3;
+};
+function typeName(n) {
+  const ann = n?.typeAnnotation;
+  const t2 = ann?.type === "TSTypeAnnotation" ? ann.typeAnnotation : ann;
+  if (t2?.type !== "TSTypeReference") return void 0;
+  const id = t2.typeName;
+  return id?.type === "Identifier" ? String(id.name) : void 0;
+}
+function libName(spec) {
+  const s = spec.replace(/^node:/, "");
+  if (/^(?:fs\/promises|fs-extra|graceful-fs|mz\/fs)$/.test(s)) return "fs";
+  if (/^(?:mz\/child_process|child-process-promise|cross-spawn)$/.test(s)) return s === "cross-spawn" ? "child_process.spawn" : "child_process";
+  if (/^(?:node-fetch|cross-fetch|undici|isomorphic-fetch)$/.test(s)) return s === "undici" ? "undici" : "fetch";
+  if (/^path\/(?:posix|win32)$/.test(s)) return "path";
+  return s;
+}
+var EXTS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"];
+var Modules = class {
+  constructor() {
+    this.mods = /* @__PURE__ */ new Map();
+    this.files = /* @__PURE__ */ new Set();
+    /** File name without extension → files, for path aliases. */
+    this.tails = /* @__PURE__ */ new Map();
+    this.packages = /* @__PURE__ */ new Map();
+    this.classesByName = /* @__PURE__ */ new Map();
+    this.implementers = /* @__PURE__ */ new Map();
+  }
+  /** `package.json` names of the repository's own packages. */
+  addPackage(name, dir) {
+    if (name) this.packages.set(name, dir);
+  }
+  add(file2, program) {
+    const mod = { file: file2, names: /* @__PURE__ */ new Map(), exports: /* @__PURE__ */ new Map(), stars: [] };
+    this.mods.set(file2, mod);
+    this.files.add(file2);
+    const bare = file2.replace(/\.[^./]+$/, "");
+    const tail = bare.split("/").pop() === "index" ? bare.split("/").slice(-2)[0] ?? "" : bare.split("/").pop() ?? "";
+    this.tails.set(tail, [...this.tails.get(tail) ?? [], file2]);
+    for (const s of program.body ?? []) this.statement(mod, s);
+  }
+  statement(mod, s) {
+    switch (s.type) {
+      case "ImportDeclaration": {
+        const spec = String(s.source.value);
+        for (const p2 of s.specifiers ?? [])
+          mod.names.set(String(p2.local.name), { spec, name: p2.type === "ImportDefaultSpecifier" ? "default" : p2.type === "ImportNamespaceSpecifier" ? "*" : keyName(p2.imported) });
+        return;
+      }
+      case "TSImportEqualsDeclaration": {
+        const ref = s.moduleReference;
+        if (ref?.type === "TSExternalModuleReference") mod.names.set(String(s.id.name), { spec: String(ref.expression?.value ?? ""), name: "*" });
+        return;
+      }
+      case "FunctionDeclaration":
+        if (s.id) mod.names.set(String(s.id.name), { node: s });
+        return;
+      case "ClassDeclaration":
+        if (s.id) mod.names.set(String(s.id.name), { cls: this.defineClass(s, mod.file) });
+        return;
+      case "VariableDeclaration":
+        for (const d2 of s.declarations ?? []) this.declare(mod.names, d2);
+        return;
+      case "ExportNamedDeclaration": {
+        const d2 = s.declaration;
+        if (d2) {
+          this.statement(mod, d2);
+          if (d2.id && d2.id.name) mod.exports.set(String(d2.id.name), { local: String(d2.id.name) });
+          for (const v2 of d2.declarations ?? []) for (const n of patternNames(v2.id)) mod.exports.set(n, { local: n });
+        }
+        const spec = s.source ? String(s.source.value) : void 0;
+        for (const p2 of s.specifiers ?? []) {
+          const out = keyName(p2.exported ?? p2.local) ?? "";
+          if (p2.type === "ExportNamespaceSpecifier") mod.exports.set(out, { spec, name: "*" });
+          else mod.exports.set(out, spec ? { spec, name: keyName(p2.local) } : { local: keyName(p2.local) });
+        }
+        return;
+      }
+      case "ExportDefaultDeclaration": {
+        const d2 = s.declaration;
+        if (d2.id && /Declaration$/.test(String(d2.type))) {
+          this.statement(mod, d2);
+          mod.exports.set("default", { local: String(d2.id.name) });
+        } else mod.exports.set("default", { node: d2 });
+        return;
+      }
+      case "ExportAllDeclaration":
+        mod.stars.push(String(s.source.value));
+        return;
+      case "TSExportAssignment":
+        mod.exports.set("=", { node: s.expression });
+        return;
+      case "ExpressionStatement":
+        this.commonjs(mod, s.expression);
+        return;
+      case "IfStatement":
+      case "TryStatement": {
+        const b3 = s.type === "TryStatement" ? s.block : s.consequent;
+        for (const x3 of b3?.body ?? []) this.statement(mod, x3);
+        return;
+      }
+    }
+  }
+  /** module.exports = …, exports.a = …, Foo.prototype.m = function. */
+  commonjs(mod, e) {
+    if (e?.type !== "AssignmentExpression") return;
+    const left = e.left, right = e.right;
+    if (right.type === "AssignmentExpression") this.commonjs(mod, right);
+    if (left.type !== "MemberExpression") return;
+    const obj = left.object, prop = keyName(left.property) ?? "";
+    const isExports = obj.type === "Identifier" && obj.name === "exports";
+    const isModule = obj.type === "Identifier" && obj.name === "module" && prop === "exports";
+    const isModuleProp = obj.type === "MemberExpression" && obj.object.name === "module" && keyName(obj.property) === "exports";
+    if (isModule) mod.exports.set("=", { node: right });
+    else if (isExports || isModuleProp) mod.exports.set(prop, { node: right });
+    else if (obj.type === "MemberExpression" && keyName(obj.property) === "prototype" && obj.object.type === "Identifier" && isFn(right)) {
+      const name = String(obj.object.name);
+      const b3 = mod.names.get(name);
+      const cls = b3?.cls ?? { name, node: b3?.node ?? right, file: mod.file, methods: /* @__PURE__ */ new Map(), statics: /* @__PURE__ */ new Map(), fields: /* @__PURE__ */ new Map() };
+      cls.methods.set(prop, right);
+      mod.names.set(name, { ...b3, cls });
+    }
+  }
+  declare(names, d2) {
+    const id = d2.id, init = unwrap(d2.init);
+    if (id?.type === "Identifier" && init) names.set(String(id.name), { node: init });
+    else if (id?.type === "ObjectPattern" && init)
+      for (const p2 of id.properties ?? []) {
+        const local = p2.type === "ObjectProperty" ? keyName(p2.value?.type === "AssignmentPattern" ? p2.value.left : p2.value) : void 0;
+        const key = keyName(p2.key);
+        if (local && key) names.set(local, { node: { type: "MemberExpression", object: init, property: p2.key, computed: false } });
+      }
+  }
+  defineClass(n, file2) {
+    const cls = { name: String(n.id?.name ?? ""), node: n, file: file2, methods: /* @__PURE__ */ new Map(), statics: /* @__PURE__ */ new Map(), fields: /* @__PURE__ */ new Map(), superNode: n.superClass };
+    for (const m2 of n.body?.body ?? []) {
+      const key = keyName(m2.key);
+      if (!key) continue;
+      if (m2.type === "ClassMethod" || m2.type === "ClassPrivateMethod") {
+        if (m2.static) cls.statics.set(key, m2);
+        else if (m2.kind !== "constructor") cls.methods.set(key, m2);
+        if (m2.kind === "constructor") {
+          for (const p2 of m2.params ?? []) {
+            const inner = p2.type === "TSParameterProperty" ? p2.parameter : p2;
+            const id = inner?.type === "AssignmentPattern" ? inner.left : inner;
+            const type = typeName(id);
+            if (p2.type === "TSParameterProperty" && id?.name) cls.fields.set(String(id.name), { type });
+          }
+          const types = new Map((m2.params ?? []).map((p2) => [String(p2.name ?? ""), typeName(p2)]));
+          for (const s of m2.body?.body ?? []) {
+            const e = s.expression;
+            const l3 = e?.left;
+            if (e?.type !== "AssignmentExpression" || l3?.type !== "MemberExpression" || l3.object?.type !== "ThisExpression") continue;
+            const f3 = keyName(l3.property), r2 = unwrap(e.right);
+            if (f3) cls.fields.set(f3, r2?.type === "Identifier" && types.get(String(r2.name)) ? { type: types.get(String(r2.name)) } : { init: r2 });
+          }
+        }
+      } else if (/^Class(?:Private|Accessor)?Property$/.test(String(m2.type))) {
+        const v2 = unwrap(m2.value);
+        if (isFn(v2)) (m2.static ? cls.statics : cls.methods).set(key, v2);
+        else cls.fields.set(key, { type: typeName(m2), init: v2 });
+      }
+    }
+    if (cls.name) {
+      this.classesByName.set(cls.name, [...this.classesByName.get(cls.name) ?? [], cls]);
+      for (const i of n.implements ?? []) {
+        const name = keyName(i.expression) ?? "";
+        this.implementers.set(name, [...this.implementers.get(name) ?? [], cls]);
+      }
+    }
+    return cls;
+  }
+  // --- files ---------------------------------------------------------------
+  tryFile(base) {
+    if (this.files.has(base)) return base;
+    const swap = base.replace(/\.[cm]?jsx?$/, "");
+    for (const b3 of swap === base ? [base] : [base, swap])
+      for (const e of EXTS) {
+        if (this.files.has(b3 + e)) return b3 + e;
+        const idx = b3 ? `${b3}/index${e}` : `index${e}`;
+        if (this.files.has(idx)) return idx;
+      }
+    return void 0;
+  }
+  resolveFile(from, spec) {
+    if (spec.startsWith(".")) {
+      const parts = from.split("/").slice(0, -1);
+      for (const seg of spec.split("/")) {
+        if (seg === "..") parts.pop();
+        else if (seg !== "." && seg) parts.push(seg);
+      }
+      return { file: this.tryFile(parts.join("/")) };
+    }
+    const segs = spec.split("/");
+    const pkg = spec.startsWith("@") ? segs.slice(0, 2).join("/") : segs[0];
+    const dir = this.packages.get(pkg);
+    if (dir !== void 0) {
+      const sub = segs.slice(spec.startsWith("@") ? 2 : 1).join("/");
+      const at2 = (p2) => this.tryFile([dir, p2].filter(Boolean).join("/"));
+      return { file: sub ? at2(sub) ?? at2(`src/${sub}`) : at2("src/index") ?? at2("index") ?? at2("src/main") ?? at2("lib/index"), dir };
+    }
+    if (/^(?:@|~|#|src|app|lib|server)\/|^[~#]\w/.test(spec)) {
+      const rest = spec.replace(/^(?:@|~|#)\/?/, "");
+      const last = rest.split("/").pop()?.replace(/\.[cm]?[jt]sx?$/, "") ?? "";
+      const want = `/${rest.replace(/\.[cm]?[jt]sx?$/, "")}`;
+      const cands = (this.tails.get(last) ?? []).filter((f3) => {
+        const b3 = `/${f3.replace(/\.[^./]+$/, "")}`;
+        return b3.endsWith(want) || b3.endsWith(`${want}/index`);
+      });
+      const shared = (f3) => {
+        const a = f3.split("/"), b3 = from.split("/");
+        let i = 0;
+        while (i < a.length && a[i] === b3[i]) i++;
+        return i;
+      };
+      return { file: cands.sort((a, b3) => shared(b3) - shared(a) || a.length - b3.length)[0] };
+    }
+    return {};
+  }
+  // --- names ---------------------------------------------------------------
+  importEntity(from, spec, name, hops) {
+    const r2 = this.resolveFile(from, spec);
+    if (r2.file) {
+      const found = name === "*" ? { t: "module", file: r2.file } : this.exportOf(r2.file, name ?? "default", hops + 1);
+      if (found || !r2.dir) return found;
+    }
+    if (r2.dir !== void 0 && name && name !== "*" && name !== "default") return this.inPackage(r2.dir, name, hops);
+    if (r2.dir !== void 0 || spec.startsWith(".")) return void 0;
+    const lib = libName(spec);
+    return { t: "lib", path: !name || name === "default" || name === "*" ? lib : join2(lib, name) };
+  }
+  /** A name exported somewhere in one of our packages, when exactly one file defines it. */
+  inPackage(dir, name, hops) {
+    let hit;
+    for (const [file2, mod] of this.mods) {
+      if (dir && !file2.startsWith(`${dir}/`)) continue;
+      const e = mod.exports.get(name);
+      if (!e || e.spec) continue;
+      const ent = this.exportOf(file2, name, hops + 1);
+      if (ent && hit) return void 0;
+      hit = ent ?? hit;
+    }
+    return hit;
+  }
+  exportOf(file2, name, hops = 0) {
+    const mod = this.mods.get(file2);
+    if (!mod || hops > MAX_HOPS) return void 0;
+    const e = mod.exports.get(name);
+    if (e) {
+      if (e.spec) return this.importEntity(file2, e.spec, e.name, hops + 1);
+      return e.local ? this.nameOf(file2, e.local, hops + 1) : this.entity(e.node, file2, void 0, void 0, hops + 1);
+    }
+    const whole = mod.exports.get("=");
+    if (whole) {
+      const ent = this.entity(whole.node, file2, void 0, void 0, hops + 1);
+      return name === "default" ? ent : ent && this.member(ent, name, hops + 1);
+    }
+    for (const s of mod.stars) {
+      const ent = this.importEntity(file2, s, name, hops + 1);
+      if (ent && ent.t !== "lib") return ent;
+    }
+    return name === "default" && !mod.exports.size ? void 0 : name === "default" ? { t: "module", file: file2 } : void 0;
+  }
+  nameOf(file2, name, hops = 0) {
+    const b3 = this.mods.get(file2)?.names.get(name);
+    if (!b3 || hops > MAX_HOPS) return void 0;
+    if (b3.spec !== void 0) return this.importEntity(file2, b3.spec, b3.name, hops + 1);
+    if (b3.cls) return { t: "class", cls: b3.cls };
+    return this.entity(b3.node, file2, void 0, void 0, hops + 1);
+  }
+  /** The class a type name stands for: declared or imported here, else the only class (or implementer) of that name. */
+  classOfType(name, file2) {
+    if (!name) return void 0;
+    const here = this.nameOf(file2, name);
+    if (here?.t === "class") return here.cls;
+    const all = this.classesByName.get(name) ?? this.implementers.get(name) ?? [];
+    return all.length === 1 ? all[0] : void 0;
+  }
+  /** What an expression stands for, in `file`, with local names from `scope` and `this` from `cls`. */
+  entity(node2, file2, scope, cls, hops = 0) {
+    const n = unwrap(node2);
+    if (!n || hops > MAX_HOPS) return void 0;
+    if (isFn(n)) return { t: "fn", def: { node: n, file: file2, cls } };
+    switch (n.type) {
+      case "Identifier": {
+        const name = String(n.name);
+        if (scope?.has(name)) return scope.get(name) ?? void 0;
+        return this.nameOf(file2, name, hops + 1);
+      }
+      case "ThisExpression":
+        return cls && { t: "inst", cls };
+      case "ClassExpression":
+        return { t: "class", cls: this.defineClass(n, file2) };
+      case "ObjectExpression":
+        return { t: "obj", node: n, file: file2 };
+      case "NewExpression": {
+        const c3 = this.entity(n.callee, file2, scope, cls, hops + 1);
+        return c3?.t === "class" ? { t: "inst", cls: c3.cls } : void 0;
+      }
+      case "MemberExpression":
+      case "OptionalMemberExpression": {
+        const key = n.computed ? n.property?.type === "StringLiteral" ? String(n.property.value) : void 0 : keyName(n.property);
+        const obj = key ? this.entity(n.object, file2, scope, cls, hops + 1) : void 0;
+        return obj && this.member(obj, key, hops + 1);
+      }
+      case "CallExpression":
+      case "OptionalCallExpression": {
+        const callee = n.callee, a0 = n.arguments?.[0];
+        if (callee?.type === "Identifier" && callee.name === "require" && a0?.type === "StringLiteral") {
+          const spec = String(a0.value), r2 = this.resolveFile(file2, spec);
+          if (r2.file) return this.exportOf(r2.file, "=", hops + 1) ?? { t: "module", file: r2.file };
+          return spec.startsWith(".") || r2.dir !== void 0 ? void 0 : { t: "lib", path: libName(spec) };
+        }
+        const c3 = this.entity(callee, file2, scope, cls, hops + 1);
+        if (a0 && (c3?.t === "lib" && /(?:^|\.)(?:promisify|pify)$/.test(c3.path) || callee?.type === "MemberExpression" && keyName(callee.property) === "promisify")) return this.entity(a0, file2, scope, cls, hops + 1);
+        if (callee?.type === "MemberExpression" && keyName(callee.property) === "bind") return this.entity(callee.object, file2, scope, cls, hops + 1);
+        if (callee?.type === "MemberExpression" && /^(?:getInstance|instance|shared)$/.test(keyName(callee.property) ?? "")) {
+          const k2 = this.entity(callee.object, file2, scope, cls, hops + 1);
+          if (k2?.t === "class") return { t: "inst", cls: k2.cls };
+        }
+        return void 0;
+      }
+    }
+    return void 0;
+  }
+  member(ent, prop, hops = 0) {
+    if (hops > MAX_HOPS) return void 0;
+    switch (ent.t) {
+      case "lib":
+        return { t: "lib", path: prop === "default" || prop === "promises" && ent.path === "fs" || prop === "posix" && ent.path === "path" ? ent.path : join2(ent.path, prop) };
+      case "module":
+        return this.exportOf(ent.file, prop, hops + 1);
+      case "obj":
+        for (const p2 of ent.node.properties ?? []) {
+          if (keyName(p2.key) !== prop) continue;
+          if (p2.type === "ObjectMethod") return { t: "fn", def: { node: p2, file: ent.file } };
+          return this.entity(p2.value, ent.file, void 0, void 0, hops + 1);
+        }
+        return void 0;
+      case "class": {
+        const m2 = ent.cls.statics.get(prop);
+        if (m2) return { t: "fn", def: { node: m2, file: ent.cls.file, cls: ent.cls } };
+        const f3 = ent.cls.fields.get(prop);
+        return f3?.init ? this.entity(f3.init, ent.cls.file, void 0, ent.cls, hops + 1) : void 0;
+      }
+      case "inst": {
+        const m2 = ent.cls.methods.get(prop);
+        if (m2) return { t: "fn", def: { node: m2, file: ent.cls.file, cls: ent.cls } };
+        const f3 = ent.cls.fields.get(prop);
+        if (f3) {
+          const c3 = this.classOfType(f3.type, ent.cls.file);
+          return c3 ? { t: "inst", cls: c3 } : f3.init ? this.entity(f3.init, ent.cls.file, void 0, ent.cls, hops + 1) : void 0;
+        }
+        const sup = ent.cls.superNode ? this.entity(ent.cls.superNode, ent.cls.file, void 0, void 0, hops + 1) : void 0;
+        return sup?.t === "class" && sup.cls !== ent.cls ? this.member({ t: "inst", cls: sup.cls }, prop, hops + 1) : void 0;
+      }
+      case "fn":
+        return void 0;
+    }
+  }
+};
+var join2 = (lib, name) => lib === name ? lib : `${lib}.${name}`;
+function patternNames(n) {
+  if (!n) return [];
+  if (n.type === "Identifier") return [String(n.name)];
+  if (n.type === "ObjectPattern") return (n.properties ?? []).flatMap((p2) => patternNames(p2.value ?? p2.argument));
+  if (n.type === "ArrayPattern") return (n.elements ?? []).flatMap((e) => patternNames(e));
+  if (n.type === "AssignmentPattern") return patternNames(n.left);
+  return [];
+}
+
+// ../core/src/scanners/js-taint/index.ts
 var RULES11 = {
   sql: {
     id: "js-taint-sqli",
@@ -119041,16 +120291,22 @@ var RULES11 = {
   }
 };
 var WHOLE_URL2 = /(?:^|\.)(?:req|request|ctx|context|c|r|event)\.(?:url|originalUrl|path|nextUrl(?:\.searchParams)?|search|searchParams)$|location\.(?:href|search|hash|pathname)$|^searchParams$/;
+var RAW_PATH = /\.(?:url|originalUrl|path)$/;
 var JS_FILE2 = /\.(?:[cm]?[jt]sx?)$/i;
 var SKIP_PATH7 = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i;
 var MAX_FILES7 = 4e3;
-var MAX_BYTES9 = 3e5;
-var MAX_DEPTH3 = 4;
+var MAX_BYTES10 = 3e5;
+var MAX_DEPTH5 = 6;
+var MAX_NEST = 24;
 var MAX_FACTS5 = 6;
-var MAX_FINDINGS7 = 200;
-var MAX_WORK3 = 4e5;
-var REQ_NAME3 = /^(?:req|request|ctx|context|c|event|evt|r)$/;
-var REQ_MEMBER3 = /^(?:query|body|params|headers|cookies|signedCookies|url|originalUrl|path|files|file|rawBody|search|searchParams|hash|pathParameters|queryStringParameters|multiValueQueryStringParameters)$/;
+var MAX_FINDINGS7 = 2e4;
+var ROOT_WORK = 15e5;
+var MAX_WORK3 = 6e7;
+var REQ_NAME3 = /^(?:_?req|_?request|ctx|context|c|event|evt|r)$/;
+var REQ_TYPE = /^(?:\w*Request|Context|\w*Context|H3Event|APIGatewayProxy\w*Event\w*|LoaderFunctionArgs|ActionFunctionArgs|LoaderArgs|ActionArgs)$/;
+var RES_NAME = /^(?:_?res|reply|response|resp|_?rep)$/;
+var PARAM_DECORATOR = /^(?:Query|Body|Param|Params|Headers|Header|Cookies|Cookie|UploadedFile|UploadedFiles|Args|MessageBody|Payload|QueryParam|QueryParams|PathParam|BodyParam|HeaderParam|Arg|FormField)$/;
+var REQ_MEMBER3 = /^(?:query|body|params|headers|cookies|signedCookies|url|originalUrl|path|files|file|rawBody|search|searchParams|hash|pathParameters|queryStringParameters|multiValueQueryStringParameters|payload)$/;
 var CLIENT_SOURCE2 = /^(?:window\.|document\.)?location\.(?:search|hash|href)$|^document\.(?:URL|documentURI|referrer|baseURI)$|^window\.name$/;
 var STRING_METHODS3 = /* @__PURE__ */ new Set([
   "trim",
@@ -119122,7 +120378,6 @@ var SANITIZE3 = [
   [/(?:^|\.)(?:escape|escapeId|escapeLiteral|escapeIdentifier|format)$/, ["sql"]],
   [/^(?:shellEscape|shellescape|shellQuote\.quote|quote)$/, ["cmd"]]
 ];
-var DB_WORDS4 = /(?:^|\.)(?:db|database|conn|connection|pool|client|knex|sequelize|prisma|sql|sqlite|mysql|pg|tx|trx|query|models\.sequelize|this\.db|dataSource|manager|repository|em)$/i;
 var SQL_TEXT5 = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select)\b/i;
 function parseSource2(content, file2) {
   if (looksGenerated2(content, file2)) return null;
@@ -119194,13 +120449,26 @@ function merge5(...vals) {
 var pick3 = (v2, prop) => v2.filter((f3) => f3.field === void 0 || prop === void 0 || f3.field === prop).map((f3) => f3.field === void 0 ? f3 : { ...f3, field: void 0 });
 var withStep5 = (v2, s) => v2.map((f3) => ({ ...f3, steps: f3.steps.length > 12 ? [...f3.steps.slice(0, 4), ...f3.steps.slice(-7), s] : [...f3.steps, s] }));
 var makeSafe5 = (v2, kinds) => v2.map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...kinds]) }));
+function leaves(n) {
+  if (!n) return false;
+  if (/^(?:Return|Throw|Continue|Break)Statement$/.test(String(n.type))) return true;
+  if (n.type === "BlockStatement") return leaves((n.body ?? []).at(-1));
+  if (n.type === "IfStatement") return !!n.alternate && leaves(n.consequent) && leaves(n.alternate);
+  return false;
+}
 var GENERIC3 = /* @__PURE__ */ new Set(["get", "set", "run", "main", "init", "handler", "handle", "render", "load", "save", "find", "create", "update", "delete", "remove", "add", "call", "apply", "bind", "exec", "query", "send", "fetch", "request", "start", "stop", "next", "then", "catch", "default", "index", "constructor", "toString", "map", "filter", "use", "listen", "close", "open", "write", "read", "parse"]);
 var Project5 = class {
   constructor() {
     this.fns = /* @__PURE__ */ new Map();
     this.findings = [];
+    this.modules = new Modules();
+    this.contents = /* @__PURE__ */ new Map();
     this.reported = /* @__PURE__ */ new Set();
+    /** Work left for the file being analysed as a root, and spent in all. */
+    this.budget = ROOT_WORK;
     this.work = 0;
+    /** (function, arguments) already analysed → what it returned: a helper called from fifty places is read once per distinct input. */
+    this.memo = /* @__PURE__ */ new Map();
     /** Function nodes analysed at least once (in context or as a root). */
     this.analysed = /* @__PURE__ */ new WeakSet();
   }
@@ -119243,29 +120511,91 @@ function index3(project, ast, file2, content) {
   };
   visit2(ast, 0);
 }
+var HTML_TEXT = /<\/?[a-zA-Z][^<>]*>|<[a-zA-Z][\w-]*\s[^<>]*=\s*["']?\s*$|<!DOCTYPE/i;
+var PASTED = /^(?:TemplateLiteral|BinaryExpression)$/;
 var Ctx5 = class _Ctx4 {
-  constructor(project, file2, content, depth, callStack) {
+  constructor(project, file2, content, calls, nest, callStack, cls, scope, reqNames) {
     this.project = project;
     this.file = file2;
     this.content = content;
-    this.depth = depth;
+    this.calls = calls;
+    this.nest = nest;
     this.callStack = callStack;
+    this.cls = cls;
     this.returns = [];
+    this.scope = new Map(scope ?? []);
+    this.reqNames = new Set(reqNames ?? []);
   }
   step(n, t2) {
     return { line: lineOf12(n), text: t2.length > 80 ? `${t2.slice(0, 77)}\u2026` : t2, file: this.file };
   }
+  spend() {
+    this.project.work++;
+    return --this.project.budget > 0 && this.project.work <= MAX_WORK3;
+  }
+  fact(src, at2, extra = {}) {
+    return [{ src, safe: /* @__PURE__ */ new Set(), steps: [this.step(at2, src)], client: false, ...extra }];
+  }
   /** Analyse a function body with `args` bound to its parameters; returns what it returns. */
-  fn(node2, args, closure) {
+  fn(node2, args, closure, ents = []) {
     this.project.analysed.add(node2);
-    const env = new Map(closure);
+    const env = closure.fork();
     const params = node2.params ?? [];
-    params.forEach((p2, i) => this.bind(p2, args[i] ?? [], env, node2));
+    const resNext = (i) => RES_NAME.test(String(params[i + 1]?.name ?? ""));
+    params.forEach((p2, i) => {
+      const inner = p2.type === "TSParameterProperty" ? p2.parameter : p2;
+      const id = inner?.type === "AssignmentPattern" ? inner.left : inner;
+      const name = id?.type === "Identifier" ? String(id.name) : "";
+      if (name) {
+        const type = typeName(id);
+        const cls = ents[i] ? void 0 : this.project.modules.classOfType(type, this.file);
+        this.scope.set(name, ents[i] ?? (cls ? { t: "inst", cls } : null));
+        if (type && REQ_TYPE.test(type) || resNext(i) && !args[i]?.length && !/^(?:err|error|e)$/.test(name)) this.reqNames.add(name);
+        else if (!REQ_NAME3.test(name)) this.reqNames.delete(name);
+      }
+      let v2 = args[i] ?? [];
+      const deco = (p2.decorators ?? id?.decorators)?.map((d2) => text5(d2.expression).replace(/\(\)$/, "")).find((d2) => PARAM_DECORATOR.test(d2));
+      const scalar = /^TS(?:Number|Boolean)Keyword$/.test(String(id?.typeAnnotation?.typeAnnotation?.type ?? ""));
+      if (deco && !scalar && !/Parse(?:Int|Float|Bool|UUID|Enum)Pipe/.test(this.lineText(p2))) v2 = merge5(v2, this.fact(`@${deco}() ${name || "params"}`, p2));
+      if (id?.type === "ObjectPattern" && !v2.length && (resNext(i) || i === 0 && this.isHandlerPattern(id, node2))) {
+        this.bindRequest(id, env);
+        return;
+      }
+      this.bind(p2, v2, env, node2);
+    });
     const body = node2.body;
     if (!body) return [];
     if (body.type === "BlockStatement") this.block(body.body, env);
     else this.returns = merge5(this.returns, this.expr(body, env));
     return this.returns;
+  }
+  lineText(n) {
+    return this.content.split("\n", lineOf12(n) + 1)[lineOf12(n) - 1] ?? "";
+  }
+  /** `{ params, searchParams, request, query }` of a route handler or a server page, by the function's name. */
+  isHandlerPattern(p2, fn2) {
+    const keys = (p2.properties ?? []).map((x3) => String(x3.key?.name ?? ""));
+    if (!keys.some((k2) => /^(?:params|searchParams|query|request|req)$/.test(k2))) return false;
+    const name = String(fn2.id?.name ?? "");
+    return /^(?:loader|action|getServerSideProps|GET|POST|PUT|PATCH|DELETE)$/.test(name) || /(?:^|\/)(?:page|route|layout|\+server|\+page\.server)\.[jt]sx?$/.test(this.file);
+  }
+  /** Destructured request: each client-controlled member is its own source. */
+  bindRequest(p2, env) {
+    for (const x3 of p2.properties ?? []) {
+      const key = String(x3.key?.name ?? "");
+      const target = x3.value ?? x3.argument;
+      const name = target?.type === "Identifier" ? String(target.name) : "";
+      if (/^(?:request|req)$/.test(key) && name) {
+        this.reqNames.add(name);
+        this.scope.set(name, null);
+      }
+      this.bind(target, REQ_MEMBER3.test(key) ? this.fact(`request.${key}`, x3) : [], env, p2);
+    }
+  }
+  isReq(n) {
+    const t2 = text5(n);
+    const last = t2.split(".").pop() ?? "";
+    return /^(?:req|request)$/.test(last) || n?.type === "Identifier" && this.reqNames.has(t2) || /^(?:ctx|context)$/.test(t2);
   }
   bind(pattern, v2, env, at2) {
     if (!pattern) return;
@@ -119297,19 +120627,20 @@ var Ctx5 = class _Ctx4 {
     }
   }
   block(stmts, env) {
+    for (const s of stmts ?? []) if (s?.type === "FunctionDeclaration" && s.id && this.nest) this.scope.set(String(s.id.name), { t: "fn", def: { node: s, file: this.file, cls: this.cls } });
     for (const s of stmts ?? []) this.stmt(s, env);
   }
   branch(nodes, env) {
     const outs = [];
     for (const n of nodes) {
-      const e = new Map(env);
+      const e = env.fork();
       if (n) this.stmt(n, e);
-      outs.push(e);
+      if (!n || !leaves(n)) outs.push(e);
     }
-    for (const e of outs) for (const [k2, v2] of e) env.set(k2, merge5(env.get(k2) ?? [], v2));
+    if (outs.length) env.adopt(Env2.join(outs, merge5));
   }
   stmt(s, env) {
-    if (!s || ++this.project.work > MAX_WORK3) return;
+    if (!s || !this.spend()) return;
     switch (s.type) {
       case "BlockStatement":
         this.block(s.body, env);
@@ -119319,13 +120650,29 @@ var Ctx5 = class _Ctx4 {
         return;
       case "VariableDeclaration":
         for (const d2 of s.declarations ?? []) {
-          const init = d2.init;
-          this.bind(d2.id, init ? this.expr(init, env) : [], env, d2);
+          const init = d2.init, id = d2.id;
+          if (id?.type === "Identifier") {
+            const ent = init && this.nest ? this.entity(init) : void 0;
+            if (this.nest) this.scope.set(String(id.name), ent ?? null);
+          } else if (id?.type === "ObjectPattern" && init && this.nest) {
+            const from = this.entity(init);
+            for (const p2 of id.properties ?? []) {
+              const key = String(p2.key?.name ?? ""), local = p2.value?.type === "Identifier" ? String(p2.value.name) : "";
+              if (local) this.scope.set(local, (from && this.project.modules.member(from, key)) ?? null);
+            }
+          }
+          if (id?.type === "ObjectPattern" && init && this.isReq(init) && !this.expr(init, env).length) {
+            this.bindRequest(id, env);
+            continue;
+          }
+          this.bind(id, init ? this.expr(init, env) : [], env, d2);
         }
         return;
-      case "ReturnStatement":
-        if (s.argument) this.returns = merge5(this.returns, this.expr(s.argument, env));
+      case "ReturnStatement": {
+        if (!s.argument) return;
+        this.returns = merge5(this.returns, this.expr(s.argument, env));
         return;
+      }
       case "IfStatement":
         this.expr(s.test, env);
         this.branch([s.consequent, s.alternate], env);
@@ -119374,16 +120721,85 @@ var Ctx5 = class _Ctx4 {
         else if (d2) this.expr(d2, env);
         return;
       }
+      case "TSExportAssignment":
+        this.expr(s.expression, env);
+        return;
       case "ClassDeclaration":
         this.expr(s, env);
         return;
     }
   }
+  entity(n) {
+    return this.project.modules.entity(n, this.file, this.scope, this.cls);
+  }
   /** A nested function seen during analysis: analysed now, with the enclosing variables in scope. */
-  closure(fn2, env, args = []) {
-    if (this.depth >= MAX_DEPTH3 || this.callStack.has(fn2)) return [];
+  closure(fn2, env, args = [], cls = this.cls) {
+    if (this.nest >= MAX_NEST || this.callStack.has(fn2)) return [];
     const stack = new Set(this.callStack).add(fn2);
-    return new _Ctx4(this.project, this.file, this.content, this.depth + 1, stack).fn(fn2, args, env);
+    return new _Ctx4(this.project, this.file, this.content, this.calls, this.nest + 1, stack, cls, this.scope, this.reqNames).fn(fn2, args, env);
+  }
+  /** One of the project's functions, with these arguments. The same input is analysed once. */
+  invoke(def, args, ents, line) {
+    const node2 = def.node;
+    if (this.calls >= MAX_DEPTH5 || this.callStack.has(node2)) return [];
+    const content = this.project.contents.get(def.file);
+    if (content === void 0) return [];
+    const key = args.map((a) => a.map((f3) => `${f3.src}@${f3.steps[0]?.file}:${f3.steps[0]?.line}/${f3.field ?? ""}/${[...f3.safe].sort().join("+")}/${f3.html ? "h" : ""}${f3.str ? "s" : ""}`).join(",")).join("|");
+    const known = this.project.memo.get(node2) ?? /* @__PURE__ */ new Map();
+    this.project.memo.set(node2, known);
+    const hit = known.get(key);
+    if (hit) return withStep5(hit, line);
+    known.set(key, []);
+    const stack = new Set(this.callStack).add(node2);
+    const ret = new _Ctx4(this.project, def.file, content, this.calls + 1, 1, stack, def.cls).fn(node2, args.map((a) => withStep5(a, line)), new Env2(), ents);
+    known.set(key, ret);
+    return withStep5(ret, line);
+  }
+  /** Library mode: the parameters of exported functions and public methods, as callers may fill them. */
+  library(program) {
+    const seen = /* @__PURE__ */ new Set();
+    const enter = (fn2, name, cls) => {
+      if (!fn2 || seen.has(fn2)) return;
+      seen.add(fn2);
+      const args = (fn2.params ?? []).map((p2) => {
+        const id = p2.type === "AssignmentPattern" ? p2.left : p2;
+        const label = id?.type === "Identifier" ? String(id.name) : "options";
+        const kind = String(id?.typeAnnotation?.typeAnnotation?.type ?? "");
+        if (/^TS(?:Number|Boolean)Keyword$/.test(kind)) return [];
+        return this.fact(`${name}(${label})`, p2, { origin: "lib" });
+      });
+      const stack = /* @__PURE__ */ new Set([fn2]);
+      new _Ctx4(this.project, this.file, this.content, 2, 1, stack, cls).fn(fn2, args, new Env2());
+    };
+    const isFn2 = (n) => /Function/.test(String(n?.type ?? "")) || n?.type === "ObjectMethod";
+    const value = (n, name) => {
+      if (!n) return;
+      if (isFn2(n)) enter(n, name);
+      else if (/^Class/.test(String(n.type))) for (const m2 of n.body?.body ?? []) {
+        const key = String(m2.key?.name ?? "");
+        if (m2.type !== "ClassMethod" || m2.accessibility === "private" || m2.accessibility === "protected" || key.startsWith("_")) continue;
+        const ent = n.id ? this.entity(n.id) : void 0;
+        enter(m2, key, ent?.t === "class" ? ent.cls : void 0);
+      }
+      else if (n.type === "ObjectExpression") for (const p2 of n.properties ?? []) value(p2.type === "ObjectMethod" ? p2 : p2.value, String(p2.key?.name ?? name));
+      else if (n.type === "Identifier") {
+        const ent = this.entity(n);
+        if (ent?.t === "fn" && ent.def.file === this.file) enter(ent.def.node, name || String(n.name));
+        else if (ent?.t === "class" && ent.cls.file === this.file) value(ent.cls.node, ent.cls.name);
+      }
+    };
+    for (const s of program.body ?? []) {
+      if (s.type === "ExportNamedDeclaration") {
+        const d2 = s.declaration;
+        if (d2?.type === "VariableDeclaration") for (const v2 of d2.declarations) value(v2.init, String(v2.id?.name ?? ""));
+        else if (d2) value(d2, String(d2.id?.name ?? ""));
+        else if (!s.source) for (const p2 of s.specifiers ?? []) value(p2.local, String(p2.local?.name ?? ""));
+      } else if (s.type === "ExportDefaultDeclaration") value(s.declaration, "default");
+      else if (s.type === "ExpressionStatement" && s.expression?.type === "AssignmentExpression") {
+        const l3 = text5(s.expression.left);
+        if (/^(?:module\.)?exports(?:\.|$)/.test(l3)) value(s.expression.right, l3.split(".").pop() ?? "");
+      }
+    }
   }
   assign(left, v2, env) {
     if (left.type === "Identifier") {
@@ -119397,36 +120813,41 @@ var Ctx5 = class _Ctx4 {
     if (left.type === "MemberExpression") {
       const prop = left.property;
       const name = !left.computed && prop?.type === "Identifier" ? String(prop.name) : "";
-      if (/^(?:innerHTML|outerHTML)$/.test(name)) this.sink("xss", v2, left, `.${name} =`);
+      const lt2 = text5(left);
+      if (/^(?:innerHTML|outerHTML|srcdoc)$/.test(name)) this.sink("xss", v2, left, `.${name} =`);
       if (/^(?:href)$/.test(name) && /location$/.test(text5(left.object))) this.sink("redirect", v2, left, "location.href =");
-      if (text5(left) === "window.location" || text5(left) === "document.location" || text5(left) === "location") this.sink("redirect", v2, left, `${text5(left)} =`);
+      if (lt2 === "window.location" || lt2 === "document.location" || lt2 === "location") this.sink("redirect", v2, left, `${lt2} =`);
+      if (/^(?:ctx|context|this)\.body$/.test(lt2)) this.html(v2, left, `${lt2} =`);
       let root = left;
       while (root.type === "MemberExpression") root = root.object;
+      if (root.type === "ThisExpression") {
+        env.set(lt2, v2);
+        return;
+      }
       if (root.type === "Identifier" && v2.length) {
         const k2 = String(root.name);
-        env.set(k2, merge5(env.get(k2) ?? [], withStep5(v2, this.step(left, text5(left)))));
+        env.set(k2, merge5(env.get(k2) ?? [], withStep5(v2, this.step(left, lt2))));
       }
     }
   }
   source(n) {
     const t2 = text5(n);
     const parts = t2.split(".");
-    const reqIdx = parts.findIndex((p2, i) => REQ_NAME3.test(p2) && i <= 1);
+    const reqIdx = parts.findIndex((p2, i) => REQ_NAME3.test(p2) && i <= 1 || i === 0 && this.reqNames.has(p2) || i === 1 && parts[0] === "this" && /^(?:ctx|request|req)$/.test(p2));
     if (reqIdx >= 0) {
       const rest = parts.slice(reqIdx + 1).filter((p2) => p2 !== "request" && p2 !== "nextUrl" && p2 !== "req");
-      if (rest.length && REQ_MEMBER3.test(rest[0])) {
-        return [{ src: t2, safe: /* @__PURE__ */ new Set(), steps: [this.step(n, t2)], client: false }];
-      }
+      if (rest[0] === "params" && rest[1] === "arguments") return this.fact(t2, n, { origin: "tool" });
+      if (rest.length && REQ_MEMBER3.test(rest[0]) && !(/^(?:c|r|e)$/.test(parts[reqIdx]) && !/^(?:req|request)$/.test(parts[reqIdx + 1] ?? "") && !this.reqNames.has(parts[reqIdx]) && !/^(?:query|body|headers|cookies|searchParams)$/.test(rest[0]))) return this.fact(t2, n);
     }
-    if (CLIENT_SOURCE2.test(t2)) return [{ src: t2, safe: /* @__PURE__ */ new Set(), steps: [this.step(n, t2)], client: true }];
-    if (/(?:^|\.)(?:route|activatedRoute|router\.routerState)\.snapshot\.(?:queryParams|params|fragment|queryParamMap|paramMap)(?:\.|$)/.test(t2))
-      return [{ src: t2, safe: /* @__PURE__ */ new Set(), steps: [this.step(n, t2)], client: true }];
-    if (/^(?:event|e|evt|msg|message)\.data$/.test(t2) && /addEventListener\s*\(\s*['"]message['"]|onmessage/.test(this.content))
-      return [{ src: t2, safe: /* @__PURE__ */ new Set(), steps: [this.step(n, t2)], client: true }];
+    if (/^this\.(?:bodyParams|queryParams|urlParams)(?:\.|$)/.test(t2)) return this.fact(t2, n);
+    if (CLIENT_SOURCE2.test(t2)) return this.fact(t2, n, { client: true });
+    if (/(?:^|\.)(?:route|activatedRoute|router\.routerState)\.snapshot\.(?:queryParams|params|fragment|queryParamMap|paramMap)(?:\.|$)/.test(t2)) return this.fact(t2, n, { client: true });
+    if (/(?:^|\.)\$route\.(?:query|params|hash)(?:\.|$)/.test(t2) || /^route\.(?:query|params|hash)(?:\.|$)/.test(t2) && /\buseRoute\s*\(/.test(this.content)) return this.fact(t2, n, { client: true });
+    if (/^(?:event|e|evt|msg|message)\.data$/.test(t2) && /addEventListener\s*\(\s*['"]message['"]|onmessage/.test(this.content)) return this.fact(t2, n, { client: true });
     return [];
   }
   expr(n, env) {
-    if (!n || ++this.project.work > MAX_WORK3) return [];
+    if (!n || !this.spend()) return [];
     switch (n.type) {
       case "Identifier":
         return env.get(String(n.name)) ?? [];
@@ -119435,22 +120856,28 @@ var Ctx5 = class _Ctx4 {
         const src = this.source(n);
         if (src.length) return src;
         if (n.computed) this.expr(n.property, env);
+        const own2 = n.object?.type === "ThisExpression" ? env.get(text5(n)) : void 0;
+        if (own2) return own2;
         const obj = this.expr(n.object, env);
         const prop = !n.computed ? String(n.property?.name ?? "") : "";
         if (/^(?:length|size|byteLength)$/.test(prop)) return [];
         return pick3(obj, prop || void 0);
       }
-      case "TemplateLiteral":
-        return withStep5(pick3(merge5(...(n.expressions ?? []).map((e) => this.expr(e, env))), void 0), this.step(n, "`\u2026${}`"));
+      case "TemplateLiteral": {
+        const v2 = merge5(...(n.expressions ?? []).map((e) => this.expr(e, env)));
+        return this.pasted(withStep5(pick3(v2, void 0), this.step(n, "`\u2026${}`")), n);
+      }
       case "TaggedTemplateExpression": {
         const tag = text5(n.tag);
         const v2 = this.expr(n.quasi, env);
-        return /(?:^|\.)(?:sql|SQL|Prisma\.sql|raw)$/.test(tag) && tag !== "raw" ? makeSafe5(v2, ["sql"]) : v2;
+        if (/(?:^|\.)(?:html|htm|svg)$/.test(tag)) return makeSafe5(v2, ["xss"]);
+        if (/^(?:execa|\$)$/.test(tag) || /^(?:execa|zx)\./.test(this.lib(n.tag))) return makeSafe5(v2, ["cmd"]);
+        return /(?:^|\.)(?:sql|SQL|Prisma\.sql|raw|\$queryRaw|\$executeRaw|gql|graphql|css|styled)$/.test(tag) && tag !== "raw" ? makeSafe5(v2, ["sql"]) : v2;
       }
       case "BinaryExpression": {
         const l3 = this.expr(n.left, env);
         const r2 = this.expr(n.right, env);
-        return n.operator === "+" ? merge5(l3, r2) : [];
+        return n.operator === "+" ? this.pasted(merge5(l3, r2), n) : [];
       }
       case "LogicalExpression":
         return merge5(this.expr(n.left, env), this.expr(n.right, env));
@@ -119465,6 +120892,7 @@ var Ctx5 = class _Ctx4 {
       case "ParenthesizedExpression":
       case "TypeCastExpression":
       case "SpreadElement":
+      case "YieldExpression":
       case "UnaryExpression": {
         const inner = this.expr(n.argument ?? n.expression, env);
         return n.type === "UnaryExpression" && n.operator !== "void" ? [] : inner;
@@ -119475,8 +120903,13 @@ var Ctx5 = class _Ctx4 {
         return last;
       }
       case "AssignmentExpression": {
-        const v2 = n.operator === "+=" ? merge5(this.expr(n.left, env), this.expr(n.right, env)) : this.expr(n.right, env);
-        this.assign(n.left, v2, env);
+        const v2 = n.operator === "+=" ? this.pasted(merge5(this.expr(n.left, env), this.expr(n.right, env)), n.right) : this.expr(n.right, env);
+        const left = n.left;
+        if (left.type === "Identifier" && this.nest && n.operator === "=") {
+          const ent = this.entity(n.right);
+          if (ent) this.scope.set(String(left.name), ent);
+        }
+        this.assign(left, v2, env);
         return v2;
       }
       case "ObjectExpression": {
@@ -119500,17 +120933,25 @@ var Ctx5 = class _Ctx4 {
         this.closure(n, env);
         return [];
       case "ClassDeclaration":
-      case "ClassExpression":
+      case "ClassExpression": {
+        const ent = this.project.modules.entity(n.id ? n.id : n, this.file, this.scope);
+        const cls = ent?.t === "class" ? ent.cls : this.cls;
         for (const m2 of n.body?.body ?? []) {
-          if (m2.type === "ClassMethod" || m2.type === "ClassPrivateMethod") this.closure(m2, env);
-          else if (m2.type === "ClassProperty" && /Function|Arrow/.test(String(m2.value?.type))) this.closure(m2.value, env);
+          if (m2.type === "ClassMethod" || m2.type === "ClassPrivateMethod") this.closure(m2, env, [], cls);
+          else if (m2.type === "ClassProperty" && /Function|Arrow/.test(String(m2.value?.type))) this.closure(m2.value, env, [], cls);
         }
         return [];
+      }
       case "NewExpression":
         return this.call(n, env, true);
       case "CallExpression":
       case "OptionalCallExpression":
         return this.call(n, env, false);
+      case "ImportExpression": {
+        const v2 = this.expr(n.source, env);
+        this.sink("code", v2, n, "import()");
+        return [];
+      }
       case "JSXElement":
       case "JSXFragment":
         this.jsx(n, env);
@@ -119519,12 +120960,23 @@ var Ctx5 = class _Ctx4 {
         return [];
     }
   }
+  /** The value of a string built by pasting: a string for certain, and HTML when the literal text around it is markup. */
+  pasted(v2, n) {
+    if (!v2.length || !PASTED.test(String(n.type))) return v2;
+    const html = HTML_TEXT.test(literalAll3(n));
+    const lead = literalLead3(n).trim();
+    const fixedSite = /^(?:https?:)?\/\/[^/$]+\//i.test(lead) || /^\/(?!\/|\\|$)|^[?#]/.test(lead);
+    return v2.map((f3) => f3.str && (f3.html || !html) && !lead ? f3 : { ...f3, str: true, html: f3.html || html, mid: f3.mid || !!lead, ...fixedSite ? { safe: /* @__PURE__ */ new Set([...f3.safe, "redirect", "ssrf"]) } : {} });
+  }
   jsx(n, env) {
     const open2 = n.openingElement;
     for (const a of open2?.attributes ?? []) {
       if (a.type === "JSXAttribute") {
         const v2 = a.value;
-        if (v2?.type === "JSXExpressionContainer") this.expr(v2.expression, env);
+        if (v2?.type === "JSXExpressionContainer") {
+          const val = this.expr(v2.expression, env);
+          if (a.name?.name === "srcDoc") this.sink("xss", val, a, "srcDoc=");
+        } else if (v2?.type === "JSXElement") this.jsx(v2, env);
       } else if (a.type === "JSXSpreadAttribute") this.expr(a.argument, env);
     }
     for (const c3 of n.children ?? []) {
@@ -119532,64 +120984,110 @@ var Ctx5 = class _Ctx4 {
       else if (c3.type === "JSXElement" || c3.type === "JSXFragment") this.jsx(c3, env);
     }
   }
+  /** Canonical package name of a callee (`child_process.exec`), or "". */
+  lib(n) {
+    const e = this.entity(n);
+    return e?.t === "lib" ? e.path : "";
+  }
   call(n, env, isNew) {
     const callee = n.callee;
     const argNodes = n.arguments ?? [];
     const fnArgs = argNodes.map((a) => /Function|Arrow/.test(String(a.type)) ? null : a);
     const args = fnArgs.map((a) => a ? this.expr(a, env) : []);
-    const ct2 = text5(callee);
+    const written = text5(callee);
+    const ent = this.entity(callee);
+    const ct2 = ent?.t === "lib" ? ent.path : written;
     const method = ct2.split(".").pop() ?? "";
     const recvNode = callee?.type === "MemberExpression" || callee?.type === "OptionalMemberExpression" ? callee.object : void 0;
-    const recv = recvNode ? text5(recvNode) : "";
+    const recv = ent?.t === "lib" ? ct2.split(".").slice(0, -1).join(".") : recvNode ? text5(recvNode) : "";
     const recvVal = recvNode ? this.expr(recvNode, env) : [];
-    const label = `${ct2.length > 50 ? method : ct2}()`;
+    if (/Function|Arrow/.test(String(callee?.type))) return this.closure(callee, env, args);
+    const shown = written.length > 50 ? method : written;
+    const label = `${shown}()`;
     const line = this.step(n, label);
-    this.sinks(n, ct2, method, recv, args, argNodes, isNew);
+    this.sinks(n, ct2, method, recv, args, argNodes, isNew, ent);
+    if (/^Meteor\.(?:methods|publish)$/.test(ct2)) for (const a of argNodes) for (const p2 of a.properties ?? []) {
+      const m2 = p2.type === "ObjectMethod" ? p2 : p2.value;
+      if (/Function|Arrow|ObjectMethod/.test(String(m2?.type))) this.closure(m2, env, (m2.params ?? []).map((x3) => this.fact(`Meteor method argument ${String(x3.name ?? "")}`, x3)));
+    }
     for (const [i, a] of argNodes.entries()) {
       if (fnArgs[i]) continue;
-      const elementCb = /^(?:map|forEach|filter|find|some|every|reduce|flatMap|then)$/.test(method);
-      this.closure(a, env, elementCb ? [recvVal, recvVal] : []);
+      const elementCb = /^(?:map|forEach|filter|find|some|every|flatMap|then)$/.test(method);
+      const cb = this.callbackArgs(method, recv, argNodes, a);
+      const ret = this.closure(a, env, cb ?? (method === "reduce" ? [recvVal, recvVal] : elementCb ? [recvVal, []] : []));
+      if (/^(?:map|flatMap|then|reduce)$/.test(method) && ret.length) return withStep5(ret, line);
     }
-    if (recvNode && /^(?:req|request|ctx)$/.test(recv.split(".").pop() ?? "") && /^(?:get|header|param|json|formData|text|cookies|query)$/.test(method))
-      return [{ src: `${recv}.${method}(${argNodes[0]?.type === "StringLiteral" ? `'${argNodes[0].value}'` : ""})`, safe: /* @__PURE__ */ new Set(), steps: [line], client: false }];
-    if (/(?:^|\.)useSearchParams$/.test(ct2) || /(?:^|\.)useParams$/.test(ct2)) return [{ src: `${ct2}()`, safe: /* @__PURE__ */ new Set(), steps: [line], client: true }];
+    const last = recv.split(".").pop() ?? "";
+    if (recvNode && (/^(?:req|request|ctx)$/.test(last) || this.reqNames.has(recv)) && /^(?:get|header|param|json|formData|text|cookies|query|queries|valid|parseBody|input|getQuery|getParam)$/.test(method))
+      return this.fact(`${recv}.${method}(${argNodes[0]?.type === "StringLiteral" ? `'${argNodes[0].value}'` : ""})`, n);
+    if (/^(?:getQuery|readBody|readRawBody|getRouterParams?|getCookie|getHeader|getRequestHeader|readFormData|readMultipartFormData|getValidatedQuery|readValidatedBody)$/.test(method) && /^(?:event|e|evt)$/.test(text5(argNodes[0]))) return this.fact(`${method}(event)`, n);
+    if (/(?:^|\.)useSearchParams$/.test(ct2) || /(?:^|\.)useParams$/.test(ct2)) return this.fact(`${method}()`, n, { client: true });
     if (CLEAN_FUNCS3.test(ct2)) return [];
-    if (/(?:^|\.)(?:slugify|slug|\w*[sS]afe\w*|\w*Within\w*|\w*[sS]anitiz\w*|normali[sz]e\w*Name|clean\w*|\w*[vV]alidat\w*)$/.test(ct2))
-      return withStep5(makeSafe5(merge5(...args, recvVal), ["file", "cmd", "xss", "redirect"]), line);
+    if (/(?:^|\.)(?:slugify|slug|\w*[sS]afe\w*|\w*Within\w*|\w*[sS]anitiz\w*|normali[sz]e\w*Name|clean\w*|\w*[vV]alidat\w*|escape\w*|\w*[eE]scaped?|encode\w*)$/.test(ct2) && !SANITIZE3.some(([re2]) => re2.test(ct2))) {
+      const shape = /^(?:safeParse|safeParseAsync|validateSync|validateAsync|validate)$/.test(method);
+      if (!shape) return withStep5(makeSafe5(merge5(...args, recvVal), ["file", "cmd", "xss", "redirect", .../[eE]scape/.test(method) ? ["sql"] : []]), line);
+      return withStep5(merge5(...args), line);
+    }
     for (const [re2, kinds] of SANITIZE3) {
       if (re2.test(ct2)) {
         if (kinds[0] === "sql" && !/(?:SqlString|mysql|connection|conn|pool|db|pg|sqlstring|format)\b/i.test(ct2)) continue;
         return withStep5(makeSafe5(merge5(...args, recvVal), kinds), line);
       }
     }
+    if (/^(?:parse|parseAsync|cast)$/.test(method) && !recvVal.length && args[0]?.length && /[sS]chema|^z\b|Dto|validator/.test(recv)) return withStep5(makeSafe5(args[0], ["nosql"]), line);
     if (isNew && ct2 === "URL") return withStep5(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead3(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line);
     if (isNew && /^(?:URLSearchParams|String|Buffer)$/.test(ct2)) return withStep5(merge5(...args), line);
     if (PASS_FUNCS3.has(ct2) || PASS_FUNCS3.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep5(merge5(...args), line);
-    const lines = this.content.split(/\r?\n/).slice(Math.max(0, lineOf12(n) - 9), lineOf12(n)).join("\n");
-    for (const [i, a] of argNodes.entries()) {
-      if (a?.type !== "Identifier" || !args[i]?.length) continue;
-      const id = String(a.name).replace(/[^\w$]/g, "");
-      if (new RegExp(`\\.(?:has|includes)\\(\\s*${id}\\s*\\)|\\b${id}\\s*===?\\s*['"\`]`).test(lines)) args[i] = makeSafe5(args[i], ["file", "redirect", "ssrf", "cmd", "code", "sql", "xss", "nosql"]);
+    if (args.some((a) => a.length)) {
+      const lines = this.content.split(/\r?\n/).slice(Math.max(0, lineOf12(n) - 9), lineOf12(n)).join("\n");
+      for (const [i, a] of argNodes.entries()) {
+        if (a?.type !== "Identifier" || !args[i]?.length) continue;
+        const id = String(a.name).replace(/[^\w$]/g, "");
+        if (new RegExp(`\\.(?:has|includes)\\(\\s*${id}\\s*\\)|\\b${id}\\s*===?\\s*['"\`]`).test(lines)) args[i] = makeSafe5(args[i], ["file", "redirect", "ssrf", "cmd", "code", "sql", "xss", "nosql"]);
+      }
     }
-    const def = !isNew && !recvVal.length ? this.project.lookup(method) : void 0;
-    if (def && this.depth < MAX_DEPTH3 && !this.callStack.has(def.node) && args.some((a) => a.length)) {
-      const fnNode = def.node.type === "VariableDeclarator" ? def.node.init : def.node;
-      const stack = new Set(this.callStack).add(fnNode);
-      const ret = new _Ctx4(this.project, def.file, def.content, this.depth + 1, stack).fn(fnNode, args.map((a) => withStep5(a, line)), /* @__PURE__ */ new Map());
-      return withStep5(ret, line);
+    if (args.some((a) => a.length)) {
+      if (ent?.t === "fn") return this.invoke(ent.def, args, argNodes.map((a) => a ? this.entity(a) : void 0), line);
+      if (isNew && ent?.t === "class") return [];
+      const def = !ent && !isNew && !recvVal.length ? this.project.lookup(method) : void 0;
+      if (def) return this.invoke({ node: def.node, file: def.file, cls: def.cls }, args, [], line);
+    } else if (ent?.t === "fn" && !argNodes.length) {
+      return [];
     }
     if (recvVal.length && (STRING_METHODS3.has(method) || /^(?:then)$/.test(method))) return withStep5(merge5(recvVal, method === "concat" || method === "replace" || method === "join" ? merge5(...args) : []), line);
+    if (recvNode?.type === "Identifier" && /^(?:push|unshift|append|set|add)$/.test(method) && args.some((a) => a.length)) {
+      const k2 = String(recvNode.name);
+      if (env.has(k2)) env.set(k2, merge5(env.get(k2) ?? [], withStep5(merge5(...args), line)));
+    }
     return [];
   }
-  sinks(n, ct2, method, recv, args, argNodes, isNew) {
+  /** Request data handed to a callback by its framework: socket messages, tRPC inputs, AI tool arguments. */
+  callbackArgs(method, recv, argNodes, cb) {
+    const params = cb.params ?? [];
+    if (!params.length) return void 0;
+    const event = argNodes[0]?.type === "StringLiteral" ? String(argNodes[0].value) : "";
+    if (method === "on" && event && /^(?:socket|ws|client|conn|connection|sock|webSocket|websocket)$/i.test(recv.split(".").pop() ?? "") && !/^(?:close|error|open|connect|disconnect|connection|end|timeout|drain|finish|ping|pong)$/.test(event))
+      return [this.fact(`${recv}.on('${event}') message`, cb)];
+    if (/^(?:query|mutation|subscription)$/.test(method) && /[pP]rocedure|\.input\(\)/.test(recv) && argNodes.length === 1)
+      return [this.fact("procedure input", cb).map((f3) => ({ ...f3, field: "input" }))];
+    if (/^(?:tool|registerTool)$/.test(method) && /server|mcp/i.test(recv) && argNodes.length >= 2) return [this.fact("tool arguments", cb, { origin: "tool" })];
+    return void 0;
+  }
+  /** A response body: HTML when markup was pasted around the value, or when a pasted string is sent with the framework's default type. */
+  html(v2, n, label, defaultsToHtml = false) {
+    const near3 = this.content.split(/\r?\n/).slice(Math.max(0, lineOf12(n) - 12), lineOf12(n) + 2).join("\n");
+    if (/text\/(?:plain|css|csv|javascript|event-stream)|application\/(?:json|xml|javascript|octet-stream|rss|x-ndjson)|image\/|\.type\(\s*['"](?:txt|text|json|js|css|xml)/.test(near3)) return;
+    this.sink("xss", v2.filter((f3) => f3.html || defaultsToHtml && f3.str), n, label);
+  }
+  sinks(n, ct2, method, recv, args, argNodes, isNew, ent) {
     const a0 = args[0] ?? [];
     const any2 = args.some((a) => a.length);
     if (!any2) return;
     const node0 = argNodes[0];
-    if (/^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
+    const ours = ent?.t === "fn";
+    if (!ours && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
       const generic = /^(?:exec|run|all|get|prepare|each|execute|query|raw)$/.test(method);
       const sqlLike = SQL_TEXT5.test(literalAll3(node0));
-      const dbLike = DB_WORDS4.test(recv) || /^(?:Sequelize|sequelize)$/.test(recv);
       const builtSql = sqlLike || node0?.type === "Identifier" && new RegExp(`\\b${String(node0.name).replace(/[^\w$]/g, "")}\\s*\\+?=\\s*[\`'"][^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE)\\b`, "i").test(this.content);
       if ((!generic || builtSql) && node0 && node0.type !== "ObjectExpression" && node0.type !== "ArrayExpression") {
         this.sink("sql", a0, n, `${recv ? `${recv}.` : ""}${method}()`);
@@ -119599,39 +121097,68 @@ var Ctx5 = class _Ctx4 {
       this.sink("nosql", a0, n, `${method}()`);
     if (/^(?:find|findOne|findOneAndUpdate|findOneAndDelete|update|updateOne|updateMany|deleteOne|deleteMany|remove|countDocuments|exists)$/.test(method) && node0?.type === "ObjectExpression" && /(?:collection|Collection|model|Model|db\.|\bUser|\bProduct|\bReview)/.test(recv) && (node0.properties ?? []).some((p2) => /^(?:MemberExpression|Identifier)$/.test(String(p2.value?.type)) && /\.(?:body|query)\./.test(text5(p2.value))))
       this.sink("nosql", a0.filter((f3) => /\.(?:body|query)\./.test(f3.src)), n, `${recv}.${method}({ field: request value })`);
-    if (/^(?:exec|execSync)$/.test(method) && (/child_process|\bcp\b|childProcess/.test(recv) || !recv && /child_process/.test(this.content)) && a0.length)
-      this.sink("cmd", a0, n, `${method}()`);
-    if (/^(?:spawn|spawnSync|execFile|execFileSync|fork)$/.test(method) && (/child_process|\bcp\b|childProcess/.test(recv) || !recv && /child_process/.test(this.content))) {
+    const cp = ent?.t === "lib" ? /^child_process\./.test(ct2) : !ours && (/child_process|\bcp\b|childProcess/.test(recv) || !recv && /child_process/.test(this.content));
+    if (/^(?:exec|execSync)$/.test(method) && cp && a0.length) this.sink("cmd", a0, n, `${method}()`);
+    if (/^(?:execAsync|execPromise|execP)$/.test(ct2) && !ours && a0.length) this.sink("cmd", a0, n, `${ct2}()`);
+    if (/^(?:spawn|spawnSync|execFile|execFileSync|fork)$/.test(method) && cp) {
       if (a0.length) this.sink("cmd", a0, n, `${method}() program`);
-      const opts = argNodes.find((a) => a.type === "ObjectExpression");
-      if (opts && /shell/.test(JSON.stringify(opts).slice(0, 2e3)) && args[1]?.length) this.sink("cmd", args[1], n, `${method}({ shell })`);
+      const opts = argNodes.find((a, i) => i > 0 && a.type === "ObjectExpression");
+      const shell = !!opts && (opts.properties ?? []).some((p2) => p2.key?.name === "shell" && !(p2.value?.type === "BooleanLiteral" && !p2.value.value));
+      if (shell && args[1]?.length) this.sink("cmd", args[1], n, `${method}({ shell })`);
+      if (/^(?:(?:\/usr)?(?:\/bin\/)?(?:sh|bash|zsh|dash)|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)$/i.test(literalAll3(node0)) && args[1]?.length)
+        this.sink("cmd", argNodes[1]?.type === "ArrayExpression" ? args[1].filter((f3) => f3.str) : args[1], n, `${method}('${literalAll3(node0)}', \u2026)`);
     }
-    if (/^(?:shell\.exec|shelljs\.exec|execa|execaCommand|execaCommandSync)$/.test(ct2) && a0.length) this.sink("cmd", a0, n, ct2);
+    if (/^(?:shell\.exec|shelljs\.exec|execa|execaCommand|execaCommandSync|execa\.(?:command|commandSync|execaCommand|execaCommandSync|execaSync|sync))$/.test(ct2) && a0.length) this.sink("cmd", a0, n, ct2);
     if ((ct2 === "eval" || (ct2 === "Function" || ct2 === "window.Function") && !isNew || isNew && ct2 === "Function") && any2) this.sink("code", merge5(...args), n, `${ct2}()`);
-    if (/^(?:setTimeout|setInterval|setImmediate)$/.test(ct2) && a0.length && node0 && !/Function|Arrow/.test(String(node0.type))) this.sink("code", a0, n, `${ct2}(string)`);
+    if (/^(?:setTimeout|setInterval|setImmediate)$/.test(ct2) && a0.length && node0 && !/Function|Arrow/.test(String(node0.type)) && a0.some((f3) => f3.str)) this.sink("code", a0, n, `${ct2}(string)`);
     if (/^vm\.(?:runInNewContext|runInThisContext|runInContext|compileFunction)$|^vm\.Script$/.test(ct2) && a0.length) this.sink("code", a0, n, ct2);
-    if ((ct2 === "require" || n.type === "ImportExpression") && a0.length) this.sink("code", a0, n, `${ct2}()`);
-    if (/^(?:ejs\.render|ejs\.compile|pug\.render|pug\.compile|jade\.render|jade\.compile|Handlebars\.compile|handlebars\.compile|_\.template|lodash\.template|nunjucks\.renderString|doT\.template|Mustache\.render|mustache\.render|vm2\.run|safeEval|staticEval)$/.test(ct2) && a0.length)
+    if (ct2 === "require" && a0.length) this.sink("code", a0, n, `${ct2}()`);
+    if (/^(?:ejs\.render|ejs\.compile|pug\.render|pug\.compile|jade\.render|jade\.compile|[Hh]andlebars\.compile|_\.template|lodash\.template|nunjucks\.renderString|doT\.template|Mustache\.render|mustache\.render|vm2\.run|safeEval|staticEval)$/.test(ct2) && a0.length)
       this.sink("code", a0, n, ct2);
-    if (/^(?:fs|fsp|fse|fs\.promises|promises|fsExtra|fs-extra)$/.test(recv) && /^(?:readFile|readFileSync|createReadStream|createWriteStream|writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rm|rmSync|rmdir|readdir|readdirSync|open|openSync|copyFile|rename|renameSync|access|stat|readJson|readJSON|outputFile|remove|move|copy)$/.test(method) && a0.length)
-      this.sink("file", a0, n, `${recv}.${method}()`);
-    if (/^(?:sendFile|download|sendfile|attachment)$/.test(method) && /^(?:res|response|reply|ctx|this\.res)$/.test(recv) && a0.length) this.sink("file", a0, n, `${recv}.${method}()`);
-    if (/^(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink|unlinkSync)$/.test(ct2) && /from\s+['"](?:node:)?fs(?:\/promises)?['"]|require\(\s*['"](?:node:)?fs/.test(this.content) && a0.length)
+    if (/^(?:fs|fsp|fse|fs\.promises|promises|fsExtra|fs-extra|fsPromises)$/.test(recv) && /^(?:readFile|readFileSync|createReadStream|createWriteStream|writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|readdir|readdirSync|open|openSync|copyFile|copyFileSync|rename|renameSync|readJson|readJSON|readJsonSync|outputFile|outputFileSync|remove|removeSync|move|copy|mkdir|mkdirSync|cp|cpSync|emptyDir)$/.test(method)) {
+      const target = /^(?:copyFile|copyFileSync|rename|renameSync|move|copy|cp|cpSync)$/.test(method) ? merge5(a0, args[1] ?? []) : a0;
+      if (target.length) this.sink("file", target, n, `${recv}.${method}()`);
+    }
+    if (/^(?:sendFile|download|sendfile)$/.test(method) && /^(?:res|response|reply|ctx|this\.res)(?:$|\.)/.test(recv) && a0.length && !this.confined(argNodes)) this.sink("file", a0, n, `${recv}.${method}()`);
+    if (!ent && /^(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink|unlinkSync)$/.test(ct2) && /from\s+['"](?:node:)?fs(?:\/promises)?['"]|require\(\s*['"](?:node:)?fs/.test(this.content) && a0.length)
       this.sink("file", a0, n, `${ct2}()`);
-    const urlCall = /^(?:fetch|axios|got|request|needle|superagent|ky|undici\.request|nodeFetch)$/.test(ct2) || /^(?:axios|got|http|https|request|superagent|needle|ky|undici|client|httpClient|this\.http|this\.httpService)$/.test(recv) && /^(?:get|post|put|patch|delete|head|request|options)$/.test(method);
-    if (urlCall && a0.length && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${ct2}()`);
-    if (/^(?:redirect|permanentRedirect)$/.test(method) && /^(?:res|response|reply|ctx|this\.res|NextResponse|Response|h)$|^$/.test(recv)) {
-      const i = argNodes.length > 1 && /^(?:NumericLiteral|Identifier)$/.test(String(argNodes[0]?.type)) && !args[0]?.length ? 1 : 0;
+    if (/^Bun\.(?:file|write)$|^Deno\.(?:readFile|readTextFile|writeFile|writeTextFile|remove|open)$/.test(ct2) && a0.length) this.sink("file", a0, n, `${ct2}()`);
+    const urlCall = /^(?:fetch|axios|got|request|needle|superagent|ky|undici\.(?:request|fetch|stream)|nodeFetch|request-promise(?:-native)?|\$fetch|ofetch)$/.test(ct2) || /^(?:axios|got|http|https|request|request-promise(?:-native)?|superagent|needle|ky|undici|client|httpClient|this\.http|this\.httpService|this\.axios|axiosInstance)$/.test(recv) && /^(?:get|post|put|patch|delete|head|request|options|stream)$/.test(method);
+    if (urlCall && !ours) {
+      if (a0.length && node0?.type !== "ObjectExpression" && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${ct2}()`);
+      const opt = node0?.type === "ObjectExpression" ? (node0.properties ?? []).find((p2) => /^(?:url|uri|host|hostname|baseURL)$/.test(String(p2.key?.name ?? ""))) : void 0;
+      if (opt && this.hostFromInput(opt.value)) this.sink("ssrf", a0.filter((f3) => /^(?:url|uri|host|hostname|baseURL)$/.test(f3.field ?? "")), n, `${ct2}({ ${String(opt.key.name)} })`);
+    }
+    if (method === "goto" && /page|tab|browser/i.test(recv) && a0.length && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${recv}.goto()`);
+    if (/^(?:redirect|permanentRedirect|sendRedirect)$/.test(method) && /^(?:c|res|response|reply|ctx|this\.res|this\.ctx|NextResponse|Response|h)(?:$|\.)|^$|^next\/navigation$/.test(recv)) {
+      const i = argNodes.length > 1 && (/^(?:NumericLiteral|Identifier)$/.test(String(argNodes[0]?.type)) && !args[0]?.length || method === "sendRedirect") ? 1 : 0;
       if (args[i]?.length && this.leavesSite(argNodes[i])) this.sink("redirect", args[i], n, `${recv ? `${recv}.` : ""}${method}()`);
     }
+    if (/^(?:setHeader|writeHead|header|set)$/.test(method) && /^(?:res|response|reply|ctx)(?:$|\.)/.test(recv) && /^location$/i.test(literalAll3(node0)) && args[1]?.length && this.leavesSite(argNodes[1])) this.sink("redirect", args[1], n, `${recv}.${method}('Location')`);
     if (/^(?:location\.assign|location\.replace|window\.location\.assign|window\.location\.replace|window\.open)$/.test(ct2) && a0.length && this.leavesSite(node0))
       this.sink("redirect", a0, n, `${ct2}()`);
+    if (/^(?:push|replace)$/.test(method) && /^(?:router|Router|this\.\$router)$/.test(recv) && a0.some((f3) => f3.client) && /next\/(?:navigation|router)/.test(this.content) && this.leavesSite(node0)) this.sink("redirect", a0, n, `${recv}.${method}()`);
     if (/^bypassSecurityTrust(?:Html|Script|Url|ResourceUrl|Style)$/.test(method) && a0.length) this.sink("xss", a0, n, `${method}()`);
     if (/^(?:document\.write|document\.writeln)$/.test(ct2) && any2) this.sink("xss", merge5(...args), n, ct2);
-    if (method === "insertAdjacentHTML" && args[1]?.length) this.sink("xss", args[1], n, "insertAdjacentHTML()");
-    if (/^(?:html|append|prepend|after|before|replaceWith)$/.test(method) && /^\$|jQuery/.test(recv) && a0.length && method === "html") this.sink("xss", a0, n, `$().${method}()`);
-    if (/^(?:send|write|end)$/.test(method) && /^(?:res|response|reply|ctx\.res|this\.res)$/.test(recv) && a0.length && /<[a-zA-Z!/]/.test(literalAll3(node0)))
-      this.sink("xss", a0, n, `${recv}.${method}(html)`);
+    if (/^(?:insertAdjacentHTML|setHTMLUnsafe|createContextualFragment)$/.test(method)) {
+      const v2 = method === "insertAdjacentHTML" ? args[1] ?? [] : a0;
+      if (v2.length) this.sink("xss", v2, n, `${method}()`);
+    }
+    if (method === "html" && /^\$|jQuery/.test(recv) && a0.length) this.sink("xss", a0, n, "$().html()");
+    if (/^(?:append|prepend|after|before|replaceWith)$/.test(method) && /^\$|jQuery/.test(recv) && a0.some((f3) => f3.html)) this.sink("xss", a0.filter((f3) => f3.html), n, `$().${method}()`);
+    if (/^(?:send|write|end)$/.test(method) && /^(?:res|response|reply|rep|ctx\.res|this\.res)(?:$|\.)/.test(recv) && a0.length) {
+      if (/<[a-zA-Z!/]/.test(literalAll3(node0))) this.sink("xss", a0, n, `${recv}.${method}(html)`);
+      else this.html(a0, n, `${recv}.${method}()`, method === "send" && /\bexpress\b|\bres\b/.test(this.content) && !/fastify/i.test(this.content));
+    }
+    if (method === "html" && /^(?:c|ctx|context)$/.test(recv) && a0.length) this.sink("xss", a0.filter((f3) => f3.html || f3.str), n, `${recv}.html()`);
+    if (isNew && /^(?:Response|NextResponse)$/.test(ct2) && a0.length && /text\/html/.test(this.around(n))) this.sink("xss", a0, n, `new ${ct2}(html)`);
+  }
+  around(n) {
+    return this.content.slice(Number(n.start ?? 0), Number(n.end ?? 0)).slice(0, 4e3);
+  }
+  /** res.sendFile(name, { root }): Express refuses paths that leave the root. */
+  confined(argNodes) {
+    return argNodes[1]?.type === "ObjectExpression" && (argNodes[1].properties ?? []).some((p2) => p2.key?.name === "root");
   }
   /** The URL's host is chosen by the input: it starts with the value, or with only a scheme. */
   hostFromInput(n) {
@@ -119652,8 +121179,9 @@ var Ctx5 = class _Ctx4 {
     const line = lineOf12(at2);
     for (const f3 of v2) {
       if (f3.safe.has(kind)) continue;
+      if (f3.origin === "lib" && (!(kind === "cmd" || kind === "code" || kind === "sql") || !f3.str)) continue;
       if (f3.client && !(kind === "xss" || kind === "redirect" || kind === "code")) continue;
-      if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL2.test(f3.src) && !f3.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text))) continue;
+      if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL2.test(f3.src) && !f3.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text)) && !(kind === "redirect" && !f3.client && !f3.mid && RAW_PATH.test(f3.src) && !f3.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue;
       this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f3, steps: [...f3.steps, { line, text: label, file: this.file }] }, guarded: guardedNear3(this.content, line, f3.src, kind, f3.steps[0]?.file === this.file ? f3.steps[0].line : void 0, f3.steps.filter((x3) => x3.file === this.file).map((x3) => x3.text)) });
     }
   }
@@ -119666,6 +121194,8 @@ function guardedNear3(content, line, src, kind, from, names = []) {
   return keys.some((key) => guardedBy3(window2, key, kind));
 }
 function guardedBy3(window2, key, kind) {
+  const k2 = key.replace(/[^\w]/g, "");
+  if (k2.length > 1 && kind !== "xss" && new RegExp(`\\b(?:is|has|assert|ensure|check|validate|verify|guard|require|reject|block|match)\\w*(?:Safe|Allow|Valid|Trust|Local|Private|Internal|Public|Within|Inside|Relative|Same|Origin|Host|Domain|Url|URL|Path|Redirect|Ssrf|SSRF|Permitted|Name|Id)\\w*\\s*\\([^;{}]{0,120}\\b${k2}\\b`).test(window2)) return true;
   if (kind === "nosql" && key && new RegExp(`typeof\\s+[\\w.]*\\b${key.replace(/[^\w]/g, "")}\\b\\s*!==?\\s*['"]string`).test(window2)) return true;
   if (kind === "file" && /\.startsWith\s*\(|path\.relative\s*\(|includes\s*\(\s*['"]\.\.['"]|isPathInside|isSubPath|realpath/.test(window2)) return true;
   if (kind === "redirect" && /\.startsWith\s*\(\s*['"]\/|allowed\w*\.(?:includes|has)\s*\(|new URL\([^)]*\)\.(?:host|origin)\s*[!=]==/.test(window2)) return true;
@@ -119682,6 +121212,7 @@ function flowOf5(f3) {
     ...s.line ? { line: s.line } : {}
   }));
 }
+var LIB_SINK = /child_process|\beval\s*\(|new Function\b|\bvm\b|\bexec(?:Sync)?\s*\(|\.(?:query|raw|unsafe|execute)\s*\(/;
 var jsTaintScanner2 = {
   id: "js-taint",
   category: "security",
@@ -119690,24 +121221,34 @@ var jsTaintScanner2 = {
     const files = [];
     for (const file2 of ctx.files) {
       const norm = file2.replace(/\\/g, "/");
+      if (/(?:^|\/)package\.json$/.test(norm) && !/(?:^|\/)node_modules\//.test(norm) && norm !== "package.json") {
+        const name = /"name"\s*:\s*"([^"]+)"/.exec(await ctx.readFile(file2) ?? "")?.[1];
+        if (name) project.modules.addPackage(name, norm.replace(/\/?package\.json$/, ""));
+      }
       if (!JS_FILE2.test(norm) || SKIP_PATH7.test(norm)) continue;
       if (files.length >= MAX_FILES7) break;
       const size = await ctx.fileSize?.(file2);
-      if (size != null && size > MAX_BYTES9) continue;
+      if (size != null && size > MAX_BYTES10) continue;
       const content = await ctx.readFile(file2);
-      if (!content || content.length > MAX_BYTES9) continue;
+      if (!content || content.length > MAX_BYTES10) continue;
       const ast = parseSource2(content, norm);
       if (!ast) continue;
       index3(project, ast, norm, content);
+      project.modules.add(norm, ast.program);
+      project.contents.set(norm, content);
       files.push({ file: norm, content, ast });
     }
-    const ROOT3 = /\b(?:req|request|ctx|event)\b|location\.|document\.(?:URL|referrer|write)|searchParams|useSearchParams|addEventListener\s*\(\s*['"]message|innerHTML|dangerouslySetInnerHTML|\.snapshot\.|bypassSecurityTrust/;
+    const ROOT3 = /\b(?:_?req|request|ctx|event|c)\b|@(?:Query|Body|Param|Headers|Args)\b|\b(?:registerTool|addTool|bodyParams|urlParams|Meteor\.methods|searchParams|publicProcedure|protectedProcedure)\b|\.input\(|\.tool\s*\(|\b(?:socket|ws|client|conn|connection)\.on\s*\(|\}\s*(?::\s*\w+)?\s*,\s*(?:res|reply|response)\b|\.on\s*\(\s*['"](?:message|data)|location\.|document\.(?:URL|referrer|write)|searchParams|useSearchParams|addEventListener\s*\(\s*['"]message|innerHTML|dangerouslySetInnerHTML|\.snapshot\.|bypassSecurityTrust/;
     for (const f3 of files) {
       if (project.work > MAX_WORK3) break;
-      if (!ROOT3.test(f3.content)) continue;
+      const serves = ROOT3.test(f3.content);
+      const risky = LIB_SINK.test(f3.content);
+      if (!serves && !risky) continue;
       const program = f3.ast.program;
-      const c3 = new Ctx5(project, f3.file, f3.content, 0, /* @__PURE__ */ new Set());
-      c3.fn({ type: "Program", params: [], body: { type: "BlockStatement", body: program?.body ?? [] } }, [], /* @__PURE__ */ new Map());
+      project.budget = ROOT_WORK;
+      const root = () => new Ctx5(project, f3.file, f3.content, 0, 0, /* @__PURE__ */ new Set());
+      if (serves) root().fn({ type: "Program", params: [], body: { type: "BlockStatement", body: program?.body ?? [] } }, [], new Env2());
+      if (risky) root().library(program);
     }
     const issues = [];
     const byId = /* @__PURE__ */ new Map();
@@ -119724,7 +121265,8 @@ var jsTaintScanner2 = {
       }
       if (issues.length >= MAX_FINDINGS7) break;
       const crossFile = f3.fact.steps.some((s) => s.file !== f3.file);
-      let confidence = f3.guarded ? "low" : crossFile ? "medium" : "high";
+      let confidence = f3.guarded || f3.fact.origin === "lib" ? "low" : crossFile || f3.fact.origin === "tool" ? "medium" : "high";
+      if (f3.fact.origin === "tool" && (f3.kind === "file" || f3.kind === "ssrf" || f3.kind === "code")) confidence = "low";
       const srcFile = files.find((x3) => x3.file === (f3.fact.steps[0]?.file ?? f3.file))?.content ?? "";
       if (/from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)/.test(srcFile) || /(?:^|\/)(?:electron|main)\/[^/]*$/.test(f3.fact.steps[0]?.file ?? "") && /electron/.test(srcFile)) confidence = "low";
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f3.fact.src) && confidence !== "low") confidence = "low";
@@ -119751,9 +121293,13 @@ var jsTaintScanner2 = {
       byId.set(id, issue2);
       issues.push(issue2);
     }
+    if (issues.length >= MAX_FINDINGS7) ctx.log(`[js-taint] stopped at ${MAX_FINDINGS7} findings: the report is incomplete`);
     return issues;
   }
 };
+
+// ../core/src/repo-profile.ts
+var MAX_BYTES11 = 512 * 1024;
 
 // ../core/src/scanners/py-taint/parse.ts
 var OPS2 = [
@@ -120774,11 +122320,234 @@ function parsePython2(src) {
   }
 }
 
+// ../core/src/scanners/py-taint/modules.ts
+var LIBS = /^(?:os|os\.path|posixpath|ntpath|subprocess|shutil|pickle|cPickle|_pickle|dill|cloudpickle|joblib|marshal|shelve|jsonpickle|yaml|importlib|tarfile|zipfile|io|codecs|aiofiles|torch|numpy|pandas|asyncio|shlex|pipes|html|markupsafe|requests|httpx|urllib|urllib\.request|urllib\.parse|urllib2|base64|binascii|json|copy|pathlib|sqlalchemy|commands|builtins|re|textwrap|PIL|PIL\.Image|hashlib|random|uuid|secrets|time|math)$/;
+function dotted(n) {
+  if (n?.type === "Name") return String(n.id);
+  if (n?.type === "Attribute") {
+    const l3 = dotted(n.value);
+    return l3 ? `${l3}.${n.attr}` : "";
+  }
+  return "";
+}
+var Modules2 = class {
+  constructor() {
+    this.files = /* @__PURE__ */ new Map();
+    this.classes = /* @__PURE__ */ new Map();
+    this.bySuffix = /* @__PURE__ */ new Map();
+    this.reads = /* @__PURE__ */ new Map();
+  }
+  add(file2, content, body) {
+    const info = { imports: /* @__PURE__ */ new Map(), fns: /* @__PURE__ */ new Map(), classes: /* @__PURE__ */ new Map() };
+    this.files.set(file2, info);
+    const mod = file2.replace(/\.py$/, "").replace(/\/__init__$/, "");
+    const parts = mod.split("/");
+    for (let i = 0; i < parts.length; i++) {
+      const k2 = parts.slice(i).join(".");
+      const l3 = this.bySuffix.get(k2) ?? [];
+      l3.push(file2);
+      this.bySuffix.set(k2, l3);
+    }
+    const walk7 = (stmts, top) => {
+      for (const s of stmts ?? []) {
+        if (s.type === "Import") {
+          for (const a of s.names ?? []) {
+            const name = String(a.name);
+            if (a.as) info.imports.set(String(a.as), { module: name });
+            else info.imports.set(name.split(".")[0], { module: name.split(".")[0] });
+          }
+        } else if (s.type === "ImportFrom") {
+          for (const a of s.names ?? []) info.imports.set(String(a.as ?? a.name), { module: String(s.module ?? ""), name: String(a.name) });
+        } else if (s.type === "FunctionDef") {
+          if (top) info.fns.set(String(s.name), { name: String(s.name), node: s, file: file2, content });
+          walk7(s.body ?? [], false);
+        } else if (s.type === "ClassDef") {
+          if (top) this.addClass(info, s, file2, content);
+        } else for (const k2 of ["body", "orelse", "final"]) if (Array.isArray(s[k2])) walk7(s[k2], top);
+      }
+    };
+    walk7(body, true);
+  }
+  addClass(info, s, file2, content) {
+    const name = String(s.name);
+    const cls = { name, file: file2, bases: (s.bases ?? []).map((b3) => dotted(b3.value)).filter(Boolean), methods: /* @__PURE__ */ new Map(), attrs: /* @__PURE__ */ new Map() };
+    for (const m2 of s.body ?? []) {
+      if (m2.type !== "FunctionDef") continue;
+      cls.methods.set(String(m2.name), { name: String(m2.name), node: m2, file: file2, content, cls: name });
+      if (m2.name !== "__init__") continue;
+      const types = new Map((m2.params ?? []).map((p2) => [String(p2.name), dotted(p2.annotation)]));
+      for (const a of m2.body ?? []) {
+        if (a.type !== "Assign") continue;
+        const v2 = a.value;
+        const made = v2?.type === "Call" ? dotted(v2.func) : v2?.type === "Name" ? types.get(String(v2.id)) : "";
+        if (made) {
+          for (const t2 of a.targets ?? []) if (t2.type === "Attribute" && dotted(t2.value) === "self") cls.attrs.set(String(t2.attr), made);
+        }
+      }
+    }
+    info.classes.set(name, cls);
+    const l3 = this.classes.get(name) ?? [];
+    l3.push(cls);
+    this.classes.set(name, l3);
+  }
+  /** `sp.run` → `subprocess.run` after `import subprocess as sp`; anything that is not a known library stays as written. */
+  canonical(name, file2) {
+    const [head, ...rest] = name.split(".");
+    const imp = this.files.get(file2)?.imports.get(head);
+    if (!imp) return name;
+    const full = imp.name ? `${imp.module}.${imp.name}` : imp.module;
+    if (!LIBS.test(imp.module) && !LIBS.test(full)) return name;
+    return [full, ...rest].join(".");
+  }
+  fileOf(module2, from) {
+    const dots = /^\.*/.exec(module2)[0].length;
+    if (dots) {
+      const dir = from.split("/").slice(0, -dots);
+      const base = [...dir, ...module2.slice(dots).split(".").filter(Boolean)].join("/");
+      return [`${base}.py`, `${base}/__init__.py`].find((f3) => this.files.has(f3));
+    }
+    const l3 = this.bySuffix.get(module2);
+    if (!l3) return void 0;
+    if (l3.length === 1) return l3[0];
+    const near3 = (f3) => {
+      const a = f3.split("/"), b3 = from.split("/");
+      let i = 0;
+      while (a[i] === b3[i] && i < a.length) i++;
+      return i;
+    };
+    return [...l3].sort((a, b3) => near3(b3) - near3(a) || a.length - b3.length)[0];
+  }
+  member(file2, name, hops = 0) {
+    const info = this.files.get(file2);
+    if (!info || hops > 4) return void 0;
+    const own2 = info.fns.get(name) ?? info.classes.get(name);
+    if (own2) return own2;
+    const imp = info.imports.get(name);
+    if (!imp?.name) return void 0;
+    const f3 = this.fileOf(imp.module, file2);
+    return f3 ? this.member(f3, imp.name, hops + 1) : void 0;
+  }
+  find(name, file2) {
+    const parts = name.split(".");
+    if (parts.length === 1) return this.member(file2, name);
+    const imp = this.files.get(file2)?.imports.get(parts[0]);
+    if (!imp) return void 0;
+    const full = [...(imp.name ? `${imp.module}${/\.$/.test(imp.module) || !imp.module ? "" : "."}${imp.name}` : imp.module).split(/(?<=[^.])\./), ...parts.slice(1)];
+    const target = this.fileOf(full.slice(0, -1).join("."), file2);
+    return target ? this.member(target, parts.at(-1)) : void 0;
+  }
+  classNamed(name, file2) {
+    const found = this.find(name, file2);
+    if (found && "methods" in found) return found;
+    const l3 = this.classes.get(name.split(".").pop() ?? "");
+    return l3?.length === 1 ? l3[0] : void 0;
+  }
+  method(cls, name, hops = 0) {
+    if (!cls || hops > 5) return void 0;
+    const own2 = cls.methods.get(name);
+    if (own2) return own2;
+    for (const b3 of cls.bases) {
+      const m2 = this.method(this.classNamed(b3, cls.file), name, hops + 1);
+      if (m2) return m2;
+    }
+    return void 0;
+  }
+  /** The function a call runs, or the constructor of the class it instantiates. */
+  resolve(func, file2, cls, types) {
+    const name = dotted(func);
+    if (!name) {
+      if (func?.type === "Attribute" && func.value?.type === "Call") {
+        const made = this.classOf(func.value, file2);
+        const m2 = made ? this.method(this.classNamed(made, file2), String(func.attr)) : void 0;
+        return m2 ? { fn: m2, on: made?.split(".").pop() } : void 0;
+      }
+      return void 0;
+    }
+    const parts = name.split(".");
+    const last = parts.at(-1);
+    if (parts.length >= 2) {
+      let owner;
+      if ((parts[0] === "self" || parts[0] === "cls") && cls) {
+        owner = this.files.get(file2)?.classes.get(cls) ?? this.classNamed(cls, file2);
+        if (parts.length === 3 && owner) {
+          const t2 = this.attrType(owner, parts[1]);
+          owner = t2 ? this.classNamed(t2, owner.file) : void 0;
+        } else if (parts.length > 3) owner = void 0;
+      } else if (parts.length === 2) {
+        const t2 = types.get(parts[0]);
+        const direct = t2 ? void 0 : this.member(file2, parts[0]);
+        owner = t2 ? this.classNamed(t2, file2) : direct && "methods" in direct ? direct : void 0;
+      }
+      const m2 = this.method(owner, last);
+      if (m2) return { fn: m2, on: owner?.name };
+    }
+    const found = this.find(name, file2);
+    if (!found) return void 0;
+    return "methods" in found ? { ctor: this.method(found, "__init__"), on: found.name } : { fn: found };
+  }
+  attrType(cls, attr, hops = 0) {
+    if (hops > 4) return void 0;
+    const own2 = cls.attrs.get(attr);
+    if (own2) return own2;
+    for (const b3 of cls.bases) {
+      const c3 = this.classNamed(b3, cls.file);
+      const t2 = c3 && this.attrType(c3, attr, hops + 1);
+      if (t2) return t2;
+    }
+    return void 0;
+  }
+  /** The project class an expression instantiates (`Service(db)`), by name. */
+  classOf(e, file2) {
+    const v2 = e?.type === "Await" || e?.type === "Paren" ? e.value : e;
+    if (v2?.type !== "Call") return void 0;
+    const name = dotted(v2.func);
+    const found = name ? this.find(name, file2) : void 0;
+    return found && "methods" in found ? name : void 0;
+  }
+  isClass(name) {
+    return this.classes.has(name.split(".").pop() ?? "");
+  }
+  /** A Pydantic model of the project, through its base classes. */
+  isModel(name, hops = 0) {
+    if (/^(?:BaseModel|SQLModel|Schema)$/.test(name)) return hops > 0;
+    if (hops > 5) return false;
+    return (this.classes.get(name) ?? []).some((c3) => c3.bases.some((b3) => this.isModel(b3.split(".").pop() ?? "", hops + 1)));
+  }
+  /** The function reads the web request itself (Flask's global, Tornado's self). */
+  readsRequest(def) {
+    const known = this.reads.get(def.node);
+    if (known !== void 0) return known;
+    const names = new Set((def.node.params ?? []).map((p2) => String(p2.name)));
+    let found = false;
+    const walk7 = (n) => {
+      if (found || !n || typeof n !== "object") return;
+      if (Array.isArray(n)) {
+        for (const c3 of n) walk7(c3);
+        return;
+      }
+      const node2 = n;
+      if (node2.type === "Name" && node2.id === "request" && !names.has("request")) {
+        found = true;
+        return;
+      }
+      if (node2.type === "Attribute" && /^get_(?:query_|body_)?arguments?$/.test(String(node2.attr))) {
+        found = true;
+        return;
+      }
+      for (const [k2, v2] of Object.entries(node2)) if (k2 !== "line" && v2 && typeof v2 === "object") walk7(v2);
+    };
+    walk7(def.node.body);
+    this.reads.set(def.node, found);
+    return found;
+  }
+};
+
 // ../core/src/scanners/py-taint/index.ts
 var ALL_KINDS2 = ["sql", "cmd", "code", "deser", "file", "ssrf", "redirect", "xss"];
 var UPLOAD_SAFE2 = ["sql", "cmd", "code", "file", "ssrf", "redirect", "xss"];
 var NAME_PART2 = /^(?:suffix|suffixes|stem|name|ext|extension)$/;
 var SCHEME_ONLY2 = /^(?:[a-z][\w+.-]*:)?\/\/$|^:\/\/$|^[a-z][\w+.-]*:\/\/$/i;
+var pasted = (v2, lit) => v2.length ? v2.map((f3) => ({ ...f3, str: true, html: f3.html || HTML_TEXT2.test(lit) })) : v2;
 var RULES12 = {
   sql: {
     id: "py-taint-sqli",
@@ -120832,11 +122601,13 @@ var RULES12 = {
 var PY_FILE2 = /\.py$/i;
 var SKIP_PATH8 = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations|scripts|tools)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|setup|noxfile|fabfile)\.py$/i;
 var MAX_FILES8 = 4e3;
-var MAX_BYTES10 = 3e5;
-var MAX_DEPTH4 = 4;
+var MAX_BYTES12 = 3e5;
+var MAX_DEPTH6 = 6;
 var MAX_FACTS6 = 6;
-var MAX_FINDINGS8 = 200;
-var MAX_WORK4 = 6e5;
+var MAX_FINDINGS8 = 2e4;
+var MAX_WORK4 = 6e7;
+var ROOT_WORK2 = 15e5;
+var HTML_TEXT2 = /<\/?[a-zA-Z][^<>]*>|<[a-zA-Z][\w-]*\s[^<>]*=\s*["']?\s*(?:\{\}|%s)|<!DOCTYPE/i;
 var REQ_MEMBER4 = /^(?:args|form|values|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|full_path|path|raw_post_data|content|text|POST_data)$/;
 var REQ_NAME4 = /^(?:request|req|self\.request|flask\.request|bottle\.request|r)$/;
 var REQ_CALL2 = /^(?:get_json|get_data|json|form|body|text|post|read|content|getlist)$/;
@@ -120983,7 +122754,7 @@ var SANITIZE4 = [
   [/(?:^|\.)(?:escape_string|escape_like|literal|mogrify|sql\.Identifier|sql\.Literal|Identifier|quote_ident|quote_identifier)$/, ["sql"]]
 ];
 var DB_RECV2 = /(?:^|\.|_)(?:cursor|cur|curs|c|conn|connection|con|db|database|session|engine|sess|tx|txn|transaction|client|pool|sqlite|sqlite3|mysql|pg|psycopg2?|duckdb|dbapi|connection\.cursor\(\)|cursor\(\)|db\.session|self\.db|self\.conn|self\.cursor|self\.cur|self\.session|db_session)$/i;
-var SQL_TEXT6 = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select|create\s+table|drop\s+table|alter\s+table|pragma\s)\b/i;
+var SQL_TEXT6 = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select|create\s+table|drop\s+table|alter\s+table|pragma\s|describe\s+\S|truncate\s+(?:table\s+)?\S)\b/i;
 function text6(n, depth = 0) {
   if (!n || depth > 8) return "";
   switch (n.type) {
@@ -121046,8 +122817,15 @@ var Project6 = class {
     this.fns = /* @__PURE__ */ new Map();
     this.findings = [];
     this.contents = /* @__PURE__ */ new Map();
+    this.modules = new Modules2();
+    this.memo = /* @__PURE__ */ new Map();
     this.reported = /* @__PURE__ */ new Set();
     this.work = 0;
+    this.budget = ROOT_WORK2;
+  }
+  spend() {
+    this.work++;
+    return --this.budget > 0 && this.work <= MAX_WORK4;
   }
   define(def) {
     if (def.cls && def.name) {
@@ -121118,6 +122896,13 @@ var Ctx6 = class _Ctx4 {
     this.returns = [];
     /** Base classes of that class, as written (`BaseHTTPRequestHandler`). */
     this.clsBases = "";
+    /** Library mode: the file serves no requests, so public functions' parameters are the inputs. */
+    this.lib = false;
+    this.libParams = false;
+    /** Local names holding an object of one of the project's classes. */
+    this.types = /* @__PURE__ */ new Map();
+    /** What `self` holds after the body ran (constructors). */
+    this.self = [];
   }
   step(n, t2) {
     return { line: n?.line ?? 0, text: t2.length > 80 ? `${t2.slice(0, 77)}\u2026` : t2, file: this.file };
@@ -121127,7 +122912,7 @@ var Ctx6 = class _Ctx4 {
   }
   /** Analyse a function body with `args` bound to its parameters; returns what it returns. */
   fn(node2, args, closure, kwargs = /* @__PURE__ */ new Map()) {
-    const env = new Map(closure);
+    const env = closure.fork();
     const params = node2.params ?? [];
     const route = routeOf2(node2);
     const names = params.map((p2) => String(p2.name));
@@ -121136,11 +122921,18 @@ var Ctx6 = class _Ctx4 {
     for (const p2 of params) {
       const name = String(p2.name);
       let v2 = [];
+      const own2 = annText2(p2.annotation).replace(/^Optional\[(.*)\]$/, "$1");
+      if (own2 && this.project.modules.isClass(own2)) this.types.set(name, own2);
       if (p2.kind === "pos") v2 = args[pos++] ?? kwargs.get(name) ?? [];
       else if (p2.kind === "kwonly") v2 = kwargs.get(name) ?? [];
       else if (p2.kind === "varargs") v2 = merge6(...args.slice(pos));
       else if (p2.kind === "kwargs") v2 = merge6(...kwargs.values());
       if (!v2.length && route && this.depth === 0) v2 = this.routeParam(node2, p2, route.path);
+      if (!v2.length && this.depth === 0 && this.cls !== void 0 && p2.kind === "pos" && this.viewParam(node2, name, p2)) v2 = [{ ...this.fact(p2, `url parameter ${name}`), segment: true }];
+      if (!v2.length && this.depth === 0 && !this.cls && names[0] === "request" && name !== "request" && p2.kind === "pos" && !p2.default && /(?:^|\/)views?(?:\/|[^/]*\.py$)/.test(this.file) && /\bdjango\b/.test(this.content) && !NON_TEXT_TYPE2.test(annText2(p2.annotation)) && !/(?:^|_)(?:id|pk)$/.test(name))
+        v2 = [{ ...this.fact(p2, `url parameter ${name}`), segment: true }];
+      if (!v2.length && this.depth === 0 && isTool(node2) && !/^(?:self|cls|ctx|context)$/.test(name) && !NON_TEXT_TYPE2.test(annText2(p2.annotation))) v2 = [{ ...this.fact(p2, `tool argument ${name}`), tool: true }];
+      if (!v2.length && this.libParams && libParam2(p2)) v2 = [{ ...this.fact(p2, `parameter ${name}`), lib: true }];
       if (!v2.length && gql >= 0 && names.indexOf(name) > gql && !NON_TEXT_TYPE2.test(annText2(p2.annotation))) v2 = [this.fact(p2, `graphql arg ${name}`)];
       if (p2.default) v2 = merge6(v2, this.expr(p2.default, env).filter(() => false));
       env.set(name, v2.length ? withStep6(v2, this.step(p2, name)) : []);
@@ -121150,7 +122942,14 @@ var Ctx6 = class _Ctx4 {
     if (node2.type === "Lambda") this.returns = merge6(this.returns, this.expr(node2.body, env));
     else this.block(node2.body ?? [], env);
     this.route = prev;
+    this.self = env.get("self") ?? [];
     return this.returns;
+  }
+  /** URL parameters of class-based views: Django/DRF `get(self, request, slug)`, Tornado and Flask `get(self, path)`. */
+  viewParam(node2, name, p2) {
+    if (!/^(?:get|post|put|patch|delete|head|options)$/.test(String(node2.name)) || /^(?:self|cls|request|req|_)$/.test(name) || /(?:^|_)(?:id|pk)$/.test(name)) return false;
+    if (NON_TEXT_TYPE2.test(annText2(p2.annotation))) return false;
+    return /Handler\b/.test(this.clsBases) && /tornado/.test(this.content) || /\b(?:Resource|MethodView)\b/.test(this.clsBases) && /flask/i.test(this.content) || /View\b|ViewSet\b/.test(this.clsBases) && String(node2.params[1]?.name) === "request";
   }
   /** A route handler's own parameter, filled from the URL or the body by the framework. */
   routeParam(fn2, p2, path) {
@@ -121169,7 +122968,9 @@ var Ctx6 = class _Ctx4 {
     if (!isFastApi) return [];
     if (!ann && !dflt) return [this.fact(p2, `query ${name}`)];
     if (/UploadFile/.test(ann) || /^(?:File)$/.test(dfltCall.replace(/^\w+\./, "")) && !/str/.test(ann)) return [{ ...this.fact(p2, `upload ${name}`), upload: true, safe: new Set(UPLOAD_SAFE2) }];
-    if (/^(?:str|Optional\[str\]|str \| None|Any|bytes|List\[str\]|list\[str\])$/.test(ann) || /^(?:Query|Form|Body|Path)$/.test(dfltCall.replace(/^\w+\./, ""))) return [this.fact(p2, `param ${name}`)];
+    if (/^(?:str|Optional\[(?:str|dict|Dict|Any).*\]|(?:str|dict) \| None|Any|bytes|List\[str\]|list\[str\]|dict|Dict|Dict\[.*\]|dict\[.*\]|Annotated\[(?:str|Optional\[str\]).*)$/.test(ann) || /^(?:Query|Form|Body|Path)$/.test(dfltCall.replace(/^\w+\./, ""))) return [this.fact(p2, `param ${name}`)];
+    const model = ann.replace(/^(?:Optional|List|list|Annotated)\[([\w.]+).*$/, "$1").replace(/\s*\|\s*None$/, "").split(".").pop() ?? "";
+    if (this.project.modules.isModel(model)) return [this.fact(p2, `body ${name}`)];
     if (/^[A-Z]\w*$/.test(ann) && new RegExp(`class\\s+${ann}\\s*\\(\\s*(?:BaseModel|Schema|\\w*Model|\\w*Schema)`).test(this.content)) return [this.fact(p2, `body ${name}`)];
     return [];
   }
@@ -121197,7 +122998,7 @@ var Ctx6 = class _Ctx4 {
         if (t2.type === "Subscript") this.expr(t2.index, env);
         if (root.type === "Name" && v2.length) {
           const k2 = String(root.id);
-          const key = t2.type === "Subscript" && t2.index?.type === "Str" && t2.value === root ? String(t2.index.value) : void 0;
+          const key = t2.value !== root ? void 0 : t2.type === "Attribute" ? String(t2.attr) : t2.index?.type === "Str" ? String(t2.index.value) : void 0;
           const tagged = key ? v2.map((f3) => ({ ...f3, field: key })) : v2;
           env.set(k2, merge6(env.get(k2) ?? [], withStep6(tagged, this.step(t2, text6(t2)))));
         }
@@ -121211,21 +123012,28 @@ var Ctx6 = class _Ctx4 {
   branch(blocks, env) {
     const outs = [];
     for (const b3 of blocks) {
-      const e = new Map(env);
+      const e = env.fork();
       this.block(b3, e);
-      outs.push(e);
+      if (!leaves2(b3)) outs.push(e);
     }
-    for (const e of outs) for (const [k2, v2] of e) env.set(k2, merge6(env.get(k2) ?? [], v2));
+    if (outs.length) env.adopt(Env2.join(outs, merge6));
   }
   stmt(s, env) {
-    if (!s || ++this.project.work > MAX_WORK4) return;
+    if (!s || !this.project.spend()) return;
     switch (s.type) {
       case "ExprStmt":
         this.expr(s.value, env);
         return;
       case "Assign": {
         const v2 = this.expr(s.value, env);
-        for (const t2 of s.targets ?? []) this.bind(t2, v2, env);
+        const made = this.project.modules.classOf(s.value, this.file);
+        for (const t2 of s.targets ?? []) {
+          this.bind(t2, v2, env);
+          if (t2.type === "Name") {
+            if (made) this.types.set(String(t2.id), made);
+            else this.types.delete(String(t2.id));
+          }
+        }
         return;
       }
       case "AugAssign": {
@@ -121273,11 +123081,11 @@ var Ctx6 = class _Ctx4 {
         return;
       }
       case "FunctionDef":
-        this.closure(s, env);
+        this.closure(s, env, [], void 0, void 0, true);
         return;
       case "ClassDef":
         for (const m2 of s.body ?? []) {
-          if (m2.type === "FunctionDef") this.closure(m2, env, [], String(s.name), (s.bases ?? []).map((b3) => text6(b3.value)).join(","));
+          if (m2.type === "FunctionDef") this.closure(m2, env, [], String(s.name), (s.bases ?? []).map((b3) => text6(b3.value)).join(","), true);
           else if (m2.type !== "ClassDef") this.stmt(m2, env);
         }
         return;
@@ -121292,16 +123100,23 @@ var Ctx6 = class _Ctx4 {
   /** What a route returns is the response body: an HTML string built from input is reflected XSS. */
   ret(e, env) {
     const v2 = this.expr(e, env);
-    if (this.route && this.depth === 0 && v2.length && /<[a-zA-Z!/][^>]*>/.test(literalAll4(e))) this.sink("xss", v2, e, "return html");
+    if (this.route && this.depth === 0 && v2.length) {
+      if (/<[a-zA-Z!/][^>]*>/.test(literalAll4(e))) this.sink("xss", v2, e, "return html");
+      else if (/\b(?:flask|bottle)\b/i.test(this.content) && !/mimetype|content_type|jsonify\(/.test(this.content.split(/\r?\n/).slice(Math.max(0, e.line - 6), e.line + 2).join("\n")))
+        this.sink("xss", v2.filter((f3) => (f3.html || f3.str) && (f3.field === void 0 || f3.field === "#0")), e, "return text");
+    }
     return v2;
   }
-  closure(fn2, env, args = [], cls, bases) {
-    if (this.depth >= MAX_DEPTH4 || this.callStack.has(fn2)) return [];
+  closure(fn2, env, args = [], cls, bases, defined = false) {
+    if (this.depth >= MAX_DEPTH6 || this.callStack.has(fn2)) return [];
     const stack = new Set(this.callStack).add(fn2);
-    const root = (routeOf2(fn2) || cls) && !args.length;
+    const root = (routeOf2(fn2) || cls || isTool(fn2) || this.callStack.size === 0) && !args.length;
     const c3 = new _Ctx4(this.project, this.file, this.content, root ? 0 : this.depth + 1, stack, root ? false : this.route);
+    c3.types = new Map(this.types);
     c3.cls = cls ?? this.cls;
     c3.clsBases = bases ?? this.clsBases;
+    c3.lib = this.lib;
+    c3.libParams = this.lib && defined && !args.length && isPublic2(String(fn2.name)) && (!cls || isPublic2(cls));
     return c3.fn(fn2, args, env);
   }
   source(n) {
@@ -121325,7 +123140,7 @@ var Ctx6 = class _Ctx4 {
     return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|web\.Request|HttpRequest)\b/.test(this.content);
   }
   expr(n, env) {
-    if (!n || ++this.project.work > MAX_WORK4) return [];
+    if (!n || !this.project.spend()) return [];
     switch (n.type) {
       case "Name":
         return env.get(String(n.id)) ?? [];
@@ -121335,9 +123150,10 @@ var Ctx6 = class _Ctx4 {
         const obj = this.expr(n.value, env);
         if (!obj.length) return [];
         const attr = String(n.attr);
+        if (/^(?:validated_data|cleaned_data|initial_data)$/.test(attr)) return withStep6(pick4(obj, void 0), this.step(n, `.${attr}`));
         if (/^(?:__len__|__class__|__name__|size|status_code|ok|id|pk|is_authenticated|is_staff|is_superuser|count|length|content_type|headers|mimetype)$/.test(attr)) return [];
         if (attr === "filename" && obj.some((f3) => f3.upload)) return withStep6(obj.map((f3) => f3.upload ? { ...f3, upload: false, safe: /* @__PURE__ */ new Set() } : f3), this.step(n, text6(n)));
-        if (NAME_PART2.test(attr)) return withStep6(makeSafe6(pick4(obj, attr), ["file"]), this.step(n, `.${attr}`));
+        if (NAME_PART2.test(attr) && !obj.some((f3) => f3.field === attr)) return withStep6(makeSafe6(pick4(obj, attr), ["file"]), this.step(n, `.${attr}`));
         return pick4(obj, attr);
       }
       case "Subscript": {
@@ -121361,7 +123177,7 @@ var Ctx6 = class _Ctx4 {
           else if (i > 0 || lead) hostOpen = SCHEME_ONLY2.test(lead) || lead === "";
           return v2;
         });
-        return withStep6(pick4(merge6(...vals), void 0), this.step(n, 'f"\u2026{}"'));
+        return pasted(withStep6(pick4(merge6(...vals), void 0), this.step(n, 'f"\u2026{}"')), String(n.value));
       }
       case "BinOp": {
         const l3 = this.expr(n.left, env);
@@ -121369,12 +123185,12 @@ var Ctx6 = class _Ctx4 {
         if (n.op === "+") {
           const leftLead = literalAll4(n.left);
           const leftFixed = n.left.type === "Str" ? !SCHEME_ONLY2.test(leftLead) && leftLead !== "" : !l3.length || l3.every((f3) => f3.safe.has("ssrf"));
-          return merge6(l3, leftFixed ? makeSafe6(r2, ["ssrf", "redirect"]) : r2);
+          return pasted(merge6(l3, leftFixed ? makeSafe6(r2, ["ssrf", "redirect"]) : r2), `${leftLead} ${literalAll4(n.right)}`);
         }
         if (n.op === "%") {
           const lit = literalAll4(n.left);
           if (lit && !/%(?:\([^)]*\))?[-#0 +]*\d*(?:\.\d+)?[sr]/.test(lit)) return [];
-          return withStep6(pick4(merge6(l3, r2), void 0), this.step(n, "% format"));
+          return pasted(withStep6(pick4(merge6(l3, r2), void 0), this.step(n, "% format")), lit);
         }
         if (n.op === "/" && l3.length) return l3;
         if (n.op === "/" && r2.length && /Path|path|DIR|dir|root|ROOT|base|BASE/.test(text6(n.left))) return withStep6(r2, this.step(n, "Path /"));
@@ -121423,7 +123239,7 @@ var Ctx6 = class _Ctx4 {
       case "SetComp":
       case "GeneratorExp":
       case "DictComp": {
-        const inner = new Map(env);
+        const inner = env.fork();
         for (const g2 of n.gens ?? []) {
           this.bind(g2.target, pick4(this.expr(g2.iter, inner), void 0), inner);
           for (const c3 of g2.ifs ?? []) this.expr(c3, inner);
@@ -121440,6 +123256,24 @@ var Ctx6 = class _Ctx4 {
         return [];
     }
   }
+  /** One of the project's functions with these arguments; the same input is analysed once.
+   * For a constructor (`asSelf`) the result is the new object: what `self` holds at the end. */
+  invoke(def, args, kwVals, line, on2, asSelf = false) {
+    if (this.depth >= MAX_DEPTH6 || this.callStack.has(def.node)) return [];
+    const sig = (a) => a.map((f3) => `${f3.src}@${f3.steps[0]?.file}:${f3.steps[0]?.line}/${f3.field ?? ""}/${[...f3.safe].sort().join("+")}/${f3.str ? 1 : 0}${f3.html ? 1 : 0}${f3.upload ? 1 : 0}`).join(",");
+    const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k2, v2]) => `${k2}=${sig(v2)}`).join("|")}${asSelf ? "!" : ""}~${on2 ?? ""}`;
+    const seen = this.project.memo.get(def.node) ?? /* @__PURE__ */ new Map();
+    this.project.memo.set(def.node, seen);
+    const hit = seen.get(key);
+    if (hit) return hit;
+    seen.set(key, []);
+    const c3 = new _Ctx4(this.project, def.file, def.content, this.depth + 1, new Set(this.callStack).add(def.node));
+    c3.cls = on2 ?? def.cls;
+    let ret = c3.fn(def.node, args.map((a) => withStep6(a, line)), new Env2(), new Map([...kwVals].map(([k2, v2]) => [k2, withStep6(v2, line)])));
+    if (asSelf) ret = c3.self;
+    seen.set(key, ret);
+    return ret;
+  }
   call(n, env) {
     const func = n.func;
     const argNodes = n.args ?? [];
@@ -121450,10 +123284,11 @@ var Ctx6 = class _Ctx4 {
     const kwVals = /* @__PURE__ */ new Map();
     for (const [k2, v2] of kw) kwVals.set(k2, this.expr(v2, env));
     const starVals = argNodes.filter((a) => a.star).map((a) => this.expr(a.value, env));
-    const ct2 = text6(func);
-    const method = func?.type === "Attribute" ? String(func.attr) : ct2;
+    const written = text6(func);
+    const ct2 = this.project.modules.canonical(written, this.file);
+    const method = ct2 !== written ? ct2.split(".").pop() ?? ct2 : func?.type === "Attribute" ? String(func.attr) : ct2;
     const recvNode = func?.type === "Attribute" ? func.value : void 0;
-    const recv = recvNode ? text6(recvNode) : "";
+    const recv = ct2 !== written ? ct2.split(".").slice(0, -1).join(".") : recvNode ? text6(recvNode) : "";
     const recvVal = recvNode ? this.expr(recvNode, env) : [];
     const line = this.step(n, `${ct2.length > 50 ? method : ct2}()`);
     const allArgs = merge6(...args, ...kwVals.values(), ...starVals);
@@ -121462,6 +123297,7 @@ var Ctx6 = class _Ctx4 {
     if (recvNode && /^(?:request|req|self\.request)$/.test(recv) && REQ_CALL2.test(method) && this.looksLikeRequest(recv))
       return [this.fact(n, `${recv}.${method}()`)];
     if (recv === "self" && TORNADO_GET2.test(method) && /\btornado\b/.test(this.content)) return [this.fact(n, `self.${method}(${pos[0]?.type === "Str" ? `'${pos[0].value}'` : ""})`)];
+    if (method === "parse_args" && /reqparse|webargs/.test(this.content)) return [this.fact(n, `${recv}.parse_args()`)];
     if (CLEAN_FUNCS4.test(ct2)) return [];
     if (/^(?:io\.)?(?:BytesIO|StringIO)$/.test(ct2)) return withStep6(makeSafe6(merge6(...args), ["file", "cmd", "sql", "ssrf", "redirect"]), line);
     if (/^(?:re\.sub|re\.subn)$/.test(ct2)) {
@@ -121476,18 +123312,18 @@ var Ctx6 = class _Ctx4 {
     if (/^(?:yaml\.safe_load|json\.dumps|jsonify|JsonResponse|Response\.json)$/.test(ct2)) return [];
     if (PASS_FUNCS4.has(ct2) || PASS_FUNCS4.has(method) && /^(?:os\.path|posixpath|json|base64|urllib\.parse|parse|copy|codecs)$/.test(recv)) return withStep6(merge6(...args, ...starVals), line);
     if (recvVal.length && STRING_METHODS4.has(method)) {
-      const pasted = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : [];
+      const pasted2 = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : [];
       if (method === "get" || method === "getlist" || method === "pop" || method === "setdefault") {
         const key = pos[0]?.type === "Str" ? String(pos[0].value) : void 0;
         return withStep6(merge6(pick4(recvVal, key), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
       }
-      return withStep6(merge6(pick4(recvVal, void 0), pasted), line);
+      return withStep6(merge6(pick4(recvVal, void 0), pasted2), line);
     }
     if (!recvVal.length && method === "format" && recvNode?.type === "Str") {
       const lead = String(recvNode.value).split("{")[0];
-      return withStep6(pick4(lead && !SCHEME_ONLY2.test(lead) ? makeSafe6(allArgs, ["ssrf", "redirect"]) : allArgs, void 0), line);
+      return pasted(withStep6(pick4(lead && !SCHEME_ONLY2.test(lead) ? makeSafe6(allArgs, ["ssrf", "redirect"]) : allArgs, void 0), line), String(recvNode.value));
     }
-    if (!recvVal.length && method === "join" && recvNode?.type === "Str") return withStep6(pick4(allArgs, void 0), line);
+    if (!recvVal.length && method === "join" && recvNode?.type === "Str") return pasted(withStep6(pick4(allArgs, void 0), line), String(recvNode.value));
     if (method === "save" && recvVal.some((f3) => f3.upload) && args[0]?.length) this.sink("file", args[0], n, `${recv.length > 20 ? "file" : recv}.save()`);
     if (recvVal.length && /^(?:read_text|read_bytes|write_text|write_bytes|unlink|rmdir|iterdir|open|rename|replace|touch|mkdir|glob|rglob)$/.test(method) && recvNode && (/(?:^|\.)(?:Path|PurePath|pathlib\.Path)\(\)$/.test(recv) || recvNode.type === "BinOp" || recvVal.some((f3) => f3.steps.some((s) => /^(?:Path|pathlib\.Path|PurePath|Path \/|\w*\.joinpath)\(?\)?$/.test(s.text)))))
       this.sink("file", recvVal, n, `Path.${method}()`);
@@ -121502,16 +123338,21 @@ var Ctx6 = class _Ctx4 {
       const id = String(a.id);
       if (new RegExp(`\\bif\\s+(?:not\\s+)?${id}\\s+(?:not\\s+)?in\\s+[\\w.]*[A-Z_]{3,}|\\bif\\s+${id}\\s+in\\s*[\\[({]`).test(lines)) args[i] = makeSafe6(args[i], ALL_KINDS2);
     }
+    const mods = this.project.modules;
+    const known = recvVal.length && recv !== "self" ? void 0 : mods.resolve(func, this.file, this.cls, this.types);
+    if (known && "ctor" in known) {
+      if (!allArgs.length) return [];
+      const init = known.ctor;
+      if (init) return withStep6(this.invoke(init, [[], ...args], kwVals, line, known.on, true), line);
+      return withStep6(merge6(...args, ...[...kwVals].map(([k2, v2]) => v2.map((f3) => ({ ...f3, field: k2 })))), line);
+    }
     const qualified = recv === "self" || recv === "cls" ? this.cls ? `${this.cls}.${method}` : "" : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : "";
-    const def = recvVal.length ? void 0 : (qualified ? this.project.lookup(qualified) : void 0) ?? (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0);
-    if (def && this.depth < MAX_DEPTH4 && !this.callStack.has(def.node) && (args.some((a) => a.length) || [...kwVals.values()].some((v2) => v2.length))) {
-      const stack = new Set(this.callStack).add(def.node);
+    const def = known?.fn ?? (recvVal.length ? void 0 : (qualified ? this.project.lookup(qualified) : void 0) ?? (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0));
+    if (def && (allArgs.length || def === known?.fn && mods.readsRequest(def))) {
       const first = String(def.node.params?.[0]?.name ?? "");
       const bound = !!def.cls && (first === "self" || first === "cls") && !(def.node.decorators ?? []).some((d2) => text6(d2) === "staticmethod");
-      const callArgs = bound ? [[], ...args] : args;
-      const kwArgs = new Map([...kwVals].map(([k2, v2]) => [k2, withStep6(v2, line)]));
-      const ret = new _Ctx4(this.project, def.file, def.content, this.depth + 1, stack).fn(def.node, callArgs.map((a) => withStep6(a, line)), /* @__PURE__ */ new Map(), kwArgs);
-      return withStep6(ret, line);
+      const self = recv === "self" ? env.get("self") ?? [] : [];
+      return withStep6(this.invoke(def, bound ? [self, ...args] : args, kwVals, line, known?.fn ? known.on : void 0), line);
     }
     if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) return withStep6(allArgs, line);
     return [];
@@ -121527,8 +123368,8 @@ var Ctx6 = class _Ctx4 {
       const sqlLike = SQL_TEXT6.test(lit);
       const dbLike = DB_RECV2.test(recv) || /^(?:pd|pandas)$/.test(recv) || /\.objects$/.test(recv);
       const builtSql = sqlLike || node0?.type === "Name" && new RegExp(`\\b${String(node0.id)}\\s*\\+?=\\s*[fFrRbBuU]{0,2}(?:'''|"""|'|")[^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM)\\b`, "i").test(this.content);
-      const pasted = a0.some((f3) => f3.steps.some((s) => /f"…\{\}"|% format|\.format\(\)|\.join\(\)|\+/.test(s.text))) || sqlLike;
-      if ((dbLike || builtSql) && (!generic || builtSql || dbLike && pasted) && node0 && !/^(?:Dict|List|Tuple)$/.test(node0.type))
+      const pasted2 = a0.some((f3) => f3.steps.some((s) => /f"…\{\}"|% format|\.format\(\)|\.join\(\)|\+/.test(s.text))) || sqlLike || node0?.type === "BinOp" || node0?.type === "Str" && Array.isArray(node0.parts);
+      if ((dbLike || builtSql) && (!generic || builtSql || dbLike && pasted2) && node0 && !/^(?:Dict|List|Tuple)$/.test(node0.type))
         this.sink("sql", a0, n, `${recv ? `${recv.length > 30 ? "\u2026" : recv}.` : ""}${method}()`);
     }
     if (/^(?:text|sqlalchemy\.text|sa\.text|RawSQL|literal_column|sql\.SQL)$/.test(ct2) && a0.length && /sqlalchemy|RawSQL|psycopg/.test(this.content)) this.sink("sql", a0, n, `${ct2}()`);
@@ -121568,7 +123409,7 @@ var Ctx6 = class _Ctx4 {
       if (!(ct2 === "static_file" && kw.has("root"))) this.sink("file", a0, n, `${ct2}()`);
     }
     if (/^(?:send_from_directory|flask\.send_from_directory)$/.test(ct2) && a0.length) this.sink("file", a0, n, `${ct2}(directory)`);
-    const urlCall = /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http)$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) || /^(?:urlopen|urllib\.request\.urlopen|urllib2\.urlopen|request\.urlopen|urlretrieve|urllib\.request\.urlretrieve|requests\.request|httpx\.request|pycurl|urllib\.request\.Request|Request)$/.test(ct2);
+    const urlCall = /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http|self\._(?:session|client|http)|_?(?:session|client)|requests\.[sS]ession\(\)|httpx\.(?:Async)?Client\(\))$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) || /^(?:urlopen|urllib\.request\.urlopen|urllib2\.urlopen|request\.urlopen|urlretrieve|urllib\.request\.urlretrieve|requests\.request|httpx\.request|pycurl|urllib\.request\.Request|Request)$/.test(ct2);
     if (urlCall) {
       const i = method === "request" && pos.length > 1 ? 1 : 0;
       const v2 = args[i]?.length ? args[i] : kwVals.get("url") ?? [];
@@ -121583,11 +123424,11 @@ var Ctx6 = class _Ctx4 {
     if (/^(?:HTMLResponse|responses\.HTMLResponse)$/.test(ct2) && (a0.length || kwVals.get("content")?.length)) this.sink("xss", a0.length ? a0 : kwVals.get("content"), n, `${ct2}()`);
     if (/^(?:HttpResponse|make_response|Response|web\.Response|flask\.Response)$/.test(ct2) && a0.length) {
       const ctype = literalAll4(kw.get("content_type") ?? kw.get("mimetype") ?? kw.get("media_type"));
-      const html = /<[a-zA-Z!/][^>]*>/.test(literalAll4(node0));
+      const html = /<[a-zA-Z!/][^>]*>/.test(literalAll4(node0)) || a0.some((f3) => f3.html && !f3.safe.has("xss"));
       if (html && (!ctype || /html/.test(ctype))) this.sink("xss", a0, n, `${ct2}(html)`);
-      else if (ct2 === "HttpResponse" && !ctype && a0.some((f3) => f3.steps.length <= 3)) this.sink("xss", a0, n, `${ct2}(input)`);
+      else if (ct2 === "HttpResponse" && !ctype && a0.some((f3) => f3.str || f3.steps.length <= 3)) this.sink("xss", a0, n, `${ct2}(input)`);
     }
-    if (method === "write" && recv === "self" && /tornado/.test(this.content) && a0.length && /<[a-zA-Z!/]/.test(literalAll4(node0))) this.sink("xss", a0, n, "self.write(html)");
+    if (method === "write" && recv === "self" && /tornado/.test(this.content) && a0.length && (/<[a-zA-Z!/]/.test(literalAll4(node0)) || a0.some((f3) => f3.html))) this.sink("xss", a0, n, "self.write(html)");
   }
   /** The URL's host is chosen by the input: the value starts it, or it follows only a scheme. */
   hostFromInput(node2, env, line, depth = 0) {
@@ -121637,6 +123478,7 @@ var Ctx6 = class _Ctx4 {
     const line = at2.line;
     for (const f3 of v2) {
       if (f3.safe.has(kind)) continue;
+      if (f3.lib && (!LIB_KINDS2.has(kind) || /\[program/.test(label))) continue;
       this.project.report({
         kind,
         file: this.file,
@@ -121669,6 +123511,12 @@ function guardedBy4(window2, key, kind) {
   if (new RegExp(`\\b(?:if|elif|assert|and|or)\\s+(?:not\\s+)?(?:re\\.(?:match|fullmatch)\\([^\\n]*\\b${k2}\\b|[\\w.]+\\.(?:match|fullmatch)\\(\\s*${k2}\\b|${k2}\\.(?:isalnum|isdigit|isidentifier|isnumeric|isdecimal|isalpha)\\(\\))`).test(window2)) return true;
   return false;
 }
+function leaves2(b3) {
+  const s = b3?.at(-1);
+  if (!s) return false;
+  if (s.type === "Return" || s.type === "Raise") return true;
+  return s.type === "If" && leaves2(s.body ?? []) && leaves2(s.orelse ?? []);
+}
 function shift2(n, i) {
   if (!n || typeof n !== "object") return;
   if (Array.isArray(n)) {
@@ -121688,7 +123536,20 @@ function flowOf6(f3) {
     ...s.line ? { line: s.line } : {}
   }));
 }
-var ROOT2 = /\b(?:request|req)\b|RequestHandler|\binfo\b|@\w+\.(?:route|get|post|put|patch|delete)\b|get_argument|get_query_argument|self\.request/;
+var LIB_KINDS2 = /* @__PURE__ */ new Set(["sql", "cmd", "code"]);
+var isPublic2 = (name) => name === "__init__" || name === "__call__" || !name.startsWith("_");
+function libParam2(p2) {
+  const name = String(p2.name);
+  if (p2.kind !== "pos" && p2.kind !== "kwonly") return false;
+  if (/^(?:self|cls|mcs|request|req|ctx|context|config|cfg|settings|options|opts|logger|log|session|conn|connection|cursor|engine|db|client|model|callback|cb|fn|func)$/.test(name)) return false;
+  const ann = annText2(p2.annotation);
+  if (ann && !/^(?:str|Optional\[str\]|str \| None|Any|Text|AnyStr|Union\[str[^\]]*\])$/.test(ann)) return false;
+  const d2 = p2.default;
+  if (d2 && (d2.type === "Num" || d2.type === "Const" && d2.value !== "None" || d2.type === "Dict" || d2.type === "List" || d2.type === "Tuple")) return false;
+  return true;
+}
+var isTool = (fn2) => (fn2.decorators ?? []).some((d2) => /^(?:\w*(?:mcp|server|agent|app)\w*\.tool|tool|function_tool)$/i.test(text6(d2.type === "Call" ? d2.func : d2)));
+var ROOT2 = /@(?:\w+\.)?(?:function_)?tool\b|parse_args|\b(?:request|req)\b|RequestHandler|\binfo\b|@\w+\.(?:route|get|post|put|patch|delete)\b|get_argument|get_query_argument|self\.request/;
 var pyTaintScanner2 = {
   id: "py-taint",
   category: "security",
@@ -121700,20 +123561,22 @@ var pyTaintScanner2 = {
       if (!PY_FILE2.test(norm) || SKIP_PATH8.test(norm)) continue;
       if (files.length >= MAX_FILES8) break;
       const size = await ctx.fileSize?.(file2);
-      if (size != null && size > MAX_BYTES10) continue;
+      if (size != null && size > MAX_BYTES12) continue;
       const content = await ctx.readFile(file2);
-      if (!content || content.length > MAX_BYTES10) continue;
+      if (!content || content.length > MAX_BYTES12) continue;
       const body = parsePython2(content);
       if (!body) continue;
       index4(project, body, norm, content);
+      project.modules.add(norm, content, body);
       project.contents.set(norm, content);
       files.push({ file: norm, content, body });
     }
     for (const f3 of files) {
       if (project.work > MAX_WORK4) break;
-      if (!ROOT2.test(f3.content)) continue;
+      project.budget = ROOT_WORK2;
       const c3 = new Ctx6(project, f3.file, f3.content, 0, /* @__PURE__ */ new Set());
-      c3.fn({ type: "FunctionDef", line: 0, name: "<module>", params: [], body: f3.body, decorators: [] }, [], /* @__PURE__ */ new Map());
+      c3.lib = !ROOT2.test(f3.content);
+      c3.fn({ type: "FunctionDef", line: 0, name: "<module>", params: [], body: f3.body, decorators: [] }, [], new Env2());
     }
     const issues = [];
     const byId = /* @__PURE__ */ new Map();
@@ -121732,6 +123595,8 @@ var pyTaintScanner2 = {
       const crossFile = f3.fact.steps.some((s) => s.file !== f3.file);
       let confidence = f3.guarded ? "low" : crossFile ? "medium" : "high";
       if (f3.kind === "file" && f3.fact.segment) confidence = "low";
+      if (f3.fact.lib) confidence = "low";
+      if (f3.fact.tool) confidence = f3.guarded || f3.kind === "file" || f3.kind === "ssrf" || f3.kind === "code" ? "low" : "medium";
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f3.fact.src) && confidence !== "low") confidence = "low";
       let ageDays = 0;
       try {
@@ -121756,6 +123621,7 @@ var pyTaintScanner2 = {
       byId.set(id, issue2);
       issues.push(issue2);
     }
+    if (issues.length >= MAX_FINDINGS8) ctx.log(`[py-taint] stopped at ${MAX_FINDINGS8} findings: the report is incomplete`);
     return issues;
   }
 };

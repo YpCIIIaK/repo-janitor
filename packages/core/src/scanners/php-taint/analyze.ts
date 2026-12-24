@@ -86,7 +86,13 @@ const MAX_ALT = 5
  * last steps, which several origins share (DVWA's low/medium/high.php all end in
  * index.php → dvwaHtmlEcho), so the first located step alone cannot tell them apart.
  */
-const originOf = (f: Finding) => `${f.source}|${f.steps.filter((x) => x.line).map((x) => `${x.file ?? f.file}:${x.line}`).join(">")}`
+const origins = new WeakMap<Finding, string>()
+function originOf(f: Finding): string {
+  let o = origins.get(f)
+  if (o === undefined) origins.set(f, (o = originText(f)))
+  return o
+}
+const originText = (f: Finding) => `${f.source}|${f.steps.filter((x) => x.line).map((x) => `${x.file ?? f.file}:${x.line}`).join(">")}`
 
 interface SinkUse {
   param: number
@@ -205,6 +211,41 @@ function flattenConcat(n: Node): Node[] {
     } else out.push(cur)
   }
   return out
+}
+
+/** The same data under the same escaping: another round over it finds nothing new. */
+function sameFacts(a: Value, b: Value): boolean {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  return a.every((f, i) => {
+    const g = b[i]
+    return f === g || (f.src === g.src && f.param === g.param && f.weak === g.weak && f.safe.size === g.safe.size && [...f.safe].every((k) => g.safe.has(k)))
+  })
+}
+
+/** `App\\Service\\Mailer` → mailer */
+const shortName = (n: unknown): string => (typeof n === "string" ? n.split("\\").pop()!.toLowerCase() : "")
+interface ClassInfo { name: string; parent: string; uses: string[]; implements: string[]; props: Map<string, string> }
+
+/** The request data an env holds, as text: equal texts mean an included file sees the same input. */
+function taintOf(env: Env): string {
+  const out: string[] = []
+  for (const [k, v] of env) if (v.length) out.push(`${k}=${v.map((f) => `${f.src ?? f.param}/${f.weak ? 1 : 0}/${[...f.safe].sort().join("+")}/${f.steps.map((x) => `${x.file}:${x.line}`).join(">")}`).join(",")}`)
+  return out.sort().join(";")
+}
+
+/** The same parameter in the same sink, by at most a few different paths: callers multiply what is left. */
+function distinctUses(uses: SinkUse[]): SinkUse[] {
+  const seen = new Map<string, Set<string>>()
+  return uses.filter((u) => {
+    const key = `${u.param}|${u.kind}|${u.file}|${u.line}|${u.weak ? 1 : 0}|${[...u.safe].sort().join("+")}`
+    const paths = seen.get(key) ?? new Set<string>()
+    const path = u.steps.map((x) => `${x.file}:${x.line}`).join(">")
+    if (paths.has(path) || paths.size > MAX_ALT) return false
+    paths.add(path)
+    seen.set(key, paths)
+    return true
+  })
 }
 
 function cloneEnv(env: Env): Env {
@@ -413,8 +454,8 @@ export class Project {
     return this.baseIndex.get(posix.basename(path)) ?? []
   }
 
-  add(file: string, content: string): boolean {
-    const ast = parsePhp(content, file)
+  add(file: string, content: string, parsed?: Node): boolean {
+    const ast = parsed ?? parsePhp(content, file)
     if (!ast) return false
     this.files.push({ file, content, ast })
     this.byPath.set(file, { file, content, ast })
@@ -430,6 +471,7 @@ export class Project {
       for (const c of node) this.index(c, file, content, cls)
       return
     }
+    if (node.kind === "class" || node.kind === "trait" || node.kind === "interface") this.addClass(node)
     if (node.kind === "function") {
       const def: FnDef = { node, cls: "", file, content, params: (node.arguments ?? []).map((p: Node) => lower(p.name)) }
       const key = lower(node.name)
@@ -441,8 +483,76 @@ export class Project {
     }
     for (const k of ["children", "body"]) {
       const c = node[k]
-      if (c && typeof c === "object") this.index(c, file, content, node.kind === "class" ? lower(node.name) : cls)
+      if (c && typeof c === "object") this.index(c, file, content, node.kind === "class" || node.kind === "trait" ? lower(node.name) : cls)
     }
+  }
+
+  private classes = new Map<string, ClassInfo[]>()
+
+  private addClass(n: Node) {
+    const name = lower(n.name)
+    if (!name) return
+    const info: ClassInfo = { name, parent: shortName(n.extends && !Array.isArray(n.extends) ? n.extends.name : ""), uses: [], implements: (n.implements ?? []).map((i: Node) => shortName(i?.name)), props: new Map() }
+    const typeOf = (t: Node): string => (t?.kind === "name" || t?.kind === "typereference" ? shortName(t.name) : "")
+    const made = new Map<string, string>()
+    for (const m of n.body ?? []) {
+      if (m?.kind === "traituse") for (const t of m.traits ?? []) info.uses.push(shortName(t?.name))
+      if (m?.kind === "propertystatement") for (const p of m.properties ?? []) {
+        const doc = /@var\s+\\?([\w\\]+)/.exec((m.leadingComments ?? p.leadingComments ?? []).map((c: Node) => c.value).join(" "))?.[1]
+        const t = typeOf(p.type) || shortName(doc ?? "")
+        if (t) info.props.set(lower(p.name?.name ?? p.name), t)
+      }
+      if (m?.kind !== "method") continue
+      const params = new Map<string, string>()
+      for (const a of m.arguments ?? []) {
+        const t = typeOf(a.type), pn = lower(a.name?.name ?? a.name)
+        if (!t) continue
+        params.set(pn, t)
+        // Constructor promotion: `__construct(private Mailer $mailer)`.
+        if (a.flags) made.set(pn, t)
+      }
+      for (const st of m.body?.children ?? []) {
+        const e = st?.kind === "expressionstatement" ? st.expression : null
+        if (e?.kind !== "assign" || e.left?.kind !== "propertylookup" || e.left.what?.name !== "this") continue
+        const t = e.right?.kind === "new" ? shortName(e.right.what?.name) : e.right?.kind === "variable" ? params.get(lower(e.right.name)) : ""
+        if (t) made.set(lower(nameOf(e.left.offset)), t)
+      }
+    }
+    for (const [k, t] of made) if (!info.props.has(k)) info.props.set(k, t)
+    this.classes.set(name, [...(this.classes.get(name) ?? []), info])
+  }
+
+  /** One class of that name, or null: two classes sharing a short name are not told apart. */
+  classInfo(name: string): ClassInfo | null {
+    const l = this.classes.get(name)
+    return l?.length === 1 ? l[0] : null
+  }
+
+  propType(cls: string, prop: string, hops = 0): string {
+    const c = this.classInfo(cls)
+    if (!c || hops > 6) return ""
+    return c.props.get(prop) ?? [...c.uses, c.parent].filter(Boolean).map((p) => this.propType(p, prop, hops + 1)).find(Boolean) ?? ""
+  }
+
+  private implementors: Map<string, string[]> | null = null
+
+  /** `method` of `cls`: its own, its traits', its parents'; for an interface, its only implementation. */
+  methodOf(cls: string, method: string, hops = 0): FnDef | null {
+    if (!cls || hops > 6) return null
+    const own = (this.methods.get(method) ?? []).filter((d) => d.cls === cls && d.node.body)
+    if (own.length === 1) return own[0]
+    const c = this.classInfo(cls)
+    if (!c || own.length) return null
+    for (const p of [...c.uses, c.parent]) {
+      const m = p ? this.methodOf(p, method, hops + 1) : null
+      if (m) return m
+    }
+    if (!this.implementors) {
+      this.implementors = new Map()
+      for (const l of this.classes.values()) for (const i of l) for (const f of i.implements) this.implementors.set(f, [...(this.implementors.get(f) ?? []), i.name])
+    }
+    const impl = this.implementors.get(cls)
+    return impl?.length === 1 ? this.methodOf(impl[0], method, hops + 1) : null
   }
 
   /** Marks add_shortcode callbacks so their attributes count as (author-level) input. */
@@ -489,7 +599,11 @@ export class Project {
   /** Files the analysis gave up on (too deep / malformed). */
   readonly failed = new Set<string>()
 
+  /** Included files already run in this pass, by file and the data in scope: what they wrote, or null if they exit. */
+  readonly includeRuns = new Map<string, Map<string, Value | undefined> | null>()
+
   private pass() {
+    this.includeRuns.clear()
     for (const { file, content, ast } of this.files) {
       try {
         const ctx = new Ctx(this, file, content, null)
@@ -521,6 +635,7 @@ export class Project {
       // Keep the strongest evidence for a place: a direct request flow beats a header/cookie one.
       if (kept.weak && !f.weak) { this.findings[at] = { ...f, alt: kept.alt }; return }
       // Other origins into the same sink are separate places to fix (DVWA's low/medium/high.php).
+      if ((kept.alt?.length ?? 0) >= MAX_ALT) return
       const seen = [kept, ...(kept.alt ?? [])].map(originOf)
       if (!seen.includes(originOf(f)) && (kept.alt?.length ?? 0) < MAX_ALT) kept.alt = [...(kept.alt ?? []), { ...f, alt: undefined }]
       return
@@ -596,6 +711,8 @@ export class Project {
     ctx.cls = def.cls
     const env: Env = new EnvMap()
     def.params.forEach((p, i) => {
+      const t = def.node.arguments?.[i]?.type
+      if (t?.kind === "name") ctx.varTypes.set(p, shortName(t.name))
       // A scalar type declaration (int $id, ?float $x, bool $f) converts or rejects anything else.
       const typed = def.node.arguments?.[i]?.type
       const scalar = /^(?:int|float|bool|false|true)$/i.test(String(typed?.name ?? typed?.raw ?? ""))
@@ -605,7 +722,7 @@ export class Project {
       env.set(p, [param, ...author])
     })
     ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env)
-    def.summary = ctx.summary!
+    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks) }
     def.busy = false
     return def.summary
   }
@@ -620,6 +737,8 @@ class Ctx {
   cls = ""
   /** `$real = realpath($path)`: validating $real validates $path (canonical form of the same value). */
   private aliases = new Map<string, string>()
+  /** Local variables holding an object of a known class. */
+  varTypes = new Map<string, string>()
   /** Variables last assigned a string with a literal prefix. */
   private prefixedVars = new Map<string, boolean>()
 
@@ -695,24 +814,15 @@ class Ctx {
       case "do": {
         for (const e of [n.init, n.test, n.increment].flat().filter(Boolean)) this.expr(e, env)
         if (n.test && !Array.isArray(n.test)) this.expr(n.test, env)
-        let cur = cloneEnv(env)
-        for (let i = 0; i < 2; i++) {
-          const after = this.body(n.body, cloneEnv(cur))
-          cur = mergeEnvs([cur, after ?? cur])
-        }
-        return cur
+        return this.loop(n.body, cloneEnv(env))
       }
       case "foreach": {
         const src = this.expr(n.source, env)
-        let cur = cloneEnv(env)
+        const cur = cloneEnv(env)
         const line = lineOf(n)
         if (n.key) this.assignTo(n.key, withStep(src, { line, text: `foreach key`, file: this.file }), cur)
         if (n.value) this.assignTo(n.value, withStep(src, { line, text: `foreach value`, file: this.file }), cur)
-        for (let i = 0; i < 2; i++) {
-          const after = this.body(n.body, cloneEnv(cur))
-          cur = mergeEnvs([cur, after ?? cur])
-        }
-        return cur
+        return this.loop(n.body, cur)
       }
       case "try": {
         const after = this.body(n.body, cloneEnv(env))
@@ -767,6 +877,20 @@ class Ctx {
         if (n.expression) this.expr(n.expression, env)
         return env
     }
+  }
+
+  /** A loop body, and once more only if the first round put something new into a variable:
+   * nested loops would otherwise double the work at every level. */
+  private loop(body: Node, start: Env): Env {
+    let cur = start
+    for (let i = 0; i < 2; i++) {
+      const after = this.body(body, cloneEnv(cur))
+      if (!after) return cur
+      const joined = mergeEnvs([cur, after])
+      if (!joined.differs(cur, sameFacts)) return cur
+      cur = joined
+    }
+    return cur
   }
 
   private exits(e: Node): boolean {
@@ -1145,6 +1269,11 @@ class Ctx {
         return []
       case "assign": {
         const v = this.expr(n.right, env)
+        if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string") {
+          const t = n.right?.kind === "variable" || n.right?.kind === "name" ? this.classOf(n.right.kind === "variable" ? n.right : null) : this.classOf(n.right)
+          if (t) this.varTypes.set(n.left.name.toLowerCase(), t)
+          else this.varTypes.delete(n.left.name.toLowerCase())
+        }
         if (n.operator === "=" || n.operator === "??=") this.assignTo(n.left, v, env, n.operator === "??=")
         if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string" && leadingLiteral(n.right)) this.prefixedVars.set(n.left.name.toLowerCase(), true)
         if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string") {
@@ -1192,16 +1321,31 @@ class Ctx {
           const hits = this.project.resolveInclude(this.file, n.target).filter((h) => !this.including.has(h.file))
           if (hits.length) {
             const outs: Env[] = []
+            // Every page of an app starts by including the same files. With the same data in scope they do
+            // the same thing: run them once per pass and repeat only what they wrote.
+            const known = this.summary ? null : this.project.includeRuns
+            const sig = known ? `${this.includeDepth}|${this.cls}|${taintOf(env)}` : ""
             for (const h of hits) {
+              const key = `${h.file}|${sig}`
+              const ran = known?.get(key)
+              if (ran !== undefined) {
+                if (ran) {
+                  const e = cloneEnv(env)
+                  for (const [k, v] of ran) if (v === undefined) e.delete(k); else e.set(k, v)
+                  outs.push(e)
+                }
+                continue
+              }
+              const start = cloneEnv(env)
               const ctx = new Ctx(this.project, h.file, h.content, this.summary, this.includeDepth + 1, new Set([...this.including, this.file, h.file]))
               ctx.cls = this.cls
-              const out = ctx.block(h.ast.children ?? [], cloneEnv(env))
+              const out = ctx.block(h.ast.children ?? [], start)
               if (out) outs.push(out)
+              const wrote = out?.delta(env)
+              if (known && (!out || wrote)) known.set(key, wrote ?? null)
             }
             if (outs.length) {
-              const merged = mergeEnvs(hits.length === 1 && outs.length === 1 ? outs : [...outs])
-              env.clear()
-              for (const [k, val] of merged) env.set(k, val)
+              env.adopt(mergeEnvs(outs))
             }
           }
         }
@@ -1322,6 +1466,8 @@ class Ctx {
     if (/(?:^|\\)(?:splfileobject|splfileinfo|directoryiterator|ziparchive)$/.test(cls)) this.sink("file", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
     if (/(?:^|\\)pdo$/.test(cls)) return []
+    const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null
+    if (ctor) this.applyCallee(ctor, args, n, `new ${nameOf(n.what)}()`)
     return []
   }
 
@@ -1349,7 +1495,7 @@ class Ctx {
     if (what?.kind === "propertylookup" || what?.kind === "nullsafepropertylookup" || what?.kind === "staticlookup") {
       const method = lower(nameOf(what.offset))
       const recv = exprText(what.what)
-      this.expr(what.what, env)
+      const recvAll = this.expr(what.what, env)
       if (!method) {
         if (!this.prefixed(what.offset, env)) this.sink("code", this.expr(what.offset, env), what.offset, n, "$obj->$method()")
         return []
@@ -1415,12 +1561,12 @@ class Ctx {
       }
       // A result set hands out the rows it was read with ($result->fetch_assoc()).
       if (/^fetch(?:_?(?:assoc|array|row|object|all|column|one))?$|^fetchall(?:associative)?$|^row_array$|^result_array$/i.test(method)) {
-        const recvVal = this.expr(what.what, env).filter((f) => f.src)
+        const recvVal = recvAll.filter((f) => f.src)
         if (recvVal.length) return withStep(recvVal, { line, text: `${recv}->${method}()`, file: this.file })
       }
       // Any object that carries request data hands it out through its getters ($data->get_param('x')).
       if (SOURCE_METHODS.has(method)) {
-        const recvVal = this.expr(what.what, env).filter((f) => f.src)
+        const recvVal = recvAll.filter((f) => f.src)
         if (recvVal.length) return withStep(recvVal, { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file })
       }
       if (method === "set_role" || method === "add_role" || method === "add_cap") {
@@ -1437,7 +1583,8 @@ class Ctx {
       if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`)
       if (method === "loadxml" || method === "load") return []
       // Project method with a unique name
-      const def = this.project.lookup(method, true)
+      const cls = this.classOf(what.what)
+      const def = (cls && this.project.methodOf(cls, method)) || this.project.lookup(method, true)
       if (def) return this.applyCallee(def, args, n, `${recv}->${nameOf(what.offset)}()`)
       return []
     }
@@ -1567,6 +1714,25 @@ class Ctx {
     }
     if (PASSTHROUGH.has(fn)) return withStep(merge(...args), { line, text: label, file: this.file })
     return []
+  }
+
+  /** The project class an expression is an object of (or names), when the text says so. */
+  private classOf(n: Node): string {
+    switch (n?.kind) {
+      case "variable": return n.name === "this" ? this.cls : typeof n.name === "string" ? this.varTypes.get(n.name.toLowerCase()) ?? "" : ""
+      case "selfreference": case "staticreference": return this.cls
+      case "parentreference": return this.project.classInfo(this.cls)?.parent ?? ""
+      case "name": return shortName(n.name)
+      case "new": return shortName(n.what?.name)
+      case "parenthesis": return this.classOf(n.inner ?? n.expr)
+      case "propertylookup": case "nullsafepropertylookup": {
+        const c = this.classOf(n.what)
+        return c ? this.project.propType(c, lower(nameOf(n.offset))) : ""
+      }
+      // Mailer::getInstance()->send(): the usual singleton.
+      case "call": return n.what?.kind === "staticlookup" && /^(?:get)?(?:instance|singleton|self)$|^make$|^create$/i.test(nameOf(n.what.offset)) ? this.classOf(n.what.what) : ""
+      default: return ""
+    }
   }
 
   /** Apply a project function's summary at a call site. */

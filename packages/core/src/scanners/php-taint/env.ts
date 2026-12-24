@@ -14,8 +14,6 @@
 const DEL: unique symbol = Symbol("deleted")
 /** A chain longer than this is flattened at the next fork: lookups stay short. */
 const MAX_DEPTH = 24
-const rootOf = (k: string) => k.replace(/(?:\[|->)[^]*$/, "")
-
 export class Env<V> {
   private own = new Map<string, V | typeof DEL>()
   private parent: Env<V> | null
@@ -41,17 +39,18 @@ export class Env<V> {
   }
 
   set(k: string, v: V): this {
-    this.own.set(k, v)
+    this.put(k, v)
     return this
   }
 
   delete(k: string): void {
-    if (this.parent?.has(k)) this.own.set(k, DEL)
+    if (this.parent?.has(k)) this.put(k, DEL)
     else this.own.delete(k)
   }
 
   clear(): void {
     this.own = new Map()
+    this.kids = null
     this.parent = null
     this.depth = 0
   }
@@ -73,27 +72,31 @@ export class Env<V> {
     return this.flat()[Symbol.iterator]()
   }
 
-  /** Frozen layers only: their keys grouped by root variable (`a` for `a[k]`, `a->p`). */
-  private roots: Map<string, string[]> | null = null
+  /** This layer's compound keys by every prefix they extend: `a` and `a[k]` for `a[k][x]`. */
+  private kids: Map<string, string[]> | null = null
 
-  /** Live keys whose root variable is the root of `key` (`$a[x]`, `$a->p` for `a`). */
-  keysUnder(key: string): string[] {
-    const root = rootOf(key)
-    const seen = new Set<string>()
-    for (const k of this.own.keys()) if (rootOf(k) === root) seen.add(k)
-    for (const e of this.ancestors()) {
-      if (!e.roots) {
-        e.roots = new Map()
-        for (const k of e.own.keys()) {
-          const r = rootOf(k)
-          const list = e.roots.get(r) ?? []
-          list.push(k)
-          e.roots.set(r, list)
-        }
-      }
-      for (const k of e.roots.get(root) ?? []) seen.add(k)
+  /** Every write to `own` goes through here so that `kids` stays complete. */
+  private put(k: string, v: V | typeof DEL): void {
+    const fresh = !this.own.has(k)
+    this.own.set(k, v)
+    if (!fresh) return
+    for (let i = 1; i < k.length; i++) {
+      const c = k.charCodeAt(i)
+      // `[`, or `-` followed by `>`
+      if (c !== 91 && !(c === 45 && k.charCodeAt(i + 1) === 62)) continue
+      const p = k.slice(0, i)
+      this.kids ??= new Map()
+      const l = this.kids.get(p)
+      if (l) l.push(k)
+      else this.kids.set(p, [k])
     }
-    return [...seen].filter((k) => this.get(k) !== undefined)
+  }
+
+  /** Live keys that extend `key`: `$a[x]`, `$a->p` for `a`. */
+  keysUnder(key: string): string[] {
+    const seen = new Set<string>()
+    for (let e: Env<V> | null = this; e; e = e.parent) for (const k of e.kids?.get(key) ?? []) seen.add(k)
+    return seen.size ? [...seen].filter((k) => this.get(k) !== undefined) : []
   }
 
   /** A branch: the returned env starts equal to this one; writes to either stay apart. */
@@ -102,16 +105,52 @@ export class Env<V> {
       const all = this.flat()
       this.parent = null
       this.depth = 0
-      this.own = all
+      this.own = new Map()
+      this.kids = null
+      for (const [k, v] of all) this.put(k, v)
     }
     if (this.own.size || !this.parent) {
       const frozen = new Env<V>(this.parent)
       frozen.own = this.own
+      frozen.kids = this.kids
+      this.kids = null
       this.parent = frozen
       this.depth = frozen.depth + 1
       this.own = new Map()
     }
     return new Env<V>(this.parent)
+  }
+
+  /** Become `other`, which nobody else may use afterwards (the result of a join written back in place). */
+  adopt(other: Env<V>): void {
+    this.own = other.own
+    this.parent = other.parent
+    this.depth = other.depth
+    this.kids = other.kids
+  }
+
+  /**
+   * What was written since this env was forked from `from`: key → value, undefined for a deleted key.
+   * Null when the two no longer share a layer (a long chain was flattened).
+   */
+  delta(from: Env<V>): Map<string, V | undefined> | null {
+    const shared = from.parent
+    if (from.own.size || !shared) return null
+    if (this.parent !== shared && !this.ancestors().includes(shared)) return null
+    const keys = new Set<string>()
+    this.writtenAbove(shared, keys)
+    const out = new Map<string, V | undefined>()
+    for (const k of keys) out.set(k, this.get(k))
+    return out
+  }
+
+  /** This env was joined on top of `before`: did any key end up with something else in it? */
+  differs(before: Env<V>, same: (a: V, b: V) => boolean): boolean {
+    for (const [k, v] of this.own) {
+      const old = before.get(k)
+      if ((v as unknown) === DEL ? old !== undefined : old === undefined || !same(v as V, old)) return true
+    }
+    return false
   }
 
   /** Keys written in this env's layers below `stop` (exclusive). */
@@ -149,8 +188,8 @@ export class Env<V> {
         if (!v.length || joined === v) continue
         joined = joined?.length ? combine(joined, v) : v
       }
-      if (present) out.own.set(k, joined ?? ([] as unknown as V))
-      else if (base?.has(k)) out.own.set(k, DEL)
+      if (present) out.put(k, joined ?? ([] as unknown as V))
+      else if (base?.has(k)) out.put(k, DEL)
     }
     return out
   }
