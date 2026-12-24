@@ -120033,6 +120033,16 @@ function weakPrefixCheck(window2, content) {
   return false;
 }
 
+// ../core/src/scanners/redirect-check.ts
+function weakRedirectCheck(window2) {
+  const code = window2.replace(/^\s*(?:\/\/|#|\*|\/\*).*$/gm, "");
+  if (/\\\\|['"`]\/\/|\\\/\\\/|\^\/|\[\s*1\s*\]|charAt\(\s*1|\[\s*:\s*2\s*\]|slice\(\s*0\s*,\s*2|\blstrip\b|normpath|resolve\(/.test(code)) return false;
+  if (/host|origin|scheme|protocol|domain|urljoin|allow|white_?list|trusted|new URL\b|url_has_|resolve_url/i.test(code)) return false;
+  if (/\b_*(?:is|has|check|validate|verify|ensure|assert|sanitize|clean|safe)_?\w*(?:url|redirect|path|next|safe|valid|local|relative|internal)\w*\s*\(/i.test(code)) return false;
+  if (/\.starts[wW]ith\s*\(\s*(['"`])\/\1\s*\)/.test(code)) return true;
+  return /\burlparse\s*\(/.test(code) && /\.netloc\b(?!\s*(?:[!=]=|in\b)\s*[^'"\s])/.test(code);
+}
+
 // ../core/src/scanners/js-taint/index.ts
 var import_parser4 = __toESM(require_lib3(), 1);
 
@@ -120470,6 +120480,12 @@ var WHOLE_URL2 = /(?:^|\.)(?:req|request|ctx|context|c|r|event)\.(?:url|original
 var RAW_PATH = /\.(?:url|originalUrl|path)$/;
 var JS_FILE2 = /\.(?:[cm]?[jt]sx?)$/i;
 var SKIP_PATH7 = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i;
+var WEAK_REDIRECT_RULE = {
+  id: "js-taint-open-redirect-weak-check",
+  title: "Redirect check lets another site through",
+  detail: "The target is only checked for a leading `/` or a missing netloc, but browsers open another site for `//evil.com` and `/\\evil.com` (and `https:///evil.com`). Also reject a second `/` or `\\`, or compare the parsed host with your own."
+};
+var NARROW_GROUP = /^\((?:\?<\w+>)?(?:(?:\\[dw]|\[[\w\\-]+\]|[\w-]|\\\.(?!\\\.|[+*{?]))(?:[+*?]|\{[\d,]+\})*|\|)+\)$/;
 var PREFIX_RULE = {
   id: "js-taint-path-prefix",
   title: "Folder check also accepts neighbour folders with the same name prefix",
@@ -121272,7 +121288,8 @@ var Ctx5 = class _Ctx4 {
       if (from.length && (regex || method !== "exec")) {
         const pat = reNode.type === "RegExpLiteral" ? String(reNode.pattern) : "";
         const groups = pat.match(/\((?!\?[:=!])(?:\?<\w+>)?[^()]*\)/g) ?? [];
-        if (groups.length && groups.every((g2) => /^\((?:\?<\w+>)?(?:\\[dw]|\[[\w\\-]+\])(?:[+*?]|\{[\d,]+\})*\)$/.test(g2))) return [];
+        if (groups.length && groups.every((g2) => NARROW_GROUP.test(g2))) return [];
+        if (groups.length && !/decodeURI/.test(this.content) && groups.every((g2) => NARROW_GROUP.test(g2) || /^\((?:\?<\w+>)?\[\^[^\]]*\/[^\]]*\][+*]\??\)$/.test(g2))) return withStep5(makeSafe5(from, ["file"]), line);
         return withStep5(from, line);
       }
     }
@@ -121391,6 +121408,11 @@ var Ctx5 = class _Ctx4 {
   confined(argNodes) {
     return argNodes[1]?.type === "ObjectExpression" && (argNodes[1].properties ?? []).some((p2) => p2.key?.name === "root");
   }
+  /** The only check on the redirect target is one that `//evil.com` passes. */
+  weakRedirect(line, f3) {
+    const first = f3.steps.find((x3) => x3.file === this.file && x3.line > 0)?.line ?? line;
+    return weakRedirectCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"));
+  }
   /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
   weakPrefix(line, f3) {
     const first = f3.steps.find((s) => s.file === this.file && s.line > 0)?.line ?? line;
@@ -121419,7 +121441,7 @@ var Ctx5 = class _Ctx4 {
       if (f3.origin === "lib" && (!(kind === "cmd" || kind === "code" || kind === "sql") || !f3.str)) continue;
       if (f3.client && !(kind === "xss" || kind === "redirect" || kind === "code")) continue;
       if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL2.test(f3.src) && !f3.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text) || kind === "ssrf" && /\.(?:match|matchAll|exec|substring|substr|slice|split)\(\)$/.test(s.text)) && !(kind === "redirect" && !f3.client && !f3.mid && RAW_PATH.test(f3.src) && !f3.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue;
-      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f3, steps: [...f3.steps, { line, text: label, file: this.file }] }, guarded: guardedNear3(this.content, line, f3.src, kind, f3.steps[0]?.file === this.file ? f3.steps[0].line : void 0, f3.steps.filter((x3) => x3.file === this.file).map((x3) => x3.text)), ...kind === "file" && this.weakPrefix(line, f3) ? { prefix: true } : {} });
+      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f3, steps: [...f3.steps, { line, text: label, file: this.file }] }, guarded: guardedNear3(this.content, line, f3.src, kind, f3.steps[0]?.file === this.file ? f3.steps[0].line : void 0, f3.steps.filter((x3) => x3.file === this.file).map((x3) => x3.text)), ...kind === "file" && this.weakPrefix(line, f3) || kind === "redirect" && !/^(?:.*\.)?(?:push|replace)\(\)$/.test(label) && this.weakRedirect(line, f3) ? { prefix: true } : {} });
     }
   }
 };
@@ -121499,7 +121521,7 @@ var jsTaintScanner2 = {
     const issues = [];
     const byId = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line)) {
-      const rule = f3.prefix && f3.guarded ? { ...RULES11[f3.kind], ...PREFIX_RULE } : RULES11[f3.kind];
+      const rule = f3.prefix && f3.guarded ? { ...RULES11[f3.kind], ...f3.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE } : RULES11[f3.kind];
       const id = `${rule.id}-${f3.file}:${f3.line}`;
       const flow = flowOf5(f3);
       const existing = byId.get(id);
@@ -121516,8 +121538,9 @@ var jsTaintScanner2 = {
       if (f3.kind === "xss" && /\(text\)$/.test(f3.fact.steps.at(-1)?.text ?? "") && confidence !== "low") confidence = /\.body\b|json\(/.test(f3.fact.src) ? "low" : "medium";
       const srcFile = files.find((x3) => x3.file === (f3.fact.steps[0]?.file ?? f3.file))?.content ?? "";
       if (/from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)/.test(srcFile) || /(?:^|\/)(?:electron|main)\/[^/]*$/.test(f3.fact.steps[0]?.file ?? "") && /electron/.test(srcFile)) confidence = "low";
+      if (f3.kind === "redirect" && f3.prefix && f3.guarded && !f3.fact.origin) confidence = "medium";
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f3.fact.src) && confidence !== "low") confidence = "low";
-      if (f3.prefix && f3.guarded && f3.fact.origin !== "lib") confidence = "medium";
+      if (f3.kind === "file" && f3.prefix && f3.guarded && f3.fact.origin !== "lib") confidence = "medium";
       let ageDays = 0;
       try {
         ageDays = await ctx.git.blameAgeDays(f3.file, f3.line);
@@ -122848,6 +122871,11 @@ var RULES12 = {
 };
 var PY_FILE2 = /\.py$/i;
 var SKIP_PATH8 = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations|scripts|tools)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|setup|noxfile|fabfile)\.py$/i;
+var WEAK_REDIRECT_RULE2 = {
+  id: "py-taint-open-redirect-weak-check",
+  title: "Redirect check lets another site through",
+  detail: "The target is only checked for a leading `/` or a missing netloc, but browsers open another site for `//evil.com` and `/\\evil.com` (and `https:///evil.com`). Also reject a second `/` or `\\`, or compare the parsed host with your own."
+};
 var PREFIX_RULE2 = {
   id: "py-taint-path-prefix",
   title: "Folder check also accepts neighbour folders with the same name prefix",
@@ -122862,7 +122890,7 @@ var MAX_FINDINGS8 = 2e4;
 var MAX_WORK4 = 6e7;
 var ROOT_WORK2 = 15e5;
 var HTML_TEXT2 = /<\/?[a-zA-Z][^<>]*>|<[a-zA-Z][\w-]*\s[^<>]*=\s*["']?\s*(?:\{\}|%s)|<!DOCTYPE/i;
-var REQ_MEMBER4 = /^(?:args|form|values|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|full_path|path|raw_post_data|content|text|POST_data)$/;
+var REQ_MEMBER4 = /^(?:args|form|values|vars|get_vars|post_vars|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|uri|full_path|path|raw_post_data|content|text|POST_data)$/;
 var REQ_NAME4 = /^(?:request|req|self\.request|flask\.request|bottle\.request|r)$/;
 var REQ_CALL2 = /^(?:get_json|get_data|json|form|body|text|post|read|content|getlist)$/;
 var TORNADO_GET2 = /^(?:get_argument|get_arguments|get_query_argument|get_query_arguments|get_body_argument|get_body_arguments|get_cookie|get_secure_cookie)$/;
@@ -123396,6 +123424,7 @@ var Ctx6 = class _Ctx4 {
       const attr = String(n.attr);
       if (REQ_NAME4.test(recv) && REQ_MEMBER4.test(attr) && this.looksLikeRequest(recv)) {
         if (/^(?:r)$/.test(recv) && !/^(?:args|form|GET|POST|FILES|COOKIES|META|query_params|match_info)$/.test(attr)) return [];
+        if (/^(?:path|uri)$/.test(attr) && recv === "self.request" && /\btornado\b/.test(this.content)) return [{ ...this.fact(n, t2), ownPath: true, safe: /* @__PURE__ */ new Set(["sql", "cmd", "deser", "file", "ssrf", "xss"]) }];
         if (/^(?:path|url|full_path|path_info|get_full_path)$/.test(attr)) return [{ ...this.fact(n, t2), safe: /* @__PURE__ */ new Set(["sql", "cmd", "deser", "file", "redirect", "ssrf"]) }];
         if (attr === "files" || attr === "FILES") return [{ ...this.fact(n, t2), upload: true, safe: new Set(UPLOAD_SAFE2) }];
         return [this.fact(n, t2)];
@@ -123407,7 +123436,7 @@ var Ctx6 = class _Ctx4 {
   /** `request` is the web request: imported from a framework, or a view's first parameter. */
   looksLikeRequest(recv) {
     if (recv === "self.request") return /\b(?:tornado|django|rest_framework|View|Handler)\b/.test(this.content);
-    return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|web\.Request|HttpRequest)\b/.test(this.content);
+    return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|web\.Request|HttpRequest)\b/.test(this.content);
   }
   expr(n, env) {
     if (!n || !this.project.spend()) return [];
@@ -123748,6 +123777,11 @@ var Ctx6 = class _Ctx4 {
     if (!lead) return true;
     return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead);
   }
+  /** The only check on the redirect target is one that `//evil.com` passes. */
+  weakRedirect(line, f3) {
+    const first = f3.steps.find((x3) => x3.file === this.file && x3.line > 0)?.line ?? line;
+    return weakRedirectCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"));
+  }
   /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
   weakPrefix(line, f3) {
     const first = f3.steps.find((x3) => x3.file === this.file && x3.line > 0)?.line ?? line;
@@ -123768,7 +123802,7 @@ var Ctx6 = class _Ctx4 {
         // A check inside a helper on the way (another file): around each step there, the early-return
         // guard often sits just below the parameter (`if not SAFE.match(x): return None`).
         f3.steps.some((st2) => st2.line > 0 && guardedNear4(this.project.contents.get(st2.file) ?? "", st2.line + 12, f3.src, kind, Math.max(1, st2.line - 30), f3.steps.filter((x3) => x3.file === st2.file).map((x3) => x3.text))),
-        ...kind === "file" && this.weakPrefix(line, f3) ? { prefix: true } : {}
+        ...kind === "file" && this.weakPrefix(line, f3) || kind === "redirect" && this.weakRedirect(line, f3) ? { prefix: true } : {}
       });
     }
   }
@@ -123786,7 +123820,7 @@ function guardedBy4(window2, key, kind) {
   if (kind === "redirect" && /url_has_allowed_host_and_scheme|is_safe_url|\.netloc\b|\.startswith\s*\(\s*['"]\/|urlparse\(/.test(window2)) return true;
   if (kind === "ssrf" && /\.netloc\b|\.hostname\b|ALLOWED_\w*HOSTS|allowed_\w*hosts|ipaddress\.|is_private/.test(window2)) return true;
   if (!k2 || k2.length < 3) return false;
-  if (new RegExp(`\\b_*(?:validate|check|verify|ensure|assert|sanitize)\\w*\\(\\s*${k2}\\b`).test(window2)) return true;
+  if (new RegExp(`\\b_*(?:validate|check|verify|ensure|assert|sanitize|is_(?:safe|allowed|valid|local|relative|internal|same))\\w*\\(\\s*${k2}\\b`).test(window2)) return true;
   if (new RegExp(`(?:\\b(?:if|elif|assert|and|or|not|while)\\s+|\\(\\s*)[\\w.]*\\b${k2}\\b\\s+(?:not\\s+)?in\\s+[\\w.\\[({]`).test(window2)) return true;
   if (new RegExp(`\\b(?:if|elif|assert|and|or)\\s+(?:not\\s+)?(?:re\\.(?:match|fullmatch)\\([^\\n]*\\b${k2}\\b|[\\w.]+\\.(?:match|fullmatch)\\(\\s*${k2}\\b|${k2}\\.(?:isalnum|isdigit|isidentifier|isnumeric|isdecimal|isalpha)\\(\\))`).test(window2)) return true;
   return false;
@@ -123861,7 +123895,7 @@ var pyTaintScanner2 = {
     const issues = [];
     const byId = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line)) {
-      const rule = f3.prefix && f3.guarded ? { ...RULES12[f3.kind], ...PREFIX_RULE2 } : RULES12[f3.kind];
+      const rule = f3.prefix && f3.guarded ? { ...RULES12[f3.kind], ...f3.kind === "redirect" ? WEAK_REDIRECT_RULE2 : PREFIX_RULE2 } : RULES12[f3.kind];
       const id = `${rule.id}-${f3.file}:${f3.line}`;
       const flow = flowOf6(f3);
       const existing = byId.get(id);
@@ -123877,8 +123911,10 @@ var pyTaintScanner2 = {
       if (f3.kind === "file" && f3.fact.segment) confidence = "low";
       if (f3.fact.lib) confidence = "low";
       if (f3.fact.tool) confidence = f3.guarded || f3.kind === "file" || f3.kind === "ssrf" || f3.kind === "code" ? "low" : "medium";
-      if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f3.fact.src) && confidence !== "low") confidence = "low";
-      if (f3.prefix && f3.guarded && !f3.fact.segment && !f3.fact.lib) confidence = "medium";
+      if (f3.kind === "redirect" && f3.prefix && f3.guarded && !f3.fact.lib && !f3.fact.tool) confidence = "medium";
+      if (f3.kind === "redirect" && f3.fact.ownPath && confidence === "high") confidence = "medium";
+      if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f3.fact.src) && !f3.fact.ownPath && confidence !== "low") confidence = "low";
+      if (f3.kind === "file" && f3.prefix && f3.guarded && !f3.fact.segment && !f3.fact.lib) confidence = "medium";
       let ageDays = 0;
       try {
         ageDays = await ctx.git.blameAgeDays(f3.file, f3.line);

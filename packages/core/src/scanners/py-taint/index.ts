@@ -1,4 +1,5 @@
 import { weakPrefixCheck } from "../path-prefix"
+import { weakRedirectCheck } from "../redirect-check"
 import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { Env as EnvMap } from "../php-taint/env"
@@ -38,6 +39,8 @@ interface Fact {
   field?: string
   /** One URL path segment (`<name>`, `{name}`): it cannot hold a `/`, so it climbs one level at most. */
   segment?: boolean
+  /** The path of the request itself: redirecting to it is only a hole with a second leading slash. */
+  ownPath?: boolean
   /** An uploaded file object: only its `.filename` is a name the client chose. */
   upload?: boolean
   /** Pasted into a string; `html` when the text around it is markup. */
@@ -109,6 +112,12 @@ const RULES: Record<Kind, { id: string; title: string; detail: string; severity:
 
 const PY_FILE = /\.py$/i
 const SKIP_PATH = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations|scripts|tools)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|setup|noxfile|fabfile)\.py$/i
+const WEAK_REDIRECT_RULE = {
+  id: "py-taint-open-redirect-weak-check",
+  title: "Redirect check lets another site through",
+  detail: "The target is only checked for a leading `/` or a missing netloc, but browsers open another site for `//evil.com` and `/\\evil.com` (and `https:///evil.com`). Also reject a second `/` or `\\`, or compare the parsed host with your own.",
+}
+
 const PREFIX_RULE = {
   id: "py-taint-path-prefix",
   title: "Folder check also accepts neighbour folders with the same name prefix",
@@ -127,7 +136,7 @@ const ROOT_WORK = 1_500_000
 const HTML_TEXT = /<\/?[a-zA-Z][^<>]*>|<[a-zA-Z][\w-]*\s[^<>]*=\s*["']?\s*(?:\{\}|%s)|<!DOCTYPE/i
 
 /** request.<member> that carries client data (Flask, Django, DRF, Starlette, aiohttp, Bottle, Tornado). */
-const REQ_MEMBER = /^(?:args|form|values|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|full_path|path|raw_post_data|content|text|POST_data)$/
+const REQ_MEMBER = /^(?:args|form|values|vars|get_vars|post_vars|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|uri|full_path|path|raw_post_data|content|text|POST_data)$/
 const REQ_NAME = /^(?:request|req|self\.request|flask\.request|bottle\.request|r)$/
 const REQ_CALL = /^(?:get_json|get_data|json|form|body|text|post|read|content|getlist)$/
 /** Tornado handler methods that read the request. */
@@ -560,6 +569,8 @@ class Ctx {
         // `r.` and `req.` are short names: need the attribute to be a request-only one.
         if (/^(?:r)$/.test(recv) && !/^(?:args|form|GET|POST|FILES|COOKIES|META|query_params|match_info)$/.test(attr)) return []
         // The request's own URL: sending the user back to it, or fetching it, stays on our site.
+        // Except Tornado, which keeps `//evil.com/` as the path: redirecting to `path + "/"` opens that site.
+        if (/^(?:path|uri)$/.test(attr) && recv === "self.request" && /\btornado\b/.test(this.content)) return [{ ...this.fact(n, t), ownPath: true, safe: new Set<Kind>(["sql", "cmd", "deser", "file", "ssrf", "xss"]) }]
         if (/^(?:path|url|full_path|path_info|get_full_path)$/.test(attr)) return [{ ...this.fact(n, t), safe: new Set<Kind>(["sql", "cmd", "deser", "file", "redirect", "ssrf"]) }]
         if (attr === "files" || attr === "FILES") return [{ ...this.fact(n, t), upload: true, safe: new Set<Kind>(UPLOAD_SAFE) }]
         return [this.fact(n, t)]
@@ -573,7 +584,7 @@ class Ctx {
   /** `request` is the web request: imported from a framework, or a view's first parameter. */
   private looksLikeRequest(recv: string): boolean {
     if (recv === "self.request") return /\b(?:tornado|django|rest_framework|View|Handler)\b/.test(this.content)
-    return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|web\.Request|HttpRequest)\b/.test(this.content)
+    return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|web\.Request|HttpRequest)\b/.test(this.content)
   }
 
   expr(n: Expr | undefined, env: Env): Value {
@@ -958,6 +969,12 @@ class Ctx {
     return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead)
   }
 
+  /** The only check on the redirect target is one that `//evil.com` passes. */
+  private weakRedirect(line: number, f: Fact): boolean {
+    const first = f.steps.find((x) => x.file === this.file && x.line > 0)?.line ?? line
+    return weakRedirectCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"))
+  }
+
   /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
   private weakPrefix(line: number, f: Fact): boolean {
     const first = f.steps.find((x) => x.file === this.file && x.line > 0)?.line ?? line
@@ -978,7 +995,7 @@ class Ctx {
           // A check inside a helper on the way (another file): around each step there, the early-return
           // guard often sits just below the parameter (`if not SAFE.match(x): return None`).
           f.steps.some((st) => st.line > 0 && guardedNear(this.project.contents.get(st.file) ?? "", st.line + 12, f.src, kind, Math.max(1, st.line - 30), f.steps.filter((x) => x.file === st.file).map((x) => x.text))),
-        ...(kind === "file" && this.weakPrefix(line, f) ? { prefix: true } : {}),
+        ...((kind === "file" && this.weakPrefix(line, f)) || (kind === "redirect" && this.weakRedirect(line, f)) ? { prefix: true } : {}),
       })
     }
   }
@@ -1001,7 +1018,7 @@ function guardedBy(window: string, key: string, kind: Kind): boolean {
   if (kind === "ssrf" && /\.netloc\b|\.hostname\b|ALLOWED_\w*HOSTS|allowed_\w*hosts|ipaddress\.|is_private/.test(window)) return true
   if (!k || k.length < 3) return false
   // A validating call on the value (`_validate_filename(filename, …)`, `check_name(name)`).
-  if (new RegExp(`\\b_*(?:validate|check|verify|ensure|assert|sanitize)\\w*\\(\\s*${k}\\b`).test(window)) return true
+  if (new RegExp(`\\b_*(?:validate|check|verify|ensure|assert|sanitize|is_(?:safe|allowed|valid|local|relative|internal|same))\\w*\\(\\s*${k}\\b`).test(window)) return true
   // `if x not in ALLOWED:` / `if x in (…)` / `assert x in …`
   if (new RegExp(`(?:\\b(?:if|elif|assert|and|or|not|while)\\s+|\\(\\s*)[\\w.]*\\b${k}\\b\\s+(?:not\\s+)?in\\s+[\\w.\\[({]`).test(window)) return true
   // `re.match(r'^\\w+$', x)` / `x.isalnum()` / `x.isdigit()`
@@ -1088,7 +1105,7 @@ export const pyTaintScanner: Scanner = {
     const issues: Issue[] = []
     const byId = new Map<string, Issue>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
-      const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...PREFIX_RULE } : RULES[f.kind]
+      const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       const flow = flowOf(f)
       const existing = byId.get(id)
@@ -1107,10 +1124,12 @@ export const pyTaintScanner: Scanner = {
       if (f.fact.lib) confidence = "low"
       // File and network tools of an AI agent do what they are asked: only a missing boundary makes it a bug.
       if (f.fact.tool) confidence = f.guarded || f.kind === "file" || f.kind === "ssrf" || f.kind === "code" ? "low" : "medium"
+      if (f.kind === "redirect" && f.prefix && f.guarded && !f.fact.lib && !f.fact.tool) confidence = "medium"
+      if (f.kind === "redirect" && f.fact.ownPath && confidence === "high") confidence = "medium"
       // Headers, cookies and the request's own URL are set by the attacker in their own request:
       // reflecting them back needs another bug first.
-      if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f.fact.src) && confidence !== "low") confidence = "low"
-      if (f.prefix && f.guarded && !f.fact.segment && !f.fact.lib) confidence = "medium"
+      if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f.fact.src) && !f.fact.ownPath && confidence !== "low") confidence = "low"
+      if (f.kind === "file" && f.prefix && f.guarded && !f.fact.segment && !f.fact.lib) confidence = "medium"
       let ageDays = 0
       try { ageDays = await ctx.git.blameAgeDays(f.file, f.line) } catch { /* blame unavailable */ }
       const line = files.find((x) => x.file === f.file)?.content.split(/\r?\n/)[f.line - 1]?.trim().slice(0, 200)

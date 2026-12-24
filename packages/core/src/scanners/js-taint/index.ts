@@ -1,5 +1,6 @@
 import type { Scanner, ScanContext } from "../../scanner"
 import { weakPrefixCheck } from "../path-prefix"
+import { weakRedirectCheck } from "../redirect-check"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { parse } from "@babel/parser"
 import { looksGenerated, type Node } from "../../ast"
@@ -104,6 +105,14 @@ const RAW_PATH = /\.(?:url|originalUrl|path)$/
 
 const JS_FILE = /\.(?:[cm]?[jt]sx?)$/i
 const SKIP_PATH = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i
+const WEAK_REDIRECT_RULE = {
+  id: "js-taint-open-redirect-weak-check",
+  title: "Redirect check lets another site through",
+  detail: "The target is only checked for a leading `/` or a missing netloc, but browsers open another site for `//evil.com` and `/\\evil.com` (and `https:///evil.com`). Also reject a second `/` or `\\`, or compare the parsed host with your own.",
+}
+
+/** A captured group that can hold only word characters, dashes and single dots between them: `(journal-\d{4}\.json)`. No slash, no `..`. */
+const NARROW_GROUP = /^\((?:\?<\w+>)?(?:(?:\\[dw]|\[[\w\\-]+\]|[\w-]|\\\.(?!\\\.|[+*{?]))(?:[+*?]|\{[\d,]+\})*|\|)+\)$/
 const PREFIX_RULE = {
   id: "js-taint-path-prefix",
   title: "Folder check also accepts neighbour folders with the same name prefix",
@@ -878,7 +887,9 @@ class Ctx {
       if (from.length && (regex || method !== "exec")) {
         const pat = reNode.type === "RegExpLiteral" ? String(reNode.pattern) : ""
         const groups = pat.match(/\((?!\?[:=!])(?:\?<\w+>)?[^()]*\)/g) ?? []
-        if (groups.length && groups.every((g) => /^\((?:\?<\w+>)?(?:\\[dw]|\[[\w\\-]+\])(?:[+*?]|\{[\d,]+\})*\)$/.test(g))) return []
+        if (groups.length && groups.every((g) => NARROW_GROUP.test(g))) return []
+        // `([^/]+)` of the raw URL holds no slash: it names a file in its folder, unless it is decoded afterwards.
+        if (groups.length && !/decodeURI/.test(this.content) && groups.every((g) => NARROW_GROUP.test(g) || /^\((?:\?<\w+>)?\[\^[^\]]*\/[^\]]*\][+*]\??\)$/.test(g))) return withStep(makeSafe(from, ["file"]), line)
         return withStep(from, line)
       }
     }
@@ -1035,6 +1046,12 @@ class Ctx {
     return argNodes[1]?.type === "ObjectExpression" && ((argNodes[1].properties as Node[]) ?? []).some((p) => (p.key as Node)?.name === "root")
   }
 
+  /** The only check on the redirect target is one that `//evil.com` passes. */
+  private weakRedirect(line: number, f: Fact): boolean {
+    const first = f.steps.find((x) => x.file === this.file && x.line > 0)?.line ?? line
+    return weakRedirectCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"))
+  }
+
   /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
   private weakPrefix(line: number, f: Fact): boolean {
     const first = f.steps.find((s) => s.file === this.file && s.line > 0)?.line ?? line
@@ -1072,7 +1089,7 @@ class Ctx {
       // Except a redirect that starts with the raw path: `//evil.com/` is a path here and another site to the browser.
       if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL.test(f.src) && !f.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text) || (kind === "ssrf" && /\.(?:match|matchAll|exec|substring|substr|slice|split)\(\)$/.test(s.text))) &&
         !(kind === "redirect" && !f.client && !f.mid && RAW_PATH.test(f.src) && !f.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue
-      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)), ...(kind === "file" && this.weakPrefix(line, f) ? { prefix: true } : {}) })
+      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)), ...((kind === "file" && this.weakPrefix(line, f)) || (kind === "redirect" && !/^(?:.*\.)?(?:push|replace)\(\)$/.test(label) && this.weakRedirect(line, f)) ? { prefix: true } : {}) })
     }
   }
 }
@@ -1169,7 +1186,7 @@ export const jsTaintScanner: Scanner = {
     const issues: Issue[] = []
     const byId = new Map<string, Issue>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
-      const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...PREFIX_RULE } : RULES[f.kind]
+      const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       const flow = flowOf(f)
       const existing = byId.get(id)
@@ -1189,9 +1206,10 @@ export const jsTaintScanner: Scanner = {
       // Electron's main process: "requests" come from the app's own window, not from the network.
       const srcFile = files.find((x) => x.file === (f.fact.steps[0]?.file ?? f.file))?.content ?? ""
       if (/from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)/.test(srcFile) || /(?:^|\/)(?:electron|main)\/[^/]*$/.test(f.fact.steps[0]?.file ?? "") && /electron/.test(srcFile)) confidence = "low"
+      if (f.kind === "redirect" && f.prefix && f.guarded && !f.fact.origin) confidence = "medium"
       // Headers and cookies are set by the attacker in their own request: reflected XSS or a redirect from them needs another bug.
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f.fact.src) && confidence !== "low") confidence = "low"
-      if (f.prefix && f.guarded && f.fact.origin !== "lib") confidence = "medium"
+      if (f.kind === "file" && f.prefix && f.guarded && f.fact.origin !== "lib") confidence = "medium"
       let ageDays = 0
       try { ageDays = await ctx.git.blameAgeDays(f.file, f.line) } catch { /* blame unavailable */ }
       const line = files.find((x) => x.file === f.file)?.content.split(/\r?\n/)[f.line - 1]?.trim().slice(0, 200)
