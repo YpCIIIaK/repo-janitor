@@ -135,8 +135,7 @@ export function walk(node: unknown, visit: (n: Node) => void): void {
   const n = node as Node
   if (typeof n.type === "string") visit(n)
   for (const key in n) {
-    if (SKIP_KEYS.has(key)) continue
     const val = n[key]
-    if (val && typeof val === "object") walk(val, visit)
+    if (val && typeof val === "object" && !SKIP_KEYS.has(key)) walk(val, visit)
   }
 }

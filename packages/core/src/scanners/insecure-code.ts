@@ -1,3 +1,4 @@
+import { lineAges } from "../line-ages"
 import { scanScalaSource } from "./insecure-scala"
 import { scanCppTlsSource } from "./insecure-cpp"
 import { scanRustTlsSource } from "./insecure-rust"
@@ -1141,7 +1142,10 @@ export function scanSource(content: string, lang: Lang): CodeHit[] {
   // multiline documentation string or block comment from executable code.
   const textRanges: [number, number][] = []
   const staticFunctionCalls = new Set<number>()
-  if (lang === "js") {
+  // Most files match no rule at all: the tree is built at the first match.
+  let read = lang !== "js"
+  const readText = () => {
+    read = true
     const tree = parseFile(content, "source.tsx", { comments: true })
     const record = (node: Node) => {
       if (typeof node.start === "number" && typeof node.end === "number") {
@@ -1171,6 +1175,7 @@ export function scanSource(content: string, lang: Lang): CodeHit[] {
     rule.re.lastIndex = 0
     for (const m of content.matchAll(rule.re)) {
       const idx = m.index ?? 0
+      if (!read) readText()
       if (textRanges.some(([start, end]) => idx >= start && idx < end)) continue
       if (rule.id === "new-function" && staticFunctionCalls.has(idx)) continue
       const lineStart = content.lastIndexOf("\n", idx - 1) + 1
@@ -1646,6 +1651,7 @@ export const insecureCodeScanner: Scanner = {
   category: "security",
   async run(ctx: ScanContext): Promise<Issue[]> {
     const issues: Issue[] = []
+    const ages = lineAges(ctx)
     // Files with request input somewhere: the only places a tainted caller can be.
     const sources: Source[] = []
     // Low-confidence injection findings that may be reached from another file.
@@ -1675,12 +1681,10 @@ export const insecureCodeScanner: Scanner = {
         const nativeHits = /\.rs$/i.test(norm) ? scanRustTlsSource(content) : scanCppTlsSource(content)
         for (const hit of nativeHits.slice(0, MAX_PER_FILE)) {
           if (issues.length >= MAX_COLLECT) break
-          let ageDays = 0
-          try { ageDays = await ctx.git.blameAgeDays(file, hit.line) } catch { /* blame unavailable */ }
-          issues.push({ id: `insecure-${hit.rule.id}-${norm}:${hit.line}`, category: "security",
+          issues.push(ages.set({ id: `insecure-${hit.rule.id}-${norm}:${hit.line}`, category: "security",
             severity: TEST_RE.test(norm) ? LOWER[hit.rule.severity] : hit.rule.severity,
-            title: hit.rule.title, location: `${norm}:${hit.line}`, ageDays,
-            detail: hit.rule.detail, evidence: hit.evidence })
+            title: hit.rule.title, location: `${norm}:${hit.line}`, ageDays: 0,
+            detail: hit.rule.detail, evidence: hit.evidence }, file, hit.line))
         }
         continue
       }
@@ -1698,15 +1702,13 @@ export const insecureCodeScanner: Scanner = {
         const isLanguageTest = TEST_RE.test(norm) || /Tests?\.(?:swift|scala)$/i.test(norm)
         for (const hit of (/\.scala$/i.test(norm) ? scanScalaSource(content) : scanSwiftSource(content)).slice(0, MAX_PER_FILE)) {
           if (issues.length >= MAX_COLLECT) break
-          let ageDays = 0
-          try { ageDays = await ctx.git.blameAgeDays(file, hit.line) } catch { /* blame unavailable */ }
-          issues.push({
+          issues.push(ages.set({
             id: `insecure-${hit.rule.id}-${norm}:${hit.line}`,
             category: "security", severity: isLanguageTest ? LOWER[hit.rule.severity] : hit.rule.severity,
-            title: hit.rule.title, location: `${norm}:${hit.line}`, ageDays,
+            title: hit.rule.title, location: `${norm}:${hit.line}`, ageDays: 0,
             detail: hit.rule.detail, evidence: hit.evidence,
-            ...(hit.tainted === undefined ? {} : { confidence: hit.tainted ? "high" : "low" }),
-          })
+            ...(hit.tainted === undefined ? {} : { confidence: hit.tainted ? "high" as const : "low" as const }),
+          }, file, hit.line))
         }
         continue
       }
@@ -1736,20 +1738,13 @@ export const insecureCodeScanner: Scanner = {
 
         // Blame gives the finding an age, so a fresh regression is visible next
         // to code that has been wrong for two years. Failure is not fatal.
-        let ageDays = 0
-        try {
-          ageDays = await ctx.git.blameAgeDays(file, hit.line)
-        } catch {
-          /* blame unavailable — age stays 0 */
-        }
-
-        const issue: Issue = {
+        const issue: Issue = ages.set({
           id: `insecure-${hit.rule.id}-${norm}:${hit.line}`,
           category: "security",
           severity: isTest ? LOWER[hit.rule.severity] : hit.rule.severity,
           title: hit.rule.title,
           location: `${norm}:${hit.line}`,
-          ageDays,
+          ageDays: 0,
           detail: isTest
             ? `${hit.rule.detail} Lowered one severity step because this is a test file, where the ` +
               "pattern is often deliberate."
@@ -1758,8 +1753,8 @@ export const insecureCodeScanner: Scanner = {
           // Injection rules vouch for a finding only when untrusted input is in
           // sight: a request field, argv, user input. Without it the benchmark
           // showed these are mostly code generation and fixed commands.
-          ...(hit.tainted === undefined ? {} : { confidence: hit.tainted ? "high" : "low" }),
-        }
+          ...(hit.tainted === undefined ? {} : { confidence: hit.tainted ? "high" as const : "low" as const }),
+        }, file, hit.line)
         issues.push(issue)
         if (hit.tainted === false && !isTest && hit.rule.id !== "ssrf") pending.push({ issue, lang, lines, line: hit.line, norm })
       }
@@ -1784,6 +1779,7 @@ export const insecureCodeScanner: Scanner = {
       p.issue.detail += ` Request input reaches \`${fn.name}()\` from ${caller}.`
     }
 
+    await ages.done()
     if (issues.length <= MAX_TOTAL) return issues
     return capFindings(issues, MAX_TOTAL)
   },

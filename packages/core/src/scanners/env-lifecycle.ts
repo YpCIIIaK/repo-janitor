@@ -313,6 +313,8 @@ export const envLifecycleScanner: Scanner = {
       if (!content) continue
 
       if (isJs) {
+        // Every form looked for spells out `process` and `env`: no need to parse the rest.
+        if (!content.includes("process") || !content.includes("env")) continue
         const ok = analyzeWithAst(content, file, acc)
         if (!ok) {
           // parse failed — degrade gracefully to the old regex sweep for this file

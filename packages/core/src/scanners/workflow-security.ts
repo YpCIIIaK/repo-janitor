@@ -1,3 +1,4 @@
+import { lineAges } from "../line-ages"
 import type { Scanner, ScanContext } from "../scanner"
 import type { Issue } from "../schema"
 
@@ -325,6 +326,7 @@ export const workflowSecurityScanner: Scanner = {
     if (workflows.length === 0) return []
 
     const issues: Issue[] = []
+    const ages = lineAges(ctx)
 
     for (const file of workflows) {
       if (issues.length >= MAX_ISSUES) break
@@ -336,26 +338,20 @@ export const workflowSecurityScanner: Scanner = {
         const rule = RULES[finding.rule]
         if (!rule) continue
 
-        let ageDays = 0
-        try {
-          ageDays = await ctx.git.blameAgeDays(file, finding.line)
-        } catch {
-          /* blame is a nicety; a finding without an age is still a finding */
-        }
-
-        issues.push({
+        issues.push(ages.set({
           id: `${finding.rule}-${file}-${finding.line}`,
           category: "security",
           severity: rule.severity,
           title: rule.title(finding.evidence),
           location: `${file}:${finding.line}`,
-          ageDays,
+          ageDays: 0,
           detail: rule.detail,
           ...(finding.evidence ? { evidence: finding.evidence.slice(0, 200) } : {}),
-        })
+        }, file, finding.line))
       }
     }
 
+    await ages.done()
     return issues
   },
 }

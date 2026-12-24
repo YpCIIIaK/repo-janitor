@@ -1,3 +1,4 @@
+import { lineAges } from "../line-ages"
 import type { Scanner, ScanContext } from "../scanner"
 import type { Issue } from "../schema"
 
@@ -197,6 +198,7 @@ export const secretsScanner: Scanner = {
     // Raw tokens flagged in the working tree — a secret still present in the tree
     // must not be reported a second time from history.
     const flaggedTokens = new Set<string>()
+    const ages = lineAges(ctx)
 
     // --- Pass 1: working tree -------------------------------------------------
     for (const file of ctx.files) {
@@ -223,8 +225,7 @@ export const secretsScanner: Scanner = {
           if (hit.entropyHit && lowConf) continue
           if (hit.id === "private-key" && isLowConfidenceSecretFile(file)) continue
           flaggedTokens.add(hit.token)
-          const ageDays = await ctx.git.blameAgeDays(file, lineNo)
-          issues.push(
+          issues.push(ages.set(
             hit.entropyHit
               ? {
                   id: `secret-entropy-${file}:${lineNo}`,
@@ -232,7 +233,7 @@ export const secretsScanner: Scanner = {
                   severity: lowConf ? "info" : "critical",
                   title: `High-entropy secret assigned ${lowConf ? "in test/example file" : ""} (${file})`.replace(/\s+\(/, " ("),
                   location: `${file}:${lineNo}`,
-                  ageDays,
+                  ageDays: 0,
                   detail: lowConf
                     ? `A long, high-entropy value is assigned to "${hit.label}" in a test/example/fixture file — likely a sample value. Confirm it isn't a live credential.`
                     : `A long, high-entropy value is assigned to "${hit.label}". If this is a live credential, rotate it and move it to a secret store.`,
@@ -244,13 +245,13 @@ export const secretsScanner: Scanner = {
                   severity: lowConf ? "info" : "critical",
                   title: `${hit.label} ${lowConf ? "in test/example file" : "committed"} (${file})`,
                   location: `${file}:${lineNo}`,
-                  ageDays,
+                  ageDays: 0,
                   detail: lowConf
                     ? `Matched ${hit.label} pattern in a test/example/fixture file — most likely a sample value, not a live secret. Confirm it isn't a real key; if it is, rotate it and move it out of the repo.`
                     : `Matched ${hit.label} pattern. Rotate the credential immediately and purge it from history.`,
                   evidence: redactLine(line, hit.token),
                 },
-          )
+            file, lineNo))
         }
       }
     }
@@ -307,6 +308,7 @@ export const secretsScanner: Scanner = {
       }
     }
 
+    await ages.done()
     return issues
   },
 }

@@ -6,6 +6,9 @@ const REQUEST = /\$_(?:GET|POST|REQUEST|COOKIE|FILES)\b|\bfile_get_contents\s*\(
  * assignments: unknown transformations and scope/control-flow boundaries kill
  * the flow rather than guessing whether validation was effective. */
 export function scanPhpSecurity(content: string): CodeHit[] {
+  // Every finding below needs one of these calls and request data somewhere in the file.
+  if (!/\b(?:readfile|file_get_contents|simplexml_load_string|loadXML|createTemplate)\b/.test(content) || !REQUEST.test(content)) return []
+  const twig = /\bTwig\\(?:Environment|Loader)|\bTwig_Environment\b/.test(content)
   const hits: CodeHit[] = []
   const tainted = new Set<string>()
   let blockComment = false
@@ -75,7 +78,7 @@ export function scanPhpSecurity(content: string): CodeHit[] {
         break
       }
     }
-    if (/\bTwig\\(?:Environment|Loader)|\bTwig_Environment\b/.test(content)) {
+    if (twig) {
       const template = /->\s*createTemplate\s*\(/g
       for (const m of executable.matchAll(template)) {
         if (carries(code.slice((m.index ?? 0) + m[0].length).split(/[,;]/)[0])) {

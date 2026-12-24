@@ -1,3 +1,4 @@
+import { lineAges } from "../line-ages"
 import type { Scanner, ScanContext } from "../scanner"
 import type { Issue } from "../schema"
 
@@ -395,6 +396,7 @@ export const duplicateCodeScanner: Scanner = {
 
     const blocks = findDuplicates(normalized).slice(0, MAX_ISSUES)
     const issues: Issue[] = []
+    const ages = lineAges(ctx)
 
     for (const b of blocks) {
       const [first, ...rest] = b.places
@@ -408,14 +410,7 @@ export const duplicateCodeScanner: Scanner = {
         .join(", ")
       const more = rest.length > 4 ? ` and ${rest.length - 4} more` : ""
 
-      let ageDays = 0
-      try {
-        ageDays = await ctx.git.blameAgeDays(first.file, first.startLine)
-      } catch {
-        /* blame is a nicety */
-      }
-
-      issues.push({
+      issues.push(ages.set({
         id: `duplicate-${first.file}-${first.startLine}`,
         category: "hygiene",
         severity,
@@ -424,7 +419,7 @@ export const duplicateCodeScanner: Scanner = {
             ? `${b.length} lines duplicated between two files`
             : `${b.length} lines repeated in ${copies} places`,
         location: `${first.file}:${first.startLine}`,
-        ageDays,
+        ageDays: 0,
         detail:
           `The same ${b.length} significant lines appear at ${where}${more}. Matching is verbatim ` +
           `after whitespace and comments are dropped, so these really are the same text rather than ` +
@@ -432,8 +427,9 @@ export const duplicateCodeScanner: Scanner = {
           `tightened in another, and from then on there is no single answer to what this code does. ` +
           `Test files, generated output and vendored directories are excluded from this check.`,
         evidence: b.sample,
-      })
+      }, first.file, first.startLine))
     }
+    await ages.done()
 
     return issues
   },
