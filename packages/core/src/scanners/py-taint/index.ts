@@ -2,6 +2,7 @@ import { pathHelpers } from "../path-helpers"
 import { builtAt, mergeSamePath } from "../merge-paths"
 import { weakPrefixCheck } from "../path-prefix"
 import { redirectRule, redirectsFollowed } from "../ssrf-redirect"
+import { holeIn, pyRoot, pyWorld, type Hole, holeText, OLD_FLASK, rawBackslash } from "../probe"
 import { callSource, frameworkParam, isFramed, memberSource, typedFields, UrlTable, type FrameworkSource } from "./sources"
 import { siteFixed, weakRedirectCheck } from "../redirect-check"
 import type { Scanner, ScanContext } from "../../scanner"
@@ -58,6 +59,8 @@ interface Fact {
   /** Pasted into a string; `html` when the text around it is markup. */
   str?: boolean
   html?: boolean
+  /** It went through a check or a cleaner of the project's own. Reported only when that is shown to let something through. */
+  doubt?: boolean
   /** An argument of an AI agent's tool: chosen by the model, and by whoever writes what it reads. */
   tool?: boolean
   /** A parameter of a library's public function (library mode): whoever calls it chooses the value. */
@@ -892,7 +895,7 @@ class Ctx {
    * For a constructor (`asSelf`) the result is the new object: what `self` holds at the end. */
   private invoke(def: FnDef, args: Value[], kwVals: Map<string, Value>, line: Step, on?: string, asSelf = false): Value {
     if (this.depth >= MAX_DEPTH || this.callStack.has(def.node)) return []
-    const sig = (a: Value) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.str ? 1 : 0}${f.html ? 1 : 0}${f.upload ? 1 : 0}`).join(",")
+    const sig = (a: Value) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.str ? 1 : 0}${f.html ? 1 : 0}${f.upload ? 1 : 0}${f.doubt ? "?" : ""}`).join(",")
     const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k, v]) => `${k}=${sig(v)}`).join("|")}${asSelf ? "!" : ""}~${on ?? ""}`
     const seen = this.project.memo.get(def.node) ?? new Map<string, Value>()
     this.project.memo.set(def.node, seen)
@@ -1001,8 +1004,14 @@ class Ctx {
     if (/^re\.(?:findall|search|match|fullmatch|split|finditer)$/.test(ct)) return withStep(args[1] ?? [], line)
     for (const [re, kinds] of SANITIZE) if (re.test(ct)) return withStep(makeSafe(merge(...args, recvVal), kinds), line)
     // The project's own confining or validating helpers.
-    if (/(?:^|\.)_*(?:\w*safe_\w*|\w*_safe|sanitize\w*|clean_\w+|validate_\w+|\w*_within|is_safe_\w*|escape_\w+|check_\w*(?:path|name|id)\w*|ensure_\w*(?:within|inside|under|safe)\w*|\w*_checked\w*|get_checked\w*)$/i.test(ct) && !/^(?:safe_load|safe_dump)$/.test(method))
-      return withStep(makeSafe(merge(...args, recvVal), ALL_KINDS), line)
+    if (/(?:^|\.)_*(?:\w*safe_\w*|\w*_safe|sanitize\w*|clean_\w+|validate_\w+|\w*_within|is_safe_\w*|escape_\w+|check_\w*(?:path|name|id)\w*|ensure_\w*(?:within|inside|under|safe)\w*|\w*_checked\w*|get_checked\w*)$/i.test(ct) && !/^(?:safe_load|safe_dump)$/.test(method)) {
+      const own = allArgs.length ? this.project.modules.resolve(func, this.file, this.cls, this.types)?.fn : undefined
+      if (!own) return withStep(makeSafe(merge(...args, recvVal), ALL_KINDS), line)
+      // Ours to read: where an address may go is tried out at the end, the rest is taken on trust.
+      const asked = (v: Value): Value => makeSafe(v, ALL_KINDS.filter((k) => k !== "redirect" && k !== "ssrf")).map((f) => ({ ...f, doubt: true }))
+      const first = String((own.node.params as PyNode[])?.[0]?.name ?? "")
+      return withStep(asked(this.invoke(own, own.cls && (first === "self" || first === "cls") ? [[], ...args.map(asked)] : args.map(asked), new Map([...kwVals].map(([k, v]) => [k, asked(v)])), line)), line)
+    }
     if (/^(?:yaml\.safe_load|json\.dumps|jsonify|JsonResponse|Response\.json)$/.test(ct)) return []
     if (PASS_FUNCS.has(ct) || PASS_FUNCS.has(method) && /^(?:os\.path|posixpath|json|base64|urllib\.parse|parse|copy|codecs)$/.test(recv)) return withStep(merge(...args, ...starVals), line)
 
@@ -1306,7 +1315,7 @@ class Ctx {
       this.project.report({
         kind, file: this.file, line, sink: label,
         fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] },
-        guarded: (kind === "file" && this.project.confines(this.content, this.file, line, f.steps)) ||
+        guarded: !!f.doubt || (kind === "file" && this.project.confines(this.content, this.file, line, f.steps)) ||
           guardedNear(this.content, line, f.src, kind, f.steps.find((x) => x.file === this.file && x.line > 0)?.line, f.steps.filter((x) => x.file === this.file).map((x) => x.text)) ||
           // A check inside a helper on the way (another file): the 30 lines above each step there.
           // A check inside a helper on the way (another file): around each step there, the early-return
@@ -1425,11 +1434,34 @@ export const pyTaintScanner: Scanner = {
       c.fn({ type: "FunctionDef", line: 0, name: "<module>", params: [], body: f.body, decorators: [] }, [], new EnvMap())
     }
 
+    let oldFlask = false
+    for (const file of ctx.files) if (/^(?:[^/]+\/)?(?:requirements[\w.-]*\.(?:txt|in)|pyproject\.toml|setup\.(?:py|cfg)|Pipfile)$/.test(file.replace(/\\/g, "/")) && !oldFlask) oldFlask = OLD_FLASK.test((await ctx.readFile(file)) ?? "")
+    const world = pyWorld(project.modules, new Map(files.map((x) => [x.file, x.body])))
+    /** The check that made a finding doubtful, tried with values that weak checks let through. */
+    const tried = (f: Finding): Hole | undefined => {
+      const from = f.fact.steps[0], file = from?.file ?? f.file
+      const own = files.find((x) => x.file === file)
+      if (!own || !from?.line) return undefined
+      const text = [...new Set(f.fact.steps.map((x) => x.file ?? f.file))].map((x) => project.contents.get(x) ?? "").join("\n").slice(0, 400_000)
+      const call = /([\w$]+)\((?:\)|\{)/.exec(f.sink)?.[1]
+      const held = f.fact.steps.find((x) => x.line > 0 && /^[A-Za-z_$][\w$]*$/.test(x.text))
+      try {
+        const sink = files.find((x) => x.file === f.file)
+        const roots = [...new Set([...pyRoot(own.body, file, from.line), ...(sink ? pyRoot(sink.body, f.file, f.line) : [])])]
+        return holeIn(world, roots, { file: f.file, line: f.line, src: f.fact.src, params: new Set([f.fact.src, f.fact.src.split(/[ (]/).at(-1) ?? "", ...(held?.line === from.line ? [held.text] : [])]), call, born: held && { name: held.text, line: held.line, file: held.file ?? f.file } }, f.kind as "redirect" | "ssrf", text, rawBackslash(f.sink, sink?.content ?? "", oldFlask))
+      } catch (e) {
+        ctx.log(`[py-taint] ${f.file}:${f.line}: check not tried: ${e instanceof Error ? e.message : String(e)}`)
+        return undefined
+      }
+    }
+
     const issues: Issue[] = []
     const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
-      const hops = f.kind === "ssrf" && f.guarded && redirectsFollowed("py-taint", project.contents, f.fact.steps, f)
-      const rule = hops ? redirectRule("py-taint") : f.prefix && f.guarded ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
+      const hole = f.guarded && (f.kind === "redirect" || f.kind === "ssrf") ? tried(f) : undefined
+      if (f.fact.doubt && !hole) continue
+      const hops = !hole && f.kind === "ssrf" && f.guarded && redirectsFollowed("py-taint", project.contents, f.fact.steps, f)
+      const rule = hops ? redirectRule("py-taint") : f.prefix && f.guarded && !hole ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       const flow = flowOf(f)
       const existing = byId.get(id)
@@ -1456,14 +1488,14 @@ export const pyTaintScanner: Scanner = {
       // reflecting them back needs another bug first.
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f.fact.src) && !f.fact.ownPath && confidence !== "low") confidence = "low"
       if (f.kind === "file" && f.prefix && f.guarded && !f.fact.segment && !f.fact.lib) confidence = "medium"
-      if (hops && !f.fact.lib) confidence = "medium"
+      if ((hops || hole) && !f.fact.lib) confidence = "medium"
       let ageDays = 0
       try { ageDays = await ctx.git.blameAgeDays(f.file, f.line) } catch { /* blame unavailable */ }
       const line = files.find((x) => x.file === f.file)?.content.split(/\r?\n/)[f.line - 1]?.trim().slice(0, 200)
       const trace = f.fact.steps.map((s) => `${s.text} (${s.file === f.file ? `line ${s.line}` : `${s.file}:${s.line}`})`).join(" → ")
       const issue: Issue = {
         id, category: "security", severity: rule.severity, title: rule.title, location: `${f.file}:${f.line}`, ageDays,
-        detail: `${rule.detail} Data flow: ${trace}.`, ...(line ? { evidence: line } : {}), rule: rule.id, confidence, flow,
+        detail: `${rule.detail}${hole ? holeText(hole) : ""} Data flow: ${trace}.`, ...(line ? { evidence: line } : {}), rule: rule.id, confidence, flow,
       }
       byId.set(id, issue)
       issues.push(issue)

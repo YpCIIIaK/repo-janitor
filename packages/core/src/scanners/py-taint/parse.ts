@@ -788,10 +788,12 @@ export class Parser {
     const parts: Expr[] = []
     let f = false
     let bytes = false
+    let raw = false
     while (this.tt() === "str") {
       const s = this.next()
       const prefix = s.prefix ?? ""
       if (prefix.includes("b")) bytes = true
+      if (prefix.includes("r")) raw = true
       if (prefix.includes("f")) {
         f = true
         const { text, exprs } = fstringParts(s.v, s.line)
@@ -799,7 +801,7 @@ export class Parser {
         parts.push(...exprs)
       } else value += s.v
     }
-    return { type: "Str", line, value, parts, f, bytes }
+    return { type: "Str", line, value, parts, f, bytes, raw }
   }
 }
 

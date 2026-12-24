@@ -248,16 +248,24 @@ export class Modules {
   }
 
   /** The function reads the web request itself (Flask's global, Tornado's self). */
-  readsRequest(def: FnDef): boolean {
+  readsRequest(def: FnDef, depth = 0): boolean {
     const known = this.reads.get(def.node)
     if (known !== undefined) return known
     const names = new Set(((def.node.params as PyNode[]) ?? []).map((p) => String(p.name)))
     let found = false
+    this.reads.set(def.node, false)
     const walk = (n: unknown) => {
       if (found || !n || typeof n !== "object") return
       if (Array.isArray(n)) { for (const c of n) walk(c); return }
       const node = n as PyNode
       if (node.type === "Name" && node.id === "request" && !names.has("request")) { found = true; return }
+      // flask.request, self.request
+      if (node.type === "Attribute" && node.attr === "request" && (node.value as PyNode)?.type === "Name") { found = true; return }
+      // A helper of a helper.
+      if (node.type === "Call" && !((node.args as PyNode[]) ?? []).length && depth < 3) {
+        const next = this.resolve(node.func as Expr, def.file, def.cls, new Map())
+        if (next?.fn && next.fn.node !== def.node && this.readsRequest(next.fn, depth + 1)) { found = true; return }
+      }
       if (node.type === "Attribute" && /^get_(?:query_|body_)?arguments?$/.test(String(node.attr))) { found = true; return }
       for (const [k, v] of Object.entries(node)) if (k !== "line" && v && typeof v === "object") walk(v)
     }

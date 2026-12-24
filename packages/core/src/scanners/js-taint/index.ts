@@ -3,6 +3,7 @@ import { builtAt, mergeSamePath } from "../merge-paths"
 import type { Scanner, ScanContext } from "../../scanner"
 import { weakPrefixCheck } from "../path-prefix"
 import { redirectRule, redirectsFollowed } from "../ssrf-redirect"
+import { holeIn, jsRoot, jsWorld, type Hole, holeText, rawBackslash } from "../probe"
 import { handlerParams, type Given } from "./sources"
 import { pinnedSite, siteFixed, weakRedirectCheck } from "../redirect-check"
 import type { FlowStep, Issue, Severity } from "../../schema"
@@ -42,6 +43,8 @@ interface Fact {
   client: boolean
   /** Set while the value sits in a field of an object literal: reading another field does not get it. */
   field?: string
+  /** It went through a check or a cleaner of the project's own. Reported only when that is shown to let something through. */
+  doubt?: boolean
   /** Text pasted into HTML markup on the way: sending it as a response makes it a page. */
   html?: boolean
   /** Built by pasting: certainly a string, no longer an object the client shaped. */
@@ -678,7 +681,7 @@ class Ctx {
     if (this.calls >= MAX_DEPTH || this.callStack.has(node)) return []
     const content = this.project.contents.get(def.file)
     if (content === undefined) return []
-    const key = [...args, on?.value ?? []].map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.str ? "s" : ""}`).join(",")).join("|") +
+    const key = [...args, on?.value ?? []].map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.str ? "s" : ""}${f.doubt ? "?" : ""}`).join(",")).join("|") +
       // The same helper with another callback is another analysis.
       ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : "")).join("")
     const known = this.project.memo.get(node) ?? new Map<string, Value>()
@@ -1065,6 +1068,12 @@ class Ctx {
     if (/(?:^|\.)(?:slugify|slug|\w*[sS]afe\w*|\w*Within\w*|\w*[sS]anitiz\w*|normali[sz]e\w*Name|clean\w*|\w*[vV]alidat\w*|escape\w*|\w*[eE]scaped?|encode\w*)$/.test(ct) && !SANITIZE.some(([re]) => re.test(ct))) {
       // `validate(schema)(x)`, zod's safeParse and form libraries check the shape; the text goes through.
       const shape = /^(?:safeParse|safeParseAsync|validateSync|validateAsync|validate)$/.test(method)
+      const own = shape || !args.some((a) => a.length) ? undefined : this.entity(n.callee as Node)
+      // Ours to read: where an address may go is tried out at the end, the rest is taken on trust.
+      if (own?.t === "fn") {
+        const asked = (v: Value): Value => makeSafe(v, ["file", "cmd", "xss", "code", "sql", "nosql"]).map((f) => ({ ...f, doubt: true }))
+        return asked(this.invoke(own.def, args.map(asked), [], line))
+      }
       if (!shape) return withStep(makeSafe(merge(...args, recvVal), ["file", "cmd", "xss", "redirect", ...(/[eE]scape/.test(method) ? ["sql" as Kind] : [])]), line)
       return withStep(merge(...args), line)
     }
@@ -1117,8 +1126,9 @@ class Ctx {
       const def = !ent && !isNew && !recvVal.length ? this.project.lookup(method) : undefined
       if (def) return this.invoke({ node: def.node, file: def.file, cls: def.cls }, args, [], line)
     } else if (ent?.t === "fn" && !argNodes.length) {
-      // A helper with no arguments can still return request data it reads itself (closures over req).
-      return []
+      // A helper with no arguments can still read the address of the page itself.
+      const src = this.project.contents.get(ent.def.file)?.slice(Number(ent.def.node.start), Number(ent.def.node.end)) ?? ""
+      return /\blocation\.(?:search|hash|href)\b|\bdocument\.(?:URL|referrer)\b/.test(src) ? this.invoke(ent.def, [], [], line) : []
     }
 
     // name.replace(/[^\w.-]/g, '_'): a character allowlist leaves nothing to inject.
@@ -1387,7 +1397,7 @@ class Ctx {
       // Except a redirect that starts with the raw path: `//evil.com/` is a path here and another site to the browser.
       if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL.test(f.src) && !f.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text) || (kind === "ssrf" && /\.(?:match|matchAll|exec|substring|substr|slice|split)\(\)$/.test(s.text))) &&
         !(kind === "redirect" && !f.client && !f.mid && RAW_PATH.test(f.src) && !f.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue
-      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: (kind === "file" && this.project.confines(this.content, this.file, line, f.steps)) || guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)), ...((kind === "file" && this.weakPrefix(line, f)) || (kind === "redirect" && !/^(?:.*\.)?(?:push|replace)\(\)$/.test(label) && this.weakRedirect(line, f)) ? { prefix: true } : {}) })
+      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: !!f.doubt || (kind === "file" && this.project.confines(this.content, this.file, line, f.steps)) || guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)), ...((kind === "file" && this.weakPrefix(line, f)) || (kind === "redirect" && !/^(?:.*\.)?(?:push|replace)\(\)$/.test(label) && this.weakRedirect(line, f)) ? { prefix: true } : {}) })
     }
   }
 }
@@ -1493,11 +1503,32 @@ export const jsTaintScanner: Scanner = {
       }
     }
 
+    const world = jsWorld(project.modules, new Map(files.map((x) => [x.file, x.ast.program as Node])))
+    /** The check that made a finding doubtful, tried with values that weak checks let through. */
+    const tried = (f: Finding): Hole | undefined => {
+      const from = f.fact.steps[0], file = from?.file ?? f.file
+      const own = files.find((x) => x.file === file)
+      if (!own || !from?.line) return undefined
+      const text = [...new Set(f.fact.steps.map((x) => x.file ?? f.file))].map((x) => project.contents.get(x) ?? "").join("\n").slice(0, 400_000)
+      const call = /([\w$]+)\((?:\)|\{)/.exec(f.sink)?.[1]
+      const held = f.fact.steps.find((x) => x.line > 0 && /^[A-Za-z_$][\w$]*$/.test(x.text))
+      try {
+        const sink = files.find((x) => x.file === f.file)
+        const roots = [...new Set([...jsRoot(own.ast, file, from.line), ...(sink ? jsRoot(sink.ast, f.file, f.line) : [])])]
+        return holeIn(world, roots, { file: f.file, line: f.line, src: f.fact.src, params: new Set([f.fact.src, f.fact.src.split(/[ (]/).at(-1) ?? "", ...(held?.line === from.line ? [held.text] : [])]), call, born: held && { name: held.text, line: held.line, file: held.file ?? f.file } }, f.kind as "redirect" | "ssrf", text, rawBackslash(f.sink, sink?.content ?? ""))
+      } catch (e) {
+        ctx.log(`[js-taint] ${f.file}:${f.line}: check not tried: ${e instanceof Error ? e.message : String(e)}`)
+        return undefined
+      }
+    }
+
     const issues: Issue[] = []
     const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
-      const hops = f.kind === "ssrf" && f.guarded && redirectsFollowed("js-taint", project.contents, f.fact.steps, f)
-      const rule = hops ? redirectRule("js-taint") : f.prefix && f.guarded ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
+      const hole = f.guarded && (f.kind === "redirect" || f.kind === "ssrf") ? tried(f) : undefined
+      if (f.fact.doubt && !hole) continue
+      const hops = !hole && f.kind === "ssrf" && f.guarded && redirectsFollowed("js-taint", project.contents, f.fact.steps, f)
+      const rule = hops ? redirectRule("js-taint") : f.prefix && f.guarded && !hole ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       const flow = flowOf(f)
       const existing = byId.get(id)
@@ -1521,14 +1552,14 @@ export const jsTaintScanner: Scanner = {
       // Headers and cookies are set by the attacker in their own request: reflected XSS or a redirect from them needs another bug.
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f.fact.src) && confidence !== "low") confidence = "low"
       if (f.kind === "file" && f.prefix && f.guarded && f.fact.origin !== "lib") confidence = "medium"
-      if (hops && f.fact.origin !== "lib") confidence = "medium"
+      if ((hops || hole) && f.fact.origin !== "lib") confidence = "medium"
       let ageDays = 0
       try { ageDays = await ctx.git.blameAgeDays(f.file, f.line) } catch { /* blame unavailable */ }
       const line = files.find((x) => x.file === f.file)?.content.split(/\r?\n/)[f.line - 1]?.trim().slice(0, 200)
       const trace = f.fact.steps.map((s) => `${s.text} (${s.file === f.file ? `line ${s.line}` : `${s.file}:${s.line}`})`).join(" → ")
       const issue: Issue = {
         id, category: "security", severity: rule.severity, title: rule.title, location: `${f.file}:${f.line}`, ageDays,
-        detail: `${rule.detail} Data flow: ${trace}.`, ...(line ? { evidence: line } : {}), rule: rule.id, confidence, flow,
+        detail: `${rule.detail}${hole ? holeText(hole) : ""} Data flow: ${trace}.`, ...(line ? { evidence: line } : {}), rule: rule.id, confidence, flow,
       }
       byId.set(id, issue)
       issues.push(issue)
