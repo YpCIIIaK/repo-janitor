@@ -541,3 +541,46 @@ describe("an address checked once, and redirects", () => {
     expect(await php("$c = stream_context_create(['http' => ['follow_location' => 0]]); $h = get_headers($url, 1, $c);")).toBe("")
   })
 })
+
+describe("files written by a driven browser", () => {
+  const where = async (id: string, file: string, src: string) => {
+    const ctx = { root: "/", files: [file], readFile: async () => src, fileSize: async () => src.length, git: { blameAgeDays: async () => 0 }, log: () => {} } as unknown as ScanContext
+    return (await addonScanners.find((s) => s.id === id)!.run(ctx)).filter((i) => /path/.test(i.rule!)).map((i) => i.location).sort()
+  }
+  it("a download saved where the request says, a screenshot path, a file put into a form", async () => {
+    expect(await where("js-taint", "a.js", `const { chromium } = require('playwright')
+app.post('/d', async (req, res) => {
+  const page = await open()
+  const download = await page.waitForEvent('download')
+  await download.saveAs?.(req.body.path)
+  await page.screenshot({ path: req.body.shot, fullPage: req.body.full })
+  await page.locator('input').setInputFiles(req.body.files)
+  await page.screenshot({ path: '/tmp/a.png', type: req.body.type })
+})`)).toEqual(["a.js:5", "a.js:6", "a.js:7"])
+    expect(await where("py-taint", "a.py", `from flask import request
+from playwright.sync_api import sync_playwright
+@app.post("/d")
+def d():
+    page = open_page()
+    page.screenshot(path=request.json["shot"])
+    download = page.wait_for_download()
+    download.save_as(request.json["path"])
+    page.screenshot(path="/tmp/a.png", type=request.json["type"])
+`)).toEqual(["a.py:6", "a.py:8"])
+  })
+  it("the request handed to a helper that returns part of it", async () => {
+    const helper = (h: string, call = "readBody(req)") => where("js-taint", "a.js", `import fs from 'fs'
+${h}
+app.post('/w', async (req, res) => { const body = await ${call}
+  fs.readFileSync(body.path)
+})`)
+    for (const h of [
+      "function readBody(req) { return req.body }",
+      "function readBody(request) { const b = request.body; if (!b || Array.isArray(b)) { return {} } return b }",
+      "const readBody = async ({ body }) => body",
+      "function inner(r) { return r.body }\nfunction readBody(q) { return inner(q) }",
+    ]) expect([h, (await helper(h)).length]).toEqual([h, 1])
+    expect(await helper("function readBody(req) { return { path: '/x' } }")).toEqual([])
+    expect(await helper("function readBody(req) { log(req.url); return store.find(1) }")).toEqual([])
+  })
+})

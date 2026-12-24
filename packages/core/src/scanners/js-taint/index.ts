@@ -423,7 +423,7 @@ class Ctx {
   }
 
   /** Analyse a function body with `args` bound to its parameters; returns what it returns. */
-  fn(node: Node, args: Value[], closure: Env, ents: (Entity | undefined)[] = []): Value {
+  fn(node: Node, args: Value[], closure: Env, ents: (Entity | undefined)[] = [], reqs: number[] = []): Value {
     this.project.analysed.add(node)
     const env: Env = closure.fork()
     const params = (node.params as Node[] | undefined) ?? []
@@ -441,7 +441,7 @@ class Ctx {
       }
       let v = args[i] ?? []
       const given = v.length ? undefined : this.project.given.get(node)?.get(i)
-      if (given?.as === "request") {
+      if (given?.as === "request" || (!v.length && reqs.includes(i))) {
         if (id?.type === "ObjectPattern") { this.bindRequest(id, env); return }
         if (name) this.reqNames.add(name)
       } else if (given && !/^TS(?:Number|Boolean)Keyword$/.test(String(((id?.typeAnnotation as Node)?.typeAnnotation as Node)?.type ?? "")))
@@ -676,14 +676,14 @@ class Ctx {
   }
 
   /** One of the project's functions, with these arguments. The same input is analysed once. */
-  private invoke(def: ModuleFn, args: Value[], ents: (Entity | undefined)[], line: Step, on?: { value: Value }): Value {
+  private invoke(def: ModuleFn, args: Value[], ents: (Entity | undefined)[], line: Step, on?: { value: Value }, reqs: number[] = []): Value {
     const node = def.node
     if (this.calls >= MAX_DEPTH || this.callStack.has(node)) return []
     const content = this.project.contents.get(def.file)
     if (content === undefined) return []
     const key = [...args, on?.value ?? []].map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.str ? "s" : ""}${f.doubt ? "?" : ""}`).join(",")).join("|") +
       // The same helper with another callback is another analysis.
-      ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : "")).join("")
+      ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : "")).join("") + (reqs.length ? `|req ${reqs.join(",")}` : "")
     const known = this.project.memo.get(node) ?? new Map<string, Value>()
     this.project.memo.set(node, known)
     const hit = known.get(key)
@@ -698,11 +698,25 @@ class Ctx {
       const k = f.field.split(".")[0]
       fields.set(`this.${k}`, merge(fields.get(`this.${k}`) ?? [], pick([f], k)))
     }
-    const ret = c.fn(node, args.map((a) => withStep(a, line)), fields, ents)
+    const ret = c.fn(node, args.map((a) => withStep(a, line)), fields, ents, reqs)
     known.set(key, ret)
     selves.set(key, c.self)
     if (on) on.value = c.self
     return withStep(ret, line)
+  }
+
+  /** The arguments that are the request itself, for a helper that looks into it: `const body = readBody(req)`. */
+  private requestArgs(def: ModuleFn, argNodes: (Node | undefined)[]): number[] {
+    const out: number[] = []
+    argNodes.forEach((a, i) => {
+      if (a?.type !== "Identifier" || !/^(?:req|request)$/.test(String(a.name)) && !this.reqNames.has(String(a.name))) return
+      const p = ((def.node.params as Node[]) ?? [])[i], id = p?.type === "AssignmentPattern" ? (p.left as Node) : p
+      if (id?.type === "ObjectPattern") { out.push(i); return }
+      if (id?.type !== "Identifier") return
+      const name = String(id.name).replace(/\$/g, "\\$"), src = this.project.contents.get(def.file)?.slice(Number(def.node.start), Number(def.node.end)) ?? ""
+      if (new RegExp(`\\b${name}\\s*\\??\\.\\s*(?:body|query|params|cookies|headers|url|originalUrl|nextUrl|json|text|formData|param|get|header)\\b|[(,]\\s*${name}\\s*[,)]|=\\s*${name}\\b`).test(src.slice(Number(id.end) - Number(def.node.start)))) out.push(i)
+    })
+    return out
   }
 
   /** Library mode: the parameters of exported functions and public methods, as callers may fill them. */
@@ -1118,14 +1132,17 @@ class Ctx {
     if (args.some((a) => a.length) || held.length) {
       if (ent?.t === "fn") {
         const on = ent.def.cls && recvNode?.type === "Identifier" ? { value: held } : undefined
-        const ret = this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on ?? (held.length ? { value: held } : undefined))
+        const ret = this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on ?? (held.length ? { value: held } : undefined), this.requestArgs(ent.def, argNodes))
         // `job.setName(x); job.run()`: the object keeps it.
         if (on?.value.length && env.has(String(recvNode!.name))) env.set(String(recvNode!.name), merge(env.get(String(recvNode!.name)) ?? [], withStep(on.value, line)))
         return ret
       }
       const def = !ent && !isNew && !recvVal.length ? this.project.lookup(method) : undefined
       if (def) return this.invoke({ node: def.node, file: def.file, cls: def.cls }, args, [], line)
-    } else if (ent?.t === "fn" && !argNodes.length) {
+    } else if (ent?.t === "fn" && argNodes.length) {
+      const reqs = this.requestArgs(ent.def, argNodes)
+      if (reqs.length) return this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, undefined, reqs)
+    } else if (ent?.t === "fn") {
       // A helper with no arguments can still read the address of the page itself.
       const src = this.project.contents.get(ent.def.file)?.slice(Number(ent.def.node.start), Number(ent.def.node.end)) ?? ""
       return /\blocation\.(?:search|hash|href)\b|\bdocument\.(?:URL|referrer)\b/.test(src) ? this.invoke(ent.def, [], [], line) : []
@@ -1273,6 +1290,13 @@ class Ctx {
 
     if (/^(?:rimraf|rimraf\.sync|del|del\.sync|(?:fs-)?jetpack\.\w+|fs-jetpack\.\w+)$/.test(ct) && !ours) this.sink("file", a0, n, `${ct}()`)
     if (isNew && /^(?:AdmZip|adm-zip)$/.test(ct)) this.sink("file", a0.filter((f) => !/files?/.test(f.src)), n, `new ${ct}()`)
+    // A driven browser writes and reads files of the machine it runs on: a saved download, a screenshot, a file put into a form.
+    if (method === "saveAs" && /download/i.test(recv) && a0.length) this.sink("file", a0, n, `${recv}.saveAs()`)
+    if ((method === "setInputFiles" || (method === "setFiles" && /chooser/i.test(recv))) && args.slice(0, 2).some((a) => a.length)) this.sink("file", merge(...args.slice(0, 2)), n, `${recv.length > 30 ? "locator" : recv}.${method}()`)
+    if (/^(?:screenshot|pdf|stop)$/.test(method) && a0.length && /playwright|puppeteer/i.test(this.content)) {
+      const target = pick(a0, "path")
+      if (target.length) this.sink("file", target, n, `${recv.length > 30 ? "page" : recv}.${method}({ path })`)
+    }
     // express-fileupload: the name chosen for an uploaded file.
     if (method === "mv" && /express-fileupload|\.files\b/.test(this.content) && a0.length) this.sink("file", a0, n, `${recv}.mv()`)
 

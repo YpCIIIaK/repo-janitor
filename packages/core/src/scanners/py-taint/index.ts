@@ -1203,6 +1203,10 @@ class Ctx {
     if (/^(?:open|io\.open|codecs\.open|os\.open|builtins\.open|aiofiles\.open|send_file|flask\.send_file|FileResponse|(?:web|responses|fastapi\.responses|starlette\.responses)\.FileResponse|static_file|os\.remove|os\.unlink|os\.rmdir|os\.removedirs|os\.listdir|os\.scandir|os\.makedirs|os\.mkdir|os\.rename|os\.replace|os\.chmod|os\.stat|shutil\.rmtree|shutil\.copy|shutil\.copyfile|shutil\.copy2|shutil\.move|shutil\.copytree|tarfile\.open|zipfile\.ZipFile|np\.load|numpy\.load|pd\.read_csv|pandas\.read_csv|Image\.open|PIL\.Image\.open)$/.test(ct) && a0.length) {
       if (!(ct === "static_file" && kw.has("root"))) this.sink("file", a0, n, `${ct}()`)
     }
+    // A driven browser writes and reads files of the machine it runs on: a saved download, a screenshot, a file put into a form.
+    if (method === "save_as" && /download/i.test(recv) && a0.length) this.sink("file", a0, n, `${recv}.save_as()`)
+    if (/^(?:set_input_files|set_files)$/.test(method) && /playwright/i.test(this.content) && args.slice(0, 2).some((a) => a.length)) this.sink("file", merge(...args.slice(0, 2)), n, `${method}()`)
+    if (/^(?:screenshot|pdf|stop)$/.test(method) && kwVals.get("path")?.length && /playwright|pyppeteer/i.test(this.content)) this.sink("file", kwVals.get("path")!, n, `${recv.length > 30 ? "page" : recv}.${method}(path=…)`)
     if (/^(?:shutil\.(?:move|copy|copy2|copyfile|copytree)|os\.rename|os\.replace)$/.test(ct) && !a0.length && args[1]?.length) this.sink("file", args[1], n, `${ct}(…, target)`)
     if (/^(?:cv2\.imread|h5py\.File|linecache\.getlines?|sqlite3\.connect|(?:pandas|pd)\.read_(?:csv|json|excel|table|parquet|html|xml|fwf|feather|hdf)|fileinput\.input|configparser\.read|soundfile\.read|librosa\.load)$/.test(ct)) this.sink("file", a0.filter((f) => !f.upload), n, `${ct}()`)
     if (/^(?:send_from_directory|flask\.send_from_directory)$/.test(ct) && a0.length) this.sink("file", a0, n, `${ct}(directory)`)
