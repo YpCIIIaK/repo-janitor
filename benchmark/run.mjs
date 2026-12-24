@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { newestSource, scanFingerprint, scannerFingerprints, staleScanners, stampAfter } from "./fingerprint.mjs"
+import { cloneUpTo } from "./clone.mjs"
 import { readInventory, writeInventory, treePaths } from "./inventory.mjs"
 import { mayProduce, sparseGlobs } from "./scanner-inputs.mjs"
 
@@ -115,13 +116,15 @@ async function runOne(repo) {
     }
   }
   const dir = join(cacheDir, repo.name)
+  const maxMb = Number(process.env.BENCH_MAX_MB ?? 2000)
   if (!existsSync(dir)) {
     // Network hiccups (a proxy restart, a dropped TLS stream) are common over a
     // multi-hour run: retry with backoff before giving up on the repo.
     let c
     for (let attempt = 0; attempt < 4; attempt++) {
       rmSync(dir, { recursive: true, force: true })
-      c = await sh2("git", ["-c", "core.longpaths=true", "clone", "--quiet", "--no-checkout", repo.url, dir])
+      c = await cloneUpTo(repo.url, dir, maxMb)
+      if (c.tooLarge) throw new Error(`too large: ${repo.name} (over ${c.mb} MB > BENCH_MAX_MB=${maxMb})`)
       if (c.status === 0) break
       await new Promise((r) => setTimeout(r, 15000 * 2 ** attempt))
     }
@@ -129,7 +132,6 @@ async function runOne(repo) {
   }
   // A website repo with years of built HTML (apache/spark-website) is 24 GB and
   // fills the disk for every other worker. Refuse anything over BENCH_MAX_MB.
-  const maxMb = Number(process.env.BENCH_MAX_MB ?? 2000)
   const objs = await sh2("git", ["-C", dir, "count-objects", "-v"])
   const packKb = Number(/size-pack: (\d+)/.exec(objs.stdout)?.[1] ?? 0) + Number(/^size: (\d+)/m.exec(objs.stdout)?.[1] ?? 0)
   if (packKb / 1024 > maxMb) throw new Error(`too large: ${repo.name} (${Math.round(packKb / 1024)} MB > BENCH_MAX_MB=${maxMb})`)
