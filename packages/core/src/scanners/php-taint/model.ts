@@ -21,7 +21,8 @@ export type SinkKind =
   | "privesc"
 
 /** `sqlq` = escaped for a quoted SQL literal only; unquoted use stays injectable. */
-export type SafeKind = SinkKind | "sqlq"
+/** `esc:*` say how a value was escaped for HTML, `mid` that literal text stands before it: marks, not kinds of sink. */
+export type SafeKind = SinkKind | "sqlq" | "esc:html" | "esc:tags" | "mid"
 
 export const ALL_SAFE: readonly SafeKind[] = ["sql", "sqlq", "cmd", "code", "include", "file", "ssrf", "xss", "redirect", "deser", "ldap", "upload", "account", "privesc"]
 
@@ -182,8 +183,9 @@ export const SANITIZERS: Record<string, readonly SafeKind[]> = {
   absint: [...ALL_SAFE],
   e: ["xss"],
   h: ["xss"],
-  urlencode: ["xss", "cmd", "ldap"],
-  rawurlencode: ["xss", "cmd", "ldap"],
+  // No `/`, `:` or `@` survives: the value can neither name a host nor climb a path.
+  urlencode: ["xss", "cmd", "ldap", "ssrf", "redirect", "file", "include"],
+  rawurlencode: ["xss", "cmd", "ldap", "ssrf", "redirect", "file", "include"],
   json_encode: ["xss"],
   wp_json_encode: ["xss"],
   mysqli_real_escape_string: ["sqlq"],
@@ -206,6 +208,12 @@ export const SANITIZERS: Record<string, readonly SafeKind[]> = {
   basename: ["file", "include"],
   ldap_escape: ["ldap"],
   preg_quote: [],
+}
+
+/** Escapers that hold in text but not everywhere in a page: see place.ts. */
+export const ESCAPES: Record<string, "esc:html" | "esc:tags"> = {
+  htmlspecialchars: "esc:html", htmlentities: "esc:html", esc_html: "esc:html", esc_attr: "esc:html", e: "esc:html", h: "esc:html",
+  strip_tags: "esc:tags", sanitize_text_field: "esc:tags", wp_kses_post: "esc:tags",
 }
 
 /** Calls whose result carries their first argument's data unchanged in kind. */

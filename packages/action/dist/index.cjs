@@ -672,16 +672,16 @@ var require_parse = __commonJS({
       let paren = 0;
       let quote = 0;
       let value = "";
-      let escaped = false;
+      let escaped2 = false;
       for (const ch of input2) {
-        if (escaped === true) {
+        if (escaped2 === true) {
           value += ch;
-          escaped = false;
+          escaped2 = false;
           continue;
         }
         if (ch === "\\") {
           value += ch;
-          escaped = true;
+          escaped2 = true;
           continue;
         }
         if (ch === '"') {
@@ -712,14 +712,14 @@ var require_parse = __commonJS({
       return parts;
     };
     var isPlainBranch = (branch) => {
-      let escaped = false;
+      let escaped2 = false;
       for (const ch of branch) {
-        if (escaped === true) {
-          escaped = false;
+        if (escaped2 === true) {
+          escaped2 = false;
           continue;
         }
         if (ch === "\\") {
-          escaped = true;
+          escaped2 = true;
           continue;
         }
         if (/[?*+@!()[\]{}]/.test(ch)) {
@@ -767,15 +767,15 @@ var require_parse = __commonJS({
       let bracket = 0;
       let paren = 0;
       let quote = 0;
-      let escaped = false;
+      let escaped2 = false;
       for (let i = 1; i < pattern.length; i++) {
         const ch = pattern[i];
-        if (escaped === true) {
-          escaped = false;
+        if (escaped2 === true) {
+          escaped2 = false;
           continue;
         }
         if (ch === "\\") {
-          escaped = true;
+          escaped2 = true;
           continue;
         }
         if (ch === '"') {
@@ -1250,14 +1250,14 @@ var require_parse = __commonJS({
           if (opts.literalBrackets === false || utils.hasRegexChars(prevValue)) {
             continue;
           }
-          const escaped = utils.escapeRegex(prev.value);
+          const escaped2 = utils.escapeRegex(prev.value);
           state.output = state.output.slice(0, -prev.value.length);
           if (opts.literalBrackets === true) {
-            state.output += escaped;
-            prev.value = escaped;
+            state.output += escaped2;
+            prev.value = escaped2;
             continue;
           }
-          prev.value = `(${capture}${escaped}|${prev.value})`;
+          prev.value = `(${capture}${escaped2}|${prev.value})`;
           state.output += prev.value;
           continue;
         }
@@ -9013,7 +9013,7 @@ var require_lib3 = __commonJS({
       readRegexp() {
         const startLoc = this.state.startLoc;
         const start = this.state.start + 1;
-        let escaped, inClass;
+        let escaped2, inClass;
         let {
           pos
         } = this.state;
@@ -9025,8 +9025,8 @@ var require_lib3 = __commonJS({
           if (isNewLine(ch)) {
             throw this.raise(Errors.UnterminatedRegExp, createPositionWithColumnOffset(startLoc, 1));
           }
-          if (escaped) {
-            escaped = false;
+          if (escaped2) {
+            escaped2 = false;
           } else {
             if (ch === 91) {
               inClass = true;
@@ -9035,7 +9035,7 @@ var require_lib3 = __commonJS({
             } else if (ch === 47 && !inClass) {
               break;
             }
-            escaped = ch === 92;
+            escaped2 = ch === 92;
           }
         }
         const content = this.input.slice(start, pos);
@@ -22679,13 +22679,13 @@ ${exception.mark.snippet}`;
         if (ch === 92) {
           result += input2.slice(captureStart, position);
           position++;
-          const escaped = input2.charCodeAt(position);
-          if (escaped === 10 || escaped === 13) position = skipFoldedBreaks(input2, position, end).position;
-          else if (escaped < 256 && simpleEscapeCheck[escaped]) {
-            result += simpleEscapeMap[escaped];
+          const escaped2 = input2.charCodeAt(position);
+          if (escaped2 === 10 || escaped2 === 13) position = skipFoldedBreaks(input2, position, end).position;
+          else if (escaped2 < 256 && simpleEscapeCheck[escaped2]) {
+            result += simpleEscapeMap[escaped2];
             position++;
           } else {
-            let hexLength = escapedHexLen$1(escaped);
+            let hexLength = escapedHexLen$1(escaped2);
             let hexResult = 0;
             for (; hexLength > 0; hexLength--) {
               position++;
@@ -23359,11 +23359,11 @@ ${exception.mark.snippet}`;
         }
         if (ch === 92) {
           simple = false;
-          const escaped = state.input.charCodeAt(++state.position);
-          if (isEol(escaped)) readFlowScalarBreak(state, nodeIndent);
-          else if (isSimpleEscape(escaped)) state.position++;
+          const escaped2 = state.input.charCodeAt(++state.position);
+          if (isEol(escaped2)) readFlowScalarBreak(state, nodeIndent);
+          else if (isSimpleEscape(escaped2)) state.position++;
           else {
-            let hexLength = escapedHexLen(escaped);
+            let hexLength = escapedHexLen(escaped2);
             if (hexLength === 0) throwError(state, "unknown escape sequence");
             while (hexLength-- > 0) {
               state.position++;
@@ -66405,7 +66405,7 @@ var require_lib = __commonJS2({
       readRegexp() {
         const startLoc = this.state.startLoc;
         const start = this.state.start + 1;
-        let escaped, inClass;
+        let escaped2, inClass;
         let {
           pos
         } = this.state;
@@ -66417,8 +66417,8 @@ var require_lib = __commonJS2({
           if (isNewLine(ch)) {
             throw this.raise(Errors.UnterminatedRegExp, createPositionWithColumnOffset(startLoc, 1));
           }
-          if (escaped) {
-            escaped = false;
+          if (escaped2) {
+            escaped2 = false;
           } else {
             if (ch === 91) {
               inClass = true;
@@ -66427,7 +66427,7 @@ var require_lib = __commonJS2({
             } else if (ch === 47 && !inClass) {
               break;
             }
-            escaped = ch === 92;
+            escaped2 = ch === 92;
           }
         }
         const content = this.input.slice(start, pos);
@@ -80063,13 +80063,13 @@ ${exception.mark.snippet}`;
         if (ch === 92) {
           result += input2.slice(captureStart, position);
           position++;
-          const escaped = input2.charCodeAt(position);
-          if (escaped === 10 || escaped === 13) position = skipFoldedBreaks(input2, position, end).position;
-          else if (escaped < 256 && simpleEscapeCheck[escaped]) {
-            result += simpleEscapeMap[escaped];
+          const escaped2 = input2.charCodeAt(position);
+          if (escaped2 === 10 || escaped2 === 13) position = skipFoldedBreaks(input2, position, end).position;
+          else if (escaped2 < 256 && simpleEscapeCheck[escaped2]) {
+            result += simpleEscapeMap[escaped2];
             position++;
           } else {
-            let hexLength = escapedHexLen$1(escaped);
+            let hexLength = escapedHexLen$1(escaped2);
             let hexResult = 0;
             for (; hexLength > 0; hexLength--) {
               position++;
@@ -80743,11 +80743,11 @@ ${exception.mark.snippet}`;
         }
         if (ch === 92) {
           simple = false;
-          const escaped = state.input.charCodeAt(++state.position);
-          if (isEol(escaped)) readFlowScalarBreak(state, nodeIndent);
-          else if (isSimpleEscape(escaped)) state.position++;
+          const escaped2 = state.input.charCodeAt(++state.position);
+          if (isEol(escaped2)) readFlowScalarBreak(state, nodeIndent);
+          else if (isSimpleEscape(escaped2)) state.position++;
           else {
-            let hexLength = escapedHexLen(escaped);
+            let hexLength = escapedHexLen(escaped2);
             if (hexLength === 0) throwError(state, "unknown escape sequence");
             while (hexLength-- > 0) {
               state.position++;
@@ -98479,7 +98479,7 @@ function scanPhpSecurity(content) {
 var INPUT = /\b(?:\w*(?:[Tt]extField|[Tt]extView|[Ss]earchBar)|textField|textView|searchBar)\s*\.\s*text\b|\b(?:req|request)\s*\.\s*(?:query\s*\[|content\s*\.\s*get\s*\()/;
 var SQL2 = /\b(?:SELECT\b.*\bFROM|INSERT\s+INTO|UPDATE\b.*\bSET|DELETE\s+FROM)\b/i;
 function uncomment2(content) {
-  let out = "", depth = 0, quoted = false, escaped = false;
+  let out = "", depth = 0, quoted = false, escaped2 = false;
   for (let i = 0; i < content.length; i++) {
     const c3 = content[i], next = content[i + 1];
     if (depth) {
@@ -98504,18 +98504,18 @@ function uncomment2(content) {
       if (i < content.length) out += "\n";
     } else {
       out += c3;
-      if (c3 === '"' && !escaped) quoted = !quoted;
-      escaped = c3 === "\\" && !escaped;
+      if (c3 === '"' && !escaped2) quoted = !quoted;
+      escaped2 = c3 === "\\" && !escaped2;
     }
   }
   return out;
 }
 function argumentsOf(value) {
   const args = [];
-  let start = 0, depth = 0, quoted = false, escaped = false;
+  let start = 0, depth = 0, quoted = false, escaped2 = false;
   for (let i = 0; i < value.length; i++) {
     const c3 = value[i];
-    if (c3 === '"' && !escaped) quoted = !quoted;
+    if (c3 === '"' && !escaped2) quoted = !quoted;
     if (!quoted) {
       if (c3 === "(" || c3 === "[") depth++;
       if (c3 === ")" && depth === 0) {
@@ -98528,7 +98528,7 @@ function argumentsOf(value) {
         start = i + 1;
       }
     }
-    escaped = c3 === "\\" && !escaped;
+    escaped2 = c3 === "\\" && !escaped2;
   }
   args.push(value.slice(start));
   return args;
@@ -113439,7 +113439,7 @@ function scanPhpSecurity2(content) {
 var INPUT2 = /\b(?:\w*(?:[Tt]extField|[Tt]extView|[Ss]earchBar)|textField|textView|searchBar)\s*\.\s*text\b|\b(?:req|request)\s*\.\s*(?:query\s*\[|content\s*\.\s*get\s*\()/;
 var SQL4 = /\b(?:SELECT\b.*\bFROM|INSERT\s+INTO|UPDATE\b.*\bSET|DELETE\s+FROM)\b/i;
 function uncomment4(content) {
-  let out = "", depth = 0, quoted = false, escaped = false;
+  let out = "", depth = 0, quoted = false, escaped2 = false;
   for (let i = 0; i < content.length; i++) {
     const c3 = content[i], next = content[i + 1];
     if (depth) {
@@ -113464,18 +113464,18 @@ function uncomment4(content) {
       if (i < content.length) out += "\n";
     } else {
       out += c3;
-      if (c3 === '"' && !escaped) quoted = !quoted;
-      escaped = c3 === "\\" && !escaped;
+      if (c3 === '"' && !escaped2) quoted = !quoted;
+      escaped2 = c3 === "\\" && !escaped2;
     }
   }
   return out;
 }
 function argumentsOf2(value) {
   const args = [];
-  let start = 0, depth = 0, quoted = false, escaped = false;
+  let start = 0, depth = 0, quoted = false, escaped2 = false;
   for (let i = 0; i < value.length; i++) {
     const c3 = value[i];
-    if (c3 === '"' && !escaped) quoted = !quoted;
+    if (c3 === '"' && !escaped2) quoted = !quoted;
     if (!quoted) {
       if (c3 === "(" || c3 === "[") depth++;
       if (c3 === ")" && depth === 0) {
@@ -113488,7 +113488,7 @@ function argumentsOf2(value) {
         start = i + 1;
       }
     }
-    escaped = c3 === "\\" && !escaped;
+    escaped2 = c3 === "\\" && !escaped2;
   }
   args.push(value.slice(start));
   return args;
@@ -117319,8 +117319,9 @@ var SANITIZERS2 = {
   absint: [...ALL_SAFE2],
   e: ["xss"],
   h: ["xss"],
-  urlencode: ["xss", "cmd", "ldap"],
-  rawurlencode: ["xss", "cmd", "ldap"],
+  // No `/`, `:` or `@` survives: the value can neither name a host nor climb a path.
+  urlencode: ["xss", "cmd", "ldap", "ssrf", "redirect", "file", "include"],
+  rawurlencode: ["xss", "cmd", "ldap", "ssrf", "redirect", "file", "include"],
   json_encode: ["xss"],
   wp_json_encode: ["xss"],
   mysqli_real_escape_string: ["sqlq"],
@@ -117343,6 +117344,17 @@ var SANITIZERS2 = {
   basename: ["file", "include"],
   ldap_escape: ["ldap"],
   preg_quote: []
+};
+var ESCAPES = {
+  htmlspecialchars: "esc:html",
+  htmlentities: "esc:html",
+  esc_html: "esc:html",
+  esc_attr: "esc:html",
+  e: "esc:html",
+  h: "esc:html",
+  strip_tags: "esc:tags",
+  sanitize_text_field: "esc:tags",
+  wp_kses_post: "esc:tags"
 };
 var PASSTHROUGH2 = /* @__PURE__ */ new Set([
   "trim",
@@ -117591,6 +117603,80 @@ var DB_RECEIVER2 = {
 var SQL_TEXT4 = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|replace\s+into|drop\s+table|create\s+table|alter\s+table|where\s|order\s+by|union\s+select)\b/i;
 var SKIP_PATH6 = /(?:^|\/)(?:vendor|vendor[-_]prefixed|node_modules|third[-_]?party|thirdparty|bower_components|freemius|tests?|specs?|fixtures?|__tests__|docs?|examples?|demos?|payloads?|static|resources\/static)\//i;
 
+// ../core/src/scanners/php-taint/place.ts
+var OPEN_ATTR = /<([a-zA-Z][\w:-]*)(?:\s+[\w:@.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s+([\w:@.-]+)\s*=\s*("[^"]*|'[^']*|[^\s"'>]*)$/;
+var IN_STRING = /^(?:[^'"\\]|\\.|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")*(['"])(?:(?!\1)[^\\]|\\.)*$/;
+function htmlPlace(before) {
+  const recent = before.slice(-1500);
+  const script = recent.toLowerCase().lastIndexOf("<script");
+  if (script >= 0) {
+    const inside = recent.slice(script);
+    if (!/<\/script/i.test(inside) && /^<script\b[^>]*>/i.test(inside)) {
+      const line = (inside.split("\n").pop() ?? "").slice(-300);
+      return IN_STRING.test(line) ? "attribute" : "script";
+    }
+  }
+  const open2 = recent.lastIndexOf("<");
+  const m2 = open2 >= 0 ? OPEN_ATTR.exec(recent.slice(open2).slice(0, 600)) : null;
+  if (!m2) return void 0;
+  const [, tag, attr, value] = m2;
+  if (/^on[a-z]+$/i.test(attr)) return "event handler";
+  if (!/^["']/.test(value)) return "unquoted attribute";
+  const follows = /^(?:href|action|formaction|xlink:href)$/i.test(attr) && !/^(?:link|base|image|use)$/i.test(tag);
+  const loads = /^src$/i.test(attr) && /^(?:iframe|frame|embed|script)$/i.test(tag);
+  return value.length === 1 && (follows || loads) ? "link" : "attribute";
+}
+function escapeHolds(place, how, hasTextBefore) {
+  if (how === "esc:tags") return false;
+  if (place === "attribute") return true;
+  return place === "link" && hasTextBefore;
+}
+var PLACE_TEXT = {
+  attribute: "a quoted value",
+  "unquoted attribute": "an unquoted attribute",
+  "event handler": "an event handler attribute",
+  link: "the start of a link",
+  script: "a script"
+};
+
+// ../core/src/scanners/php-taint/routes.ts
+var SYMFONY = /(?:@|#\[\s*(?:\w+\\)*)Route\(\s*(?:(?:path|value)\s*[=:]\s*)?["']([^"']*\{[^"']*)["']([\s\S]*?)(?:\)\s*\]|\n\s*\*\/|\)\s*\n)/g;
+var LARAVEL = /Route::(?:get|post|put|patch|delete|any|match)\(\s*(?:\[[^\]]*\]\s*,\s*)?['"]([^'"]*\{[^'"]*)['"]\s*,\s*(?:\[\s*\\?([\w\\]+)::class\s*,\s*['"](\w+)['"]\s*\]|['"]([\w\\]+)@(\w+)['"])([^;]*);/g;
+var NARROW = /^\^?\(?(?:\\[dw][+*]?|\[[\w\\-]+\](?:[+*]|\{[\d,]+\})?|\w+(?:\|\w+)+)\)?\$?$/;
+function fill(a, uri, rules, out) {
+  const vars = [...uri.matchAll(/\{(\w+)\??(?:<([^>]*)>)?[^}]*\}/g)];
+  vars.forEach((m2, k2) => {
+    const name = m2[1];
+    const own2 = m2[2] ?? new RegExp(`['"]?\\b${name}\\b['"]?\\s*(?:=>|=|:|,)\\s*['"]([^'"]+)['"]`).exec(rules)?.[1] ?? "";
+    if (NARROW.test(own2) || new RegExp(`where(?:Number|Uuid|Ulid|Alpha\\w*|In)\\(\\s*['"]${name}`).test(rules)) return;
+    const named = a.params.indexOf(name.toLowerCase());
+    const i = named >= 0 ? named : a.text[k2] ?? -1;
+    if (i >= 0 && a.text.includes(i)) out.set(i, { name, path: /^\.[+*]|\[\^/.test(own2) });
+  });
+}
+function annotatedParams(a) {
+  const out = /* @__PURE__ */ new Map();
+  if (!a.text.length || !/Route\s*\(/.test(a.content)) return out;
+  const above = a.content.slice(Math.max(0, a.start - 1500), a.start);
+  const near3 = above.slice(Math.max(above.lastIndexOf("}\n"), above.lastIndexOf(";\n"), 0)) + a.content.slice(a.start, a.start + 600).split("function")[0] + "\n";
+  for (const m2 of near3.matchAll(SYMFONY)) fill(a, m2[1], m2[2], out);
+  return out;
+}
+function laravelRoutes(content) {
+  if (!/\bRoute::/.test(content)) return [];
+  return [...content.matchAll(LARAVEL)].map((m2) => ({
+    cls: ((m2[2] ?? m2[4]).split("\\").pop() ?? "").toLowerCase(),
+    method: (m2[3] ?? m2[5]).toLowerCase(),
+    uri: m2[1],
+    rules: m2[6]
+  }));
+}
+function laravelParams(a, uri, rules) {
+  const out = /* @__PURE__ */ new Map();
+  fill(a, uri, rules, out);
+  return out;
+}
+
 // ../core/src/scanners/php-taint/analyze.ts
 var posix3 = {
   basename(p2) {
@@ -117666,7 +117752,27 @@ function withStep4(v2, step) {
 }
 function makeSafe4(v2, kinds) {
   if (!kinds.length) return v2;
-  return v2.map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...kinds]) }));
+  const drop = kinds.includes("xss");
+  return v2.map((f3) => ({ ...f3, safe: new Set([...f3.safe].filter((k2) => !drop || !k2.startsWith("esc:")).concat(kinds)) }));
+}
+function escaped(v2, fn2, kinds) {
+  const how = ESCAPES[fn2];
+  if (!how) return makeSafe4(v2, kinds);
+  return v2.map((f3) => {
+    if (f3.safe.has("xss") && !f3.safe.has("esc:tags")) return { ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...kinds]) };
+    return { ...f3, safe: /* @__PURE__ */ new Set([...[...f3.safe].filter((k2) => k2 !== "esc:tags"), ...kinds, how]) };
+  });
+}
+function placed(v2, before) {
+  if (!before || !v2.some((f3) => f3.safe.has("esc:html") || f3.safe.has("esc:tags"))) return v2;
+  const place = htmlPlace(before);
+  if (!place) return v2;
+  return v2.map((f3) => {
+    const how = f3.safe.has("esc:html") ? "esc:html" : f3.safe.has("esc:tags") ? "esc:tags" : void 0;
+    if (!how || escapeHolds(place, how, f3.safe.has("mid"))) return f3;
+    const text7 = `into ${PLACE_TEXT[place]}: ${how === "esc:html" ? "HTML escaping does not protect there" : "the quotes are still in it"}`;
+    return { ...f3, weak: true, safe: new Set([...f3.safe].filter((k2) => k2 !== "xss" && !k2.startsWith("esc:"))), steps: [...f3.steps.slice(0, MAX_STEPS2), { ...f3.steps[f3.steps.length - 1], text: text7 }] };
+  });
 }
 function keyOf2(n) {
   if (!n) return null;
@@ -118020,8 +118126,32 @@ var Project4 = class {
       }
     }
   }
+  markRoutes() {
+    const action = (d2) => ({
+      params: d2.params,
+      content: d2.content,
+      cls: d2.cls,
+      start: Number(d2.node.loc?.start?.offset ?? 0),
+      text: d2.params.map((_3, i) => i).filter((i) => {
+        const t2 = d2.node.arguments?.[i]?.type;
+        return !t2 || /^string$/i.test(String(t2.name ?? t2.raw ?? ""));
+      })
+    });
+    for (const defs of this.methods.values()) for (const d2 of defs) {
+      if (!d2.params.length || !/Route\s*\(/.test(d2.content)) continue;
+      const found = annotatedParams(action(d2));
+      if (found.size) d2.route = found;
+    }
+    for (const f3 of this.files) for (const route of laravelRoutes(f3.content)) {
+      for (const d2 of this.methods.get(route.method) ?? []) {
+        if (d2.cls !== route.cls) continue;
+        for (const [i, v2] of laravelParams(action(d2), route.uri, route.rules)) (d2.route ??= /* @__PURE__ */ new Map()).set(i, v2);
+      }
+    }
+  }
   run() {
     this.markShortcodes();
+    this.markRoutes();
     let before = -1;
     for (let i = 0; i < 3 && this.storesSize() !== before; i++) {
       before = this.storesSize();
@@ -118135,7 +118265,9 @@ var Project4 = class {
       const scalar = /^(?:int|float|bool|false|true)$/i.test(String(typed?.name ?? typed?.raw ?? ""));
       const param = { param: i, safe: new Set(scalar ? ALL_SAFE2 : []), steps: [{ line: lineOf11(def.node), text: `$${p2}`, file: def.file }], weak: false };
       const author = def.shortcode && i < 2 ? [{ src: `shortcode ${i ? "content" : "attributes"} ($${p2})`, safe: /* @__PURE__ */ new Set(), steps: [{ line: lineOf11(def.node), text: `$${p2}`, file: def.file }], weak: true }] : def.rest && i === 0 ? [{ src: `REST request ($${p2})`, safe: /* @__PURE__ */ new Set(), steps: [{ line: lineOf11(def.node), text: `$${p2}`, file: def.file }], weak: false }] : [];
-      env.set(p2, [param, ...author]);
+      const url2 = scalar ? void 0 : def.route?.get(i);
+      const routed = url2 ? [{ src: `route {${url2.name}}`, safe: new Set(url2.path ? [] : ["file", "include"]), steps: [{ line: lineOf11(def.node), text: `$${p2}`, file: def.file }], weak: false }] : [];
+      env.set(p2, [param, ...author, ...routed]);
     });
     ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env);
     def.summary = { returns: ctx.summary.returns, sinks: distinctUses(ctx.summary.sinks) };
@@ -118179,6 +118311,16 @@ var Ctx4 = class _Ctx4 {
     }
     return cur;
   }
+  /** `<input value="<?php echo $x ?>">`: the page text right before an echo that opens its own PHP tag. */
+  markupBefore(n) {
+    const at2 = n.loc?.start?.offset;
+    if (typeof at2 !== "number") return "";
+    const before = this.content.slice(Math.max(0, at2 - 800), at2);
+    const open2 = /<\?(?:php\s+|=)\s*(?:echo\b|print\b)?\s*$/.exec(before);
+    if (!open2) return "";
+    const from = before.lastIndexOf("?>", open2.index);
+    return before.slice(from < 0 ? 0 : from + 2, open2.index);
+  }
   body(n, env) {
     if (!n) return env;
     if (n.kind === "block") return this.block(n.children ?? [], env);
@@ -118192,7 +118334,7 @@ var Ctx4 = class _Ctx4 {
         return this.exits(n.expression) ? null : env;
       case "echo":
       case "print":
-        for (const e of n.expressions ?? (n.expression ? [n.expression] : [])) this.sink("xss", this.expr(e, env), e, n, "echo");
+        for (const e of n.expressions ?? (n.expression ? [n.expression] : [])) this.sink("xss", placed(this.expr(e, env), this.markupBefore(n)), e, n, "echo");
         return env;
       case "inline":
         return env;
@@ -118764,19 +118906,26 @@ var Ctx4 = class _Ctx4 {
   concat(parts, env, at2) {
     let out = [];
     let sqlSoFar = "";
+    let markup = "";
+    let ownBase = false;
     const open2 = (text7, q3) => (text7.replace(/\\./g, "").split(q3).length - 1) % 2 === 1;
     for (let i = 0; i < parts.length; i++) {
       const p2 = parts[i];
       if (p2?.kind === "string") {
         sqlSoFar += String(p2.value);
+        markup += String(p2.value);
         continue;
       }
       let v2 = this.expr(p2, env);
+      if (i === 0) ownBase = !v2.length && p2?.kind !== "number" && !(parts[1]?.kind === "string" && /^:?\/\//.test(String(parts[1].value)));
       if (v2.length) {
+        if (ownBase) v2 = v2.map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, "redirect", "ssrf"]) }));
         const quoted = open2(sqlSoFar, "'") || open2(sqlSoFar, '"');
         if (!quoted) v2 = v2.map((f3) => f3.safe.has("sqlq") && !f3.safe.has("sql") ? { ...f3, safe: new Set([...f3.safe].filter((k2) => k2 !== "sqlq")), weak: true } : f3);
+        if (markup) v2 = placed(v2, markup).map((f3) => f3.safe.has("mid") ? f3 : { ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, "mid"]) });
         out = merge4(out, v2);
       }
+      markup += literalText2(p2) || "0";
       sqlSoFar += literalText2(p2) || "0";
     }
     return withStep4(out, this.step(at2, "string"));
@@ -118877,7 +119026,7 @@ var Ctx4 = class _Ctx4 {
           this.sink("sql", args[0] ?? [], argNodes[0], n, `${recv}->prepare`);
           return [];
         }
-        return makeSafe4(merge4(...args), SANITIZERS2[method] ?? ["sqlq"]);
+        return escaped(merge4(...args), method, SANITIZERS2[method] ?? ["sqlq"]);
       }
       if (/^(?:where|orwhere|andwhere|having|orhaving|order|orderby|group|groupby|set|join|innerjoin|leftjoin|rightjoin|outerjoin|select|from)$/.test(method) && argNodes.length === 1 && (argNodes[0]?.kind === "bin" || argNodes[0]?.kind === "encapsed") && /query|qb|builder|db/i.test(recv)) {
         this.sink("sql", args[0] ?? [], argNodes[0], n, `${recv}->${nameOf2(what.offset)}()`);
@@ -118918,7 +119067,7 @@ var Ctx4 = class _Ctx4 {
       if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`);
       if (method === "loadxml" || method === "load") return [];
       if (/^(?:safe|sanitize|clean|validate[d]?|normali[sz]e|whitelist|allowlist|allowed|ensure)[A-Z_]/.test(nameOf2(what.offset)) && args.some((a) => a.length))
-        return withStep4(makeSafe4(merge4(...args), ["file", "include", "redirect"]), { line, text: `${recv}->${nameOf2(what.offset)}()`, file: this.file });
+        return withStep4(makeSafe4(merge4(...args), ["file", "include", "redirect", .../^(?:sanit|clean|escape)/.test(nameOf2(what.offset)) ? ["xss"] : []]), { line, text: `${recv}->${nameOf2(what.offset)}()`, file: this.file });
       const cls = this.classOf(what.what);
       const def2 = cls && this.project.methodOf(cls, method) || this.project.lookup(method, true);
       if (def2) return this.applyCallee(def2, args, n, `${recv}->${nameOf2(what.offset)}()`);
@@ -119002,7 +119151,7 @@ var Ctx4 = class _Ctx4 {
       const cb = argNodes[0];
       const named = cb?.kind === "string" ? lower4(String(cb.value)) : cb?.kind === "call" && cb.arguments?.[0]?.kind === "variadicplaceholder" ? lower4(nameOf2(cb.what)) : "";
       if (named && CLEAN_FUNCTIONS2.has(named)) return [];
-      if (named && named in SANITIZERS2) return withStep4(makeSafe4(merge4(...args.slice(1)), SANITIZERS2[named]), { line, text: label, file: this.file });
+      if (named && named in SANITIZERS2) return withStep4(escaped(merge4(...args.slice(1)), named, SANITIZERS2[named]), { line, text: label, file: this.file });
       if (cb?.kind === "arrowfunc" && cb.body?.kind === "cast" && /^(?:int|integer|float|double|bool|boolean)$/.test(cb.body.type)) return [];
     }
     if (fn2 === "http_build_query") return withStep4(makeSafe4(merge4(...args), ["ssrf", "redirect", "file", "include", "xss", "cmd"]), { line, text: label, file: this.file });
@@ -119022,7 +119171,7 @@ var Ctx4 = class _Ctx4 {
       return withStep4(fn2 === "wc_clean" ? makeSafe4(v2, ["xss"]) : fn2 === "wp_json_encode" ? makeSafe4(v2, ["xss"]) : v2, { line, text: label, file: this.file });
     }
     if (CLEAN_FUNCTIONS2.has(fn2)) return [];
-    if (fn2 in SANITIZERS2) return withStep4(makeSafe4(merge4(...args), SANITIZERS2[fn2]), { line, text: label, file: this.file });
+    if (fn2 in SANITIZERS2) return withStep4(escaped(merge4(...args), fn2, SANITIZERS2[fn2]), { line, text: label, file: this.file });
     if (fn2 === "sprintf" && argNodes[0]?.kind === "string") {
       const numeric = /* @__PURE__ */ new Set(), text7 = /* @__PURE__ */ new Set();
       let next = 1;
@@ -119734,7 +119883,7 @@ var phpTaintScanner2 = {
       if (guardedNearby2(contents.get(f3.file) ?? "", f3.line, f3.source, f3.kind)) confidence = "low";
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
       if (/ stored in field \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
-      if (/(?:^|\/)(?:install|installer|installation|setup)\//i.test(f3.file)) confidence = "low";
+      if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f3.file)) confidence = "low";
       if (f3.kind === "redirect" && f3.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low";
       const where = entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : "";
       issues.push({
@@ -119867,6 +120016,21 @@ function guardedNearby2(content, line, source, kind) {
   const key = sourceKey2(source);
   if (!key) return false;
   return window2.split("\n").some((l3) => l3.includes(key) && /\b(?:in_array|array_key_exists|preg_match)\s*\(|\bisset\s*\(\s*\$(?!_(?:GET|POST|REQUEST|COOKIE|SERVER|FILES)\b)\w+\s*\[\s*\$/.test(l3));
+}
+
+// ../core/src/scanners/path-prefix.ts
+function weakPrefixCheck(window2, content) {
+  if (/path\.relative\s*\(|\brelative_to\b|is_relative_to|commonpath|safe_join|isPathInside|isSubPath|\bsep\b|['"`]\.\.(?:\/)?['"`]/.test(window2)) return false;
+  if (/\+\s*['"`][/\\]{1,2}['"`]|\}[/\\]{1,2}[`'"]/.test(window2)) return false;
+  if (!/\b(?:resolve|realpath|realpathSync|normpath|abspath|normalize)\s*\(/.test(window2)) return false;
+  if (/os\.path\.commonprefix\s*\(/.test(window2)) return true;
+  for (const m2 of window2.matchAll(/\.starts[wW]ith\s*\(\s*(?:str\(\s*)?((?:this\.|self\.)?[A-Za-z_$][\w$]*)\s*\)/g)) {
+    const base = m2[1].replace(/\$/g, "\\$&").replace(/\./g, "\\.");
+    const set2 = [...content.matchAll(new RegExp(`(?:^|[^\\w$.])${base}\\s*(?::\\s*\\w+\\s*)?=(?![=>])\\s*([^\\n]+)`, "g"))].map((x3) => x3[1]);
+    if (!set2.length) continue;
+    if (set2.every((e) => /\b(?:resolve|realpath|realpathSync|abspath|normpath|cwd|getcwd|dirname)\s*\(/.test(e) && !/[/\\]['"`]\s*\)*\s*;?\s*$/.test(e))) return true;
+  }
+  return false;
 }
 
 // ../core/src/scanners/js-taint/index.ts
@@ -120306,6 +120470,12 @@ var WHOLE_URL2 = /(?:^|\.)(?:req|request|ctx|context|c|r|event)\.(?:url|original
 var RAW_PATH = /\.(?:url|originalUrl|path)$/;
 var JS_FILE2 = /\.(?:[cm]?[jt]sx?)$/i;
 var SKIP_PATH7 = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i;
+var PREFIX_RULE = {
+  id: "js-taint-path-prefix",
+  title: "Folder check also accepts neighbour folders with the same name prefix",
+  detail: "The path is compared with its base folder as plain text, without a separator at the end: with the base `/srv/files`, the path `/srv/files-private/x` passes too. Compare with the base plus a separator, or use `path.relative`.",
+  severity: "warning"
+};
 var MAX_FILES7 = 4e3;
 var MAX_BYTES10 = 3e5;
 var MAX_DEPTH5 = 6;
@@ -120756,7 +120926,8 @@ var Ctx5 = class _Ctx4 {
     if (this.calls >= MAX_DEPTH5 || this.callStack.has(node2)) return [];
     const content = this.project.contents.get(def.file);
     if (content === void 0) return [];
-    const key = args.map((a) => a.map((f3) => `${f3.src}@${f3.steps[0]?.file}:${f3.steps[0]?.line}/${f3.field ?? ""}/${[...f3.safe].sort().join("+")}/${f3.html ? "h" : ""}${f3.str ? "s" : ""}`).join(",")).join("|");
+    const key = args.map((a) => a.map((f3) => `${f3.src}@${f3.steps[0]?.file}:${f3.steps[0]?.line}/${f3.field ?? ""}/${[...f3.safe].sort().join("+")}/${f3.html ? "h" : ""}${f3.str ? "s" : ""}`).join(",")).join("|") + // The same helper with another callback is another analysis.
+    ents.map((e) => e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : "").join("");
     const known = this.project.memo.get(node2) ?? /* @__PURE__ */ new Map();
     this.project.memo.set(node2, known);
     const hit = known.get(key);
@@ -121063,7 +121234,7 @@ var Ctx5 = class _Ctx4 {
       }
     }
     if (/^(?:parse|parseAsync|cast)$/.test(method) && !recvVal.length && args[0]?.length && /[sS]chema|^z\b|Dto|validator/.test(recv)) return withStep5(makeSafe5(args[0], ["nosql"]), line);
-    if (isNew && ct2 === "URL") return withStep5(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead3(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line);
+    if (isNew && ct2 === "URL") return withStep5(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead3(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line).concat(withStep5((args[1] ?? []).filter((f3) => !WHOLE_URL2.test(f3.src) && !/headers|\.host$|origin/i.test(f3.src)), line));
     if (isNew && /^(?:URLSearchParams|String|Buffer)$/.test(ct2)) return withStep5(merge5(...args), line);
     if (PASS_FUNCS3.has(ct2) || PASS_FUNCS3.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep5(merge5(...args), line);
     if (args.some((a) => a.length)) {
@@ -121074,6 +121245,9 @@ var Ctx5 = class _Ctx4 {
         if (new RegExp(`\\.(?:has|includes)\\(\\s*${id}\\s*\\)|\\b${id}\\s*===?\\s*['"\`]`).test(lines)) args[i] = makeSafe5(args[i], ["file", "redirect", "ssrf", "cmd", "code", "sql", "xss", "nosql"]);
       }
     }
+    const isFn2 = (a) => a?.type === "FunctionExpression" || a?.type === "ArrowFunctionExpression";
+    if (ent?.t === "fn" && !args.some((a) => a.length) && argNodes.some(isFn2) && argNodes.some((a) => a?.type === "Identifier" && (REQ_NAME3.test(String(a.name)) || this.reqNames.has(String(a.name)))))
+      return this.invoke(ent.def, args, argNodes.map((a) => a ? this.entity(a) : void 0), line);
     if (args.some((a) => a.length)) {
       if (ent?.t === "fn") return this.invoke(ent.def, args, argNodes.map((a) => a ? this.entity(a) : void 0), line);
       if (isNew && ent?.t === "class") return [];
@@ -121091,6 +121265,17 @@ var Ctx5 = class _Ctx4 {
       if (/^(?:<|\[<[^\]]*\])$/.test(pat) && /g/.test(String(argNodes[0].flags ?? ""))) return withStep5(makeSafe5(recvVal, ["xss"]), line);
     }
     if (method === "split" && recvVal.length && argNodes[0]?.type === "StringLiteral" && argNodes[0].value === ".") return withStep5(makeSafe5(pick3(recvVal, void 0), ["file"]), line);
+    const reNode = method === "match" || method === "matchAll" ? argNodes[0] : method === "exec" && recvNode && argNodes.length === 1 ? recvNode : void 0;
+    if (reNode) {
+      const from = method === "exec" ? args[0] ?? [] : recvVal;
+      const regex = reNode.type === "RegExpLiteral" || reNode.type === "NewExpression" && text5(reNode.callee) === "RegExp" || /(?:^|[._])(?:re|rx|regexp?|pattern)$|(?:Re|Regexp?|RegExp|Pattern|RE)$|^[A-Z][A-Z0-9_]+$/.test(text5(reNode));
+      if (from.length && (regex || method !== "exec")) {
+        const pat = reNode.type === "RegExpLiteral" ? String(reNode.pattern) : "";
+        const groups = pat.match(/\((?!\?[:=!])(?:\?<\w+>)?[^()]*\)/g) ?? [];
+        if (groups.length && groups.every((g2) => /^\((?:\?<\w+>)?(?:\\[dw]|\[[\w\\-]+\])(?:[+*?]|\{[\d,]+\})*\)$/.test(g2))) return [];
+        return withStep5(from, line);
+      }
+    }
     if (recvVal.length && (STRING_METHODS3.has(method) || /^(?:then)$/.test(method))) return withStep5(merge5(recvVal, method === "concat" || method === "replace" || method === "join" ? merge5(...args) : []), line);
     if (recvNode?.type === "Identifier" && /^(?:push|unshift|append|set|add)$/.test(method) && args.some((a) => a.length)) {
       const k2 = String(recvNode.name);
@@ -121168,11 +121353,19 @@ var Ctx5 = class _Ctx4 {
       if (opt && this.hostFromInput(opt.value)) this.sink("ssrf", a0.filter((f3) => /^(?:url|uri|host|hostname|baseURL)$/.test(f3.field ?? "")), n, `${ct2}({ ${String(opt.key.name)} })`);
     }
     if (method === "goto" && /page|tab|browser/i.test(recv) && a0.length && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${recv}.goto()`);
-    if (/^(?:redirect|permanentRedirect|sendRedirect)$/.test(method) && /^(?:c|res|response|reply|ctx|this\.res|this\.ctx|NextResponse|Response|h)(?:$|\.)|^$|^next\/navigation$/.test(recv)) {
+    if (/^(?:redirect|permanentRedirect|sendRedirect)$/.test(method) && /^(?:c|res|response|reply|ctx|this\.res|this\.ctx|NextResponse|Response|h)(?:$|\.)|^$|^next\/navigation$/.test(recv) || method === "redirect" && recv === "this" && /\bkoa\b|function\s*\*/i.test(this.content)) {
       const i = argNodes.length > 1 && (/^(?:NumericLiteral|Identifier)$/.test(String(argNodes[0]?.type)) && !args[0]?.length || method === "sendRedirect") ? 1 : 0;
       if (args[i]?.length && this.leavesSite(argNodes[i])) this.sink("redirect", args[i], n, `${recv ? `${recv}.` : ""}${method}()`);
     }
     if (/^(?:setHeader|writeHead|header|set)$/.test(method) && /^(?:res|response|reply|ctx)(?:$|\.)/.test(recv) && /^location$/i.test(literalAll3(node0)) && args[1]?.length && this.leavesSite(argNodes[1])) this.sink("redirect", args[1], n, `${recv}.${method}('Location')`);
+    if (method === "writeHead" || isNew && ct2 === "Response") {
+      const opts = argNodes.find((a) => a?.type === "ObjectExpression");
+      const prop = (o2, k2) => (o2?.properties ?? []).find((q3) => k2.test(String(q3.key?.name ?? q3.key?.value ?? "")))?.value;
+      const headers = method === "writeHead" ? opts : prop(opts, /^headers$/);
+      const target = headers?.type === "ObjectExpression" ? prop(headers, /^location$/i) : void 0;
+      const v2 = target ? args[argNodes.indexOf(opts)]?.filter((f3) => f3.field === void 0 || /^(?:location|headers)$/i.test(f3.field)) ?? [] : [];
+      if (v2.length && this.leavesSite(target)) this.sink("redirect", v2, n, `${method === "writeHead" ? `${recv}.writeHead` : "new Response"}({ Location })`);
+    }
     if (/^(?:location\.assign|location\.replace|window\.location\.assign|window\.location\.replace|window\.open)$/.test(ct2) && a0.length && this.leavesSite(node0))
       this.sink("redirect", a0, n, `${ct2}()`);
     if (/^(?:push|replace)$/.test(method) && /^(?:router|Router|this\.\$router)$/.test(recv) && a0.some((f3) => f3.client) && /next\/(?:navigation|router)/.test(this.content) && this.leavesSite(node0)) this.sink("redirect", a0, n, `${recv}.${method}()`);
@@ -121198,6 +121391,12 @@ var Ctx5 = class _Ctx4 {
   confined(argNodes) {
     return argNodes[1]?.type === "ObjectExpression" && (argNodes[1].properties ?? []).some((p2) => p2.key?.name === "root");
   }
+  /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
+  weakPrefix(line, f3) {
+    const first = f3.steps.find((s) => s.file === this.file && s.line > 0)?.line ?? line;
+    const from = first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41);
+    return weakPrefixCheck(this.content.split(/\r?\n/).slice(from, line).join("\n"), this.content);
+  }
   /** The URL's host is chosen by the input: it starts with the value, or with only a scheme. */
   hostFromInput(n) {
     if (!n) return false;
@@ -121219,8 +121418,8 @@ var Ctx5 = class _Ctx4 {
       if (f3.safe.has(kind)) continue;
       if (f3.origin === "lib" && (!(kind === "cmd" || kind === "code" || kind === "sql") || !f3.str)) continue;
       if (f3.client && !(kind === "xss" || kind === "redirect" || kind === "code")) continue;
-      if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL2.test(f3.src) && !f3.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text)) && !(kind === "redirect" && !f3.client && !f3.mid && RAW_PATH.test(f3.src) && !f3.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue;
-      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f3, steps: [...f3.steps, { line, text: label, file: this.file }] }, guarded: guardedNear3(this.content, line, f3.src, kind, f3.steps[0]?.file === this.file ? f3.steps[0].line : void 0, f3.steps.filter((x3) => x3.file === this.file).map((x3) => x3.text)) });
+      if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL2.test(f3.src) && !f3.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text) || kind === "ssrf" && /\.(?:match|matchAll|exec|substring|substr|slice|split)\(\)$/.test(s.text)) && !(kind === "redirect" && !f3.client && !f3.mid && RAW_PATH.test(f3.src) && !f3.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue;
+      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f3, steps: [...f3.steps, { line, text: label, file: this.file }] }, guarded: guardedNear3(this.content, line, f3.src, kind, f3.steps[0]?.file === this.file ? f3.steps[0].line : void 0, f3.steps.filter((x3) => x3.file === this.file).map((x3) => x3.text)), ...kind === "file" && this.weakPrefix(line, f3) ? { prefix: true } : {} });
     }
   }
 };
@@ -121300,7 +121499,7 @@ var jsTaintScanner2 = {
     const issues = [];
     const byId = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line)) {
-      const rule = RULES11[f3.kind];
+      const rule = f3.prefix && f3.guarded ? { ...RULES11[f3.kind], ...PREFIX_RULE } : RULES11[f3.kind];
       const id = `${rule.id}-${f3.file}:${f3.line}`;
       const flow = flowOf5(f3);
       const existing = byId.get(id);
@@ -121318,6 +121517,7 @@ var jsTaintScanner2 = {
       const srcFile = files.find((x3) => x3.file === (f3.fact.steps[0]?.file ?? f3.file))?.content ?? "";
       if (/from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)/.test(srcFile) || /(?:^|\/)(?:electron|main)\/[^/]*$/.test(f3.fact.steps[0]?.file ?? "") && /electron/.test(srcFile)) confidence = "low";
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f3.fact.src) && confidence !== "low") confidence = "low";
+      if (f3.prefix && f3.guarded && f3.fact.origin !== "lib") confidence = "medium";
       let ageDays = 0;
       try {
         ageDays = await ctx.git.blameAgeDays(f3.file, f3.line);
@@ -122648,6 +122848,12 @@ var RULES12 = {
 };
 var PY_FILE2 = /\.py$/i;
 var SKIP_PATH8 = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations|scripts|tools)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|setup|noxfile|fabfile)\.py$/i;
+var PREFIX_RULE2 = {
+  id: "py-taint-path-prefix",
+  title: "Folder check also accepts neighbour folders with the same name prefix",
+  detail: "The path is compared with its base folder as plain text, without a separator at the end: with the base `/srv/files`, the path `/srv/files-private/x` passes too. Compare with the base plus a separator, or use `Path.is_relative_to` / `os.path.commonpath`.",
+  severity: "warning"
+};
 var MAX_FILES8 = 4e3;
 var MAX_BYTES12 = 3e5;
 var MAX_DEPTH6 = 6;
@@ -122867,6 +123073,7 @@ var Project6 = class {
     this.contents = /* @__PURE__ */ new Map();
     this.modules = new Modules2();
     this.memo = /* @__PURE__ */ new Map();
+    this.methods = /* @__PURE__ */ new Map();
     this.reported = /* @__PURE__ */ new Set();
     this.work = 0;
     this.budget = ROOT_WORK2;
@@ -122881,6 +123088,9 @@ var Project6 = class {
       const l3 = this.fns.get(k2) ?? [];
       if (l3.length < 2) l3.push(def);
       this.fns.set(k2, l3);
+      const m2 = this.methods.get(def.name) ?? [];
+      if (m2.length < 50) m2.push(def);
+      this.methods.set(def.name, m2);
     }
     if (!def.name || GENERIC4.has(def.name) || def.name.length < 3) return;
     const list = this.fns.get(def.name) ?? [];
@@ -122890,6 +123100,16 @@ var Project6 = class {
   lookup(name) {
     const list = this.fns.get(name);
     return list && list.length <= 2 ? list[0] : void 0;
+  }
+  /** `g.user_request.send(base_url=x)`: many methods are called send(), but one takes a `base_url`. */
+  lookupByKeywords(name, keys) {
+    const telling = keys.filter((k2) => !/^(?:name|id|key|value|data|url|path|type|params|headers|timeout|user|text|args|kwargs|default|request)$/.test(k2));
+    if (!telling.length) return void 0;
+    const fit = (this.methods.get(name) ?? []).filter((d2) => {
+      const own2 = (d2.node.params ?? []).map((q3) => String(q3.name));
+      return keys.every((k2) => own2.includes(k2));
+    });
+    return fit.length === 1 ? fit[0] : void 0;
   }
   report(f3) {
     const key = `${f3.kind}|${f3.file}|${f3.line}|${f3.fact.src}|${f3.fact.steps[0]?.file}:${f3.fact.steps[0]?.line}`;
@@ -122910,17 +123130,19 @@ function index4(project, body, file2, content, cls) {
   }
 }
 function routeOf2(fn2) {
+  const paths = [];
   for (const d2 of fn2.decorators ?? []) {
     const call = d2.type === "Call" ? d2 : void 0;
     const t2 = text6(call ? call.func : d2);
     if (/(?:^|\.)(?:route|get|post|put|patch|delete|api_route|websocket|api_view|action|view_config|expose)$/.test(t2) && !/^(?:property|cached_property|functools|pytest|mock|patch)\b/.test(t2)) {
       const a0 = (call?.args ?? [])[0]?.value;
-      return { path: a0?.type === "Str" ? String(a0.value) : "" };
+      paths.push(a0?.type === "Str" ? String(a0.value) : "");
     }
   }
-  return void 0;
+  return paths.length ? { path: paths.join(" ") } : void 0;
 }
 var NON_TEXT_TYPE2 = /^(?:int|float|bool|UUID|uuid\.UUID|datetime|date|time|Decimal|conint|confloat|PositiveInt|NonNegativeInt|Literal|Enum|IntEnum|Optional\[(?:int|float|bool|UUID)\]|(?:int|float|bool|UUID)\s*\|\s*None)$/;
+var FIRST_ARG = ["path", "path_or_file", "filename_or_fp", "file", "filepath", "statement", "sql", "query", "args", "cmd", "command", "source", "template_string"];
 var INJECTED2 = /^(?:Depends|Security|Header|Cookie|BackgroundTasks|Request|Response|WebSocket|Session|AsyncSession|HTTPConnection|SecurityScopes|OAuth2PasswordRequestForm)\b/;
 function annText2(n) {
   if (!n) return "";
@@ -123396,7 +123618,7 @@ var Ctx6 = class _Ctx4 {
       return withStep6(merge6(...args, ...[...kwVals].map(([k2, v2]) => v2.map((f3) => ({ ...f3, field: k2 })))), line);
     }
     const qualified = recv === "self" || recv === "cls" ? this.cls ? `${this.cls}.${method}` : "" : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : "";
-    const def = known?.fn ?? (recvVal.length ? void 0 : (qualified ? this.project.lookup(qualified) : void 0) ?? (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0));
+    const def = known?.fn ?? (recvVal.length ? void 0 : (qualified ? this.project.lookup(qualified) : void 0) ?? (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0) ?? (recvNode && kwVals.size && [...kwVals.values()].some((v2) => v2.length) ? this.project.lookupByKeywords(method, [...kwVals.keys()]) : void 0));
     if (def && (allArgs.length || def === known?.fn && mods.readsRequest(def))) {
       const first = String(def.node.params?.[0]?.name ?? "");
       const bound = !!def.cls && (first === "self" || first === "cls") && !(def.node.decorators ?? []).some((d2) => text6(d2) === "staticmethod");
@@ -123407,8 +123629,9 @@ var Ctx6 = class _Ctx4 {
     return [];
   }
   sinks(n, ct2, method, recv, args, pos, kw, kwVals, env) {
-    const a0 = args[0] ?? [];
-    const node0 = pos[0];
+    const byName = pos.length ? void 0 : FIRST_ARG.find((k2) => kwVals.get(k2)?.length);
+    const a0 = (byName ? kwVals.get(byName) : args[0]) ?? [];
+    const node0 = byName ? kw.get(byName) : pos[0];
     const any2 = args.some((a) => a.length) || [...kwVals.values()].some((v2) => v2.length);
     if (!any2) return;
     if (/^(?:execute|executemany|executescript|exec_driver_sql|mogrify|raw|read_sql|read_sql_query|fetch|fetchrow|fetchval|fetchone|fetchall|query|scalar|scalars)$/.test(method) && a0.length) {
@@ -123454,16 +123677,18 @@ var Ctx6 = class _Ctx4 {
       if (ct2 === "yaml.unsafe_load" || ct2 === "yaml.full_load" || !/Safe|CSafe|BaseLoader/.test(loader)) this.sink("deser", a0, n, `${ct2}()`);
     }
     if (/^(?:torch\.load|numpy\.load|np\.load|pandas\.read_pickle|pd\.read_pickle)$/.test(ct2) && a0.length && !/weights_only\s*=\s*True|allow_pickle\s*=\s*False/.test(this.content.split(/\r?\n/)[n.line - 1] ?? "")) this.sink("deser", a0, n, `${ct2}()`);
-    if (/^(?:open|io\.open|codecs\.open|os\.open|builtins\.open|aiofiles\.open|send_file|flask\.send_file|FileResponse|static_file|os\.remove|os\.unlink|os\.rmdir|os\.removedirs|os\.listdir|os\.scandir|os\.makedirs|os\.mkdir|os\.rename|os\.replace|os\.chmod|os\.stat|shutil\.rmtree|shutil\.copy|shutil\.copyfile|shutil\.copy2|shutil\.move|shutil\.copytree|tarfile\.open|zipfile\.ZipFile|np\.load|numpy\.load|pd\.read_csv|pandas\.read_csv|Image\.open|PIL\.Image\.open)$/.test(ct2) && a0.length) {
+    if (/^(?:open|io\.open|codecs\.open|os\.open|builtins\.open|aiofiles\.open|send_file|flask\.send_file|FileResponse|(?:web|responses|fastapi\.responses|starlette\.responses)\.FileResponse|static_file|os\.remove|os\.unlink|os\.rmdir|os\.removedirs|os\.listdir|os\.scandir|os\.makedirs|os\.mkdir|os\.rename|os\.replace|os\.chmod|os\.stat|shutil\.rmtree|shutil\.copy|shutil\.copyfile|shutil\.copy2|shutil\.move|shutil\.copytree|tarfile\.open|zipfile\.ZipFile|np\.load|numpy\.load|pd\.read_csv|pandas\.read_csv|Image\.open|PIL\.Image\.open)$/.test(ct2) && a0.length) {
       if (!(ct2 === "static_file" && kw.has("root"))) this.sink("file", a0, n, `${ct2}()`);
     }
     if (/^(?:send_from_directory|flask\.send_from_directory)$/.test(ct2) && a0.length) this.sink("file", a0, n, `${ct2}(directory)`);
     const urlCall = /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http|self\._(?:session|client|http)|_?(?:session|client)|requests\.[sS]ession\(\)|httpx\.(?:Async)?Client\(\))$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) || /^(?:urlopen|urllib\.request\.urlopen|urllib2\.urlopen|request\.urlopen|urlretrieve|urllib\.request\.urlretrieve|requests\.request|httpx\.request|pycurl|urllib\.request\.Request|Request)$/.test(ct2);
+    if (/^(?:http\.client\.|httplib\.|http_client\.)?HTTPS?Connection$/.test(ct2) && a0.length) this.sink("ssrf", a0, n, `${ct2}()`);
+    if ((method === "goto" && /(?:^|\.|_)page$|^tab$/i.test(recv) || method === "get" && /(?:^|\.|_)(?:driver|browser)$/i.test(recv) || ct2 === "feedparser.parse") && a0.length && this.hostFromInput(node0, env, n.line)) this.sink("ssrf", a0, n, `${ct2}()`);
     if (urlCall) {
       const i = method === "request" && pos.length > 1 ? 1 : 0;
       const v2 = args[i]?.length ? args[i] : kwVals.get("url") ?? [];
       const node2 = args[i]?.length ? pos[i] : kw.get("url");
-      if (v2.length && (ct2 !== "Request" || /urllib/.test(this.content)) && this.hostFromInput(node2, env, n.line)) this.sink("ssrf", v2, n, `${ct2}()`);
+      if (v2.length && (ct2 !== "Request" || /from\s+(?:urllib[\w.]*|six\.moves[\w.]*)\s+import[^\n]*\bRequest\b/.test(this.content)) && this.hostFromInput(node2, env, n.line)) this.sink("ssrf", v2, n, `${ct2}()`);
     }
     if (/^(?:redirect|flask\.redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse|web\.HTTPFound|HTTPFound|bottle\.redirect|shortcuts\.redirect)$/.test(ct2) || method === "redirect" && recv === "self" && /tornado/.test(this.content)) {
       const v2 = a0.length ? a0 : kwVals.get("url") ?? [];
@@ -123523,6 +123748,11 @@ var Ctx6 = class _Ctx4 {
     if (!lead) return true;
     return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead);
   }
+  /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
+  weakPrefix(line, f3) {
+    const first = f3.steps.find((x3) => x3.file === this.file && x3.line > 0)?.line ?? line;
+    return weakPrefixCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"), this.content);
+  }
   sink(kind, v2, at2, label) {
     const line = at2.line;
     for (const f3 of v2) {
@@ -123537,7 +123767,8 @@ var Ctx6 = class _Ctx4 {
         guarded: guardedNear4(this.content, line, f3.src, kind, f3.steps.find((x3) => x3.file === this.file && x3.line > 0)?.line, f3.steps.filter((x3) => x3.file === this.file).map((x3) => x3.text)) || // A check inside a helper on the way (another file): the 30 lines above each step there.
         // A check inside a helper on the way (another file): around each step there, the early-return
         // guard often sits just below the parameter (`if not SAFE.match(x): return None`).
-        f3.steps.some((st2) => st2.line > 0 && guardedNear4(this.project.contents.get(st2.file) ?? "", st2.line + 12, f3.src, kind, Math.max(1, st2.line - 30), f3.steps.filter((x3) => x3.file === st2.file).map((x3) => x3.text)))
+        f3.steps.some((st2) => st2.line > 0 && guardedNear4(this.project.contents.get(st2.file) ?? "", st2.line + 12, f3.src, kind, Math.max(1, st2.line - 30), f3.steps.filter((x3) => x3.file === st2.file).map((x3) => x3.text))),
+        ...kind === "file" && this.weakPrefix(line, f3) ? { prefix: true } : {}
       });
     }
   }
@@ -123630,7 +123861,7 @@ var pyTaintScanner2 = {
     const issues = [];
     const byId = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line)) {
-      const rule = RULES12[f3.kind];
+      const rule = f3.prefix && f3.guarded ? { ...RULES12[f3.kind], ...PREFIX_RULE2 } : RULES12[f3.kind];
       const id = `${rule.id}-${f3.file}:${f3.line}`;
       const flow = flowOf6(f3);
       const existing = byId.get(id);
@@ -123647,6 +123878,7 @@ var pyTaintScanner2 = {
       if (f3.fact.lib) confidence = "low";
       if (f3.fact.tool) confidence = f3.guarded || f3.kind === "file" || f3.kind === "ssrf" || f3.kind === "code" ? "low" : "medium";
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f3.fact.src) && confidence !== "low") confidence = "low";
+      if (f3.prefix && f3.guarded && !f3.fact.segment && !f3.fact.lib) confidence = "medium";
       let ageDays = 0;
       try {
         ageDays = await ctx.git.blameAgeDays(f3.file, f3.line);

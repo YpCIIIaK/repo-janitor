@@ -51,7 +51,7 @@ export const CLASSES = {
   "code-injection": /eval|new-function|include-user-input|code-injection|file-inclusion/,
   deserialization: /unserialize|deserializ|pickle|marshal|yaml-load|object-injection/,
   ssrf: /ssrf/,
-  "path-traversal": /path-traversal|path-injection/,
+  "path-traversal": /path-traversal|path-injection|path-prefix/,
   xxe: /xxe/,
   "open-redirect": /redirect/,
   tls: /tls/,

@@ -41,10 +41,12 @@ const posix = {
   },
 }
 import {
-  ALL_SAFE, CLEAN_FUNCTIONS, CLEAN_REQUEST_METHODS, DB_RECEIVER, FUNCTION_SINKS, PASSTHROUGH, REQUEST_RECEIVER, SANITIZERS, SOURCE_FUNCTIONS,
+  ALL_SAFE, CLEAN_FUNCTIONS, CLEAN_REQUEST_METHODS, DB_RECEIVER, ESCAPES, FUNCTION_SINKS, PASSTHROUGH, REQUEST_RECEIVER, SANITIZERS, SOURCE_FUNCTIONS,
   SOURCE_METHODS, SQL_METHOD_NEEDS_DB, SQL_METHODS, SQL_TEXT, SUPERGLOBALS, TAINTED_SERVER, VALIDATORS,
   type SafeKind, type SinkKind,
 } from "./model"
+import { escapeHolds, htmlPlace, PLACE_TEXT } from "./place"
+import { annotatedParams, laravelParams, laravelRoutes, type RouteParam } from "./routes"
 
 // php-parser has no bundled types worth using; the AST is walked structurally.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -119,6 +121,8 @@ interface FnDef {
   shortcode?: boolean
   /** REST route callback: its first parameter is the request. */
   rest?: boolean
+  /** Controller action: the parameters the router fills from the URL, by position. */
+  route?: Map<number, RouteParam>
   file: string
   content: string
   params: string[]
@@ -181,7 +185,33 @@ function withStep(v: Value, step: Step): Value {
 
 function makeSafe(v: Value, kinds: readonly SafeKind[]): Value {
   if (!kinds.length) return v
-  return v.map((f) => ({ ...f, safe: new Set([...f.safe, ...kinds]) }))
+  // Made safe for HTML by more than an escaper: how it was escaped before no longer matters.
+  const drop = kinds.includes("xss")
+  return v.map((f) => ({ ...f, safe: new Set([...f.safe].filter((k) => !drop || !k.startsWith("esc:")).concat(kinds)) }))
+}
+
+/** What one of the known escapers does, remembering which kind it was. */
+function escaped(v: Value, fn: string, kinds: readonly SafeKind[]): Value {
+  const how = ESCAPES[fn]
+  if (!how) return makeSafe(v, kinds)
+  return v.map((f) => {
+    // Already safe by other means, or escaped by something at least as strong.
+    if (f.safe.has("xss") && !f.safe.has("esc:tags")) return { ...f, safe: new Set([...f.safe, ...kinds]) }
+    return { ...f, safe: new Set<SafeKind>([...[...f.safe].filter((k) => k !== "esc:tags"), ...kinds, how]) }
+  })
+}
+
+/** Escaped values whose escaper does not hold at this place in the page are unsafe again. */
+function placed(v: Value, before: string): Value {
+  if (!before || !v.some((f) => f.safe.has("esc:html") || f.safe.has("esc:tags"))) return v
+  const place = htmlPlace(before)
+  if (!place) return v
+  return v.map((f) => {
+    const how = f.safe.has("esc:html") ? "esc:html" : f.safe.has("esc:tags") ? "esc:tags" : undefined
+    if (!how || escapeHolds(place, how, f.safe.has("mid"))) return f
+    const text = `into ${PLACE_TEXT[place]}: ${how === "esc:html" ? "HTML escaping does not protect there" : "the quotes are still in it"}`
+    return { ...f, weak: true, safe: new Set([...f.safe].filter((k) => k !== "xss" && !k.startsWith("esc:"))), steps: [...f.steps.slice(0, MAX_STEPS), { ...f.steps[f.steps.length - 1], text }] }
+  })
 }
 
 /** Env key for `$a`, `$a['k']`, `$a[0]`, `$this->p`; null when the key is not literal. */
@@ -584,8 +614,27 @@ export class Project {
     }
   }
 
+  private markRoutes() {
+    const action = (d: FnDef) => ({
+      params: d.params, content: d.content, cls: d.cls, start: Number(d.node.loc?.start?.offset ?? 0),
+      text: d.params.map((_, i) => i).filter((i) => { const t = d.node.arguments?.[i]?.type; return !t || /^string$/i.test(String(t.name ?? t.raw ?? "")) }),
+    })
+    for (const defs of this.methods.values()) for (const d of defs) {
+      if (!d.params.length || !/Route\s*\(/.test(d.content)) continue
+      const found = annotatedParams(action(d))
+      if (found.size) d.route = found
+    }
+    for (const f of this.files) for (const route of laravelRoutes(f.content)) {
+      for (const d of this.methods.get(route.method) ?? []) {
+        if (d.cls !== route.cls) continue
+        for (const [i, v] of laravelParams(action(d), route.uri, route.rules)) (d.route ??= new Map()).set(i, v)
+      }
+    }
+  }
+
   run() {
     this.markShortcodes()
+    this.markRoutes()
     // Request data stored in the session, a constant or an object field is read back
     // elsewhere: run again while those stores keep growing (at most three passes).
     let before = -1
@@ -719,7 +768,10 @@ export class Project {
       const param: Fact = { param: i, safe: new Set(scalar ? ALL_SAFE : []), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }
       const author: Fact[] = def.shortcode && i < 2 ? [{ src: `shortcode ${i ? "content" : "attributes"} ($${p})`, safe: new Set(), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: true }]
         : def.rest && i === 0 ? [{ src: `REST request ($${p})`, safe: new Set(), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }] : []
-      env.set(p, [param, ...author])
+      const url = scalar ? undefined : def.route?.get(i)
+      // One URL segment holds no slash: a path built from it stays in its folder.
+      const routed: Fact[] = url ? [{ src: `route {${url.name}}`, safe: new Set<SafeKind>(url.path ? [] : ["file", "include"]), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }] : []
+      env.set(p, [param, ...author, ...routed])
     })
     ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env)
     def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks) }
@@ -770,6 +822,17 @@ class Ctx {
     return cur
   }
 
+  /** `<input value="<?php echo $x ?>">`: the page text right before an echo that opens its own PHP tag. */
+  private markupBefore(n: Node): string {
+    const at = n.loc?.start?.offset
+    if (typeof at !== "number") return ""
+    const before = this.content.slice(Math.max(0, at - 800), at)
+    const open = /<\?(?:php\s+|=)\s*(?:echo\b|print\b)?\s*$/.exec(before)
+    if (!open) return ""
+    const from = before.lastIndexOf("?>", open.index)
+    return before.slice(from < 0 ? 0 : from + 2, open.index)
+  }
+
   private body(n: Node, env: Env): Env | null {
     if (!n) return env
     if (n.kind === "block") return this.block(n.children ?? [], env)
@@ -784,7 +847,7 @@ class Ctx {
         return this.exits(n.expression) ? null : env
       case "echo":
       case "print":
-        for (const e of n.expressions ?? (n.expression ? [n.expression] : [])) this.sink("xss", this.expr(e, env), e, n, "echo")
+        for (const e of n.expressions ?? (n.expression ? [n.expression] : [])) this.sink("xss", placed(this.expr(e, env), this.markupBefore(n)), e, n, "echo")
         return env
       case "inline":
         return env
@@ -1406,19 +1469,28 @@ class Ctx {
     // All literal SQL text so far; a value sits inside an SQL string literal when an odd
     // number of unescaped quotes precede it ('…%{$x}%…' included).
     let sqlSoFar = ""
+    // The same text with the quotes of the markup, to see where in the page a value lands.
+    let markup = ""
+    let ownBase = false
     const open = (text: string, q: string) => (text.replace(/\\./g, "").split(q).length - 1) % 2 === 1
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i]
       if (p?.kind === "string") {
         sqlSoFar += String(p.value)
+        markup += String(p.value)
         continue
       }
       let v = this.expr(p, env)
+      if (i === 0) ownBase = !v.length && p?.kind !== "number" && !(parts[1]?.kind === "string" && /^:?\/\//.test(String(parts[1].value)))
       if (v.length) {
+        // $adminBase . $back: our own address comes first, so the value no longer chooses the site.
+        if (ownBase) v = v.map((f) => ({ ...f, safe: new Set<SafeKind>([...f.safe, "redirect", "ssrf"]) }))
         const quoted = open(sqlSoFar, "'") || open(sqlSoFar, '"')
         if (!quoted) v = v.map((f) => (f.safe.has("sqlq") && !f.safe.has("sql") ? { ...f, safe: new Set([...f.safe].filter((k) => k !== "sqlq")), weak: true } : f))
+        if (markup) v = placed(v, markup).map((f) => (f.safe.has("mid") ? f : { ...f, safe: new Set<SafeKind>([...f.safe, "mid"]) }))
         out = merge(out, v)
       }
+      markup += literalText(p) || "0"
       sqlSoFar += literalText(p) || "0"
     }
     return withStep(out, this.step(at, "string"))
@@ -1535,7 +1607,7 @@ class Ctx {
           this.sink("sql", args[0] ?? [], argNodes[0], n, `${recv}->prepare`)
           return []
         }
-        return makeSafe(merge(...args), SANITIZERS[method] ?? ["sqlq"])
+        return escaped(merge(...args), method, SANITIZERS[method] ?? ["sqlq"])
       }
       // Query builders given one raw SQL fragment: $query->where("id = " . $x) (Joomla, Doctrine DBAL, CI).
       if (/^(?:where|orwhere|andwhere|having|orhaving|order|orderby|group|groupby|set|join|innerjoin|leftjoin|rightjoin|outerjoin|select|from)$/.test(method) &&
@@ -1586,7 +1658,7 @@ class Ctx {
       // Project method with a unique name
       // The project's own checked versions of a value: Kernel::safeReturn($url), $this->validateRedirectUrl($url).
       if (/^(?:safe|sanitize|clean|validate[d]?|normali[sz]e|whitelist|allowlist|allowed|ensure)[A-Z_]/.test(nameOf(what.offset)) && args.some((a) => a.length))
-        return withStep(makeSafe(merge(...args), ["file", "include", "redirect"]), { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file })
+        return withStep(makeSafe(merge(...args), ["file", "include", "redirect", ...(/^(?:sanit|clean|escape)/.test(nameOf(what.offset)) ? ["xss" as const] : [])]), { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file })
       const cls = this.classOf(what.what)
       const def = (cls && this.project.methodOf(cls, method)) || this.project.lookup(method, true)
       if (def) return this.applyCallee(def, args, n, `${recv}->${nameOf(what.offset)}()`)
@@ -1689,7 +1761,7 @@ class Ctx {
       const cb = argNodes[0]
       const named = cb?.kind === "string" ? lower(String(cb.value)) : cb?.kind === "call" && cb.arguments?.[0]?.kind === "variadicplaceholder" ? lower(nameOf(cb.what)) : ""
       if (named && CLEAN_FUNCTIONS.has(named)) return []
-      if (named && named in SANITIZERS) return withStep(makeSafe(merge(...args.slice(1)), SANITIZERS[named]), { line, text: label, file: this.file })
+      if (named && named in SANITIZERS) return withStep(escaped(merge(...args.slice(1)), named, SANITIZERS[named]), { line, text: label, file: this.file })
       if (cb?.kind === "arrowfunc" && cb.body?.kind === "cast" && /^(?:int|integer|float|double|bool|boolean)$/.test(cb.body.type)) return []
     }
     // A query string: its values cannot choose the host or climb a path, and every value is URL-encoded.
@@ -1715,7 +1787,7 @@ class Ctx {
       return withStep(fn === "wc_clean" ? makeSafe(v, ["xss"]) : fn === "wp_json_encode" ? makeSafe(v, ["xss"]) : v, { line, text: label, file: this.file })
     }
     if (CLEAN_FUNCTIONS.has(fn)) return []
-    if (fn in SANITIZERS) return withStep(makeSafe(merge(...args), SANITIZERS[fn]), { line, text: label, file: this.file })
+    if (fn in SANITIZERS) return withStep(escaped(merge(...args), fn, SANITIZERS[fn]), { line, text: label, file: this.file })
     // sprintf: only arguments that land in a text conversion (%s) carry text; %d, %u, %f, %x… print a number.
     if (fn === "sprintf" && argNodes[0]?.kind === "string") {
       const numeric = new Set<number>(), text = new Set<number>()

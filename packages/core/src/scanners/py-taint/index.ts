@@ -1,3 +1,4 @@
+import { weakPrefixCheck } from "../path-prefix"
 import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { Env as EnvMap } from "../php-taint/env"
@@ -53,7 +54,7 @@ type Env = EnvMap<Value>
 /** The value was pasted into this literal text. */
 const pasted = (v: Value, lit: string): Value => (v.length ? v.map((f) => ({ ...f, str: true, html: f.html || HTML_TEXT.test(lit) })) : v)
 
-interface Finding { kind: Kind; file: string; line: number; sink: string; fact: Fact; guarded: boolean }
+interface Finding { kind: Kind; file: string; line: number; sink: string; fact: Fact; guarded: boolean; prefix?: boolean }
 
 const RULES: Record<Kind, { id: string; title: string; detail: string; severity: Severity }> = {
   sql: {
@@ -108,6 +109,12 @@ const RULES: Record<Kind, { id: string; title: string; detail: string; severity:
 
 const PY_FILE = /\.py$/i
 const SKIP_PATH = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations|scripts|tools)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|setup|noxfile|fabfile)\.py$/i
+const PREFIX_RULE = {
+  id: "py-taint-path-prefix",
+  title: "Folder check also accepts neighbour folders with the same name prefix",
+  detail: "The path is compared with its base folder as plain text, without a separator at the end: with the base `/srv/files`, the path `/srv/files-private/x` passes too. Compare with the base plus a separator, or use `Path.is_relative_to` / `os.path.commonpath`.",
+  severity: "warning" as const,
+}
 const MAX_FILES = 4000
 const MAX_BYTES = 300_000
 const MAX_DEPTH = 6
@@ -227,6 +234,7 @@ class Project {
   readonly contents = new Map<string, string>()
   readonly modules = new Modules()
   readonly memo = new Map<Stmt, Map<string, Value>>()
+  private readonly methods = new Map<string, FnDef[]>()
   private reported = new Set<string>()
   work = 0
   budget = ROOT_WORK
@@ -242,6 +250,9 @@ class Project {
       const l = this.fns.get(k) ?? []
       if (l.length < 2) l.push(def)
       this.fns.set(k, l)
+      const m = this.methods.get(def.name) ?? []
+      if (m.length < 50) m.push(def)
+      this.methods.set(def.name, m)
     }
     if (!def.name || GENERIC.has(def.name) || def.name.length < 3) return
     const list = this.fns.get(def.name) ?? []
@@ -252,6 +263,14 @@ class Project {
   lookup(name: string): FnDef | undefined {
     const list = this.fns.get(name)
     return list && list.length <= 2 ? list[0] : undefined
+  }
+
+  /** `g.user_request.send(base_url=x)`: many methods are called send(), but one takes a `base_url`. */
+  lookupByKeywords(name: string, keys: string[]): FnDef | undefined {
+    const telling = keys.filter((k) => !/^(?:name|id|key|value|data|url|path|type|params|headers|timeout|user|text|args|kwargs|default|request)$/.test(k))
+    if (!telling.length) return undefined
+    const fit = (this.methods.get(name) ?? []).filter((d) => { const own = ((d.node.params as PyNode[]) ?? []).map((q) => String(q.name)); return keys.every((k) => own.includes(k)) })
+    return fit.length === 1 ? fit[0] : undefined
   }
 
   report(f: Finding) {
@@ -274,21 +293,26 @@ function index(project: Project, body: Stmt[], file: string, content: string, cl
   }
 }
 
-/** The decorator of a route handler (Flask, FastAPI, Starlette, Sanic, Bottle, aiohttp), with its path text. */
+/**
+ * The decorators of a route handler (Flask, FastAPI, Starlette, Sanic, Bottle, aiohttp), with the text of
+ * every path: one handler often answers both `/browse` and `/browse/<path:path>`.
+ */
 function routeOf(fn: Stmt): { path: string } | undefined {
+  const paths: string[] = []
   for (const d of (fn.decorators as Expr[]) ?? []) {
     const call = d.type === "Call" ? d : undefined
     const t = text(call ? (call.func as Expr) : d)
     if (/(?:^|\.)(?:route|get|post|put|patch|delete|api_route|websocket|api_view|action|view_config|expose)$/.test(t) && !/^(?:property|cached_property|functools|pytest|mock|patch)\b/.test(t)) {
       const a0 = ((call?.args as PyNode[]) ?? [])[0]?.value as Expr | undefined
-      return { path: a0?.type === "Str" ? String(a0.value) : "" }
+      paths.push(a0?.type === "Str" ? String(a0.value) : "")
     }
   }
-  return undefined
+  return paths.length ? { path: paths.join(" ") } : undefined
 }
 
 /** FastAPI / Pydantic-style annotations that cannot carry text. */
 const NON_TEXT_TYPE = /^(?:int|float|bool|UUID|uuid\.UUID|datetime|date|time|Decimal|conint|confloat|PositiveInt|NonNegativeInt|Literal|Enum|IntEnum|Optional\[(?:int|float|bool|UUID)\]|(?:int|float|bool|UUID)\s*\|\s*None)$/
+const FIRST_ARG = ["path", "path_or_file", "filename_or_fp", "file", "filepath", "statement", "sql", "query", "args", "cmd", "command", "source", "template_string"]
 const INJECTED = /^(?:Depends|Security|Header|Cookie|BackgroundTasks|Request|Response|WebSocket|Session|AsyncSession|HTTPConnection|SecurityScopes|OAuth2PasswordRequestForm)\b/
 
 function annText(n: Expr | undefined): string {
@@ -773,7 +797,8 @@ class Ctx {
     }
     const qualified = recv === "self" || recv === "cls" ? (this.cls ? `${this.cls}.${method}` : "") : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : ""
     const def = known?.fn ?? (recvVal.length ? undefined : (qualified ? this.project.lookup(qualified) : undefined) ??
-      (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : undefined))
+      (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : undefined) ??
+      (recvNode && kwVals.size && [...kwVals.values()].some((v) => v.length) ? this.project.lookupByKeywords(method, [...kwVals.keys()]) : undefined))
     // Flask's request is global: a helper without tainted arguments may read it itself.
     if (def && (allArgs.length || (def === known?.fn && mods.readsRequest(def)))) {
       const first = String((def.node.params as PyNode[])?.[0]?.name ?? "")
@@ -787,8 +812,10 @@ class Ctx {
   }
 
   private sinks(n: Expr, ct: string, method: string, recv: string, args: Value[], pos: Expr[], kw: Map<string, Expr>, kwVals: Map<string, Value>, env: Env) {
-    const a0 = args[0] ?? []
-    const node0 = pos[0]
+    // FileResponse(path=p), execute(statement=q), run(args=cmd): the same first argument, by name.
+    const byName = pos.length ? undefined : FIRST_ARG.find((k) => kwVals.get(k)?.length)
+    const a0 = (byName ? kwVals.get(byName) : args[0]) ?? []
+    const node0 = byName ? kw.get(byName) : pos[0]
     const any = args.some((a) => a.length) || [...kwVals.values()].some((v) => v.length)
     if (!any) return
 
@@ -846,7 +873,7 @@ class Ctx {
     if (/^(?:torch\.load|numpy\.load|np\.load|pandas\.read_pickle|pd\.read_pickle)$/.test(ct) && a0.length && !/weights_only\s*=\s*True|allow_pickle\s*=\s*False/.test(this.content.split(/\r?\n/)[n.line - 1] ?? "")) this.sink("deser", a0, n, `${ct}()`)
 
     // Files
-    if (/^(?:open|io\.open|codecs\.open|os\.open|builtins\.open|aiofiles\.open|send_file|flask\.send_file|FileResponse|static_file|os\.remove|os\.unlink|os\.rmdir|os\.removedirs|os\.listdir|os\.scandir|os\.makedirs|os\.mkdir|os\.rename|os\.replace|os\.chmod|os\.stat|shutil\.rmtree|shutil\.copy|shutil\.copyfile|shutil\.copy2|shutil\.move|shutil\.copytree|tarfile\.open|zipfile\.ZipFile|np\.load|numpy\.load|pd\.read_csv|pandas\.read_csv|Image\.open|PIL\.Image\.open)$/.test(ct) && a0.length) {
+    if (/^(?:open|io\.open|codecs\.open|os\.open|builtins\.open|aiofiles\.open|send_file|flask\.send_file|FileResponse|(?:web|responses|fastapi\.responses|starlette\.responses)\.FileResponse|static_file|os\.remove|os\.unlink|os\.rmdir|os\.removedirs|os\.listdir|os\.scandir|os\.makedirs|os\.mkdir|os\.rename|os\.replace|os\.chmod|os\.stat|shutil\.rmtree|shutil\.copy|shutil\.copyfile|shutil\.copy2|shutil\.move|shutil\.copytree|tarfile\.open|zipfile\.ZipFile|np\.load|numpy\.load|pd\.read_csv|pandas\.read_csv|Image\.open|PIL\.Image\.open)$/.test(ct) && a0.length) {
       if (!(ct === "static_file" && kw.has("root"))) this.sink("file", a0, n, `${ct}()`)
     }
     if (/^(?:send_from_directory|flask\.send_from_directory)$/.test(ct) && a0.length) this.sink("file", a0, n, `${ct}(directory)`)
@@ -854,11 +881,14 @@ class Ctx {
     // Outgoing requests
     const urlCall = /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http|self\._(?:session|client|http)|_?(?:session|client)|requests\.[sS]ession\(\)|httpx\.(?:Async)?Client\(\))$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) ||
       /^(?:urlopen|urllib\.request\.urlopen|urllib2\.urlopen|request\.urlopen|urlretrieve|urllib\.request\.urlretrieve|requests\.request|httpx\.request|pycurl|urllib\.request\.Request|Request)$/.test(ct)
+    if (/^(?:http\.client\.|httplib\.|http_client\.)?HTTPS?Connection$/.test(ct) && a0.length) this.sink("ssrf", a0, n, `${ct}()`)
+    // A headless browser or a feed reader fetches the address just the same.
+    if (((method === "goto" && /(?:^|\.|_)page$|^tab$/i.test(recv)) || (method === "get" && /(?:^|\.|_)(?:driver|browser)$/i.test(recv)) || ct === "feedparser.parse") && a0.length && this.hostFromInput(node0, env, n.line)) this.sink("ssrf", a0, n, `${ct}()`)
     if (urlCall) {
       const i = method === "request" && pos.length > 1 ? 1 : 0
       const v = args[i]?.length ? args[i] : kwVals.get("url") ?? []
       const node = args[i]?.length ? pos[i] : kw.get("url")
-      if (v.length && (ct !== "Request" || /urllib/.test(this.content)) && this.hostFromInput(node, env, n.line)) this.sink("ssrf", v, n, `${ct}()`)
+      if (v.length && (ct !== "Request" || /from\s+(?:urllib[\w.]*|six\.moves[\w.]*)\s+import[^\n]*\bRequest\b/.test(this.content)) && this.hostFromInput(node, env, n.line)) this.sink("ssrf", v, n, `${ct}()`)
     }
 
     // Redirects
@@ -928,6 +958,12 @@ class Ctx {
     return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead)
   }
 
+  /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
+  private weakPrefix(line: number, f: Fact): boolean {
+    const first = f.steps.find((x) => x.file === this.file && x.line > 0)?.line ?? line
+    return weakPrefixCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"), this.content)
+  }
+
   sink(kind: Kind, v: Value, at: PyNode, label: string) {
     const line = at.line
     for (const f of v) {
@@ -942,6 +978,7 @@ class Ctx {
           // A check inside a helper on the way (another file): around each step there, the early-return
           // guard often sits just below the parameter (`if not SAFE.match(x): return None`).
           f.steps.some((st) => st.line > 0 && guardedNear(this.project.contents.get(st.file) ?? "", st.line + 12, f.src, kind, Math.max(1, st.line - 30), f.steps.filter((x) => x.file === st.file).map((x) => x.text))),
+        ...(kind === "file" && this.weakPrefix(line, f) ? { prefix: true } : {}),
       })
     }
   }
@@ -1051,7 +1088,7 @@ export const pyTaintScanner: Scanner = {
     const issues: Issue[] = []
     const byId = new Map<string, Issue>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
-      const rule = RULES[f.kind]
+      const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...PREFIX_RULE } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       const flow = flowOf(f)
       const existing = byId.get(id)
@@ -1073,6 +1110,7 @@ export const pyTaintScanner: Scanner = {
       // Headers, cookies and the request's own URL are set by the attacker in their own request:
       // reflecting them back needs another bug first.
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f.fact.src) && confidence !== "low") confidence = "low"
+      if (f.prefix && f.guarded && !f.fact.segment && !f.fact.lib) confidence = "medium"
       let ageDays = 0
       try { ageDays = await ctx.git.blameAgeDays(f.file, f.line) } catch { /* blame unavailable */ }
       const line = files.find((x) => x.file === f.file)?.content.split(/\r?\n/)[f.line - 1]?.trim().slice(0, 200)

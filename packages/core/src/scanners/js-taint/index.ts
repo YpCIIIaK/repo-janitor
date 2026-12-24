@@ -1,4 +1,5 @@
 import type { Scanner, ScanContext } from "../../scanner"
+import { weakPrefixCheck } from "../path-prefix"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { parse } from "@babel/parser"
 import { looksGenerated, type Node } from "../../ast"
@@ -43,7 +44,7 @@ interface Fact {
 type Value = Fact[]
 type Env = EnvMap<Value>
 
-interface Finding { kind: Kind; file: string; line: number; sink: string; fact: Fact; guarded: boolean }
+interface Finding { kind: Kind; file: string; line: number; sink: string; fact: Fact; guarded: boolean; prefix?: boolean }
 
 const RULES: Record<Kind, { id: string; title: string; detail: string; severity: Severity }> = {
   sql: {
@@ -103,6 +104,12 @@ const RAW_PATH = /\.(?:url|originalUrl|path)$/
 
 const JS_FILE = /\.(?:[cm]?[jt]sx?)$/i
 const SKIP_PATH = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i
+const PREFIX_RULE = {
+  id: "js-taint-path-prefix",
+  title: "Folder check also accepts neighbour folders with the same name prefix",
+  detail: "The path is compared with its base folder as plain text, without a separator at the end: with the base `/srv/files`, the path `/srv/files-private/x` passes too. Compare with the base plus a separator, or use `path.relative`.",
+  severity: "warning" as const,
+}
 const MAX_FILES = 4000
 const MAX_BYTES = 300_000
 /** Calls into project functions, one inside another. */
@@ -504,7 +511,9 @@ class Ctx {
     if (this.calls >= MAX_DEPTH || this.callStack.has(node)) return []
     const content = this.project.contents.get(def.file)
     if (content === undefined) return []
-    const key = args.map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.str ? "s" : ""}`).join(",")).join("|")
+    const key = args.map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.str ? "s" : ""}`).join(",")).join("|") +
+      // The same helper with another callback is another analysis.
+      ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : "")).join("")
     const known = this.project.memo.get(node) ?? new Map<string, Value>()
     this.project.memo.set(node, known)
     const hit = known.get(key)
@@ -821,6 +830,7 @@ class Ctx {
     if (/^(?:parse|parseAsync|cast)$/.test(method) && !recvVal.length && args[0]?.length && /[sS]chema|^z\b|Dto|validator/.test(recv)) return withStep(makeSafe(args[0], ["nosql"]), line)
     // new URL('/login', request.url): the base only supplies our own origin.
     if (isNew && ct === "URL") return withStep(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line)
+      .concat(withStep((args[1] ?? []).filter((f) => !WHOLE_URL.test(f.src) && !/headers|\.host$|origin/i.test(f.src)), line))
     if (isNew && /^(?:URLSearchParams|String|Buffer)$/.test(ct)) return withStep(merge(...args), line)
     if (PASS_FUNCS.has(ct) || PASS_FUNCS.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep(merge(...args), line)
 
@@ -834,6 +844,10 @@ class Ctx {
       }
     }
     // The project's own functions: analysed with these arguments.
+    const isFn = (a: Node | undefined) => a?.type === "FunctionExpression" || a?.type === "ArrowFunctionExpression"
+    // doProxy(req, res, function (url) { … }): the helper reads the request and hands the value to our callback.
+    if (ent?.t === "fn" && !args.some((a) => a.length) && argNodes.some(isFn) && argNodes.some((a) => a?.type === "Identifier" && (REQ_NAME.test(String(a.name)) || this.reqNames.has(String(a.name)))))
+      return this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line)
     if (args.some((a) => a.length)) {
       if (ent?.t === "fn") return this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line)
       if (isNew && ent?.t === "class") return []
@@ -856,6 +870,18 @@ class Ctx {
     }
     // file.split('.').pop(): an extension has no dots left to climb with.
     if (method === "split" && recvVal.length && argNodes[0]?.type === "StringLiteral" && argNodes[0].value === ".") return withStep(makeSafe(pick(recvVal, undefined), ["file"]), line)
+    // url.match(/proxy\/(.+)$/), /url=(.+?)$/.exec(req.url): the captured text is the client's, unless every group is a narrow one.
+    const reNode = method === "match" || method === "matchAll" ? argNodes[0] : method === "exec" && recvNode && argNodes.length === 1 ? recvNode : undefined
+    if (reNode) {
+      const from = method === "exec" ? args[0] ?? [] : recvVal
+      const regex = reNode.type === "RegExpLiteral" || reNode.type === "NewExpression" && text(reNode.callee as Node) === "RegExp" || /(?:^|[._])(?:re|rx|regexp?|pattern)$|(?:Re|Regexp?|RegExp|Pattern|RE)$|^[A-Z][A-Z0-9_]+$/.test(text(reNode))
+      if (from.length && (regex || method !== "exec")) {
+        const pat = reNode.type === "RegExpLiteral" ? String(reNode.pattern) : ""
+        const groups = pat.match(/\((?!\?[:=!])(?:\?<\w+>)?[^()]*\)/g) ?? []
+        if (groups.length && groups.every((g) => /^\((?:\?<\w+>)?(?:\\[dw]|\[[\w\\-]+\])(?:[+*?]|\{[\d,]+\})*\)$/.test(g))) return []
+        return withStep(from, line)
+      }
+    }
     // Methods on a tainted value that hand its text on.
     if (recvVal.length && (STRING_METHODS.has(method) || /^(?:then)$/.test(method))) return withStep(merge(recvVal, method === "concat" || method === "replace" || method === "join" ? merge(...args) : []), line)
     // `['ping', host].join(' ')`, parts.push(x)
@@ -964,11 +990,20 @@ class Ctx {
     if (method === "goto" && /page|tab|browser/i.test(recv) && a0.length && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${recv}.goto()`)
 
     // Redirects
-    if (/^(?:redirect|permanentRedirect|sendRedirect)$/.test(method) && /^(?:c|res|response|reply|ctx|this\.res|this\.ctx|NextResponse|Response|h)(?:$|\.)|^$|^next\/navigation$/.test(recv)) {
+    if (/^(?:redirect|permanentRedirect|sendRedirect)$/.test(method) && /^(?:c|res|response|reply|ctx|this\.res|this\.ctx|NextResponse|Response|h)(?:$|\.)|^$|^next\/navigation$/.test(recv) || (method === "redirect" && recv === "this" && /\bkoa\b|function\s*\*/i.test(this.content))) {
       const i = argNodes.length > 1 && (/^(?:NumericLiteral|Identifier)$/.test(String(argNodes[0]?.type)) && !args[0]?.length || method === "sendRedirect") ? 1 : 0
       if (args[i]?.length && this.leavesSite(argNodes[i])) this.sink("redirect", args[i], n, `${recv ? `${recv}.` : ""}${method}()`)
     }
     if (/^(?:setHeader|writeHead|header|set)$/.test(method) && /^(?:res|response|reply|ctx)(?:$|\.)/.test(recv) && /^location$/i.test(literalAll(node0)) && args[1]?.length && this.leavesSite(argNodes[1])) this.sink("redirect", args[1], n, `${recv}.${method}('Location')`)
+    // res.writeHead(302, { Location: next }), new Response(null, { status: 302, headers: { Location: next } })
+    if (method === "writeHead" || (isNew && ct === "Response")) {
+      const opts = argNodes.find((a) => a?.type === "ObjectExpression")
+      const prop = (o: Node | undefined, k: RegExp) => ((o?.properties as Node[]) ?? []).find((q) => k.test(String((q.key as Node)?.name ?? (q.key as Node)?.value ?? "")))?.value as Node | undefined
+      const headers = method === "writeHead" ? opts : prop(opts, /^headers$/)
+      const target = headers?.type === "ObjectExpression" ? prop(headers, /^location$/i) : undefined
+      const v = target ? args[argNodes.indexOf(opts!)]?.filter((f) => f.field === undefined || /^(?:location|headers)$/i.test(f.field)) ?? [] : []
+      if (v.length && this.leavesSite(target)) this.sink("redirect", v, n, `${method === "writeHead" ? `${recv}.writeHead` : "new Response"}({ Location })`)
+    }
     if (/^(?:location\.assign|location\.replace|window\.location\.assign|window\.location\.replace|window\.open)$/.test(ct) && a0.length && this.leavesSite(node0))
       this.sink("redirect", a0, n, `${ct}()`)
 
@@ -1000,6 +1035,13 @@ class Ctx {
     return argNodes[1]?.type === "ObjectExpression" && ((argNodes[1].properties as Node[]) ?? []).some((p) => (p.key as Node)?.name === "root")
   }
 
+  /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
+  private weakPrefix(line: number, f: Fact): boolean {
+    const first = f.steps.find((s) => s.file === this.file && s.line > 0)?.line ?? line
+    const from = first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41)
+    return weakPrefixCheck(this.content.split(/\r?\n/).slice(from, line).join("\n"), this.content)
+  }
+
   /** The URL's host is chosen by the input: it starts with the value, or with only a scheme. */
   private hostFromInput(n: Node | undefined): boolean {
     if (!n) return false
@@ -1028,9 +1070,9 @@ class Ctx {
       // The page's own URL, whole (request.url, location.href, req.path): forwarding or rebuilding it
       // stays on our site / our upstream. Only a parameter taken out of it chooses a target.
       // Except a redirect that starts with the raw path: `//evil.com/` is a path here and another site to the browser.
-      if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL.test(f.src) && !f.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text)) &&
+      if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL.test(f.src) && !f.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text) || (kind === "ssrf" && /\.(?:match|matchAll|exec|substring|substr|slice|split)\(\)$/.test(s.text))) &&
         !(kind === "redirect" && !f.client && !f.mid && RAW_PATH.test(f.src) && !f.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue
-      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)) })
+      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)), ...(kind === "file" && this.weakPrefix(line, f) ? { prefix: true } : {}) })
     }
   }
 }
@@ -1127,7 +1169,7 @@ export const jsTaintScanner: Scanner = {
     const issues: Issue[] = []
     const byId = new Map<string, Issue>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
-      const rule = RULES[f.kind]
+      const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...PREFIX_RULE } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       const flow = flowOf(f)
       const existing = byId.get(id)
@@ -1149,6 +1191,7 @@ export const jsTaintScanner: Scanner = {
       if (/from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)/.test(srcFile) || /(?:^|\/)(?:electron|main)\/[^/]*$/.test(f.fact.steps[0]?.file ?? "") && /electron/.test(srcFile)) confidence = "low"
       // Headers and cookies are set by the attacker in their own request: reflected XSS or a redirect from them needs another bug.
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f.fact.src) && confidence !== "low") confidence = "low"
+      if (f.prefix && f.guarded && f.fact.origin !== "lib") confidence = "medium"
       let ageDays = 0
       try { ageDays = await ctx.git.blameAgeDays(f.file, f.line) } catch { /* blame unavailable */ }
       const line = files.find((x) => x.file === f.file)?.content.split(/\r?\n/)[f.line - 1]?.trim().slice(0, 200)

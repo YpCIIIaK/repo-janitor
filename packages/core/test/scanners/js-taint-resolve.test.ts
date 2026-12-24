@@ -121,3 +121,32 @@ describe("js-taint — shapes from the web-app review (2026-12-24)", () => {
     expect(await rules({ "a.js": h("fs.createWriteStream('/up/' + req.file.originalname)") })).toContain("js-taint-path-traversal@a.js:3")
   })
 })
+
+describe("js-taint — shapes from missed advisories (2026-12-24)", () => {
+  it("follows text captured from the request path into the host", async () => {
+    expect(await rules({ "a.js": "module.exports = async (req, res) => {\n  const parts = req.url.match(/\\/([^/]*)\\/(.*)/)\n  await fetch(`https://${parts[1]}/${parts[2]}`)\n}\n" })).toContain("js-taint-ssrf@a.js:3")
+    expect(await rules({ "a.js": "module.exports = async (req, res) => {\n  const m = /url=(.+?)$/.exec(req.url)\n  await fetch(m[1])\n}\n" })).toContain("js-taint-ssrf@a.js:3")
+    // Every captured group is digits: nothing left to steer with.
+    expect(await rules({ "a.js": "module.exports = async (req, res) => {\n  const m = /id=(\\d+)$/.exec(req.url)\n  await fetch(m[1])\n}\n" })).toEqual([])
+  })
+  it("a prefix check without a separator is its own finding", async () => {
+    const src = (check: string) => `const root = path.resolve('./public')\napp.get('/f/*', (req, res) => {\n  const full = path.resolve(root, req.params[0])\n  if (!${check}) return res.sendStatus(403)\n  fs.createReadStream(full).pipe(res)\n})\n`
+    expect(await rules({ "a.js": src("full.startsWith(root)") })).toEqual(["js-taint-path-prefix@a.js:5"])
+    expect(await rules({ "a.js": src("full.startsWith(root + path.sep)") })).not.toContain("js-taint-path-prefix@a.js:5")
+  })
+})
+
+describe("js-taint — callbacks and Location headers", () => {
+  it("follows request data into the callback a helper is given", async () => {
+    const helper = "function proxy(req, res, cb) { cb(req.url.substring(1)) }\n"
+    expect(await rules({ "a.js": `const request = require('request')\n${helper}app.get('/p/*', (req, res) => proxy(req, res, function (u) { request({ url: u }) }))\n` })).toContain("js-taint-ssrf@a.js:3")
+    // The second callback of the same helper is analysed too, not answered from the first one's result.
+    expect(await rules({ "a.js": `const request = require('request')\n${helper}app.get('/n', (req, res) => proxy(req, res, function (u) { log(u) }))\napp.get('/p', (req, res) => proxy(req, res, function (u) { request({ url: u }) }))\n` })).toContain("js-taint-ssrf@a.js:4")
+  })
+  it("redirects written as a Location header, and Koa 1's this.redirect", async () => {
+    const h = (b: string) => `const koa = require('koa')\nhttp.createServer((req, res) => { const u = new URL(req.url, 'http://x'); ${b} })\n`
+    expect(await rules({ "a.js": h("res.writeHead(302, { Location: u.searchParams.get('next') })") })).toContain("js-taint-open-redirect@a.js:2")
+    expect(await rules({ "a.js": h("res.writeHead(302, { Location: '/login', 'X-A': u.searchParams.get('next') })") })).toEqual([])
+    expect(await rules({ "a.js": "const koa = require('koa')\napp.use(function *(next) { this.redirect(this.request.url + '/') })\n" })).toContain("js-taint-open-redirect@a.js:2")
+  })
+})

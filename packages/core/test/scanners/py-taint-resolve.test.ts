@@ -74,3 +74,61 @@ describe("py-taint — HTML", () => {
     expect(await rules({ "views.py": src })).toContain("py-taint-xss@views.py:5")
   })
 })
+
+describe("py-taint — shapes from missed advisories (2026-12-24)", () => {
+  it("reads every route decorator and the path passed by name", async () => {
+    expect(await rules({ "r.py": `import os
+from flask import send_file
+@gui.route("/job/<int:job_id>/browse", defaults={"path": ""})
+@gui.route("/job/<int:job_id>/browse/<path:path>")
+def job_browse(job_id: int, path):
+    return send_file(os.path.join(base, path))
+` })).toContain("py-taint-path-traversal@r.py:6")
+    expect(await rules({ "run.py": `from pathlib import Path
+from fastapi.responses import FileResponse
+@app.get("/files/{filename:path}")
+async def download_file(filename: str):
+    file_path = Path(args.folder) / filename
+    return FileResponse(path=file_path, filename=filename)
+` })).toContain("py-taint-path-traversal@run.py:6")
+  })
+  it("a prefix check without a separator is its own finding; with one it is a guard", async () => {
+    const src = (check: string) => `import os
+from fastapi.responses import FileResponse
+@app.get("/pic/{name:path}")
+async def pic(name: str):
+    base = os.path.abspath(config.cache)
+    full = os.path.normpath(os.path.join(base, name))
+    if not ${check}:
+        raise HTTPException(404)
+    return FileResponse(full)
+`
+    expect(await rules({ "a.py": src("full.startswith(base)") })).toEqual(["py-taint-path-prefix@a.py:9"])
+    expect(await rules({ "a.py": src("full.startswith(base + os.sep)") })).not.toContain("py-taint-path-prefix@a.py:9")
+    expect(await rules({ "a.py": src("os.path.commonpath([base, full]) == base") })).not.toContain("py-taint-path-prefix@a.py:9")
+  })
+  it("a connection opened to the client's host, and a method known by its keyword", async () => {
+    expect(await rules({ "v.py": `from django.http import HttpResponse
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
+def send_email(request):
+    url = request.GET['url']
+    proto, server, path, query, frag = urlsplit(url)
+    conn = HTTPConnection(server)
+` })).toContain("py-taint-ssrf@v.py:7")
+    expect(await rules({ "req.py": `import requests
+class Request:
+    def send(self, base_url='', query=''):
+        return requests.get(base_url + query)
+class Mail:
+    def send(self, to): pass
+class Other:
+    def send(self, msg): pass
+`, "routes.py": `from flask import request, g
+@app.route('/element')
+def element():
+    src = request.args.get('url')
+    return g.user_request.send(base_url=src).content
+` })).toContain("py-taint-ssrf@req.py:4")
+  })
+})
