@@ -210,6 +210,23 @@ export class Modules {
     return (this.classes.get(name) ?? []).some((c) => c.bases.some((b) => this.isModel(b.split(".").pop() ?? "", hops + 1)))
   }
 
+  /**
+   * The model's own validator holds the address to a fixed list of hosts and raises otherwise.
+   * Only for a model with a single address: with two, the text does not say which one was checked.
+   */
+  pinsHost(name: string): boolean {
+    const l = this.classes.get(name) ?? []
+    if (l.length !== 1) return false
+    const lines = [...l[0].methods.values()][0]?.content.split(/\r?\n/) ?? []
+    const start = lines.findIndex((x) => new RegExp(`^\\s*class\\s+${name}\\b`).test(x))
+    if (start < 0) return false
+    const len = lines.slice(start + 1).findIndex((x) => /^\S/.test(x))
+    const body = lines.slice(start + 1, len < 0 ? undefined : start + 1 + len).join("\n")
+    const addresses = body.match(/^\s+\w*(?:ur[li]|host|endpoint|address|domain|webhook|callback|server|link|src|image)\w*\s*:/gim) ?? []
+    return addresses.length === 1 && /@(?:\w+\.)?(?:field_validator|model_validator|validator|root_validator)\b/.test(body) && /\braise\b/.test(body) &&
+      /\.(?:netloc|hostname)(?:\.lower\(\))?\s*(?:not\s+in\s*(?:[{([]\s*["']|[A-Z_]+\b)|!=\s*["'])/.test(body)
+  }
+
   /** The function reads the web request itself (Flask's global, Tornado's self). */
   readsRequest(def: FnDef): boolean {
     const known = this.reads.get(def.node)

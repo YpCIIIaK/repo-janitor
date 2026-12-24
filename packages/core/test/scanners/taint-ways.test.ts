@@ -91,3 +91,42 @@ describe("php-taint — data kept in objects", () => {
     expect(await run("$k = new K($x); readfile($k->getB());")).toEqual([])
   })
 })
+
+describe("py-taint — dangerous calls by library", () => {
+  const run = (kind: string, imports: string) => async (body: string) =>
+    (await rules("py-taint", { "a.py": `${imports}\nfrom flask import Flask, request\napp = Flask(__name__)\n@app.route('/a')\ndef h():\n  x = request.args.get('n')\n${body.split("\n").map((l) => `  ${l}`).join("\n")}\n` })).filter((r) => r.includes(kind))
+  it("outgoing requests", async () => {
+    expect(await missed({
+      "client by name": "zz = httpx.Client(timeout=3)\nzz.get(x)", "client in with": "with httpx.Client() as zz:\n  zz.get(x)", stream: "httpx.stream('GET', x)", base_url: "zz = httpx.Client(base_url=x)", socket: "socket.create_connection((x, 80))", clone: "git.Repo.clone_from(x, '/tmp/a')",
+    }, run("ssrf", "import httpx, socket, git"))).toEqual([])
+    expect(await run("ssrf", "import httpx")("zz = {}\nzz.get(x)")).toEqual([])
+  })
+  it("redirects by header", async () => {
+    expect(await missed({ headers: "r = make_response('')\nr.headers['Location'] = x\nreturn r", dict: "return Response('', 302, {'Location': x})", keyword: "return redirect(location=x)" }, run("redirect", "from flask import redirect, Response, make_response"))).toEqual([])
+    expect(await run("redirect", "from flask import make_response")("r = make_response('')\nr.headers['X-Name'] = x\nreturn r")).toEqual([])
+  })
+  it("commands", async () => {
+    expect(await missed({ split: "subprocess.run(x.split())", ssh: "zz = paramiko.SSHClient()\nzz.exec_command(x)" }, run("cmdi", "import subprocess, paramiko"))).toEqual([])
+  })
+  it("an address the model's validator pins to a host is clean", async () => {
+    const app = (check: string) => rules("py-taint", { "a.py": `import httpx\nfrom urllib.parse import urlsplit\nfrom fastapi import APIRouter\nfrom pydantic import BaseModel, model_validator\nrouter = APIRouter()\nclass Imp(BaseModel):\n    url: str\n\n    @model_validator(mode="after")\n    def only(self):\n        p = urlsplit(self.url)\n        if ${check}:\n            raise ValueError("no")\n        return self\n\n@router.post("/a")\nasync def a(body: Imp):\n    return httpx.get(body.url)\n` })
+    expect(await app(`p.netloc not in {"github.com"}`)).toEqual([])
+    expect((await app(`p.scheme != "https"`)).join()).toContain("ssrf")
+  })
+})
+
+describe("js-taint — dangerous calls by library", () => {
+  const run = (kind: string, imports: string) => async (body: string) =>
+    (await rules("js-taint", { "a.ts": `${imports}\nimport express from 'express'\nconst app = express()\napp.get('/a', async (req, res) => {\n  const x = req.query.n\n  ${body}\n})\n` })).filter((r) => r.includes(kind))
+  it("outgoing requests", async () => {
+    expect(await missed({ create: "const zz = axios.create({}); await zz.get(x)", baseURL: "const zz = axios.create({ baseURL: x })", socket: "new WebSocket(x)", net: "net.connect(80, x)", "net host": "net.connect({ host: x })", Request: "await fetch(new Request(x))" }, run("ssrf", "import axios from 'axios'\nimport net from 'net'\nimport WebSocket from 'ws'"))).toEqual([])
+    expect(await run("ssrf", "")("const zz = new Map(); zz.get(x)")).toEqual([])
+  })
+  it("code, commands, SQL and redirects", async () => {
+    expect(await missed({ "new Function()()": "new Function(x)()", import: "await import(x)", "template()()": "_.template(x)()" }, run("code", "import _ from 'lodash'"))).toEqual([])
+    expect(await missed({ "sh -c": "cp.spawn('sh', ['-c', x])" }, run("cmdi", "import cp from 'child_process'"))).toEqual([])
+    expect(await missed({ text: "await pool.query({ text: 'SELECT * FROM a WHERE b=' + x })" }, run("sqli", ""))).toEqual([])
+    expect(await run("sqli", "")("await pool.query({ text: 'SELECT * FROM a WHERE b=$1', values: [x] })")).toEqual([])
+    expect(await missed({ location: "res.location(x)", Response: "return new Response(null, { status: 302, headers: { Location: x } })" }, run("redirect", ""))).toEqual([])
+  })
+})

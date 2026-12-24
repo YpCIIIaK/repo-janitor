@@ -893,6 +893,9 @@ class Ctx {
     const recvNode = callee?.type === "MemberExpression" || callee?.type === "OptionalMemberExpression" ? (callee.object as Node) : undefined
     const recv = ent?.t === "lib" ? ct.split(".").slice(0, -1).join(".") : recvNode ? text(recvNode) : ""
     const recvVal = recvNode ? this.expr(recvNode, env) : []
+    // `new Function(x)()`, `_.template(x)(data)`: what is called is made by another call.
+    if (/^(?:New|Call|OptionalCall|Await)Expression$/.test(String(callee?.type))) this.expr(callee, env)
+    if (callee?.type === "Import") { this.sink("code", args[0] ?? [], n, "import()"); return [] }
     // An immediately invoked function runs here.
     if (/Function|Arrow/.test(String(callee?.type))) return this.closure(callee, env, args)
     const shown = written.length > 50 ? method : written
@@ -945,7 +948,7 @@ class Ctx {
     // new URL('/login', request.url): the base only supplies our own origin.
     if (isNew && ct === "URL") return withStep(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line)
       .concat(withStep((args[1] ?? []).filter((f) => !WHOLE_URL.test(f.src) && !/headers|\.host$|origin/i.test(f.src)), line))
-    if (isNew && /^(?:URLSearchParams|String|Buffer|Set|Map|Array|Object)$/.test(ct)) return withStep(merge(...args), line)
+    if (isNew && /^(?:URLSearchParams|String|Buffer|Set|Map|Array|Object|Request|NextRequest)$/.test(ct)) return withStep(merge(...args), line)
     if (PASS_FUNCS.has(ct) || PASS_FUNCS.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep(merge(...args), line)
 
     // An argument checked against an allowlist just before the call (`if (CLIENT_FILES.has(f)) serve(f)`).
@@ -1064,6 +1067,12 @@ class Ctx {
         this.sink("sql", a0, n, `${recv ? `${recv}.` : ""}${method}()`)
       }
     }
+    // pool.query({ text: "… " + x }), query builders given a pasted condition.
+    if (!ours && method === "query" && node0?.type === "ObjectExpression") {
+      const t = ((node0.properties as Node[]) ?? []).find((p) => /^(?:text|sql)$/.test(String((p.key as Node)?.name ?? "")))
+      if (t && SQL_TEXT.test(literalAll(t.value as Node))) this.sink("sql", a0.filter((f) => f.field === undefined || /^(?:text|sql)$/.test(f.field)), n, `${recv}.query({ text })`)
+    }
+    if (!ours && /^(?:where|andWhere|orWhere|having|orderBy|addOrderBy|select|addSelect|leftJoin|innerJoin)$/.test(method) && /createQueryBuilder|(?:^|\.)(?:qb|queryBuilder|query)$/.test(recv) && /^(?:TemplateLiteral|BinaryExpression)$/.test(String(node0?.type))) this.sink("sql", a0, n, `${method}()`)
     // NoSQL: the whole request object as the filter
     if (/^(?:find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|deleteOne|deleteMany|countDocuments|exists|where)$/.test(method) &&
       node0 && (node0.type === "MemberExpression" || node0.type === "Identifier") && a0.some((f) => /\.(?:body|query)$/.test(f.src)) &&
@@ -1086,11 +1095,15 @@ class Ctx {
       if (shell && args[1]?.length) this.sink("cmd", args[1], n, `${method}({ shell })`)
       // spawn('sh', ['-c', text]), spawn('cmd', ['/c', text])
       if (/^(?:(?:\/usr)?(?:\/bin\/)?(?:sh|bash|zsh|dash)|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)$/i.test(literalAll(node0)) && args[1]?.length)
-        this.sink("cmd", argNodes[1]?.type === "ArrayExpression" ? args[1].filter((f) => f.str) : args[1], n, `${method}('${literalAll(node0)}', …)`)
+        this.sink("cmd", argNodes[1]?.type === "ArrayExpression" ? ((argNodes[1].elements as Node[]) ?? []).some((e) => /^(?:-c|-lc|-ic|-Command|\/c)$/i.test(literalAll(e))) ? args[1] : args[1].filter((f) => f.str) : args[1], n, `${method}('${literalAll(node0)}', …)`)
     }
     if (/^(?:shell\.exec|shelljs\.exec|execa|execaCommand|execaCommandSync|execa\.(?:command|commandSync|execaCommand|execaCommandSync|execaSync|sync))$/.test(ct) && a0.length) this.sink("cmd", a0, n, ct)
 
+    if (/^(?:pty|nodePty|node-pty)$/.test(recv) && method === "spawn" && a0.length) this.sink("cmd", a0, n, "pty.spawn()")
+    if (/^(?:exec|execCommand)$/.test(method) && !ours && /(?:ssh|conn|client)$/i.test(recv) && /['"](?:ssh2|node-ssh|ssh2-promise|simple-ssh)['"]/.test(this.content) && a0.length) this.sink("cmd", a0, n, `${recv}.${method}()`)
+
     // Code
+    if (/^(?:globalThis|global|window|self)\.eval$/.test(ct) || isNew && /^(?:Async|Generator|AsyncGenerator)Function$/.test(ct)) this.sink("code", merge(...args), n, `${ct}()`)
     if ((ct === "eval" || ((ct === "Function" || ct === "window.Function") && !isNew) || (isNew && ct === "Function")) && any) this.sink("code", merge(...args), n, `${ct}()`)
     if (/^(?:setTimeout|setInterval|setImmediate)$/.test(ct) && a0.length && node0 && !/Function|Arrow/.test(String(node0.type)) && a0.some((f) => f.str)) this.sink("code", a0, n, `${ct}(string)`)
     if (/^vm\.(?:runInNewContext|runInThisContext|runInContext|compileFunction)$|^vm\.Script$/.test(ct) && a0.length) this.sink("code", a0, n, ct)
@@ -1108,8 +1121,27 @@ class Ctx {
       this.sink("file", a0, n, `${ct}()`)
     if (/^Bun\.(?:file|write)$|^Deno\.(?:readFile|readTextFile|writeFile|writeTextFile|remove|open)$/.test(ct) && a0.length) this.sink("file", a0, n, `${ct}()`)
 
+    if (/^(?:rimraf|rimraf\.sync|del|del\.sync|(?:fs-)?jetpack\.\w+|fs-jetpack\.\w+)$/.test(ct) && !ours) this.sink("file", a0, n, `${ct}()`)
+    if (isNew && /^(?:AdmZip|adm-zip)$/.test(ct)) this.sink("file", a0.filter((f) => !/files?/.test(f.src)), n, `new ${ct}()`)
+    // express-fileupload: the name chosen for an uploaded file.
+    if (method === "mv" && /express-fileupload|\.files\b/.test(this.content) && a0.length) this.sink("file", a0, n, `${recv}.mv()`)
+
     // Outgoing requests
-    const urlCall = /^(?:fetch|axios|got|request|needle|superagent|ky|undici\.(?:request|fetch|stream)|nodeFetch|request-promise(?:-native)?|\$fetch|ofetch)$/.test(ct) ||
+    const made = (names: string) => !!recv && /^[\w$.]+$/.test(recv) && new RegExp(`(?<![\\w$.])${recv.replace(/[$.]/g, "\\$&")}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:${names})\\(`).test(this.content)
+    const viaClient = !ours && /^(?:get|post|put|patch|delete|head|request)$/.test(method) && !/^(?:axios|got|ky)$/.test(recv) && made("axios\\.create|got\\.extend|ky\\.(?:create|extend)|request\\.defaults|wretch|setupCache")
+    if (viaClient && a0.length && node0?.type !== "ObjectExpression" && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${ct}()`)
+    const optOf = (names: RegExp): Node | undefined => argNodes.flatMap((a) => (a?.type === "ObjectExpression" ? (a.properties as Node[]) ?? [] : [])).find((p) => names.test(String((p.key as Node)?.name ?? "")))
+    const place = (label: string, names: RegExp) => {
+      const o = optOf(names), i = o ? argNodes.findIndex((a) => ((a?.properties as Node[]) ?? []).includes(o)) : -1
+      if (o && this.hostFromInput(o.value as Node)) this.sink("ssrf", (args[i] ?? []).filter((f) => names.test(f.field ?? "")), n, `${label}({ ${String((o.key as Node).name)} })`)
+    }
+    if (/^(?:axios\.create|got\.extend|ky\.(?:create|extend))$/.test(ct)) place(ct, /^(?:baseURL|prefixUrl)$/)
+    if (/^(?:web|ws)$/.test(method) && /proxy/i.test(recv) || /(?:^|\.)(?:createProxyServer|createProxyMiddleware|proxyRequest)$/.test(ct)) place(ct, /^target$/)
+    if (/^(?:net|tls)\.(?:connect|createConnection)$/.test(ct)) { place(ct, /^(?:host|hostname)$/); if (args[1]?.length && argNodes[1]?.type !== "ObjectExpression") this.sink("ssrf", args[1], n, `${ct}()`) }
+    if (isNew && /^(?:WebSocket|ws(?:\.WebSocket)?)$/.test(ct) && /['"]ws['"]/.test(this.content) && a0.length && this.hostFromInput(node0)) this.sink("ssrf", a0, n, "new WebSocket()")
+    if (method === "parseURL" && /rss-parser/.test(this.content) && a0.length) this.sink("ssrf", a0, n, `${recv}.parseURL()`)
+    if (ct === "needle" && argNodes[0]?.type === "StringLiteral" && args[1]?.length && this.hostFromInput(argNodes[1])) this.sink("ssrf", args[1], n, "needle()")
+    const urlCall = /^(?:fetch|axios|got|request|needle|superagent|ky|undici\.(?:request|fetch|stream)|nodeFetch|request-promise(?:-native)?|\$fetch|ofetch|phin|centra|cross-fetch|isomorphic-fetch|isomorphic-unfetch|make-fetch-happen|minipass-fetch|node-fetch(?:\.default)?|wretch)$/.test(ct) ||
       (/^(?:axios|got|http|https|request|request-promise(?:-native)?|superagent|needle|ky|undici|client|httpClient|this\.http|this\.httpService|this\.axios|axiosInstance)$/.test(recv) && /^(?:get|post|put|patch|delete|head|request|options|stream)$/.test(method))
     if (urlCall && !ours) {
       if (a0.length && node0?.type !== "ObjectExpression" && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${ct}()`)
@@ -1125,6 +1157,7 @@ class Ctx {
       const i = argNodes.length > 1 && (/^(?:NumericLiteral|Identifier)$/.test(String(argNodes[0]?.type)) && !args[0]?.length || method === "sendRedirect") ? 1 : 0
       if (args[i]?.length && this.leavesSite(argNodes[i])) this.sink("redirect", args[i], n, `${recv ? `${recv}.` : ""}${method}()`)
     }
+    if (method === "location" && /^(?:res|response|this\.res)$/.test(recv) && a0.length && this.leavesSite(node0)) this.sink("redirect", a0, n, `${recv}.location()`)
     if (/^(?:setHeader|writeHead|header|set)$/.test(method) && /^(?:res|response|reply|ctx)(?:$|\.)/.test(recv) && /^location$/i.test(literalAll(node0)) && args[1]?.length && this.leavesSite(argNodes[1])) this.sink("redirect", args[1], n, `${recv}.${method}('Location')`)
     // res.writeHead(302, { Location: next }), new Response(null, { status: 302, headers: { Location: next } })
     if (method === "writeHead" || (isNew && ct === "Response")) {
@@ -1132,7 +1165,7 @@ class Ctx {
       const prop = (o: Node | undefined, k: RegExp) => ((o?.properties as Node[]) ?? []).find((q) => k.test(String((q.key as Node)?.name ?? (q.key as Node)?.value ?? "")))?.value as Node | undefined
       const headers = method === "writeHead" ? opts : prop(opts, /^headers$/)
       const target = headers?.type === "ObjectExpression" ? prop(headers, /^location$/i) : undefined
-      const v = target ? args[argNodes.indexOf(opts!)]?.filter((f) => f.field === undefined || /^(?:location|headers)$/i.test(f.field)) ?? [] : []
+      const v = target ? args[argNodes.indexOf(opts!)]?.filter((f) => f.field === undefined || /^(?:headers\.)?location$|^headers$/i.test(f.field)) ?? [] : []
       if (v.length && this.leavesSite(target)) this.sink("redirect", v, n, `${method === "writeHead" ? `${recv}.writeHead` : "new Response"}({ Location })`)
     }
     if (/^(?:location\.assign|location\.replace|window\.location\.assign|window\.location\.replace|window\.open)$/.test(ct) && a0.length && this.leavesSite(node0))

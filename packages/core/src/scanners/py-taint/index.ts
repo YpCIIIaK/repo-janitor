@@ -154,7 +154,7 @@ const PASS_FUNCS = new Set([
   "str", "repr", "bytes", "bytearray", "list", "tuple", "dict", "set", "frozenset", "sorted", "reversed", "next", "iter", "enumerate", "zip",
   "os.path.join", "os.path.normpath", "os.path.expanduser", "os.path.expandvars", "os.path.dirname", "os.path.splitext", "os.path.abspath",
   "os.path.realpath", "os.path.normcase", "os.path.relpath", "os.path.split", "os.fspath", "os.fsdecode", "os.fsencode", "posixpath.normpath",
-  "asyncio.run", "asyncio.wait_for", "asyncio.shield", "asyncio.gather", "anyio.run", "typing.cast", "t.cast", "cast", "force_str", "smart_str", "force_text", "smart_text", "to_unicode", "to_native", "to_text", "urlunsplit", "urllib.parse.urlunsplit",
+  "asyncio.run", "asyncio.wait_for", "asyncio.shield", "asyncio.gather", "anyio.run", "shlex.split", "typing.cast", "t.cast", "cast", "force_str", "smart_str", "force_text", "smart_text", "to_unicode", "to_native", "to_text", "urlunsplit", "urllib.parse.urlunsplit",
   "parse_qsl", "urllib.parse.parse_qsl", "AnyioPath", "anyio.Path", "UPath",
   "posixpath.join", "ntpath.join", "Path", "PurePath", "pathlib.Path", "PurePosixPath", "unquote", "unquote_plus", "urllib.parse.unquote",
   "urllib.parse.unquote_plus", "parse.unquote", "base64.b64decode", "base64.urlsafe_b64decode", "b64decode", "binascii.unhexlify",
@@ -475,7 +475,7 @@ class Ctx {
     if (/^(?:str|Optional\[(?:str|dict|Dict|Any).*\]|(?:str|dict) \| None|Any|bytes|List\[str\]|list\[str\]|dict|Dict|Dict\[.*\]|dict\[.*\]|Annotated\[(?:str|Optional\[str\]).*)$/.test(ann) || /^(?:Query|Form|Body|Path)$/.test(dfltCall.replace(/^\w+\./, ""))) return [this.fact(p, `param ${name}`)]
     // A Pydantic body model: its str fields are client text.
     const model = ann.replace(/^(?:Optional|List|list|Annotated)\[([\w.]+).*$/, "$1").replace(/\s*\|\s*None$/, "").split(".").pop() ?? ""
-    if (this.project.modules.isModel(model)) return [this.fact(p, `body ${name}`)]
+    if (this.project.modules.isModel(model)) return [{ ...this.fact(p, `body ${name}`), safe: new Set<Kind>(this.project.modules.pinsHost(model) ? ["ssrf"] : []) }]
     if (/^[A-Z]\w*$/.test(ann) && new RegExp(`class\\s+${ann}\\s*\\(\\s*(?:BaseModel|Schema|\\w*Model|\\w*Schema)`).test(this.content)) return [this.fact(p, `body ${name}`)]
     return []
   }
@@ -492,6 +492,9 @@ class Ctx {
       }
       case "Starred": case "Paren": this.bind(t.value as Expr, v, env); return
       case "Attribute": case "Subscript": {
+        // response.headers["Location"] = x
+        if (t.type === "Subscript" && v.length && (t.index as Expr)?.type === "Str" && /^location$/i.test(String((t.index as Expr).value)) && /(?:^|\.)headers$|^(?:response|resp|res|r)$/.test(text(t.value as Expr)))
+          this.sink("redirect", v, t, `headers["Location"]`)
         // obj.field = x / d['k'] = x: the root object now carries it (under that key for a dict).
         let root: Expr = t
         while (root.type === "Attribute" || root.type === "Subscript") root = root.value as Expr
@@ -929,6 +932,13 @@ class Ctx {
     return []
   }
 
+  /** The object a method is called on was made by one of these: `c = httpx.Client()`, `with Session() as s`, `client: httpx.AsyncClient`. */
+  private madeBy(recv: string, makers: string): boolean {
+    if (!/^[\w.]+$/.test(recv)) return new RegExp(`(?:^|\\.)(?:${makers})\\(\\)$`).test(recv)
+    const name = recv.replace(/\./g, "\\.")
+    return new RegExp(`(?<![\\w.])${name}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:[\\w.]+\\.)?(?:${makers})\\(|(?:[\\w.]+\\.)?\\b(?:${makers})\\([^\\n]*\\)\\s+as\\s+${name}\\b|(?<![\\w.])${name}\\s*:\\s*(?:Optional\\[)?(?:httpx|requests|aiohttp)\\.(?:${makers})\\b`).test(this.content)
+  }
+
   private sinks(n: Expr, ct: string, method: string, recv: string, args: Value[], pos: Expr[], kw: Map<string, Expr>, kwVals: Map<string, Value>, env: Env) {
     // FileResponse(path=p), execute(statement=q), run(args=cmd): the same first argument, by name.
     const byName = pos.length ? undefined : FIRST_ARG.find((k) => kwVals.get(k)?.length)
@@ -938,7 +948,7 @@ class Ctx {
     if (!any) return
 
     // SQL text
-    if (/^(?:execute|executemany|executescript|exec_driver_sql|mogrify|raw|read_sql|read_sql_query|fetch|fetchrow|fetchval|fetchone|fetchall|query|scalar|scalars)$/.test(method) && a0.length) {
+    if (/^(?:execute|executemany|executescript|exec_driver_sql|mogrify|raw|read_sql|read_sql_query|fetch|fetchrow|fetchval|fetchone|fetchall|query|scalar|scalars|sql)$/.test(method) && a0.length && (method !== "sql" || /^(?:duckdb|spark|con|conn|self\.(?:spark|con|conn))$/.test(recv))) {
       const generic = /^(?:execute|query|fetch|fetchrow|fetchval|fetchone|fetchall|scalar|scalars|raw)$/.test(method)
       const lit = literalAll(node0)
       const sqlLike = SQL_TEXT.test(lit)
@@ -971,6 +981,10 @@ class Ctx {
       }
       // A string without shell=True names one program; an f-string there fails rather than injects.
     }
+    // The whole command line is the input, split into words: it names the program too.
+    if (/^(?:subprocess\.)(?:run|call|check_call|check_output|Popen)$/.test(ct) && node0?.type === "Call" && /(?:^|\.)split$/.test(text(node0.func as Expr))) this.sink("cmd", a0.filter((f) => !f.str), n, `${ct}(split())`)
+    if (/^(?:pexpect\.(?:spawn|run|spawnu)|ptyprocess\.PtyProcess\.spawn|plumbum\.local)$/.test(ct)) this.sink("cmd", a0, n, `${ct}()`)
+    if (method === "exec_command" && /\bparamiko\b|asyncssh/.test(this.content) || method === "exec_run" && /\bdocker\b/.test(this.content) && a0.some((f) => f.str) || /^(?:run|sudo|local)$/.test(method) && !!recv && /^(?:from|import)\s+(?:fabric|invoke)\b/m.test(this.content) && /^(?:c|ctx|conn|connection)$/.test(recv)) this.sink("cmd", a0, n, `${recv}.${method}()`)
     if (/^os\.(?:exec[lv]p?e?|spawn[lv]p?e?)$/.test(ct) && any) this.sink("cmd", ct.startsWith("os.spawn") ? args[1] ?? [] : a0, n, `${ct}()`)
 
     // Code
@@ -981,6 +995,8 @@ class Ctx {
       else this.sink("code", a0, n, `${ct}()`)
     }
     if (method === "from_string" && /env|jinja|Environment|templates?/i.test(recv) && a0.length) this.sink("code", a0, n, `${recv}.from_string()`)
+
+    if (/^(?:numexpr\.evaluate|ne\.evaluate|sympify|sympy\.sympify|parse_expr|sympy\.parsing\.sympy_parser\.parse_expr|runpy\.run_path|runpy\.run_module|pandas\.eval|pd\.eval)$/.test(ct) || method === "eval" && !!recv && /\bpandas\b/.test(this.content) && /(?:^|_|\.)(?:df|data|frame)$|df$/.test(recv)) this.sink("code", a0, n, `${ct}()`)
 
     // Deserialization
     if (/^(?:pickle|cPickle|_pickle|dill|cloudpickle|joblib|marshal|shelve|jsonpickle)\.(?:loads?|decode|Unpickler|open)$/.test(ct) && a0.length) this.sink("deser", a0, n, `${ct}()`)
@@ -994,16 +1010,23 @@ class Ctx {
     if (/^(?:open|io\.open|codecs\.open|os\.open|builtins\.open|aiofiles\.open|send_file|flask\.send_file|FileResponse|(?:web|responses|fastapi\.responses|starlette\.responses)\.FileResponse|static_file|os\.remove|os\.unlink|os\.rmdir|os\.removedirs|os\.listdir|os\.scandir|os\.makedirs|os\.mkdir|os\.rename|os\.replace|os\.chmod|os\.stat|shutil\.rmtree|shutil\.copy|shutil\.copyfile|shutil\.copy2|shutil\.move|shutil\.copytree|tarfile\.open|zipfile\.ZipFile|np\.load|numpy\.load|pd\.read_csv|pandas\.read_csv|Image\.open|PIL\.Image\.open)$/.test(ct) && a0.length) {
       if (!(ct === "static_file" && kw.has("root"))) this.sink("file", a0, n, `${ct}()`)
     }
+    if (/^(?:shutil\.(?:move|copy|copy2|copyfile|copytree)|os\.rename|os\.replace)$/.test(ct) && !a0.length && args[1]?.length) this.sink("file", args[1], n, `${ct}(…, target)`)
+    if (/^(?:cv2\.imread|h5py\.File|linecache\.getlines?|sqlite3\.connect|(?:pandas|pd)\.read_(?:csv|json|excel|table|parquet|html|xml|fwf|feather|hdf)|fileinput\.input|configparser\.read|soundfile\.read|librosa\.load)$/.test(ct)) this.sink("file", a0.filter((f) => !f.upload), n, `${ct}()`)
     if (/^(?:send_from_directory|flask\.send_from_directory)$/.test(ct) && a0.length) this.sink("file", a0, n, `${ct}(directory)`)
 
     // Outgoing requests
     const urlCall = /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http|self\._(?:session|client|http)|_?(?:session|client)|requests\.[sS]ession\(\)|httpx\.(?:Async)?Client\(\))$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) ||
+      (/^(?:get|post|put|patch|delete|head|options|request|stream|ws_connect)$/.test(method) && !!recv && this.madeBy(recv, "[sS]ession|(?:Async)?Client|ClientSession|PoolManager|create_scraper")) ||
+      (method === "fetch" && !!recv && this.madeBy(recv, "(?:Async)?HTTPClient")) || /^(?:wget\.download|(?:git\.)?Repo\.clone_from|cloudscraper\.get)$/.test(ct) ||
       /^(?:urlopen|urllib\.request\.urlopen|urllib2\.urlopen|request\.urlopen|urlretrieve|urllib\.request\.urlretrieve|requests\.request|httpx\.request|pycurl|urllib\.request\.Request|Request)$/.test(ct)
     if (/^(?:http\.client\.|httplib\.|http_client\.)?HTTPS?Connection$/.test(ct) && a0.length) this.sink("ssrf", a0, n, `${ct}()`)
+    if (/^(?:httpx\.)?(?:Async)?Client$/.test(ct) && kwVals.get("base_url")?.length && this.hostFromInput(kw.get("base_url"), env, n.line)) this.sink("ssrf", kwVals.get("base_url")!, n, `${ct}(base_url)`)
+    if (ct === "socket.create_connection" && a0.some((f) => f.field === undefined || f.field === "#0")) this.sink("ssrf", a0, n, `${ct}()`)
+    if (method === "setopt" && /URL$/.test(text(pos[0])) && args[1]?.length && /\bpycurl\b/.test(this.content) && this.hostFromInput(pos[1], env, n.line)) this.sink("ssrf", args[1], n, "setopt(URL)")
     // A headless browser or a feed reader fetches the address just the same.
     if (((method === "goto" && /(?:^|\.|_)page$|^tab$/i.test(recv)) || (method === "get" && /(?:^|\.|_)(?:driver|browser)$/i.test(recv)) || ct === "feedparser.parse") && a0.length && this.hostFromInput(node0, env, n.line)) this.sink("ssrf", a0, n, `${ct}()`)
     if (urlCall) {
-      const i = method === "request" && pos.length > 1 ? 1 : 0
+      const i = (method === "request" || method === "stream" && node0?.type === "Str") && pos.length > 1 ? 1 : 0
       const v = args[i]?.length ? args[i] : kwVals.get("url") ?? []
       const node = args[i]?.length ? pos[i] : kw.get("url")
       if (v.length && (ct !== "Request" || /from\s+(?:urllib[\w.]*|six\.moves[\w.]*)\s+import[^\n]*\bRequest\b/.test(this.content)) && this.hostFromInput(node, env, n.line)) this.sink("ssrf", v, n, `${ct}()`)
@@ -1011,8 +1034,15 @@ class Ctx {
 
     // Redirects
     if (/^(?:redirect|flask\.redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse|web\.HTTPFound|HTTPFound|bottle\.redirect|shortcuts\.redirect)$/.test(ct) || (method === "redirect" && recv === "self" && /tornado/.test(this.content))) {
-      const v = a0.length ? a0 : kwVals.get("url") ?? []
-      if (v.length && this.leavesSite(node0 ?? kw.get("url"))) this.sink("redirect", v, n, `${ct}()`)
+      const by = ["url", "location", "redirect_to"].find((k) => kwVals.get(k)?.length)
+      const v = args[0]?.length ? args[0] : by ? kwVals.get(by)! : []
+      if (v.length && this.leavesSite(args[0]?.length ? pos[0] : kw.get(by ?? "url"))) this.sink("redirect", v, n, `${ct}()`)
+    }
+    // Response("", 302, {"Location": x}), Response(status=302, headers={"Location": x})
+    if (/^(?:\w+\.)?(?:\w*Response|make_response|HTTPException|HTTPFound)$/.test(ct)) {
+      const h = kw.get("headers") ?? pos.find((p, i) => i > 0 && p?.type === "Dict")
+      const at = h?.type === "Dict" ? ((h.keys as (Expr | undefined)[]) ?? []).findIndex((k) => k?.type === "Str" && /^location$/i.test(String(k.value))) : -1
+      if (at >= 0) { const e = (h!.values as Expr[])[at], v = this.expr(e, env); if (v.length && this.leavesSite(e)) this.sink("redirect", v, n, `${ct}({"Location": …})`) }
     }
 
     // HTML
