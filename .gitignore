@@ -81,6 +81,7 @@ benchmark/.local-rescans/
 /benchmark/meta.json
 /benchmark/identities.json
 /benchmark/random-layer.json
+/benchmark/extension.json
 /benchmark/baseline.json
 /benchmark/REPORT.md
 /benchmark/STATS.md
