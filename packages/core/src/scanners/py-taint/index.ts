@@ -1461,7 +1461,7 @@ export const pyTaintScanner: Scanner = {
       const hole = f.guarded && (f.kind === "redirect" || f.kind === "ssrf") ? tried(f) : undefined
       if (f.fact.doubt && !hole) continue
       const hops = !hole && f.kind === "ssrf" && f.guarded && redirectsFollowed("py-taint", project.contents, f.fact.steps, f)
-      const rule = hops ? redirectRule("py-taint") : f.prefix && f.guarded && !hole ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
+      const rule = hops ? redirectRule("py-taint") : f.kind === "redirect" && hole?.blocked ? { ...RULES[f.kind], ...WEAK_REDIRECT_RULE } : f.prefix && f.guarded && !hole ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       const flow = flowOf(f)
       const existing = byId.get(id)

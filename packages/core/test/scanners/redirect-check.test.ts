@@ -22,7 +22,9 @@ describe("redirect checks that let another site through", () => {
   it("JavaScript and Python handlers", async () => {
     const js = (c: string) => ({ "a.js": `const app = require('express')()\napp.get('/l', (req, res) => {\n  const next = req.query.next\n  if (${c}) return res.redirect(next)\n  res.redirect('/')\n})\n` })
     expect(await rules(js(`next.startsWith('/')`))).toEqual(["js-taint-open-redirect-weak-check@a.js:4"])
-    expect(await rules(js(`next.startsWith('/') && !next.startsWith('//')`))).toEqual([])
+    // Express sends `/\\evil.com` as it is, and a browser reads the backslash as a slash.
+    expect(await rules(js(`next.startsWith('/') && !next.startsWith('//')`))).toEqual(["js-taint-open-redirect-weak-check@a.js:4"])
+    expect(await rules(js(`next.startsWith('/') && !next.startsWith('//') && !next.includes('\\\\')`))).toEqual([])
     const py = (c: string) => ({ "a.py": `from flask import Flask, request, redirect\nfrom urllib.parse import urlparse\napp = Flask(__name__)\n@app.route('/l')\ndef l():\n  next_url = request.args.get('next')\n  if ${c}:\n    return redirect(next_url)\n  return redirect('/')\n` })
     expect(await rules(py(`next_url.startswith('/')`))).toEqual(["py-taint-open-redirect-weak-check@a.py:8"])
     expect(await rules(py(`not urlparse(next_url).netloc`))).toEqual(["py-taint-open-redirect-weak-check@a.py:8"])
