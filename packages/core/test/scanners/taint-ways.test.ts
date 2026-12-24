@@ -386,3 +386,22 @@ describe("a redirect target put together from pieces: does our own text name the
   it.each(open)("%s leaves it open", async (...f) => { expect(await seen(f)).toEqual([1, 1, 1, 1, 1, 1]) })
   it.each(fixed)("%s fixes it", async (...f) => { expect(await seen(f)).toEqual([0, 0, 0, 0, 0, 0]) })
 })
+
+describe("php-taint — where in the page an escaped value lands", () => {
+  const Q = "$_GET['q']"
+  const php = async (src: string) => (await rules("php-taint", { "a.php": src })).join()
+  it.each([
+    `<a href="<?= strip_tags(${Q}) ?>">x</a>`,
+    `<?php $a = 1; ?>\n<a class="b" href="<?= htmlspecialchars(${Q}) ?>">x</a>`,
+    `<script>var a = <?= htmlspecialchars(${Q}) ?>;</script>`,
+    `<div class="<?= $c ?>" data-x='<?= strip_tags(${Q}) ?>'>`,
+    `<input value="<?= htmlspecialchars(${Q}, ENT_NOQUOTES) ?>">`,
+    `<p><?= html_entity_decode(htmlspecialchars(${Q})) ?></p>`,
+  ])("%s", async (s) => { expect(await php(s)).toContain("xss") })
+  it.each([
+    `<input value="<?= htmlspecialchars(${Q}) ?>">`,
+    `<p class="<?= $c ?>"><?= strip_tags(${Q}) ?></p>`,
+    `<a href="/x?<?= htmlspecialchars(${Q}) ?>">x</a>`,
+    `<script src="a.js"></script>\n<b><?= htmlspecialchars(${Q}) ?></b>`,
+  ])("%s is fine", async (s) => { expect(await php(s)).toBe("") })
+})

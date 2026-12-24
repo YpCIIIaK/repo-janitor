@@ -122000,11 +122000,13 @@ var Ctx4 = class _Ctx4 {
   markupBefore(n) {
     const at2 = n.loc?.start?.offset;
     if (typeof at2 !== "number") return "";
-    const before = this.content.slice(Math.max(0, at2 - 800), at2);
-    const open2 = /<\?(?:php\s+|=)\s*(?:echo\b|print\b)?\s*$/.exec(before);
+    const own2 = /^<\?=/.test(this.content.slice(at2, at2 + 3)) ? at2 : -1;
+    const text7 = this.content.slice(Math.max(0, at2 - 1500), own2 < 0 ? at2 : own2);
+    const open2 = own2 < 0 ? /<\?(?:php\s+|=)\s*(?:echo\b|print\b)?\s*$/.exec(text7) : { index: text7.length };
     if (!open2) return "";
-    const from = before.lastIndexOf("?>", open2.index);
-    return before.slice(from < 0 ? 0 : from + 2, open2.index);
+    const page = text7.slice(0, open2.index).replace(/<\?(?:php\b|=)(?:(?!\?>)[\s\S])*\?>/g, (m2) => /^<\?=|\b(?:echo|print)\b/.test(m2) ? "0" : "");
+    const from = page.lastIndexOf("?>");
+    return /<\?(?:php\b|=)/.test(page.slice(from < 0 ? 0 : from)) ? "" : page.slice(from < 0 ? 0 : from + 2);
   }
   body(n, env) {
     if (!n) return env;
@@ -123097,6 +123099,8 @@ var Ctx4 = class _Ctx4 {
       return withStep4(fn2 === "wc_clean" ? makeSafe4(v2, ["xss"]) : fn2 === "wp_json_encode" ? makeSafe4(v2, ["xss"]) : v2, { line, text: label, file: this.file });
     }
     if (CLEAN_FUNCTIONS2.has(fn2)) return [];
+    if (/^html(?:specialchars|entities)$/.test(fn2) && argNodes.slice(1).some((a) => /ENT_NOQUOTES/.test(exprText2(a) + nameOf3(a)))) return withStep4(escaped2(merge4(...args), "strip_tags", ["xss"]), { line, text: label, file: this.file });
+    if (/^html(?:_entity|specialchars)_decode$/.test(fn2)) return withStep4(flat2(args[0] ?? []).map((x3) => [...x3.safe].some((k2) => k2.startsWith("esc:")) ? { ...x3, safe: new Set([...x3.safe].filter((k2) => k2 !== "xss" && !k2.startsWith("esc:"))) } : x3), { line, text: label, file: this.file });
     if (fn2 in SANITIZERS2) return withStep4(escaped2(merge4(...args), fn2, SANITIZERS2[fn2]), { line, text: label, file: this.file });
     if (fn2 === "sprintf" && argNodes[0]?.kind === "string") {
       const numeric = /* @__PURE__ */ new Set(), text7 = /* @__PURE__ */ new Set();
@@ -123853,7 +123857,7 @@ var phpTaintScanner2 = {
       if (f3.kind === "ssrf" && addressChecked2(contents, f3)) confidence = "low";
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
       if (/ stored in field \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
-      if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f3.file)) confidence = "low";
+      if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f3.file) || f3.kind === "xss" && /(?:^|\/)(?:install|installer|setup)\.php$/i.test(f3.file)) confidence = "low";
       if (f3.kind === "redirect" && f3.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low";
       const where = entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : "";
       issues.push({

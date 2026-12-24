@@ -963,11 +963,16 @@ class Ctx {
   private markupBefore(n: Node): string {
     const at = n.loc?.start?.offset
     if (typeof at !== "number") return ""
-    const before = this.content.slice(Math.max(0, at - 800), at)
-    const open = /<\?(?:php\s+|=)\s*(?:echo\b|print\b)?\s*$/.exec(before)
+    // The node of `<?= x ?>` starts at the tag itself, that of `<?php echo x ?>` after it.
+    const own = /^<\?=/.test(this.content.slice(at, at + 3)) ? at : -1
+    const text = this.content.slice(Math.max(0, at - 1500), own < 0 ? at : own)
+    const open = own < 0 ? /<\?(?:php\s+|=)\s*(?:echo\b|print\b)?\s*$/.exec(text) : { index: text.length }
     if (!open) return ""
-    const from = before.lastIndexOf("?>", open.index)
-    return before.slice(from < 0 ? 0 : from + 2, open.index)
+    // Code between pieces of markup stands for some text: `<div class="<?= $c ?>" id="` is still one tag.
+    const page = text.slice(0, open.index).replace(/<\?(?:php\b|=)(?:(?!\?>)[\s\S])*\?>/g, (m) => (/^<\?=|\b(?:echo|print)\b/.test(m) ? "0" : ""))
+    const from = page.lastIndexOf("?>")
+    // An open block (`<?php if (…) { … echo`) is code, not markup.
+    return /<\?(?:php\b|=)/.test(page.slice(from < 0 ? 0 : from)) ? "" : page.slice(from < 0 ? 0 : from + 2)
   }
 
   private body(n: Node, env: Env): Env | null {
@@ -2187,6 +2192,9 @@ class Ctx {
       return withStep(fn === "wc_clean" ? makeSafe(v, ["xss"]) : fn === "wp_json_encode" ? makeSafe(v, ["xss"]) : v, { line, text: label, file: this.file })
     }
     if (CLEAN_FUNCTIONS.has(fn)) return []
+    // ENT_NOQUOTES leaves both quotes in; decoding undoes the escaping.
+    if (/^html(?:specialchars|entities)$/.test(fn) && argNodes.slice(1).some((a: Node) => /ENT_NOQUOTES/.test(exprText(a) + nameOf(a)))) return withStep(escaped(merge(...args), "strip_tags", ["xss"]), { line, text: label, file: this.file })
+    if (/^html(?:_entity|specialchars)_decode$/.test(fn)) return withStep(flat(args[0] ?? []).map((x) => ([...x.safe].some((k) => k.startsWith("esc:")) ? { ...x, safe: new Set([...x.safe].filter((k) => k !== "xss" && !k.startsWith("esc:"))) } : x)), { line, text: label, file: this.file })
     if (fn in SANITIZERS) return withStep(escaped(merge(...args), fn, SANITIZERS[fn]), { line, text: label, file: this.file })
     // sprintf: only arguments that land in a text conversion (%s) carry text; %d, %u, %f, %x… print a number.
     if (fn === "sprintf" && argNodes[0]?.kind === "string") {
