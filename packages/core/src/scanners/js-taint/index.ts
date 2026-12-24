@@ -2,7 +2,7 @@ import { pathHelpers } from "../path-helpers"
 import type { Scanner, ScanContext } from "../../scanner"
 import { weakPrefixCheck } from "../path-prefix"
 import { handlerParams, type Given } from "./sources"
-import { pinnedSite, weakRedirectCheck } from "../redirect-check"
+import { pinnedSite, siteFixed, weakRedirectCheck } from "../redirect-check"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { parse } from "@babel/parser"
 import { looksGenerated, type Node } from "../../ast"
@@ -46,6 +46,8 @@ interface Fact {
   str?: boolean
   /** The value no longer leads the string: a fixed prefix comes first. */
   mid?: boolean
+  /** Its leading slashes were cut off: after a `/` of ours it stays on the site. */
+  noSlash?: boolean
   /** Not an HTTP request: a parameter of an exported function (library use), or an argument of an AI tool. */
   origin?: "lib" | "tool"
 }
@@ -220,6 +222,18 @@ function literalLead(n: Node | undefined): string {
   return ""
 }
 
+/** The text of a string expression with every unknown piece as \0. */
+function shape(n: Node | undefined): string {
+  if (n?.type === "StringLiteral") return String(n.value)
+  if (n?.type === "TemplateLiteral") return (n.quasis as Node[]).map((q) => (q.value as { cooked?: string })?.cooked ?? "").join("\0")
+  if (n?.type === "BinaryExpression" && n.operator === "+") return shape(n.left as Node) + shape(n.right as Node)
+  return "\0"
+}
+
+/** A value after `before`: once our own text names the site, it no longer chooses where a redirect goes. */
+const after = (v: Value, before: string): Value =>
+  siteFixed(before) ? makeSafe(v, ["redirect"]) : before === "/" ? v.map((f) => (f.noSlash || /\bparams\b/.test(f.src) ? makeSafe([f], ["redirect"])[0]! : f)) : v
+
 function literalAll(n: Node | undefined): string {
   if (!n) return ""
   if (n.type === "StringLiteral") return String(n.value)
@@ -232,7 +246,7 @@ function merge(...vals: Value[]): Value {
   const out: Value = []
   const seen = new Set<string>()
   for (const v of vals) for (const f of v) {
-    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}`
+    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}${f.noSlash ? "|/" : ""}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(f)
@@ -801,7 +815,7 @@ class Ctx {
         const lit = (i: number) => (quasis[i]?.value as { cooked?: string })?.cooked ?? ""
         const v = merge(...((n.expressions as Node[]) ?? []).map((e, i) => {
           const x = this.expr(e, env)
-          const out = fixed ? makeSafe(x, ["ssrf", "redirect"]) : x
+          const out = fixed ? makeSafe(x, ["ssrf", "redirect"]) : after(x, quasis.slice(0, i + 1).map((_q, k) => lit(k)).join("\0"))
           if (i === 0 && !lit(0).trim() && !x.length && !/^:?\/\//.test(lit(1)) && !/^['"]?$/.test(text(e))) fixed = true
           return out
         }))
@@ -821,7 +835,7 @@ class Ctx {
         if (n.operator !== "+") return []
         const left = n.left as Node
         const ownBase = !l.length && r.length && !/^:?\/\/$/.test(literalAll(left).trim().slice(-3)) && left.type !== "StringLiteral" && !(literalLead(left) && !/^https?:\/\/[^/]+\//.test(literalLead(left)))
-        return this.pasted(merge(l, ownBase ? makeSafe(r, ["ssrf", "redirect"]) : r), n)
+        return this.pasted(merge(l, ownBase ? makeSafe(r, ["ssrf", "redirect"]) : after(r, shape(left))), n)
       }
       case "LogicalExpression": {
         const l = this.expr(n.left as Node, env)
@@ -1093,6 +1107,9 @@ class Ctx {
     }
     if (!recvVal.length && method === "concat" && recvNode) return this.pasted(withStep(merge(...args), line), recvNode)
     // Methods on a tainted value that hand its text on.
+    // x.replace(/^\/+/, ''): no leading slash is left.
+    if (recvVal.length && /^replace(?:All)?$/.test(method) && argNodes[0]?.type === "RegExpLiteral" && /^\^[^a-z]*\/[^a-z]*[+*]\)?$|^\(?\[?\\\/\]?\)?\+?$/.test(String(argNodes[0].pattern)) && (String(argNodes[0].pattern).startsWith("^") || String(argNodes[0].flags ?? "").includes("g")) && literalAll(argNodes[1]) === "")
+      return withStep(recvVal, line).map((f) => ({ ...f, noSlash: true }))
     if (recvVal.length && (STRING_METHODS.has(method) || /^(?:then)$/.test(method))) return withStep(merge(recvVal, method === "concat" || method === "replace" || method === "join" ? merge(...args) : []), line)
     // `['ping', host].join(' ')`, parts.push(x)
     if (recvNode?.type === "Identifier" && /^(?:push|unshift|append|set|add)$/.test(method) && args.some((a) => a.length)) {
@@ -1307,8 +1324,9 @@ class Ctx {
   private leavesSite(n: Node | undefined): boolean {
     if (!n) return false
     const lead = literalLead(n)
-    if (!lead) return true
-    return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/$]/.test(lead)
+    // '/' + x: pieces that cannot bring a second slash were marked when the text was put together.
+    if (!lead || lead === "/" && n.type !== "StringLiteral") return true
+    return !siteFixed(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/$]/.test(lead)
   }
 
   sink(kind: Kind, v: Value, at: Node, label: string) {

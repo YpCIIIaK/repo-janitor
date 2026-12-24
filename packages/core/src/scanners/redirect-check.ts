@@ -30,3 +30,17 @@ export function pinnedSite(window: string): boolean {
   const slash = /(?:starts_?with|strpos|strncmp)\s*\([^)\n]*['"`]\/['"`]|\[\s*0\s*\]\s*[!=]==?\s*['"`]\/['"`]/i.test(code)
   return slash && (/(?:starts_?with|strpos|strncmp|substr)\s*\([^\n]*['"`]\/\/['"`]/i.test(code) || /\[\s*1\s*\]\s*[!=]==?\s*['"`]\//.test(code))
 }
+
+/**
+ * Does the text before a value already decide which site a browser opens? Unknown pieces are written as `\0`.
+ * `/a`, `?x=`, `index.php?id=`, `https://good.com/` do; an empty text, `/` (the value may start with a second slash),
+ * `//` and `https://` do not.
+ */
+export function siteFixed(before: string): boolean {
+  const s = before.replace(/^\s*location\s*:\s*/i, "")
+  if (/^(?:[a-z][\w+.-]*:|\0+:?)?\/\//i.test(s)) return /^[^/]*\/\/[^/\\?#]+[/?#]/.test(s)
+  if (/^(?:\/[^/\\]|[?#])/.test(s)) return true
+  // A name of our own, or an address of our own and then a path.
+  if (/^[\w.\0-]+[/?#]/.test(s)) return true
+  return /^[\w.-]+$/.test(s) && !/^(?:h|ht|htt|https?|j|ja|jav|javascript|data|\/)$/i.test(s)
+}

@@ -1,3 +1,4 @@
+import { mayGuard } from "../narrow"
 import { pinnedSite } from "../redirect-check"
 import type { FlowStep, Issue } from "../../schema"
 import type { Scanner, ScanContext } from "../../scanner"
@@ -293,7 +294,10 @@ export function addressChecked(contents: Map<string, string>, f: { file: string;
   const check = /NO_PRIV_RANGE|NO_RES_RANGE|wp_http_validate_url|wp_safe_remote_|\b(?:is|assert|check|validate|verify|ensure|guard|block|reject)_?\w*(?:ssrf|safe|public|private|internal|local|allowed|external|trusted)\w*\s*\(|SafeHttp|UrlSafety|UnsafeUrl|ssrf\w*(?:guard|protect|check|valid|safe)\w*|starts_with:https?:\/\/\w|(?:allow|white|trust|permit)\w*(?:hosts?|domains?|urls?|origins?)|in_array\s*\(\s*\$\w*(?:host|domain|url)|\$\w*host\w*\s*[!=]==?|(?:str_starts_with|strpos|strncmp)\s*\(\s*\$\w*(?:url|uri|link)\w*\s*,(?!\s*['"](?:https?|\/|:|ftp))/i
   const at = [...f.steps.filter((s) => s.line > 0), { file: f.file, line: f.line }]
   return at.some((s) => {
-    const lines = (contents.get(s.file ?? f.file) ?? "").split(/\r?\n/)
+    const whole = contents.get(s.file ?? f.file) ?? ""
+    // Symfony's guarded client is wrapped once, in the constructor, far from the request.
+    if (/new\s+\\?(?:\w+\\)*NoPrivateNetworkHttpClient\s*\(/.test(whole)) return true
+    const lines = whole.split(/\r?\n/)
     let from = Math.min(s.line, lines.length) - 1
     for (let n = 0; from > 0 && n < 80 && !/\bfunction\s+\w+\s*\(/.test(lines[from]); n++) from--
     // Comments are not checks: "TODO: validate that the URL is allowed".
@@ -308,5 +312,13 @@ export function guardedNearby(content: string, line: number, source: string, kin
   if (kind === "redirect" && /getHost\s*\(|getSchemeAndHttpHost\s*\(|PHP_URL_HOST|\$_SERVER\[\s*['"](?:HTTP_HOST|SERVER_NAME)['"]\s*\]\s*[!=]==?|redirect_allow|allowed_?hosts|isSameOrigin|is_safe_url|wp_validate_redirect/i.test(window)) return true
   const key = sourceKey(source)
   if (!key) return false
-  return window.split("\n").some((l) => l.includes(key) && /\b(?:in_array|array_key_exists|preg_match)\s*\(|\bisset\s*\(\s*\$(?!_(?:GET|POST|REQUEST|COOKIE|SERVER|FILES)\b)\w+\s*\[\s*\$/.test(l))
+  return window.split("\n").some((l) => {
+    if (!l.includes(key)) return false
+    // Which characters or sites a pattern lets through decides whether it protects this use.
+    const m = /\bpreg_match\s*\(\s*(['"])(.)((?:(?!\1)[^\\]|\\.)*)\2[a-zA-Z]*\1/.exec(l)
+    if (m) return mayGuard(m[3], kind === "path-traversal" || kind === "include" ? "file" : kind)
+    // A list of schemes says nothing about the site.
+    if ((kind === "ssrf" || kind === "redirect" || kind === "file") && /scheme/i.test(l) && /['"]https?['"]/.test(l)) return false
+    return /\b(?:in_array|array_key_exists|preg_match)\s*\(|\bisset\s*\(\s*\$(?!_(?:GET|POST|REQUEST|COOKIE|SERVER|FILES)\b)\w+\s*\[\s*\$/.test(l)
+  })
 }

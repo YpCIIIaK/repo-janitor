@@ -1,7 +1,7 @@
 import { pathHelpers } from "../path-helpers"
 import { weakPrefixCheck } from "../path-prefix"
 import { callSource, frameworkParam, isFramed, memberSource, typedFields, UrlTable, type FrameworkSource } from "./sources"
-import { pinnedSite, weakRedirectCheck } from "../redirect-check"
+import { siteFixed, weakRedirectCheck } from "../redirect-check"
 import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { Env as EnvMap } from "../php-taint/env"
@@ -43,6 +43,8 @@ interface Fact {
   field?: string
   /** One URL path segment (`<name>`, `{name}`): it cannot hold a `/`, so it climbs one level at most. */
   segment?: boolean
+  /** Its leading slashes were cut off: after a `/` of ours it stays on the site. */
+  noSlash?: boolean
   /** The path of the request itself: redirecting to it is only a hole with a second leading slash. */
   ownPath?: boolean
   /** The Pydantic model this is an object of: its fields have declared types. */
@@ -212,6 +214,14 @@ function literalAll(n: Expr | undefined): string {
   return ""
 }
 
+/** The text of a string expression with every unknown piece as \0. */
+function shape(n: Expr | undefined): string {
+  if (n?.type === "Str") return String(n.value).replaceAll("{}", "\0")
+  if (n?.type === "Paren") return shape(n.value as Expr)
+  if (n?.type === "BinOp" && n.op === "+") return shape(n.left as Expr) + shape(n.right as Expr)
+  return "\0"
+}
+
 /** The text before the first hole: f"https://{host}/x" → "https://". */
 function literalLead(n: Expr | undefined): string {
   if (!n) return ""
@@ -222,6 +232,10 @@ function literalLead(n: Expr | undefined): string {
   if (n.type === "Call" && (n.func as Expr)?.type === "Attribute" && (n.func as Expr).attr === "format") return literalLead((n.func as Expr).value as Expr)
   return ""
 }
+
+/** A value after `before`: once our own text names the site, it no longer chooses where a redirect goes. */
+const after = (v: Value, before: string, fixed = false): Value =>
+  before === "/" ? v.map((f) => (f.noSlash || f.segment ? makeSafe([f], ["redirect"])[0]! : f)) : fixed || siteFixed(before) ? makeSafe(v, ["redirect"]) : v
 
 /** Going over a dict gives its keys: what sits under the ones written in the code stays behind. */
 const elements = (v: Value, iter: Expr | undefined): Value => {
@@ -235,7 +249,7 @@ function merge(...vals: Value[]): Value {
   for (const v of vals) for (const f of v) {
     // A fact safe for every sink can never be reported: do not let it crowd out the others.
     if (f.safe.size >= ALL_KINDS.length) continue
-    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}`
+    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.noSlash ? "|/" : ""}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(f)
@@ -736,9 +750,20 @@ class Ctx {
       .map((f) => (f.src === "self.kwargs" && this.project.urls.converter(this.cls ?? "", k) === "path" ? { ...f, segment: false } : f))
   }
 
+  /** web2py runs `applications/<app>/controllers/*.py` with `request`, `redirect` and `db` already in scope: no import names the framework. */
+  private isWeb2py(): boolean {
+    return /(?:^|\/)(?:controllers|models)\/[^/]+\.py$/.test(this.file) && /\brequest\.(?:vars|get_vars|post_vars|args|folder)\b/.test(this.content) && !/^\s*(?:from|import)\s[^\n]*\brequest\b/m.test(this.content)
+  }
+
+  /** A Tornado handler: the framework is named here, or the base class lives in another file of the project. */
+  private isTornado(): boolean {
+    return /\btornado\b/i.test(this.content) || /(?:^|[,.\w])\w*Handler\b/.test(this.clsBases) && !/HTTPRequestHandler|StreamRequestHandler|BaseRequestHandler/.test(this.clsBases)
+  }
+
   /** `request` is the web request: imported from a framework, or a view's first parameter. */
   private looksLikeRequest(recv: string): boolean {
     if (recv === "self.request") return /\b(?:tornado|django|rest_framework|View|Handler)\b/.test(this.content)
+    if (recv === "request" && this.isWeb2py()) return true
     return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|robyn|blacksheep|cherrypy|ninja|frappe|odoo|web\.Request|HttpRequest)\b/.test(this.content)
   }
 
@@ -784,7 +809,7 @@ class Ctx {
           if (before && !/[/\\]$/.test(before)) v = makeSafe(v, ["file"])
           // Only a hole with nothing but a scheme before it picks the host (f"{base}/{id}", f"https://x/{q}" do not).
           const lead = lits.slice(0, i + 1).join("")
-          if (!hostOpen || !(lead === "" || SCHEME_ONLY.test(lead))) v = makeSafe(v, ["ssrf", "redirect"])
+          if (!hostOpen || !(lead === "" || SCHEME_ONLY.test(lead))) v = after(makeSafe(v, ["ssrf"]), lits.slice(0, i + 1).join("\0"), true)
           else if (v.length) hostOpen = false
           // f"{base}{path}": our own base comes first; f"{scheme}://{host}" leaves the host open.
           else if (i === 0 && !lead) hostOpen = /^:?\/\//.test(lits[1] ?? "")
@@ -800,7 +825,7 @@ class Ctx {
           // "https://api.x.com/" + q, base_url + "/" + q: the right side comes after the host.
           const leftLead = literalAll(n.left as Expr)
           const leftFixed = (n.left as Expr).type === "Str" ? !SCHEME_ONLY.test(leftLead) && leftLead !== "" : !l.length || l.every((f) => f.safe.has("ssrf"))
-          return pasted(merge(l, leftFixed ? makeSafe(r, ["ssrf", "redirect"]) : r), `${leftLead} ${literalAll(n.right as Expr)}`)
+          return pasted(merge(l, after(leftFixed ? makeSafe(r, ["ssrf"]) : r, shape(n.left as Expr), leftFixed)), `${leftLead} ${literalAll(n.right as Expr)}`)
         }
         if (n.op === "%") {
           // Markup('<b>%s</b>') % x escapes x.
@@ -953,7 +978,8 @@ class Ctx {
     if (fw) return this.framed(n, fw)
     if (recvNode && /^(?:request|req|self\.request)$/.test(recv) && REQ_CALL.test(method) && this.looksLikeRequest(recv))
       return [this.fact(n, `${recv}.${method}()`)]
-    if (recv === "self" && TORNADO_GET.test(method) && /\btornado\b/.test(this.content)) return [this.fact(n, `self.${method}(${pos[0]?.type === "Str" ? `'${pos[0].value}'` : ""})`)]
+    if (recv === "request" && method === "args" && this.isWeb2py()) return [{ ...this.fact(n, `request.args(${pos[0]?.type === "Num" ? pos[0].value : ""})`), segment: true }]
+    if (recv === "self" && TORNADO_GET.test(method) && this.isTornado()) return [this.fact(n, `self.${method}(${pos[0]?.type === "Str" ? `'${pos[0].value}'` : ""})`)]
     // Django forms read straight from the request: form.cleaned_data comes back with whatever it was given.
 
     if (method === "parse_args" && /reqparse|webargs/.test(this.content)) return [this.fact(n, `${recv}.parse_args()`)]
@@ -984,14 +1010,25 @@ class Ctx {
         return withStep(merge(pick(recvVal, key), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`))
       }
       if (method === "keys") return withStep(recvVal.filter((f) => f.field === undefined), line)
-      return withStep(merge(pick(recvVal, undefined), pasted), line)
+      const bare = /^l?strip$/.test(method) && pos[0]?.type === "Str" && String(pos[0].value).includes("/")
+      return withStep(merge(pick(recvVal, undefined), pasted), line).map((f) => (bare ? { ...f, noSlash: true } : f))
     }
     if (!recvVal.length && (method === "format" || method === "format_map") && recvNode?.type === "Str") {
       const lead = String(recvNode.value).split("{")[0]
-      return pasted(withStep(pick(lead && !SCHEME_ONLY.test(lead) ? makeSafe(allArgs, ["ssrf", "redirect"]) : allArgs, undefined), line), String(recvNode.value))
+      return pasted(withStep(pick(lead && !SCHEME_ONLY.test(lead) ? after(makeSafe(allArgs, ["ssrf"]), lead, true) : allArgs, undefined), line), String(recvNode.value))
     }
     if (!recvVal.length && method === "join" && recv === "os.sep") return withStep(pick(allArgs, undefined), line)
-    if (!recvVal.length && method === "join" && recvNode?.type === "Str") return pasted(withStep(pick(allArgs, undefined), line), String(recvNode.value))
+    if (!recvVal.length && method === "join" && recvNode?.type === "Str") {
+      const list = pos[0]?.type === "List" || pos[0]?.type === "Tuple" ? (pos[0].elts as Expr[]) : undefined
+      let before = ""
+      const v = list ? merge(...list.map((e, i) => {
+        const x = after(this.expr(e, env), before)
+        // A name built by us earlier (`path = "/" + …`) is unknown here, but it is not empty.
+        before += (i || shape(e) !== "\0" || x.some((f) => !f.safe.has("redirect")) ? shape(e) : "\0/") + String(recvNode.value)
+        return x
+      })) : allArgs
+      return pasted(withStep(pick(v, undefined), line), String(recvNode.value))
+    }
     // Flask/Werkzeug FileStorage.save(dst): the destination path.
     if (method === "save" && recvVal.some((f) => f.upload) && args[0]?.length) this.sink("file", args[0], n, `${recv.length > 20 ? "file" : recv}.save()`)
     // pathlib: Path(x).read_text(), (base / name).unlink()
@@ -1143,7 +1180,7 @@ class Ctx {
     }
 
     // Redirects
-    if (/^(?:redirect|flask\.redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse|web\.HTTPFound|HTTPFound|bottle\.redirect|shortcuts\.redirect)$/.test(ct) || (method === "redirect" && recv === "self" && /tornado/.test(this.content))) {
+    if (/^(?:redirect|flask\.redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse|web\.HTTPFound|HTTPFound|bottle\.redirect|shortcuts\.redirect|cherrypy\.HTTPRedirect)$/.test(ct) || (method === "redirect" && (recv === "self" && this.isTornado() || recv === "response" && /\bsanic\b/i.test(this.content)))) {
       const by = ["url", "location", "redirect_to"].find((k) => kwVals.get(k)?.length)
       const v = args[0]?.length ? args[0] : by ? kwVals.get(by)! : []
       if (v.length && this.leavesSite(args[0]?.length ? pos[0] : kw.get(by ?? "url"))) this.sink("redirect", v, n, `${ct}()`)
@@ -1214,8 +1251,9 @@ class Ctx {
   private leavesSite(node: Expr | undefined): boolean {
     if (!node) return false
     const lead = literalLead(node)
-    if (!lead) return true
-    return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead)
+    // "/" + x: pieces that cannot bring a second slash were marked when the text was put together.
+    if (!lead || lead === "/" && node.type !== "Str" || lead === "/" && node.type === "Str" && ((node.parts as Expr[]) ?? []).length > 0) return true
+    return !siteFixed(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead)
   }
 
   /** The only check on the redirect target is one that `//evil.com` passes. */

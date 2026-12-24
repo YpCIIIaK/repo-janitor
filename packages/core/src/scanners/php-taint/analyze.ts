@@ -14,6 +14,7 @@
  *
  * Calls to unknown functions and methods return clean values: precision first.
  */
+import { siteFixed } from "../redirect-check"
 import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, TYPED_RULE } from "./sources"
 import { isNarrow } from "../narrow"
 import { Env as EnvMap } from "./env"
@@ -63,6 +64,8 @@ export interface Step {
 interface Fact {
   /** No `..` in it: behind a directory of ours it stays there. */
   noClimb?: boolean
+  /** Its leading slashes were cut off: after a `/` of ours it stays on the site. */
+  noSlash?: boolean
   src?: string
   param?: number
   safe: Set<SafeKind>
@@ -202,7 +205,7 @@ function merge(...vals: Value[]): Value {
       // low.php and in high.php are two places to fix, not one (bounded by MAX_FACTS).
       // Steps inside the current file carry no file name, so the first steps themselves identify the start.
       const from = f.steps.slice(0, 2).map((x) => `${x.file ?? ""}:${x.line}:${x.text}`).join(">")
-      const key = `${f.src ?? ""}|${f.param ?? ""}|${f.at ?? ""}|${f.sel ?? ""}|${f.loose ? 1 : 0}|${[...f.safe].sort().join(",")}|${f.weak}|${from}`
+      const key = `${f.src ?? ""}|${f.param ?? ""}|${f.at ?? ""}|${f.sel ?? ""}|${f.loose ? 1 : 0}|${[...f.safe].sort().join(",")}|${f.weak}|${f.noSlash ? 1 : 0}|${from}`
       if (seen.has(key)) continue
       // The limit is per element: `['a' => …, 'b' => …]` keeps both.
       const slot = `${f.at ?? ""}|${f.sel ?? ""}`
@@ -1723,12 +1726,15 @@ class Ctx {
     // The same text with the quotes of the markup, to see where in the page a value lands.
     let markup = ""
     let ownBase = false
+    // The text so far with unknown pieces as \0: does it already name the site?
+    let before = ""
     const open = (text: string, q: string) => (text.replace(/\\./g, "").split(q).length - 1) % 2 === 1
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i]
       if (p?.kind === "string") {
         sqlSoFar += String(p.value)
         markup += String(p.value)
+        before += String(p.value)
         continue
       }
       let v = this.expr(p, env)
@@ -1736,12 +1742,15 @@ class Ctx {
       if (v.length) {
         // $adminBase . $back: our own address comes first, so the value no longer chooses the site.
         if (ownBase) v = v.map((f) => ({ ...f, safe: new Set<SafeKind>([...f.safe, "redirect", "ssrf"]) }))
+        if (siteFixed(before)) v = makeSafe(v, /^https?:/i.test(before) ? ["redirect", "ssrf"] : ["redirect"])
+        else if (/^(?:\s*location\s*:\s*)?\/$/i.test(before)) v = v.map((f) => (f.noSlash ? { ...f, safe: new Set<SafeKind>([...f.safe, "redirect"]) } : f))
         const quoted = open(sqlSoFar, "'") || open(sqlSoFar, '"')
         if (!quoted) v = v.map((f) => (f.safe.has("sqlq") && !f.safe.has("sql") ? { ...f, safe: new Set([...f.safe].filter((k) => k !== "sqlq")), weak: true } : f))
         if (markup) v = placed(v, markup).map((f) => (f.safe.has("mid") ? f : { ...f, safe: new Set<SafeKind>([...f.safe, "mid"]) }))
         out = merge(out, v)
       }
       markup += literalText(p) || "0"
+      before += "\0"
       sqlSoFar += literalText(p) || "0"
     }
     return withStep(flat(out), this.step(at, "string"))
@@ -1781,7 +1790,7 @@ class Ctx {
     const own = exprText(arg)
     if (literalText(arg) === "php://input") return
     // 'https://api.example.com/' . $x: the site is ours.
-    if (/^(?:https?|ftp):\/\/[^\/$]+\//i.test(leadingLiteral(arg))) return
+    if (/^(?:https?|ftp):\/\/[^/$]+\//i.test(leadingLiteral(arg))) return
     // $baseUrl . '/x?q=' . $q: an address of ours; the rest of it is not a file name.
     let first = arg
     while (first?.kind === "bin" && first.type === ".") first = first.left
@@ -1789,7 +1798,9 @@ class Ctx {
     if (first !== arg && /url|uri|endpoint|host/i.test(exprText(first))) return this.sink("ssrf", v, arg, at, label)
     const checked = arg?.kind === "variable" && typeof arg.name === "string" &&
       new RegExp(`\\$${arg.name}\\s*=\\s*filter_var\\([^;]*FILTER_VALIDATE_URL|filter_var\\(\\s*\\$${arg.name}\\s*,\\s*FILTER_VALIDATE_URL`).test(this.content)
-    const isUrl = (f: Fact) => !f.safe.has("mid") && !f.safe.has("ssrf") && (checked || URL_WORD.test(own) || URL_WORD.test(f.src ?? "") || f.steps.some((x) => URL_WORD.test(x.text)))
+    // $u['scheme'] . '://' . $u['host']
+    const rebuilt = /:\/\//.test(literalText(arg))
+    const isUrl = (f: Fact) => !f.safe.has("mid") && !f.safe.has("ssrf") && (checked || rebuilt || URL_WORD.test(own) || URL_WORD.test(f.src ?? "") || f.steps.some((x) => URL_WORD.test(x.text)))
     this.sink("ssrf", v.filter(isUrl), arg, at, label)
     // $verifyUrl = $base . '?key=' . $_GET['key']: part of an address, not of a file name.
     if (label !== "getimagesize()") this.sink("file", v.filter((f) => !isUrl(f) && !(arg?.kind === "variable" && f.safe.has("mid") && URL_WORD.test(own))), arg, at, label)
@@ -1832,6 +1843,7 @@ class Ctx {
     if (/^(?:guzzle)?(?:http)?client$/.test(lower(shortName(cls) ?? "")) && /GuzzleHttp/.test(this.content))
       for (const item of n.arguments?.[0]?.items ?? []) if (/^base_ur[il]$/.test(literalText(item?.key))) this.sink("ssrf", this.expr(item.value, env), item.value, n, "new Client(base_uri)")
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
+    if (/(?:^|\\)imagick$/.test(cls)) this.readSink(args[0] ?? [], n.arguments?.[0], n, "new Imagick()")
     if (/(?:^|\\)pdo$/.test(cls)) return []
     const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null
     return ctor ? this.applyCallee(ctor, args, n, `new ${nameOf(n.what)}()`) : []
@@ -1979,6 +1991,8 @@ class Ctx {
         this.sink("ssrf", args[urlArg] ?? [], argNodes[urlArg], n, `${recv}->${method}()`)
         return []
       }
+      if (method === "fromshellcommandline") this.sink("cmd", args[0] ?? [], argNodes[0], n, "Process::fromShellCommandline()")
+      if (method === "load" && args[0]?.length && (/^domdocument$/i.test(shortName(this.classOf(what.what) ?? "")) || new RegExp(`${recv.replace(/\W/g, "\\$&")}\\s*=\\s*new\\s+\\\\?DOMDocument\\b`, "i").test(this.content))) this.readSink(args[0], argNodes[0], n, `${recv}->load()`)
       if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`)
       if (method === "loadxml" || method === "load") return []
       // Project method with a unique name
@@ -2124,7 +2138,7 @@ class Ctx {
     if (fn === "header") {
       const lead = leadingLiteral(argNodes[0])
       if (/^\s*location\s*:/i.test(lead) || (argNodes[0]?.kind !== "string" && !lead && args[0]?.length)) {
-        if (/^\s*location\s*:\s*$/i.test(lead) || !lead) this.sink("redirect", args[0] ?? [], argNodes[0], n, "header('Location: …')")
+        if (!siteFixed(lead)) this.sink("redirect", args[0] ?? [], argNodes[0], n, "header('Location: …')")
       }
       return []
     }
@@ -2185,6 +2199,8 @@ class Ctx {
       }
       return withStep(merge(...args.map((a, i) => (i > 0 && numeric.has(i) && !text.has(i) ? [] : a))), { line, text: label, file: this.file })
     }
+    // ltrim($x, '/'): no leading slash is left.
+    if (/^l?trim$/.test(fn) && literalText(argNodes[1]).includes("/")) return withStep(flat(args[0] ?? []), { line: lineOf(n), text: `${fn}()` }).map((f) => ({ ...f, noSlash: true }))
     if (PASSTHROUGH.has(fn)) return withStep(KEEPS_KEYS.has(fn) ? merge(...args) : fn === "array_merge" ? merge(...args.map((a) => a.map((f) => (/^\d/.test(f.at ?? "") ? { ...f, at: undefined } : f)))) : flat(merge(...args)), { line, text: label, file: this.file })
     return []
   }

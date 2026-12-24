@@ -46,7 +46,8 @@ export const isNegated = (pattern: string) => /^\[\^[^\]]+\][+*]?$/.test(pattern
 export function mayGuard(pattern: string, kind: string): boolean {
   if (isNarrow(pattern) || /^\(?\[\^/.test(pattern)) return true
   if (kind === "file") return /\\\.\\\.|\\\.\{2|\[\.\]\{?|\\\/|\[\\*\//.test(pattern)
-  if (kind === "ssrf" || kind === "redirect") return /[a-z0-9-]\\?\.[a-z]{2,}|\\\/(?!\\\/)|localhost|127|\^\/|\(\?!/i.test(pattern)
+  // `^https?://` fixes the scheme, not the site.
+  if (kind === "ssrf" || kind === "redirect") return /[a-z0-9-]\\?\.[a-z]{2,}|localhost|127|\^\(?\\?\/|\(\?!/i.test(pattern.replace(/^\^?\(?(?:\?:)?(?:ftp\|)?https?\??\)?:(?:\\?\/){0,2}/, ""))
   if (kind === "xss") return /[<>]/.test(pattern)
   return new Set(pattern.match(/[;|&`<>'"]|\\\$|\\n/g) ?? []).size >= 3
 }

@@ -1462,8 +1462,8 @@ var require_parse = __commonJS({
             continue;
           }
           while (rest.slice(0, 3) === "/**") {
-            const after = input2[state.index + 4];
-            if (after && after !== "/") {
+            const after5 = input2[state.index + 4];
+            if (after5 && after5 !== "/") {
               break;
             }
             rest = rest.slice(3);
@@ -10493,10 +10493,10 @@ var require_lib3 = __commonJS({
         stopOnStartOfClassStaticBlock,
         errorTemplate = TSErrors.InvalidModifierOnTypeMember
       }, modified) {
-        const enforceOrder = (loc, modifier, before, after) => {
-          if (modifier === before && modified[after]) {
+        const enforceOrder = (loc, modifier, before, after5) => {
+          if (modifier === before && modified[after5]) {
             this.raise(TSErrors.InvalidModifiersOrder, loc, {
-              orderedModifiers: [before, after]
+              orderedModifiers: [before, after5]
             });
           }
         };
@@ -34403,9 +34403,9 @@ var require_halt2 = __commonJS({
     "use strict";
     var Statement = require_statement4();
     var KIND = "halt";
-    module2.exports = Statement.extends(KIND, function Halt(after, docs, location) {
+    module2.exports = Statement.extends(KIND, function Halt(after5, docs, location) {
       Statement.apply(this, [KIND, docs, location]);
-      this.after = after;
+      this.after = after5;
     });
   }
 });
@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-YOI6ERML.js
+// ../cli/dist/chunk-ZHZU3U5E.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 
@@ -41288,9 +41288,9 @@ function stringifyPrimitive(value) {
     return `"${value}"`;
   return `${value}`;
 }
-function optionalKeys(shape) {
-  return Object.keys(shape).filter((k2) => {
-    return shape[k2]._zod.optin !== void 0 && shape[k2]._zod.optout === "optional";
+function optionalKeys(shape5) {
+  return Object.keys(shape5).filter((k2) => {
+    return shape5[k2]._zod.optin !== void 0 && shape5[k2]._zod.optout === "optional";
   });
 }
 var NUMBER_FORMAT_RANGES = /* @__PURE__ */ (() => ({
@@ -41339,33 +41339,33 @@ function omit(schema, mask) {
   mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)).filter((key) => !omitted.has(key)));
   return clone(schema, mergeDefs(currDef, { shape: newShape, checks: [] }));
 }
-function extend(schema, shape) {
-  if (!isPlainObject(shape)) {
+function extend(schema, shape5) {
+  if (!isPlainObject(shape5)) {
     throw new Error("Invalid input to extend: expected a plain object");
   }
   const checks = schema._zod.def.checks;
   const hasChecks = checks && checks.length > 0;
   if (hasChecks) {
     const existingShape = sourceShape(schema);
-    for (const key of Reflect.ownKeys(shape)) {
+    for (const key of Reflect.ownKeys(shape5)) {
       if (Object.getOwnPropertyDescriptor(existingShape, key) !== void 0) {
         throw new Error("Cannot overwrite keys on object schemas containing refinements. Use `.safeExtend()` instead.");
       }
     }
   }
-  return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
+  return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape5) }));
 }
-function extended(schema, shape) {
+function extended(schema, shape5) {
   const newShape = {};
   mirrorShape(newShape, schema, Reflect.ownKeys(sourceShape(schema)));
-  mirrorProps(newShape, shape);
+  mirrorProps(newShape, shape5);
   return newShape;
 }
-function safeExtend(schema, shape) {
-  if (!isPlainObject(shape)) {
+function safeExtend(schema, shape5) {
+  if (!isPlainObject(shape5)) {
     throw new Error("Invalid input to safeExtend: expected a plain object");
   }
-  return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape) }));
+  return clone(schema, mergeDefs(schema._zod.def, { shape: extended(schema, shape5) }));
 }
 function merge(a, b3) {
   if (!b3?._zod?.def) {
@@ -43813,10 +43813,10 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
   }
   const _normalized = cached(() => normalizeDef(def));
   defineLazyInternal(inst, "propValues", (zod) => {
-    const shape = zod.def.shape;
+    const shape5 = zod.def.shape;
     const propValues = {};
-    for (const key in shape) {
-      const field = shape[key]._zod;
+    for (const key in shape5) {
+      const field = shape5[key]._zod;
       if (field.values) {
         if (!Object.prototype.hasOwnProperty.call(propValues, key)) {
           assignProp(propValues, key, /* @__PURE__ */ new Set());
@@ -43848,7 +43848,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     }
     payload.value = memo2 ? memo2.alloc(inst, payload, {}, ctx) : {};
     const proms = [];
-    const shape = value.shape;
+    const shape5 = value.shape;
     const abortEarly = ctx?.abortEarly;
     let seen = payload.issues.length;
     for (const key of value.allKeys) {
@@ -43859,7 +43859,7 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
       }
       if (key === "__proto__")
         continue;
-      const el = shape[key];
+      const el = shape5[key];
       const optin = el._zod.optin;
       const optout = el._zod.optout;
       const r2 = el._zod.run({ value: input2[key], issues: [] }, ctx);
@@ -43880,10 +43880,10 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
   const superParse = inst._zod.parse;
   const _normalized = cached(() => normalizeDef(def));
   const memo2 = globalConfig.memoizer;
-  const generateFastpass = (shape) => {
+  const generateFastpass = (shape5) => {
     const normalized = _normalized.value;
     const syms = normalized.symbolKeys;
-    const doc = new Doc(["payload", "ctx"], { shape, inst, memo: memo2, syms });
+    const doc = new Doc(["payload", "ctx"], { shape: shape5, inst, memo: memo2, syms });
     const parseStr = (k2) => `shape[${k2}]._zod.run({ value: input[${k2}], issues: [] }, ctx)`;
     const prefixStr = (id, k2) => `
           let ${id}_ab = false;
@@ -43910,7 +43910,7 @@ var $ZodObjectJIT = /* @__PURE__ */ $constructor("$ZodObjectJIT", (inst, def) =>
       const id = ids[key];
       const k2 = typeof key === "symbol" ? `syms[${syms.indexOf(key)}]` : esc(key);
       const isPresent = `${k2} in input`;
-      const schema = shape[key];
+      const schema = shape5[key];
       const optin = schema?._zod?.optin;
       const isOptionalIn = optin !== void 0;
       const isOptionalOut = schema?._zod?.optout === "optional";
@@ -45127,9 +45127,9 @@ function partPattern(schema) {
   const inner = def.innerType ?? schema._zod.innerType;
   if (inner) {
     const before = inner._zod.pattern?.source;
-    const after = partPattern(inner);
-    if (own2 && before && after && after !== before) {
-      return own2.replace(cleanRegex(before), () => cleanRegex(after));
+    const after5 = partPattern(inner);
+    if (own2 && before && after5 && after5 !== before) {
+      return own2.replace(cleanRegex(before), () => cleanRegex(after5));
     }
     return own2;
   }
@@ -45349,7 +45349,7 @@ function isRecursive2(inst, stack, resolve4) {
         result = answer;
     }
   };
-  const shape = (sh, spread) => {
+  const shape5 = (sh, spread) => {
     let answer = NONE;
     for (const key of Reflect.ownKeys(sh)) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
@@ -45370,7 +45370,7 @@ function isRecursive2(inst, stack, resolve4) {
   switch (kind) {
     case "object": {
       const raw = rawShape(def);
-      merge7(raw ? shape(raw, true) : ASSUMED);
+      merge7(raw ? shape5(raw, true) : ASSUMED);
       check2(def.catchall);
       break;
     }
@@ -53581,12 +53581,12 @@ function generatePropertiesChecks(doc, ctx, def, accessor) {
     throw new ZodCompileUnsupportedError(`check with a custom "when" condition`);
   }
   doc.write(`if (${accessor} == null) return INVALID;`);
-  const shape = def.shape;
-  for (const key of Reflect.ownKeys(shape)) {
+  const shape5 = def.shape;
+  for (const key of Reflect.ownKeys(shape5)) {
     const keyExpr = typeof key === "symbol" ? addConstant(ctx, key) : esc(key);
     const inputVar = newVar(ctx);
     doc.write(`const ${inputVar} = ${accessor}[${keyExpr}];`);
-    compileChild(doc, ctx, shape[key], inputVar, false);
+    compileChild(doc, ctx, shape5[key], inputVar, false);
   }
 }
 function generatePropertyCheck(doc, ctx, def, accessor) {
@@ -53968,13 +53968,13 @@ function generateDateCheck(doc, accessor) {
 function generateObjectCheck(doc, ctx, schema, accessor, buildsValue = true) {
   const def = schema._zod.def;
   doc.write(`if (typeof ${accessor} !== "object" || ${accessor} === null || Array.isArray(${accessor})) return INVALID;`);
-  const shape = def.shape;
-  const keys = Object.keys(shape);
-  const symbolKeys = Object.getOwnPropertySymbols(shape);
+  const shape5 = def.shape;
+  const keys = Object.keys(shape5);
+  const symbolKeys = Object.getOwnPropertySymbols(shape5);
   const allKeys = symbolKeys.length ? [...keys, ...symbolKeys] : keys;
   const keyExpr = (k2) => typeof k2 === "symbol" ? addConstant(ctx, k2) : esc(k2);
   const propKey = (k2) => typeof k2 === "symbol" ? `[${keyExpr(k2)}]` : esc(k2);
-  const propShape = shape;
+  const propShape = shape5;
   if (keys.includes("__proto__")) {
     throw new ZodCompileUnsupportedError('object shape key "__proto__"');
   }
@@ -55481,10 +55481,10 @@ function _property(property, schema, params) {
   });
 }
 // @__NO_SIDE_EFFECTS__
-function _properties(shape, params) {
+function _properties(shape5, params) {
   return new $ZodCheckProperties({
     check: "properties",
-    shape,
+    shape: shape5,
     ...normalizeParams(params)
   });
 }
@@ -56746,21 +56746,21 @@ function inputOptin(schema) {
 var objectProcessor = (schema, ctx, _json, params) => {
   const json2 = _json;
   const def = schema._zod.def;
-  const shape = def.shape;
-  const symbolKeys = Object.getOwnPropertySymbols(shape);
+  const shape5 = def.shape;
+  const symbolKeys = Object.getOwnPropertySymbols(shape5);
   if (symbolKeys.length && handleUnrepresentable(schema, ctx, json2, params, "Symbol keys cannot be represented in JSON Schema")) {
     return;
   }
   json2.type = "object";
   json2.properties = {};
-  for (const key in shape) {
-    assignProp(json2.properties, key, processSchema(shape[key], ctx, {
+  for (const key in shape5) {
+    assignProp(json2.properties, key, processSchema(shape5[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     }));
   }
   const requiredKeys = [];
-  for (const key of Object.keys(shape)) {
+  for (const key of Object.keys(shape5)) {
     const field = def.shape[key];
     if (ctx.io === "input" ? inputOptin(field) === void 0 : field._zod.optout === void 0) {
       requiredKeys.push(key);
@@ -58322,8 +58322,8 @@ function array(element, params) {
   return _array(ZodArray, element, params);
 }
 function keyof(schema) {
-  const shape = schema._zod.def.shape;
-  return _enum2(Object.keys(shape));
+  const shape5 = schema._zod.def.shape;
+  return _enum2(Object.keys(shape5));
 }
 var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
   _ensureDefaultMemoizer();
@@ -58375,26 +58375,26 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
     return util_exports.required(ZodNonOptional, this, args[0]);
   }
 });
-function object(shape, params) {
+function object(shape5, params) {
   const def = {
     type: "object",
-    shape: shape ?? {},
+    shape: shape5 ?? {},
     ...util_exports.normalizeParams(params)
   };
   return new ZodObject(def);
 }
-function strictObject(shape, params) {
+function strictObject(shape5, params) {
   return new ZodObject({
     type: "object",
-    shape,
+    shape: shape5,
     catchall: never(),
     ...util_exports.normalizeParams(params)
   });
 }
-function looseObject(shape, params) {
+function looseObject(shape5, params) {
   return new ZodObject({
     type: "object",
-    shape,
+    shape: shape5,
     catchall: unknown(),
     ...util_exports.normalizeParams(params)
   });
@@ -58933,8 +58933,8 @@ var meta2 = meta;
 var ZodInstanceOf = /* @__PURE__ */ $constructor("ZodInstanceOf", (inst, def) => {
   ZodCustom.init(inst, def);
 }, {
-  properties(shape, params) {
-    return this.check(_properties(shape, params));
+  properties(shape5, params) {
+    return this.check(_properties(shape5, params));
   }
 });
 function _instanceof(cls, params = {}) {
@@ -59520,13 +59520,13 @@ function convertBaseSchema(schema, ctx) {
       break;
     }
     case "object": {
-      const shape = {};
+      const shape5 = {};
       const properties = schema.properties || {};
       const requiredSet = new Set(schema.required || []);
       const additionalSchema = typeof schema.additionalProperties === "object" ? convertSchema(schema.additionalProperties, ctx) : void 0;
       for (const [key, propSchema] of Object.entries(properties)) {
         const propZodSchema = convertSchema(propSchema, ctx);
-        assignProp(shape, key, requiredSet.has(key) ? propZodSchema : propZodSchema.optional());
+        assignProp(shape5, key, requiredSet.has(key) ? propZodSchema : propZodSchema.optional());
       }
       if (schema.patternProperties) {
         const patternProps = schema.patternProperties;
@@ -59538,8 +59538,8 @@ function convertBaseSchema(schema, ctx) {
           looseRecords.push(z3.looseRecord(keySchema, patternValue));
         }
         const schemasToIntersect = [];
-        if (Object.keys(shape).length > 0) {
-          schemasToIntersect.push(z3.object(shape).passthrough());
+        if (Object.keys(shape5).length > 0) {
+          schemasToIntersect.push(z3.object(shape5).passthrough());
         }
         schemasToIntersect.push(...looseRecords);
         if (schemasToIntersect.length === 0) {
@@ -59554,7 +59554,7 @@ function convertBaseSchema(schema, ctx) {
           zodSchema = result;
         }
         if (schema.additionalProperties === false) {
-          const propertyKeys = Object.keys(shape);
+          const propertyKeys = Object.keys(shape5);
           const patterns = patternKeys.map((p2) => new RegExp(p2));
           const basePatternSchema = zodSchema;
           zodSchema = zodSchema.check((payload) => {
@@ -59579,7 +59579,7 @@ function convertBaseSchema(schema, ctx) {
           });
         }
       } else {
-        const objectSchema = z3.object(shape);
+        const objectSchema = z3.object(shape5);
         if (schema.additionalProperties === false) {
           zodSchema = objectSchema.strict();
         } else if (additionalSchema) {
@@ -59984,7 +59984,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-YOI6ERML.js
+// ../cli/dist/chunk-ZHZU3U5E.js
 var import_path3 = require("path");
 var import_promises = require("dns/promises");
 var import_net = require("net");
@@ -67885,10 +67885,10 @@ var require_lib = __commonJS2({
         stopOnStartOfClassStaticBlock,
         errorTemplate = TSErrors.InvalidModifierOnTypeMember
       }, modified) {
-        const enforceOrder = (loc, modifier, before, after) => {
-          if (modifier === before && modified[after]) {
+        const enforceOrder = (loc, modifier, before, after32) => {
+          if (modifier === before && modified[after32]) {
             this.raise(TSErrors.InvalidModifiersOrder, loc, {
-              orderedModifiers: [before, after]
+              orderedModifiers: [before, after32]
             });
           }
         };
@@ -91619,9 +91619,9 @@ var require_halt = __commonJS2({
     "use strict";
     var Statement = require_statement2();
     var KIND = "halt";
-    module2.exports = Statement.extends(KIND, function Halt(after, docs, location) {
+    module2.exports = Statement.extends(KIND, function Halt(after32, docs, location) {
       Statement.apply(this, [KIND, docs, location]);
-      this.after = after;
+      this.after = after32;
     });
   }
 });
@@ -97564,7 +97564,7 @@ var RULES = {
     detail: "`runAsUser: 0` (or `runAsNonRoot: false`) runs the workload as root. Pick a non-zero user id."
   }
 };
-var near = (lines, i, before, after) => lines.slice(Math.max(0, i - before), i + after + 1).join("\n");
+var near = (lines, i, before, after32) => lines.slice(Math.max(0, i - before), i + after32 + 1).join("\n");
 function portsIn(block) {
   const from = block.match(/\b(?:from_port|FromPort)\b["']?\s*[:=]\s*["']?(-?\d+)/);
   const to2 = block.match(/\b(?:to_port|ToPort)\b["']?\s*[:=]\s*["']?(-?\d+)/);
@@ -99752,11 +99752,11 @@ var TAINT_RE = {
   js: /\b(?:req|request|ctx\.request|ctx)\.(?:body|query|params|headers|cookies|url|originalUrl|path)\b|\blocation\.(?:search|hash|href|pathname)\b|\bsearchParams\b|\bdocument\.(?:cookie|referrer|URL)\b|\b(?:event|e|evt|msg)\.data\b|\bwindow\.name\b|\bformData\b|\.files\b|\buserInput\b/,
   py: /\bparams\s*\[\s*["']|\bparse_qsl?\s*\(|\bQUERY_STRING\b|\bquery_string\b|\brequest\.(?:args|form|json|data|values|files|GET|POST|body|query_params|path_params|cookies|headers|get_json)\b|\bself\.request\b|\bflask\.request\b/
 };
-function around(content, lineStart, before, after) {
+function around(content, lineStart, before, after32) {
   let a = lineStart;
   for (let k2 = 0; k2 < before && a > 0; k2++) a = content.lastIndexOf("\n", a - 2) + 1;
   let b3 = lineStart;
-  for (let k2 = 0; k2 <= after && b3 !== -1; k2++) b3 = content.indexOf("\n", b3 + 1);
+  for (let k2 = 0; k2 <= after32 && b3 !== -1; k2++) b3 = content.indexOf("\n", b3 + 1);
   return content.slice(a, b3 === -1 ? void 0 : b3);
 }
 function contextAllows(ruleId, content, lineStart) {
@@ -101804,6 +101804,7 @@ var GENERATED_FILE = /(?:\.min\.[jt]s|\.bundle\.js|\.(?:g|freezed)\.dart|_pb2?\.
 var TEST_FILE = /(^|\/)(?:tests?|spec|__tests__|e2e|[^/]+\.Tests?)\/|(^|\/)src\/androidTest\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|[^/]+_test\.(?:py|go|rb|cc|cpp)$|[^/]+Test\.(?:java|kt|cs)$|_spec\.rb$/i;
 var SWIFT_TEST_FILE = /(?:^|\/)[^/]+Tests(?:\/.*)?\.swift$/i;
 var NOISE = /^(?:[{}()[\];,]+|else\s*\{?|\}?\s*else\s*(?:if.*)?\{?|return;?|break;?|continue;?|pass|end|fi|done|<\/?\w+\s*\/?>)$/;
+var TABLE_ROWS = 4;
 var DATA_ROW = /^\{?\s*[-+]?\d[\w.]*(?:[\s,]+[-+]?\d[\w.]*)*[\s,]*(?:[}\]);][\s,}\]);]*)?(?:\/\/|\/\*|$)/;
 var IMPORTISH = /^(?:\}\s*from\s|import\b|from\s+\S+\s+import\b|#include\b|using\s+\w|require\s*\(|use\s+\w|package\b|export\s+\*|export\s+\{)/;
 var COMMENT = /^(?:\/\/|#|\*|\/\*|--|;;)/;
@@ -101834,7 +101835,15 @@ function significantLines(content) {
     }
     if (!text42 || COMMENT.test(text42)) continue;
     text42 = text42.replace(/\s+/g, " ");
-    if (NOISE.test(text42) || IMPORTISH.test(text42) || DATA_ROW.test(text42)) continue;
+    if (DATA_ROW.test(text42)) {
+      let end = i + 1;
+      while (end < lines.length && DATA_ROW.test(lines[end].trim().replace(/\s+/g, " "))) end++;
+      if (end - i >= TABLE_ROWS) {
+        i = end - 1;
+        continue;
+      }
+    }
+    if (NOISE.test(text42) || IMPORTISH.test(text42)) continue;
     out.push({ text: text42, line: i + 1 });
   }
   return out;
@@ -102009,59 +102018,6 @@ var duplicateCodeScanner = {
     });
   }
 };
-function weakRedirectCheck(window2) {
-  if (pinnedSite(window2)) return false;
-  const code = window2.replace(/^\s*(?:\/\/|#|\*|\/\*).*$/gm, "");
-  if (/\\\\|['"`]\/\/|\\\/\\\/|\^\/|\[\s*1\s*\]|charAt\(\s*1|\[\s*:\s*2\s*\]|slice\(\s*0\s*,\s*2|\blstrip\b|normpath|resolve\(/.test(code)) return false;
-  if (/host|origin|scheme|protocol|domain|urljoin|allow|white_?list|trusted|new URL\b|url_has_|resolve_url/i.test(code)) return false;
-  if (/\b_*(?:is|has|check|validate|verify|ensure|assert|sanitize|clean|safe)_?\w*(?:url|redirect|path|next|safe|valid|local|relative|internal)\w*\s*\(/i.test(code)) return false;
-  if (/\.starts[wW]ith\s*\(\s*(['"`])\/\1\s*\)/.test(code)) return true;
-  return /\burlparse\s*\(/.test(code) && /\.netloc\b(?!\s*(?:[!=]=|in\b)\s*[^'"\s])/.test(code);
-}
-function pinnedSite(window2) {
-  const code = window2.replace(/^\s*(?:\/\/|#|\*|\/\*).*$/gm, "");
-  if (/starts_?with\s*\([^)\n]*['"`]https?:\/\/[\w.-]+(?::\d+)?\/[^'"`]*['"`]/i.test(code)) return true;
-  if (/(?:netloc|host(?:name)?)\b[^\n]{0,30}\.ends_?with\s*\(\s*['"`]\.[\w-]+\.[\w.-]+['"`]|str_ends_with\s*\(\s*\$\w*host\w*\s*,\s*['"]\.[\w-]+\.[\w.-]+['"]/i.test(code)) return true;
-  if (/\^\\?\/(?:\[(?:a-z|A-Z|\\w|\^\\?\/)|\\w|\(\?!(?:\\?\/|\[\\?\/))/.test(code)) return true;
-  const slash = /(?:starts_?with|strpos|strncmp)\s*\([^)\n]*['"`]\/['"`]|\[\s*0\s*\]\s*[!=]==?\s*['"`]\/['"`]/i.test(code);
-  return slash && (/(?:starts_?with|strpos|strncmp|substr)\s*\([^\n]*['"`]\/\/['"`]/i.test(code) || /\[\s*1\s*\]\s*[!=]==?\s*['"`]\//.test(code));
-}
-function frameworkCall(recv, method, arg, content) {
-  if (/^\\?Tools$/.test(recv) && method === "getvalue" || /(?:^|\\)GeneralUtility$/.test(recv) && /^_(?:gp|get|post)$/.test(method)) return { weak: false };
-  if (/getInput\(\)(?:->(?:get|post|request|cookie|json))?$/.test(recv) && /^(?:get|getstring|getraw|getvar|gethtml|getarray|getpath)$/.test(method)) return { weak: false };
-  if (/->params\(\)$/.test(recv) && /^from(?:query|post|route|header|files)$/.test(method)) return { weak: false };
-  if (recv === "$this" && /^_getparam$|^_getallparams$/.test(method)) return { weak: false };
-  if (recv === "$this" && method === "getparameter" && /\bextends\s+[\w\\]*Presenter\b/.test(content)) return { weak: false };
-  if (/^\$this->uri$/.test(recv) && /^(?:segment|rsegment|uri_string)$/.test(method)) return { weak: true };
-  if (/(?:^\$|->|^)(?:request|req)$|[rR]equest\(\)$/.test(recv) && /^(?:getqueryparam|getbodyparam|getbodyparams|getdata|getpayload|toarray|validated|safe|get_post|post_get|getpostget|getgetpost|getparameter|getparams|postvar|getvar|input|getparsedbodyparam|getqueryparamsparam)$/.test(method)) return { weak: false };
-  if (/^\$this->input$/.test(recv) && /^(?:get_post|post_get|input_stream|request_headers|get_request_header)$/.test(method)) return { weak: false };
-  if (/^\$form_?state$/i.test(recv) && /^(?:getvalue|getvalues|getuserinput)$/.test(method)) return { weak: false };
-  if (method === "getdata" && /^\$\w*[fF]orm(?:->get\(\))$/.test(recv) && /handleRequest\s*\(/.test(content)) return { weak: true };
-  if (method === "get" && /^(?:GET|POST|REQUEST|PARAMS|COOKIE)(?:\.|$)/.test(arg)) return { weak: false };
-  return null;
-}
-function requestProperty(recv, prop) {
-  return /^(?:data|query|get|post|cookie|params)$/i.test(prop) && /^\$this->request$|^Flight::request\(\)$/.test(recv);
-}
-var REQUEST_OWN = /^(?:user|session|route|method|ip|server|query|request|attributes|cookies|headers|files|id)$/i;
-function controllerArgs(name, visibility, content) {
-  var _a22, _b, _c;
-  if (/^_/.test(name) || visibility && visibility !== "public") return null;
-  const base = (_c = (_b = (_a22 = /\bclass\s+\w+\s+extends\s+\\?([\w\\]+)/.exec(content)) == null ? void 0 : _a22[1]) == null ? void 0 : _b.split("\\").pop()) != null ? _c : "";
-  if (/Presenter$/.test(base)) return /^(?:action|render|handle)[A-Z]/.test(name) ? true : null;
-  if (/^(?:CI_Controller|MY_Controller|Admin_Controller|Public_Controller|Frontend_Controller|REST_Controller)$/.test(base)) return false;
-  if (/^(?:BaseController|ResourceController)$/.test(base) && /namespace\s+App\\Controllers|CodeIgniter/.test(content)) return false;
-  if (base === "AppController" && !/^(?:initialize|before\w*|after\w*|isAuthorized)$/.test(name)) return false;
-  return null;
-}
-var MOODLE_TEXT = /\bPARAM_(?:RAW|RAW_TRIMMED|TEXT|NOTAGS|URL|LOCALURL|CLEANHTML|CLEAN|TAG)\b/;
-var TYPED_RULE = /(?:^|\|)(?:integer|int|numeric|boolean|bool|date|date_format|uuid|ulid|ip|digits|alpha|alpha_num|alpha_dash|accepted|in|exists|enum|decimal|file|image|mimes|array)(?::|\||$)/;
-function livewireProperty(name, content) {
-  var _a22;
-  if (!name || !/\bLivewire\\/.test(content) || !/\bextends\s+\\?[\w\\]*Component\b/.test(content)) return false;
-  const at2 = new RegExp(`^([^\\n]*)\\bpublic\\s+(?:\\??string\\s+)?\\$${name}\\b`, "m").exec(content);
-  return !!at2 && !/Locked/.test((_a22 = content.slice(Math.max(0, at2.index - 80), at2.index + at2[0].length).split(/;|\{/).pop()) != null ? _a22 : "");
-}
 var NOTHING = { yes: [], no: [] };
 var not = (p2) => ({ yes: p2.no, no: p2.yes });
 var both = (a, b3) => ({ yes: [...a.yes, ...b3.yes], no: a.no.filter((k2) => b3.no.includes(k2)) });
@@ -102086,7 +102042,7 @@ function mayGuard(pattern, kind) {
   var _a22;
   if (isNarrow(pattern) || /^\(?\[\^/.test(pattern)) return true;
   if (kind === "file") return /\\\.\\\.|\\\.\{2|\[\.\]\{?|\\\/|\[\\*\//.test(pattern);
-  if (kind === "ssrf" || kind === "redirect") return /[a-z0-9-]\\?\.[a-z]{2,}|\\\/(?!\\\/)|localhost|127|\^\/|\(\?!/i.test(pattern);
+  if (kind === "ssrf" || kind === "redirect") return /[a-z0-9-]\\?\.[a-z]{2,}|localhost|127|\^\(?\\?\/|\(\?!/i.test(pattern.replace(/^\^?\(?(?:\?:)?(?:ftp\|)?https?\??\)?:(?:\\?\/){0,2}/, ""));
   if (kind === "xss") return /[<>]/.test(pattern);
   return new Set((_a22 = pattern.match(/[;|&`<>'"]|\\\$|\\n/g)) != null ? _a22 : []).size >= 3;
 }
@@ -102123,6 +102079,66 @@ function narrow(env, names, members2, siteKnown) {
 function common(sets) {
   var _a22;
   return new Set([...(_a22 = sets[0]) != null ? _a22 : []].filter((k2) => sets.every((s) => s.has(k2))));
+}
+function weakRedirectCheck(window2) {
+  if (pinnedSite(window2)) return false;
+  const code = window2.replace(/^\s*(?:\/\/|#|\*|\/\*).*$/gm, "");
+  if (/\\\\|['"`]\/\/|\\\/\\\/|\^\/|\[\s*1\s*\]|charAt\(\s*1|\[\s*:\s*2\s*\]|slice\(\s*0\s*,\s*2|\blstrip\b|normpath|resolve\(/.test(code)) return false;
+  if (/host|origin|scheme|protocol|domain|urljoin|allow|white_?list|trusted|new URL\b|url_has_|resolve_url/i.test(code)) return false;
+  if (/\b_*(?:is|has|check|validate|verify|ensure|assert|sanitize|clean|safe)_?\w*(?:url|redirect|path|next|safe|valid|local|relative|internal)\w*\s*\(/i.test(code)) return false;
+  if (/\.starts[wW]ith\s*\(\s*(['"`])\/\1\s*\)/.test(code)) return true;
+  return /\burlparse\s*\(/.test(code) && /\.netloc\b(?!\s*(?:[!=]=|in\b)\s*[^'"\s])/.test(code);
+}
+function pinnedSite(window2) {
+  const code = window2.replace(/^\s*(?:\/\/|#|\*|\/\*).*$/gm, "");
+  if (/starts_?with\s*\([^)\n]*['"`]https?:\/\/[\w.-]+(?::\d+)?\/[^'"`]*['"`]/i.test(code)) return true;
+  if (/(?:netloc|host(?:name)?)\b[^\n]{0,30}\.ends_?with\s*\(\s*['"`]\.[\w-]+\.[\w.-]+['"`]|str_ends_with\s*\(\s*\$\w*host\w*\s*,\s*['"]\.[\w-]+\.[\w.-]+['"]/i.test(code)) return true;
+  if (/\^\\?\/(?:\[(?:a-z|A-Z|\\w|\^\\?\/)|\\w|\(\?!(?:\\?\/|\[\\?\/))/.test(code)) return true;
+  const slash = /(?:starts_?with|strpos|strncmp)\s*\([^)\n]*['"`]\/['"`]|\[\s*0\s*\]\s*[!=]==?\s*['"`]\/['"`]/i.test(code);
+  return slash && (/(?:starts_?with|strpos|strncmp|substr)\s*\([^\n]*['"`]\/\/['"`]/i.test(code) || /\[\s*1\s*\]\s*[!=]==?\s*['"`]\//.test(code));
+}
+function siteFixed(before) {
+  const s = before.replace(/^\s*location\s*:\s*/i, "");
+  if (/^(?:[a-z][\w+.-]*:|\0+:?)?\/\//i.test(s)) return /^[^/]*\/\/[^/\\?#]+[/?#]/.test(s);
+  if (/^(?:\/[^/\\]|[?#])/.test(s)) return true;
+  if (/^[\w.\0-]+[/?#]/.test(s)) return true;
+  return /^[\w.-]+$/.test(s) && !/^(?:h|ht|htt|https?|j|ja|jav|javascript|data|\/)$/i.test(s);
+}
+function frameworkCall(recv, method, arg, content) {
+  if (/^\\?Tools$/.test(recv) && method === "getvalue" || /(?:^|\\)GeneralUtility$/.test(recv) && /^_(?:gp|get|post)$/.test(method)) return { weak: false };
+  if (/getInput\(\)(?:->(?:get|post|request|cookie|json))?$/.test(recv) && /^(?:get|getstring|getraw|getvar|gethtml|getarray|getpath)$/.test(method)) return { weak: false };
+  if (/->params\(\)$/.test(recv) && /^from(?:query|post|route|header|files)$/.test(method)) return { weak: false };
+  if (recv === "$this" && /^_getparam$|^_getallparams$/.test(method)) return { weak: false };
+  if (recv === "$this" && method === "getparameter" && /\bextends\s+[\w\\]*Presenter\b/.test(content)) return { weak: false };
+  if (/^\$this->uri$/.test(recv) && /^(?:segment|rsegment|uri_string)$/.test(method)) return { weak: true };
+  if (/(?:^\$|->|^)(?:request|req)$|[rR]equest\(\)$/.test(recv) && /^(?:getqueryparam|getbodyparam|getbodyparams|getdata|getpayload|toarray|validated|safe|get_post|post_get|getpostget|getgetpost|getparameter|getparams|postvar|getvar|input|getparsedbodyparam|getqueryparamsparam)$/.test(method)) return { weak: false };
+  if (/^\$this->input$/.test(recv) && /^(?:get_post|post_get|input_stream|request_headers|get_request_header)$/.test(method)) return { weak: false };
+  if (/^\$form_?state$/i.test(recv) && /^(?:getvalue|getvalues|getuserinput)$/.test(method)) return { weak: false };
+  if (method === "getdata" && /^\$\w*[fF]orm(?:->get\(\))$/.test(recv) && /handleRequest\s*\(/.test(content)) return { weak: true };
+  if (method === "get" && /^(?:GET|POST|REQUEST|PARAMS|COOKIE)(?:\.|$)/.test(arg)) return { weak: false };
+  return null;
+}
+function requestProperty(recv, prop) {
+  return /^(?:data|query|get|post|cookie|params)$/i.test(prop) && /^\$this->request$|^Flight::request\(\)$/.test(recv);
+}
+var REQUEST_OWN = /^(?:user|session|route|method|ip|server|query|request|attributes|cookies|headers|files|id)$/i;
+function controllerArgs(name, visibility, content) {
+  var _a22, _b, _c;
+  if (/^_/.test(name) || visibility && visibility !== "public") return null;
+  const base = (_c = (_b = (_a22 = /\bclass\s+\w+\s+extends\s+\\?([\w\\]+)/.exec(content)) == null ? void 0 : _a22[1]) == null ? void 0 : _b.split("\\").pop()) != null ? _c : "";
+  if (/Presenter$/.test(base)) return /^(?:action|render|handle)[A-Z]/.test(name) ? true : null;
+  if (/^(?:CI_Controller|MY_Controller|Admin_Controller|Public_Controller|Frontend_Controller|REST_Controller)$/.test(base)) return false;
+  if (/^(?:BaseController|ResourceController)$/.test(base) && /namespace\s+App\\Controllers|CodeIgniter/.test(content)) return false;
+  if (base === "AppController" && !/^(?:initialize|before\w*|after\w*|isAuthorized)$/.test(name)) return false;
+  return null;
+}
+var MOODLE_TEXT = /\bPARAM_(?:RAW|RAW_TRIMMED|TEXT|NOTAGS|URL|LOCALURL|CLEANHTML|CLEAN|TAG)\b/;
+var TYPED_RULE = /(?:^|\|)(?:integer|int|numeric|boolean|bool|date|date_format|uuid|ulid|ip|digits|alpha|alpha_num|alpha_dash|accepted|in|exists|enum|decimal|file|image|mimes|array)(?::|\||$)/;
+function livewireProperty(name, content) {
+  var _a22;
+  if (!name || !/\bLivewire\\/.test(content) || !/\bextends\s+\\?[\w\\]*Component\b/.test(content)) return false;
+  const at2 = new RegExp(`^([^\\n]*)\\bpublic\\s+(?:\\??string\\s+)?\\$${name}\\b`, "m").exec(content);
+  return !!at2 && !/Locked/.test((_a22 = content.slice(Math.max(0, at2.index - 80), at2.index + at2[0].length).split(/;|\{/).pop()) != null ? _a22 : "");
 }
 var DEL = /* @__PURE__ */ Symbol("deleted");
 var MAX_DEPTH = 24;
@@ -103021,7 +103037,7 @@ function merge2(...vals) {
         var _a32;
         return `${(_a32 = x3.file) != null ? _a32 : ""}:${x3.line}:${x3.text}`;
       }).join(">");
-      const key = `${(_a22 = f3.src) != null ? _a22 : ""}|${(_b = f3.param) != null ? _b : ""}|${(_c = f3.at) != null ? _c : ""}|${(_d = f3.sel) != null ? _d : ""}|${f3.loose ? 1 : 0}|${[...f3.safe].sort().join(",")}|${f3.weak}|${from}`;
+      const key = `${(_a22 = f3.src) != null ? _a22 : ""}|${(_b = f3.param) != null ? _b : ""}|${(_c = f3.at) != null ? _c : ""}|${(_d = f3.sel) != null ? _d : ""}|${f3.loose ? 1 : 0}|${[...f3.safe].sort().join(",")}|${f3.weak}|${f3.noSlash ? 1 : 0}|${from}`;
       if (seen.has(key)) continue;
       const slot = `${(_e2 = f3.at) != null ? _e2 : ""}|${(_f = f3.sel) != null ? _f : ""}`;
       const n = (_g = slots.get(slot)) != null ? _g : 0;
@@ -103803,10 +103819,10 @@ var Ctx = class _Ctx {
         return this.loop(n.body, cur);
       }
       case "try": {
-        const after = this.body(n.body, cloneEnv(env));
-        const arms = after ? [after] : [];
+        const after32 = this.body(n.body, cloneEnv(env));
+        const arms = after32 ? [after32] : [];
         for (const c3 of (_g = n.catches) != null ? _g : []) {
-          const e = this.body(c3.body, mergeEnvs([env, after != null ? after : env]));
+          const e = this.body(c3.body, mergeEnvs([env, after32 != null ? after32 : env]));
           if (e) arms.push(e);
         }
         let out = arms.length ? mergeEnvs(arms) : null;
@@ -103863,9 +103879,9 @@ var Ctx = class _Ctx {
   loop(body, start) {
     let cur = start;
     for (let i = 0; i < 2; i++) {
-      const after = this.body(body, cloneEnv(cur));
-      if (!after) return cur;
-      const joined = mergeEnvs([cur, after]);
+      const after32 = this.body(body, cloneEnv(cur));
+      if (!after32) return cur;
+      const joined = mergeEnvs([cur, after32]);
       if (!joined.differs(cur, sameFacts)) return cur;
       cur = joined;
     }
@@ -104471,24 +104487,29 @@ var Ctx = class _Ctx {
     let sqlSoFar = "";
     let markup22 = "";
     let ownBase = false;
+    let before = "";
     const open2 = (text42, q3) => (text42.replace(/\\./g, "").split(q3).length - 1) % 2 === 1;
     for (let i = 0; i < parts.length; i++) {
       const p2 = parts[i];
       if ((p2 == null ? void 0 : p2.kind) === "string") {
         sqlSoFar += String(p2.value);
         markup22 += String(p2.value);
+        before += String(p2.value);
         continue;
       }
       let v2 = this.expr(p2, env);
       if (i === 0) ownBase = !v2.length && (p2 == null ? void 0 : p2.kind) !== "number" && !(((_a22 = parts[1]) == null ? void 0 : _a22.kind) === "string" && /^:?\/\//.test(String(parts[1].value)));
       if (v2.length) {
         if (ownBase) v2 = v2.map((f3) => __spreadProps(__spreadValues({}, f3), { safe: /* @__PURE__ */ new Set([...f3.safe, "redirect", "ssrf"]) }));
+        if (siteFixed(before)) v2 = makeSafe(v2, /^https?:/i.test(before) ? ["redirect", "ssrf"] : ["redirect"]);
+        else if (/^(?:\s*location\s*:\s*)?\/$/i.test(before)) v2 = v2.map((f3) => f3.noSlash ? __spreadProps(__spreadValues({}, f3), { safe: /* @__PURE__ */ new Set([...f3.safe, "redirect"]) }) : f3);
         const quoted = open2(sqlSoFar, "'") || open2(sqlSoFar, '"');
         if (!quoted) v2 = v2.map((f3) => f3.safe.has("sqlq") && !f3.safe.has("sql") ? __spreadProps(__spreadValues({}, f3), { safe: new Set([...f3.safe].filter((k2) => k2 !== "sqlq")), weak: true }) : f3);
         if (markup22) v2 = placed(v2, markup22).map((f3) => f3.safe.has("mid") ? f3 : __spreadProps(__spreadValues({}, f3), { safe: /* @__PURE__ */ new Set([...f3.safe, "mid"]) }));
         out = merge2(out, v2);
       }
       markup22 += literalText(p2) || "0";
+      before += "\0";
       sqlSoFar += literalText(p2) || "0";
     }
     return withStep(flat(out), this.step(at2, "string"));
@@ -104529,9 +104550,10 @@ var Ctx = class _Ctx {
     if ((first == null ? void 0 : first.kind) === "encapsed") first = (_b = (_a22 = first.value) == null ? void 0 : _a22[0]) == null ? void 0 : _b.expression;
     if (first !== arg && /url|uri|endpoint|host/i.test(exprText(first))) return this.sink("ssrf", v2, arg, at2, label);
     const checked = (arg == null ? void 0 : arg.kind) === "variable" && typeof arg.name === "string" && new RegExp(`\\$${arg.name}\\s*=\\s*filter_var\\([^;]*FILTER_VALIDATE_URL|filter_var\\(\\s*\\$${arg.name}\\s*,\\s*FILTER_VALIDATE_URL`).test(this.content);
+    const rebuilt = /:\/\//.test(literalText(arg));
     const isUrl = (f3) => {
       var _a32;
-      return !f3.safe.has("mid") && !f3.safe.has("ssrf") && (checked || URL_WORD.test(own2) || URL_WORD.test((_a32 = f3.src) != null ? _a32 : "") || f3.steps.some((x3) => URL_WORD.test(x3.text)));
+      return !f3.safe.has("mid") && !f3.safe.has("ssrf") && (checked || rebuilt || URL_WORD.test(own2) || URL_WORD.test((_a32 = f3.src) != null ? _a32 : "") || f3.steps.some((x3) => URL_WORD.test(x3.text)));
     };
     this.sink("ssrf", v2.filter(isUrl), arg, at2, label);
     if (label !== "getimagesize()") this.sink("file", v2.filter((f3) => !isUrl(f3) && !((arg == null ? void 0 : arg.kind) === "variable" && f3.safe.has("mid") && URL_WORD.test(own2))), arg, at2, label);
@@ -104564,7 +104586,7 @@ var Ctx = class _Ctx {
     return ((_a22 = n.arguments) != null ? _a22 : []).map((a) => this.expr((a == null ? void 0 : a.kind) === "variadic" ? a.what : a, env));
   }
   newExpr(n, env) {
-    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k;
+    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m;
     const cls = lower(nameOf(n.what));
     const args = this.args(n, env);
     if (((_a22 = n.what) == null ? void 0 : _a22.kind) === "variable") this.sink("code", this.expr(n.what, env), n.what, n, "new $class");
@@ -104574,6 +104596,7 @@ var Ctx = class _Ctx {
       for (const item of (_i = (_h = (_g = n.arguments) == null ? void 0 : _g[0]) == null ? void 0 : _h.items) != null ? _i : []) if (/^base_ur[il]$/.test(literalText(item == null ? void 0 : item.key))) this.sink("ssrf", this.expr(item.value, env), item.value, n, "new Client(base_uri)");
     }
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", (_j = args[0]) != null ? _j : [], (_k = n.arguments) == null ? void 0 : _k[0], n, `new ${nameOf(n.what)}`);
+    if (/(?:^|\\)imagick$/.test(cls)) this.readSink((_l = args[0]) != null ? _l : [], (_m = n.arguments) == null ? void 0 : _m[0], n, "new Imagick()");
     if (/(?:^|\\)pdo$/.test(cls)) return [];
     const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null;
     return ctor ? this.applyCallee(ctor, args, n, `new ${nameOf(n.what)}()`) : [];
@@ -104593,7 +104616,7 @@ var Ctx = class _Ctx {
     return v2;
   }
   callInner(n, env) {
-    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E2, _F, _G, _H, _I, _J, _K, _L, _M, _N, _O, _P, _Q, _R, _S, _T, _U, _V, _W, _X, _Y, _Z, __, _$, _aa, _ba, _ca, _da, _ea, _fa, _ga, _ha, _ia, _ja, _ka, _la, _ma, _na, _oa, _pa, _qa, _ra, _sa, _ta, _ua, _va;
+    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E2, _F, _G, _H, _I, _J, _K, _L, _M, _N, _O, _P, _Q, _R, _S, _T, _U, _V, _W, _X, _Y, _Z, __, _$, _aa, _ba, _ca, _da, _ea, _fa, _ga, _ha, _ia, _ja, _ka, _la, _ma, _na, _oa, _pa, _qa, _ra, _sa, _ta, _ua, _va, _wa, _xa, _ya, _za;
     const what = n.what;
     const args = this.args(n, env);
     const line = lineOf5(n);
@@ -104701,8 +104724,8 @@ var Ctx = class _Ctx {
           return /->getClient/.test((_a32 = f3.src) != null ? _a32 : "");
         });
         if (named.length) {
-          const shape = argNodes.map((a) => `${exprText(a)} ${literalText(a)}`).join(" ");
-          const web = method === "move" || method === "moveto" ? !/storage_path|sys_get_temp_dir|tmp|cache/i.test(shape) : method === "storepubliclyas" || /public/i.test(shape);
+          const shape32 = argNodes.map((a) => `${exprText(a)} ${literalText(a)}`).join(" ");
+          const web = method === "move" || method === "moveto" ? !/storage_path|sys_get_temp_dir|tmp|cache/i.test(shape32) : method === "storepubliclyas" || /public/i.test(shape32);
           if (web && !this.checksUpload(n)) this.sink("upload", named, argNodes[argNodes.length - 1], n, `${recv}->${nameOf(what.offset)}()`);
           return [];
         }
@@ -104712,7 +104735,9 @@ var Ctx = class _Ctx {
         this.sink("ssrf", (_x = args[urlArg]) != null ? _x : [], argNodes[urlArg], n, `${recv}->${method}()`);
         return [];
       }
-      if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", (_y = args[0]) != null ? _y : [], argNodes[0], n, `${recv}->${method}()`);
+      if (method === "fromshellcommandline") this.sink("cmd", (_y = args[0]) != null ? _y : [], argNodes[0], n, "Process::fromShellCommandline()");
+      if (method === "load" && ((_z = args[0]) == null ? void 0 : _z.length) && (/^domdocument$/i.test(shortName((_A = this.classOf(what.what)) != null ? _A : "")) || new RegExp(`${recv.replace(/\W/g, "\\$&")}\\s*=\\s*new\\s+\\\\?DOMDocument\\b`, "i").test(this.content))) this.readSink(args[0], argNodes[0], n, `${recv}->load()`);
+      if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", (_B = args[0]) != null ? _B : [], argNodes[0], n, `${recv}->${method}()`);
       if (method === "loadxml" || method === "load") return [];
       if (/^(?:safe|sanitize|clean|validate[d]?|normali[sz]e|whitelist|allowlist|allowed|ensure)[A-Z_]/.test(nameOf(what.offset)) && args.some((a) => a.length))
         return withStep(makeSafe(merge2(...args), ["file", "include", "redirect", .../^(?:sanit|clean|escape)/.test(nameOf(what.offset)) ? ["xss"] : []]), { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file });
@@ -104737,33 +104762,33 @@ var Ctx = class _Ctx {
       const filter = exprText(argNodes[2]) + nameOf(argNodes[2]);
       if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP|EMAIL)|FILTER_SANITIZE_NUMBER/i.test(filter)) return [];
       const safe = /FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter) ? ["xss"] : [];
-      return [{ src: `filter_input(${nameOf(argNodes[0])}, ${((_z = argNodes[1]) == null ? void 0 : _z.kind) === "string" ? `'${argNodes[1].value}'` : "\u2026"})`, safe: new Set(safe), steps: [{ line, text: label, file: this.file }], weak: false }];
+      return [{ src: `filter_input(${nameOf(argNodes[0])}, ${((_C = argNodes[1]) == null ? void 0 : _C.kind) === "string" ? `'${argNodes[1].value}'` : "\u2026"})`, safe: new Set(safe), steps: [{ line, text: label, file: this.file }], weak: false }];
     }
     if (SOURCE_FUNCTIONS.has(fn2) && (!this.project.lookup(fn2, false) || ["getallheaders", "apache_request_headers"].includes(fn2))) {
       if ((fn2 === "request" || fn2 === "input") && !argNodes.length) return [];
       return [{ src: label, safe: /* @__PURE__ */ new Set(), steps: [{ line, text: label, file: this.file }], weak: fn2 === "get_query_var" }];
     }
     if ((fn2 === "wp_insert_user" || fn2 === "wp_update_user" || fn2 === "wp_insert_post" || fn2 === "wp_update_post") && argNodes[0]) {
-      const whole22 = ((_A = args[0]) != null ? _A : []).filter((f3) => f3.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f3.src));
+      const whole22 = ((_D = args[0]) != null ? _D : []).filter((f3) => f3.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f3.src));
       if (whole22.length) this.sink("privesc", whole22, argNodes[0], n, `${label} with the whole request`);
       const target = keyOf(argNodes[0]);
-      const roleNode = argNodes[0].kind === "array" ? (_C = (_B = argNodes[0].items) == null ? void 0 : _B.find((i) => {
+      const roleNode = argNodes[0].kind === "array" ? (_F = (_E2 = argNodes[0].items) == null ? void 0 : _E2.find((i) => {
         var _a32;
         return (i == null ? void 0 : i.kind) === "entry" && ((_a32 = i.key) == null ? void 0 : _a32.kind) === "string" && /^(?:role|user_level|wp_capabilities)$/.test(i.key.value);
-      })) == null ? void 0 : _C.value : null;
-      const role = roleNode ? this.expr(roleNode, env) : target ? (_D = env.get(`${target}[role]`)) != null ? _D : [] : [];
+      })) == null ? void 0 : _F.value : null;
+      const role = roleNode ? this.expr(roleNode, env) : target ? (_G = env.get(`${target}[role]`)) != null ? _G : [] : [];
       if (role.length && fn2.includes("user")) this.sink("privesc", role, roleNode != null ? roleNode : argNodes[0], n, `${label} role`);
     }
-    if (fn2 === "define" && ((_E2 = argNodes[0]) == null ? void 0 : _E2.kind) === "string") {
-      env.set(`#${String(argNodes[0].value)}`, (_F = args[1]) != null ? _F : []);
-      const src = (_G = args[1]) == null ? void 0 : _G.find((f3) => f3.src);
+    if (fn2 === "define" && ((_H = argNodes[0]) == null ? void 0 : _H.kind) === "string") {
+      env.set(`#${String(argNodes[0].value)}`, (_I = args[1]) != null ? _I : []);
+      const src = (_J = args[1]) == null ? void 0 : _J.find((f3) => f3.src);
       if (src) this.project.taintConstant(String(argNodes[0].value), __spreadProps(__spreadValues({}, src), { steps: keepSteps([...src.steps, { line, text: `define('${argNodes[0].value}')`, file: this.file }]) }));
       return [];
     }
     const here = { line, text: label, file: this.file };
     if (/^preg_match(?:_all)?$/.test(fn2) && argNodes[2]) {
-      const groups = (_H = literalText(argNodes[0]).match(/\((?!\?[:=!>])(?:\?P?<\w+>)?(?:[^()\\]|\\.)*\)/g)) != null ? _H : [];
-      const text42 = flat((_I = args[1]) != null ? _I : []);
+      const groups = (_K = literalText(argNodes[0]).match(/\((?!\?[:=!>])(?:\?P?<\w+>)?(?:[^()\\]|\\.)*\)/g)) != null ? _K : [];
+      const text42 = flat((_L = args[1]) != null ? _L : []);
       const narrow22 = (g2) => /^\((?:\?P?<\w+>)?(?:\\[dw]|\[(?:[\w-]|\\[wd-])+\]|[\w|-])(?:[+*?]|\{[\d,]+\})*(?:[\w|-]|\\[dw](?:[+*?]|\{[\d,]+\})*)*\)$/.test(g2);
       const all = fn2 === "preg_match_all" || !groups.length || /\([^()]*\((?!\?:)/.test(literalText(argNodes[0]));
       const got = all ? groups.length && groups.every(narrow22) ? [] : text42 : merge2(put(text42, "0"), ...groups.flatMap((g2, x3) => {
@@ -104776,7 +104801,7 @@ var Ctx = class _Ctx {
       return [];
     }
     if (fn2 === "parse_str" && argNodes[1]) {
-      this.assignTo(argNodes[1], withStep((_J = args[0]) != null ? _J : [], here), env);
+      this.assignTo(argNodes[1], withStep((_M = args[0]) != null ? _M : [], here), env);
       return [];
     }
     if (/^array_(?:push|unshift)$/.test(fn2) && argNodes[0]) {
@@ -104790,33 +104815,33 @@ var Ctx = class _Ctx {
         return put((_a32 = env.get(x3)) != null ? _a32 : [], x3);
       })), here);
     }
-    if (fn2 === "extract" && ((_K = args[0]) == null ? void 0 : _K.length)) {
+    if (fn2 === "extract" && ((_N = args[0]) == null ? void 0 : _N.length)) {
       const known = args[0].filter((f3) => f3.at !== void 0);
       for (const k2 of new Set(known.map((f3) => f3.at.split(SEP)[0]))) env.set(k2, withStep(take(known, k2), here));
       const later = args[0].filter((f3) => f3.at === void 0 && f3.param !== void 0);
       if (later.length) env.set("#=extract", withStep(later, here));
     }
     if (fn2 === "curl_setopt_array") {
-      for (const it2 of ((_L = argNodes[1]) == null ? void 0 : _L.kind) === "array" ? (_M = argNodes[1].items) != null ? _M : [] : []) if ((it2 == null ? void 0 : it2.kind) === "entry" && /CURLOPT_URL$/i.test(nameOf(it2.key) || exprText(it2.key))) this.sink("ssrf", this.expr(it2.value, env), it2.value, n, "curl_setopt_array(CURLOPT_URL)");
+      for (const it2 of ((_O = argNodes[1]) == null ? void 0 : _O.kind) === "array" ? (_P = argNodes[1].items) != null ? _P : [] : []) if ((it2 == null ? void 0 : it2.kind) === "entry" && /CURLOPT_URL$/i.test(nameOf(it2.key) || exprText(it2.key))) this.sink("ssrf", this.expr(it2.value, env), it2.value, n, "curl_setopt_array(CURLOPT_URL)");
       return [];
     }
     if (/^(?:call_user_func|call_user_func_array|array_map|array_filter|array_walk|array_reduce|usort|uasort|iterator_apply|preg_replace_callback)$/.test(fn2)) {
       const at2 = /^(?:array_filter|array_walk|array_reduce|usort|uasort|preg_replace_callback)$/.test(fn2) ? 1 : 0;
       const cb = argNodes[at2];
       if (cb && !(cb.kind === "string" && (CLEAN_FUNCTIONS.has(lower(String(cb.value))) || lower(String(cb.value)) in SANITIZERS))) {
-        const list = ((_N = argNodes[1]) == null ? void 0 : _N.kind) === "array" ? ((_O = argNodes[1].items) != null ? _O : []).map((it2) => this.expr((it2 == null ? void 0 : it2.kind) === "entry" ? it2.value : it2, env)) : Array.from({ length: 6 }, (_3, i) => {
+        const list = ((_Q = argNodes[1]) == null ? void 0 : _Q.kind) === "array" ? ((_R = argNodes[1].items) != null ? _R : []).map((it2) => this.expr((it2 == null ? void 0 : it2.kind) === "entry" ? it2.value : it2, env)) : Array.from({ length: 6 }, (_3, i) => {
           var _a32;
           return take((_a32 = args[1]) != null ? _a32 : [], String(i));
         });
-        const given = fn2 === "call_user_func" ? args.slice(1) : fn2 === "call_user_func_array" ? list : fn2 === "array_map" ? args.slice(1).map((a) => take(a, null)) : fn2 === "array_reduce" ? [(_P = args[2]) != null ? _P : [], take((_Q = args[0]) != null ? _Q : [], null)] : fn2 === "preg_replace_callback" ? [(_R = args[2]) != null ? _R : []] : [take((_S = args[0]) != null ? _S : [], null), fn2 === "array_filter" || fn2 === "array_walk" ? [] : take((_T = args[0]) != null ? _T : [], null)];
+        const given = fn2 === "call_user_func" ? args.slice(1) : fn2 === "call_user_func_array" ? list : fn2 === "array_map" ? args.slice(1).map((a) => take(a, null)) : fn2 === "array_reduce" ? [(_S = args[2]) != null ? _S : [], take((_T = args[0]) != null ? _T : [], null)] : fn2 === "preg_replace_callback" ? [(_U = args[2]) != null ? _U : []] : [take((_V = args[0]) != null ? _V : [], null), fn2 === "array_filter" || fn2 === "array_walk" ? [] : take((_W = args[0]) != null ? _W : [], null)];
         const ret = given.some((v2) => v2.length) ? this.callBack(cb, given, env, n) : null;
         if (ret && /^(?:call_user_func|call_user_func_array|array_map|array_reduce)$/.test(fn2)) return withStep(fn2 === "array_map" || fn2 === "array_reduce" ? flat(ret) : ret, here);
-        if (fn2 === "preg_replace_callback") return withStep((_U = args[2]) != null ? _U : [], here);
+        if (fn2 === "preg_replace_callback") return withStep((_X = args[2]) != null ? _X : [], here);
       }
     }
     if (fn2 === "extract" || fn2 === "parse_str" && argNodes.length === 1) {
-      const direct = ((_V = argNodes[0]) == null ? void 0 : _V.kind) === "variable" && /^_(?:GET|POST|REQUEST|COOKIE|SERVER)$/i.test(String(argNodes[0].name)) || fn2 === "parse_str" && ((_W = args[0]) == null ? void 0 : _W.some((f3) => f3.src));
-      if (direct && ((_X = args[0]) == null ? void 0 : _X.length)) this.sink("code", args[0], argNodes[0], n, label);
+      const direct = ((_Y = argNodes[0]) == null ? void 0 : _Y.kind) === "variable" && /^_(?:GET|POST|REQUEST|COOKIE|SERVER)$/i.test(String(argNodes[0].name)) || fn2 === "parse_str" && ((_Z = args[0]) == null ? void 0 : _Z.some((f3) => f3.src));
+      if (direct && ((__ = args[0]) == null ? void 0 : __.length)) this.sink("code", args[0], argNodes[0], n, label);
       return [];
     }
     const sinks = FUNCTION_SINKS[fn2];
@@ -104825,7 +104850,7 @@ var Ctx = class _Ctx {
         const i = s.arg === "last" ? args.length - 1 : s.arg;
         if (i < 0 || i >= args.length) continue;
         let kind = s.kind;
-        if ((fn2 === "array_map" || fn2 === "usort") && ((_Y = argNodes[i]) == null ? void 0 : _Y.kind) !== "variable") continue;
+        if ((fn2 === "array_map" || fn2 === "usort") && ((_$ = argNodes[i]) == null ? void 0 : _$.kind) !== "variable") continue;
         if (fn2 === "unserialize" && argNodes[1] && /allowed_classes/.test(literalText(argNodes[1]) + JSON.stringify(argNodes[1]).slice(0, 4e3))) continue;
         if (fn2 === "mail" && i === 4) kind = "cmd";
         if (kind === "file" && /^(?:https?|ftp):\/\/[^/]+\//i.test(leadingLiteral(argNodes[i]))) continue;
@@ -104835,7 +104860,7 @@ var Ctx = class _Ctx {
           continue;
         }
         if (fn2 === "redirect" && i === 0 && !argNodes.length) continue;
-        if (kind === "privesc" && (leadingLiteral(argNodes[i]) || ((_Z = argNodes[i]) == null ? void 0 : _Z.kind) === "bin" || ((__ = argNodes[i]) == null ? void 0 : __.kind) === "encapsed")) continue;
+        if (kind === "privesc" && (leadingLiteral(argNodes[i]) || ((_aa = argNodes[i]) == null ? void 0 : _aa.kind) === "bin" || ((_ba = argNodes[i]) == null ? void 0 : _ba.kind) === "encapsed")) continue;
         this.sink(kind, args[i], argNodes[i], n, label);
       }
       if (fn2 === "file_get_contents" || fn2 === "fread" || fn2 === "file") return [];
@@ -104849,28 +104874,28 @@ var Ctx = class _Ctx {
     }
     if (fn2 === "header") {
       const lead = leadingLiteral(argNodes[0]);
-      if (/^\s*location\s*:/i.test(lead) || ((_$ = argNodes[0]) == null ? void 0 : _$.kind) !== "string" && !lead && ((_aa = args[0]) == null ? void 0 : _aa.length)) {
-        if (/^\s*location\s*:\s*$/i.test(lead) || !lead) this.sink("redirect", (_ba = args[0]) != null ? _ba : [], argNodes[0], n, "header('Location: \u2026')");
+      if (/^\s*location\s*:/i.test(lead) || ((_ca = argNodes[0]) == null ? void 0 : _ca.kind) !== "string" && !lead && ((_da = args[0]) == null ? void 0 : _da.length)) {
+        if (!siteFixed(lead)) this.sink("redirect", (_ea = args[0]) != null ? _ea : [], argNodes[0], n, "header('Location: \u2026')");
       }
       return [];
     }
     if (fn2 === "curl_setopt") {
-      if (/CURLOPT_URL/i.test(nameOf(argNodes[1]) || exprText(argNodes[1]))) this.sink("ssrf", (_ca = args[2]) != null ? _ca : [], argNodes[2], n, "curl_setopt(CURLOPT_URL)");
+      if (/CURLOPT_URL/i.test(nameOf(argNodes[1]) || exprText(argNodes[1]))) this.sink("ssrf", (_fa = args[2]) != null ? _fa : [], argNodes[2], n, "curl_setopt(CURLOPT_URL)");
       return [];
     }
     if (/^(?:str_i?replace|preg_replace|strtr)$/.test(fn2)) {
-      const table = argNodes[fn2 === "strtr" ? 1 : 0], inline = (table == null ? void 0 : table.kind) !== "variable" && ((_da = argNodes[1]) == null ? void 0 : _da.kind) !== "variable";
-      const text42 = inline ? this.content.slice((_ga = (_fa = (_ea = n.loc) == null ? void 0 : _ea.start) == null ? void 0 : _fa.offset) != null ? _ga : 0, (_ja = (_ia = (_ha = n.loc) == null ? void 0 : _ha.end) == null ? void 0 : _ia.offset) != null ? _ja : 0) : this.content.split("\n").slice(Math.max(0, line - 7), line).join("\n");
-      if (/["']&lt;["']/.test(text42)) return withStep(makeSafe(flat((_ka = args[fn2 === "strtr" ? 0 : 2]) != null ? _ka : []), ["xss"]), here);
+      const table = argNodes[fn2 === "strtr" ? 1 : 0], inline = (table == null ? void 0 : table.kind) !== "variable" && ((_ga = argNodes[1]) == null ? void 0 : _ga.kind) !== "variable";
+      const text42 = inline ? this.content.slice((_ja = (_ia = (_ha = n.loc) == null ? void 0 : _ha.start) == null ? void 0 : _ia.offset) != null ? _ja : 0, (_ma = (_la = (_ka = n.loc) == null ? void 0 : _ka.end) == null ? void 0 : _la.offset) != null ? _ma : 0) : this.content.split("\n").slice(Math.max(0, line - 7), line).join("\n");
+      if (/["']&lt;["']/.test(text42)) return withStep(makeSafe(flat((_na = args[fn2 === "strtr" ? 0 : 2]) != null ? _na : []), ["xss"]), here);
     }
-    if (fn2 === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", (_la = args[1]) != null ? _la : [], argNodes[1], n, "preg_replace /e");
+    if (fn2 === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", (_oa = args[1]) != null ? _oa : [], argNodes[1], n, "preg_replace /e");
     if (fn2 === "preg_replace" && /^\/\[\^[\w\\.\- ]+\]\+?\/[a-z]*$/i.test(literalText(argNodes[0])) && literalText(argNodes[1]) === "") return [];
     if (fn2 === "array_map" && argNodes[1]) {
       const cb = argNodes[0];
-      const named = (cb == null ? void 0 : cb.kind) === "string" ? lower(String(cb.value)) : (cb == null ? void 0 : cb.kind) === "call" && ((_na = (_ma = cb.arguments) == null ? void 0 : _ma[0]) == null ? void 0 : _na.kind) === "variadicplaceholder" ? lower(nameOf(cb.what)) : "";
+      const named = (cb == null ? void 0 : cb.kind) === "string" ? lower(String(cb.value)) : (cb == null ? void 0 : cb.kind) === "call" && ((_qa = (_pa = cb.arguments) == null ? void 0 : _pa[0]) == null ? void 0 : _qa.kind) === "variadicplaceholder" ? lower(nameOf(cb.what)) : "";
       if (named && CLEAN_FUNCTIONS.has(named)) return [];
       if (named && named in SANITIZERS) return withStep(escaped(merge2(...args.slice(1)), named, SANITIZERS[named]), { line, text: label, file: this.file });
-      if ((cb == null ? void 0 : cb.kind) === "arrowfunc" && ((_oa = cb.body) == null ? void 0 : _oa.kind) === "cast" && /^(?:int|integer|float|double|bool|boolean)$/.test(cb.body.type)) return [];
+      if ((cb == null ? void 0 : cb.kind) === "arrowfunc" && ((_ra = cb.body) == null ? void 0 : _ra.kind) === "cast" && /^(?:int|integer|float|double|bool|boolean)$/.test(cb.body.type)) return [];
     }
     if (fn2 === "http_build_query") return withStep(makeSafe(merge2(...args), ["ssrf", "redirect", "file", "include", "xss", "cmd"]), { line, text: label, file: this.file });
     if (/^(?:sanitize|resolve|clean|validate|normali[sz]e|whitelist|allowlist)_/i.test(fn2)) return withStep(makeSafe(merge2(...args), ["xss", "file", "include", "redirect"]), { line, text: label, file: this.file });
@@ -104879,18 +104904,18 @@ var Ctx = class _Ctx {
     if (fn2 === "filter_var") {
       const filter = exprText(argNodes[1]) + nameOf(argNodes[1]);
       if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP)|FILTER_SANITIZE_NUMBER/i.test(filter)) return [];
-      if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter)) return makeSafe((_pa = args[0]) != null ? _pa : [], ["xss"]);
-      return withStep((_qa = args[0]) != null ? _qa : [], { line, text: label, file: this.file });
+      if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter)) return makeSafe((_sa = args[0]) != null ? _sa : [], ["xss"]);
+      return withStep((_ta = args[0]) != null ? _ta : [], { line, text: label, file: this.file });
     }
-    if (fn2 === "pathinfo" && /PATHINFO_(?:FILENAME|EXTENSION)/.test(nameOf(argNodes[1]))) return makeSafe((_ra = args[0]) != null ? _ra : [], ["file", "include"]);
-    if (/^(?:apply_filters|apply_filters_ref_array|apply_filters_deprecated)$/.test(fn2)) return withStep((_sa = args[1]) != null ? _sa : [], { line, text: label, file: this.file });
+    if (fn2 === "pathinfo" && /PATHINFO_(?:FILENAME|EXTENSION)/.test(nameOf(argNodes[1]))) return makeSafe((_ua = args[0]) != null ? _ua : [], ["file", "include"]);
+    if (/^(?:apply_filters|apply_filters_ref_array|apply_filters_deprecated)$/.test(fn2)) return withStep((_va = args[1]) != null ? _va : [], { line, text: label, file: this.file });
     if (/^(?:wp_parse_args|shortcode_atts|map_deep|wc_clean|wc_sanitize_textarea|stripslashes_deep|wp_slash|wp_unslash|maybe_serialize|wp_json_encode|array_merge_recursive|wp_list_pluck)$/.test(fn2)) {
-      const v2 = fn2 === "shortcode_atts" ? (_ta = args[1]) != null ? _ta : [] : fn2 === "wp_list_pluck" ? (_ua = args[0]) != null ? _ua : [] : merge2(...args);
+      const v2 = fn2 === "shortcode_atts" ? (_wa = args[1]) != null ? _wa : [] : fn2 === "wp_list_pluck" ? (_xa = args[0]) != null ? _xa : [] : merge2(...args);
       return withStep(fn2 === "wc_clean" ? makeSafe(v2, ["xss"]) : fn2 === "wp_json_encode" ? makeSafe(v2, ["xss"]) : v2, { line, text: label, file: this.file });
     }
     if (CLEAN_FUNCTIONS.has(fn2)) return [];
     if (fn2 in SANITIZERS) return withStep(escaped(merge2(...args), fn2, SANITIZERS[fn2]), { line, text: label, file: this.file });
-    if (fn2 === "sprintf" && ((_va = argNodes[0]) == null ? void 0 : _va.kind) === "string") {
+    if (fn2 === "sprintf" && ((_ya = argNodes[0]) == null ? void 0 : _ya.kind) === "string") {
       const numeric = /* @__PURE__ */ new Set(), text42 = /* @__PURE__ */ new Set();
       let next = 1;
       for (const m2 of String(argNodes[0].value).matchAll(/%(?:(\d+)\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?([bcdeEfFgGosuxX%])/g)) {
@@ -104900,6 +104925,7 @@ var Ctx = class _Ctx {
       }
       return withStep(merge2(...args.map((a, i) => i > 0 && numeric.has(i) && !text42.has(i) ? [] : a)), { line, text: label, file: this.file });
     }
+    if (/^l?trim$/.test(fn2) && literalText(argNodes[1]).includes("/")) return withStep(flat((_za = args[0]) != null ? _za : []), { line: lineOf5(n), text: `${fn2}()` }).map((f3) => __spreadProps(__spreadValues({}, f3), { noSlash: true }));
     if (PASSTHROUGH.has(fn2)) return withStep(KEEPS_KEYS.has(fn2) ? merge2(...args) : fn2 === "array_merge" ? merge2(...args.map((a) => a.map((f3) => {
       var _a32;
       return /^\d/.test((_a32 = f3.at) != null ? _a32 : "") ? __spreadProps(__spreadValues({}, f3), { at: void 0 }) : f3;
@@ -105856,7 +105882,9 @@ function addressChecked(contents, f3) {
   const at2 = [...f3.steps.filter((s) => s.line > 0), { file: f3.file, line: f3.line }];
   return at2.some((s) => {
     var _a22, _b;
-    const lines = ((_b = contents.get((_a22 = s.file) != null ? _a22 : f3.file)) != null ? _b : "").split(/\r?\n/);
+    const whole22 = (_b = contents.get((_a22 = s.file) != null ? _a22 : f3.file)) != null ? _b : "";
+    if (/new\s+\\?(?:\w+\\)*NoPrivateNetworkHttpClient\s*\(/.test(whole22)) return true;
+    const lines = whole22.split(/\r?\n/);
     let from = Math.min(s.line, lines.length) - 1;
     for (let n = 0; from > 0 && n < 80 && !/\bfunction\s+\w+\s*\(/.test(lines[from]); n++) from--;
     return check2.test(lines.slice(Math.max(0, from), s.line).filter((l3) => !/^\s*(?:\/\/|#|\*|\/\*)/.test(l3)).join("\n"));
@@ -105869,7 +105897,13 @@ function guardedNearby(content, line, source, kind) {
   if (kind === "redirect" && /getHost\s*\(|getSchemeAndHttpHost\s*\(|PHP_URL_HOST|\$_SERVER\[\s*['"](?:HTTP_HOST|SERVER_NAME)['"]\s*\]\s*[!=]==?|redirect_allow|allowed_?hosts|isSameOrigin|is_safe_url|wp_validate_redirect/i.test(window2)) return true;
   const key = sourceKey(source);
   if (!key) return false;
-  return window2.split("\n").some((l3) => l3.includes(key) && /\b(?:in_array|array_key_exists|preg_match)\s*\(|\bisset\s*\(\s*\$(?!_(?:GET|POST|REQUEST|COOKIE|SERVER|FILES)\b)\w+\s*\[\s*\$/.test(l3));
+  return window2.split("\n").some((l3) => {
+    if (!l3.includes(key)) return false;
+    const m2 = /\bpreg_match\s*\(\s*(['"])(.)((?:(?!\1)[^\\]|\\.)*)\2[a-zA-Z]*\1/.exec(l3);
+    if (m2) return mayGuard(m2[3], kind === "path-traversal" || kind === "include" ? "file" : kind);
+    if ((kind === "ssrf" || kind === "redirect" || kind === "file") && /scheme/i.test(l3) && /['"]https?['"]/.test(l3)) return false;
+    return /\b(?:in_array|array_key_exists|preg_match)\s*\(|\bisset\s*\(\s*\$(?!_(?:GET|POST|REQUEST|COOKIE|SERVER|FILES)\b)\w+\s*\[\s*\$/.test(l3);
+  });
 }
 var PY_CHECK = /os\.path\.commonpath|commonprefix|is_relative_to\s*\(|\.relative_to\s*\(|\.startswith\s*\([^)\n]*(?:\bsep\b|['"][/\\]{1,2}['"])/;
 var JS_CHECK = /path\.relative\s*\(|\.startsWith\s*\([^;\n]*(?:\bsep\b|['"`][/\\]{1,2}['"`]|\/`)/;
@@ -106750,6 +106784,16 @@ function literalLead(n) {
   if (n.type === "BinaryExpression" && n.operator === "+") return literalLead(n.left);
   return "";
 }
+function shape(n) {
+  if ((n == null ? void 0 : n.type) === "StringLiteral") return String(n.value);
+  if ((n == null ? void 0 : n.type) === "TemplateLiteral") return n.quasis.map((q3) => {
+    var _a22, _b;
+    return (_b = (_a22 = q3.value) == null ? void 0 : _a22.cooked) != null ? _b : "";
+  }).join("\0");
+  if ((n == null ? void 0 : n.type) === "BinaryExpression" && n.operator === "+") return shape(n.left) + shape(n.right);
+  return "\0";
+}
+var after = (v2, before) => siteFixed(before) ? makeSafe2(v2, ["redirect"]) : before === "/" ? v2.map((f3) => f3.noSlash || /\bparams\b/.test(f3.src) ? makeSafe2([f3], ["redirect"])[0] : f3) : v2;
 function literalAll(n) {
   if (!n) return "";
   if (n.type === "StringLiteral") return String(n.value);
@@ -106765,7 +106809,7 @@ function merge22(...vals) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   for (const v2 of vals) for (const f3 of v2) {
-    const key = `${f3.src}|${[...f3.safe].sort().join(",")}|${(_a22 = f3.steps[0]) == null ? void 0 : _a22.file}:${(_b = f3.steps[0]) == null ? void 0 : _b.line}`;
+    const key = `${f3.src}|${[...f3.safe].sort().join(",")}|${(_a22 = f3.steps[0]) == null ? void 0 : _a22.file}:${(_b = f3.steps[0]) == null ? void 0 : _b.line}${f3.noSlash ? "|/" : ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(f3);
@@ -107358,7 +107402,7 @@ var Ctx2 = class _Ctx2 {
         };
         const v2 = merge22(...((_f = n.expressions) != null ? _f : []).map((e, i) => {
           const x3 = this.expr(e, env);
-          const out = fixed ? makeSafe2(x3, ["ssrf", "redirect"]) : x3;
+          const out = fixed ? makeSafe2(x3, ["ssrf", "redirect"]) : after(x3, quasis.slice(0, i + 1).map((_q2, k2) => lit(k2)).join("\0"));
           if (i === 0 && !lit(0).trim() && !x3.length && !/^:?\/\//.test(lit(1)) && !/^['"]?$/.test(text2(e))) fixed = true;
           return out;
         }));
@@ -107377,7 +107421,7 @@ var Ctx2 = class _Ctx2 {
         if (n.operator !== "+") return [];
         const left = n.left;
         const ownBase = !l3.length && r2.length && !/^:?\/\/$/.test(literalAll(left).trim().slice(-3)) && left.type !== "StringLiteral" && !(literalLead(left) && !/^https?:\/\/[^/]+\//.test(literalLead(left)));
-        return this.pasted(merge22(l3, ownBase ? makeSafe2(r2, ["ssrf", "redirect"]) : r2), n);
+        return this.pasted(merge22(l3, ownBase ? makeSafe2(r2, ["ssrf", "redirect"]) : after(r2, shape(left))), n);
       }
       case "LogicalExpression": {
         const l3 = this.expr(n.left, env);
@@ -107503,7 +107547,7 @@ var Ctx2 = class _Ctx2 {
     return (e == null ? void 0 : e.t) === "lib" ? e.path : "";
   }
   call(n, env, isNew) {
-    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E2, _F;
+    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E2, _F, _G, _H;
     const callee = n.callee;
     const argNodes = (_a22 = n.arguments) != null ? _a22 : [];
     if ((callee == null ? void 0 : callee.type) === "MemberExpression" && !callee.computed && argNodes.length > 1 && /^(?:call|apply)$/.test(String((_b = callee.property) == null ? void 0 : _b.name))) {
@@ -107575,8 +107619,8 @@ var Ctx2 = class _Ctx2 {
       if (typed) return withStep2(makeSafe2(args[0].map((f3) => f3.field === void 0 ? __spreadProps(__spreadValues({}, f3), { typed }) : f3).filter((f3) => f3.field === void 0 || !typed.has(f3.field.split(".")[0])), ["nosql"]), line);
     }
     if (/(?:^|\.)(?:slugify|slug|\w*[sS]afe\w*|\w*Within\w*|\w*[sS]anitiz\w*|normali[sz]e\w*Name|clean\w*|\w*[vV]alidat\w*|escape\w*|\w*[eE]scaped?|encode\w*)$/.test(ct2) && !SANITIZE.some(([re2]) => re2.test(ct2))) {
-      const shape = /^(?:safeParse|safeParseAsync|validateSync|validateAsync|validate)$/.test(method);
-      if (!shape) return withStep2(makeSafe2(merge22(...args, recvVal), ["file", "cmd", "xss", "redirect", .../[eE]scape/.test(method) ? ["sql"] : []]), line);
+      const shape32 = /^(?:safeParse|safeParseAsync|validateSync|validateAsync|validate)$/.test(method);
+      if (!shape32) return withStep2(makeSafe2(merge22(...args, recvVal), ["file", "cmd", "xss", "redirect", .../[eE]scape/.test(method) ? ["sql"] : []]), line);
       return withStep2(merge22(...args), line);
     }
     for (const [re2, kinds] of SANITIZE) {
@@ -107642,11 +107686,13 @@ var Ctx2 = class _Ctx2 {
       }
     }
     if (!recvVal.length && method === "concat" && recvNode) return this.pasted(withStep2(merge22(...args), line), recvNode);
+    if (recvVal.length && /^replace(?:All)?$/.test(method) && ((_E2 = argNodes[0]) == null ? void 0 : _E2.type) === "RegExpLiteral" && /^\^[^a-z]*\/[^a-z]*[+*]\)?$|^\(?\[?\\\/\]?\)?\+?$/.test(String(argNodes[0].pattern)) && (String(argNodes[0].pattern).startsWith("^") || String((_F = argNodes[0].flags) != null ? _F : "").includes("g")) && literalAll(argNodes[1]) === "")
+      return withStep2(recvVal, line).map((f3) => __spreadProps(__spreadValues({}, f3), { noSlash: true }));
     if (recvVal.length && (STRING_METHODS.has(method) || /^(?:then)$/.test(method))) return withStep2(merge22(recvVal, method === "concat" || method === "replace" || method === "join" ? merge22(...args) : []), line);
     if ((recvNode == null ? void 0 : recvNode.type) === "Identifier" && /^(?:push|unshift|append|set|add)$/.test(method) && args.some((a) => a.length)) {
       const k2 = String(recvNode.name);
-      const added = /^(?:append|set)$/.test(method) && argNodes.length >= 2 ? makeSafe2((_E2 = args[1]) != null ? _E2 : [], ["ssrf", "redirect"]) : merge22(...args);
-      if (env.has(k2)) env.set(k2, merge22((_F = env.get(k2)) != null ? _F : [], withStep2(added, line)));
+      const added = /^(?:append|set)$/.test(method) && argNodes.length >= 2 ? makeSafe2((_G = args[1]) != null ? _G : [], ["ssrf", "redirect"]) : merge22(...args);
+      if (env.has(k2)) env.set(k2, merge22((_H = env.get(k2)) != null ? _H : [], withStep2(added, line)));
     }
     return [];
   }
@@ -107856,8 +107902,8 @@ var Ctx2 = class _Ctx2 {
   leavesSite(n) {
     if (!n) return false;
     const lead = literalLead(n);
-    if (!lead) return true;
-    return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/$]/.test(lead);
+    if (!lead || lead === "/" && n.type !== "StringLiteral") return true;
+    return !siteFixed(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/$]/.test(lead);
   }
   sink(kind, v2, at2, label) {
     var _a22;
@@ -108030,7 +108076,7 @@ function profileRepo(ctx) {
     var _a22, _b, _c, _d, _e2;
     const files = ctx.files.map((f3) => f3.replace(/\\/g, "/")).filter((f3) => SOURCE2.test(f3) && !SKIP_DIR.test(f3));
     let bytes = 0, generatedBytes = 0, read = 0, minified = 0;
-    const exact = /* @__PURE__ */ new Map(), shape = /* @__PURE__ */ new Map();
+    const exact = /* @__PURE__ */ new Map(), shape32 = /* @__PURE__ */ new Map();
     const texts = [];
     for (const f3 of files) {
       const size = (_b = yield (_a22 = ctx.fileSize) == null ? void 0 : _a22.call(ctx, f3)) != null ? _b : 0;
@@ -108058,7 +108104,7 @@ function profileRepo(ctx) {
       const e = hash22(text42.replace(/\s+/g, ""));
       const s = hash22(text42.replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, "S").replace(/\d+/g, "0").replace(/\s+/g, ""));
       exact.set(e, ((_c = exact.get(e)) != null ? _c : 0) + 1);
-      shape.set(s, ((_d = shape.get(s)) != null ? _d : 0) + 1);
+      shape32.set(s, ((_d = shape32.get(s)) != null ? _d : 0) + 1);
       texts.push({ exact: e, shape: s });
     }
     const duplicate = share(texts.filter((t2) => exact.get(t2.exact) > 1).length, texts.length);
@@ -108081,7 +108127,7 @@ function profileRepo(ctx) {
       handwritten: read - minified,
       duplicate: round(duplicate),
       distinct: round(share(exact.size, texts.length)),
-      distinctShapes: round(share(shape.size, texts.length)),
+      distinctShapes: round(share(shape32.size, texts.length)),
       looseDirs: loose.length,
       exerciseDirs: round(exerciseDirs)
     };
@@ -108089,7 +108135,7 @@ function profileRepo(ctx) {
     if (files.length >= 30) {
       if (metrics.generated >= 0.6 && metrics.handwritten < 20) reasons.push(`${Math.round(metrics.generated * 100)}% of the source is generated or minified, ${metrics.handwritten} files written by hand`);
       if (texts.length >= 200 && metrics.distinct <= 0.2) reasons.push(`${texts.length} source files hold only ${exact.size} distinct texts`);
-      else if (texts.length >= 200 && metrics.distinctShapes <= 0.1) reasons.push(`${texts.length} source files are ${shape.size} templates with different text`);
+      else if (texts.length >= 200 && metrics.distinctShapes <= 0.1) reasons.push(`${texts.length} source files are ${shape32.size} templates with different text`);
       if (loose.length >= 20 && exerciseDirs >= 0.5) reasons.push(`${loose.length} loose top-level folders of exercise scripts`);
     }
     return { junk: reasons.length > 0, reasons, metrics };
@@ -109851,6 +109897,12 @@ function literalAll2(n) {
   if (n.type === "Call" && ((_b = n.func) == null ? void 0 : _b.type) === "Attribute" && n.func.attr === "join") return literalAll2(n.func.value);
   return "";
 }
+function shape2(n) {
+  if ((n == null ? void 0 : n.type) === "Str") return String(n.value).replaceAll("{}", "\0");
+  if ((n == null ? void 0 : n.type) === "Paren") return shape2(n.value);
+  if ((n == null ? void 0 : n.type) === "BinOp" && n.op === "+") return shape2(n.left) + shape2(n.right);
+  return "\0";
+}
 function literalLead2(n) {
   var _a22;
   if (!n) return "";
@@ -109861,6 +109913,7 @@ function literalLead2(n) {
   if (n.type === "Call" && ((_a22 = n.func) == null ? void 0 : _a22.type) === "Attribute" && n.func.attr === "format") return literalLead2(n.func.value);
   return "";
 }
+var after2 = (v2, before, fixed = false) => before === "/" ? v2.map((f3) => f3.noSlash || f3.segment ? makeSafe3([f3], ["redirect"])[0] : f3) : fixed || siteFixed(before) ? makeSafe3(v2, ["redirect"]) : v2;
 var elements = (v2, iter) => {
   const keys = (iter == null ? void 0 : iter.type) === "Name" || (iter == null ? void 0 : iter.type) === "Call" && /\.keys$/.test(text3(iter.func));
   return keys ? v2.filter((f3) => f3.field === void 0 || f3.field.startsWith("#")) : v2;
@@ -109871,7 +109924,7 @@ function merge3(...vals) {
   const seen = /* @__PURE__ */ new Set();
   for (const v2 of vals) for (const f3 of v2) {
     if (f3.safe.size >= ALL_KINDS.length) continue;
-    const key = `${f3.src}|${[...f3.safe].sort().join(",")}|${(_a22 = f3.steps[0]) == null ? void 0 : _a22.file}:${(_b = f3.steps[0]) == null ? void 0 : _b.line}|${(_c = f3.field) != null ? _c : ""}`;
+    const key = `${f3.src}|${[...f3.safe].sort().join(",")}|${(_a22 = f3.steps[0]) == null ? void 0 : _a22.file}:${(_b = f3.steps[0]) == null ? void 0 : _b.line}|${(_c = f3.field) != null ? _c : ""}${f3.noSlash ? "|/" : ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(f3);
@@ -110363,9 +110416,18 @@ var Ctx3 = class _Ctx3 {
       return f3.src === "self.kwargs" && this.project.urls.converter((_a22 = this.cls) != null ? _a22 : "", k2) === "path" ? __spreadProps(__spreadValues({}, f3), { segment: false }) : f3;
     });
   }
+  /** web2py runs `applications/<app>/controllers/*.py` with `request`, `redirect` and `db` already in scope: no import names the framework. */
+  isWeb2py() {
+    return /(?:^|\/)(?:controllers|models)\/[^/]+\.py$/.test(this.file) && /\brequest\.(?:vars|get_vars|post_vars|args|folder)\b/.test(this.content) && !/^\s*(?:from|import)\s[^\n]*\brequest\b/m.test(this.content);
+  }
+  /** A Tornado handler: the framework is named here, or the base class lives in another file of the project. */
+  isTornado() {
+    return /\btornado\b/i.test(this.content) || /(?:^|[,.\w])\w*Handler\b/.test(this.clsBases) && !/HTTPRequestHandler|StreamRequestHandler|BaseRequestHandler/.test(this.clsBases);
+  }
   /** `request` is the web request: imported from a framework, or a view's first parameter. */
   looksLikeRequest(recv) {
     if (recv === "self.request") return /\b(?:tornado|django|rest_framework|View|Handler)\b/.test(this.content);
+    if (recv === "request" && this.isWeb2py()) return true;
     return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|robyn|blacksheep|cherrypy|ninja|frappe|odoo|web\.Request|HttpRequest)\b/.test(this.content);
   }
   expr(n, env) {
@@ -110411,7 +110473,7 @@ var Ctx3 = class _Ctx3 {
           const before = (_a32 = lits[i]) != null ? _a32 : "";
           if (before && !/[/\\]$/.test(before)) v2 = makeSafe3(v2, ["file"]);
           const lead = lits.slice(0, i + 1).join("");
-          if (!hostOpen || !(lead === "" || SCHEME_ONLY.test(lead))) v2 = makeSafe3(v2, ["ssrf", "redirect"]);
+          if (!hostOpen || !(lead === "" || SCHEME_ONLY.test(lead))) v2 = after2(makeSafe3(v2, ["ssrf"]), lits.slice(0, i + 1).join("\0"), true);
           else if (v2.length) hostOpen = false;
           else if (i === 0 && !lead) hostOpen = /^:?\/\//.test((_b2 = lits[1]) != null ? _b2 : "");
           else if (i > 0 || lead) hostOpen = SCHEME_ONLY.test(lead) || lead === "";
@@ -110425,7 +110487,7 @@ var Ctx3 = class _Ctx3 {
         if (n.op === "+") {
           const leftLead = literalAll2(n.left);
           const leftFixed = n.left.type === "Str" ? !SCHEME_ONLY.test(leftLead) && leftLead !== "" : !l3.length || l3.every((f3) => f3.safe.has("ssrf"));
-          return pasted(merge3(l3, leftFixed ? makeSafe3(r2, ["ssrf", "redirect"]) : r2), `${leftLead} ${literalAll2(n.right)}`);
+          return pasted(merge3(l3, after2(leftFixed ? makeSafe3(r2, ["ssrf"]) : r2, shape2(n.left), leftFixed)), `${leftLead} ${literalAll2(n.right)}`);
         }
         if (n.op === "%") {
           if (/(?:^|\.)Markup\(\)$/.test(text3(n.left))) return merge3(l3, makeSafe3(pick22(r2, void 0), ["xss"]));
@@ -110548,7 +110610,7 @@ var Ctx3 = class _Ctx3 {
     return void 0;
   }
   call(n, env) {
-    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y;
+    var _a22, _b, _c, _d, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n2, _o, _p, _q, _r2, _s2, _t2, _u, _v, _w, _x, _y, _z, _A, _B, _C;
     const inner = this.wrapped(n);
     if (inner) return this.call(inner, env);
     const func = n.func;
@@ -110588,17 +110650,18 @@ var Ctx3 = class _Ctx3 {
     if (fw) return this.framed(n, fw);
     if (recvNode && /^(?:request|req|self\.request)$/.test(recv) && REQ_CALL.test(method) && this.looksLikeRequest(recv))
       return [this.fact(n, `${recv}.${method}()`)];
-    if (recv === "self" && TORNADO_GET.test(method) && /\btornado\b/.test(this.content)) return [this.fact(n, `self.${method}(${((_g = pos[0]) == null ? void 0 : _g.type) === "Str" ? `'${pos[0].value}'` : ""})`)];
+    if (recv === "request" && method === "args" && this.isWeb2py()) return [__spreadProps(__spreadValues({}, this.fact(n, `request.args(${((_g = pos[0]) == null ? void 0 : _g.type) === "Num" ? pos[0].value : ""})`)), { segment: true })];
+    if (recv === "self" && TORNADO_GET.test(method) && this.isTornado()) return [this.fact(n, `self.${method}(${((_h = pos[0]) == null ? void 0 : _h.type) === "Str" ? `'${pos[0].value}'` : ""})`)];
     if (method === "parse_args" && /reqparse|webargs/.test(this.content)) return [this.fact(n, `${recv}.parse_args()`)];
     if (CLEAN_FUNCS2.test(ct2)) return [];
     if (/^(?:io\.)?(?:BytesIO|StringIO)$/.test(ct2)) return withStep3(makeSafe3(merge3(...args), ["file", "cmd", "sql", "ssrf", "redirect"]), line);
     if (/^(?:re\.sub|re\.subn)$/.test(ct2)) {
-      const pat = ((_h = pos[0]) == null ? void 0 : _h.type) === "Str" ? String(pos[0].value) : "";
-      if (/^\[\^[^\]]*\]\+?$/.test(pat) && ((_i = pos[1]) == null ? void 0 : _i.type) === "Str" && !String(pos[1].value)) return [];
-      return withStep3(merge3((_j = args[1]) != null ? _j : [], (_k = args[2]) != null ? _k : []), line);
+      const pat = ((_i = pos[0]) == null ? void 0 : _i.type) === "Str" ? String(pos[0].value) : "";
+      if (/^\[\^[^\]]*\]\+?$/.test(pat) && ((_j = pos[1]) == null ? void 0 : _j.type) === "Str" && !String(pos[1].value)) return [];
+      return withStep3(merge3((_k = args[1]) != null ? _k : [], (_l = args[2]) != null ? _l : []), line);
     }
-    if (/^re\.(?:search|match|fullmatch)$/.test(ct2) && ((_l = pos[0]) == null ? void 0 : _l.type) === "Str" && isNarrow(ct2 === "re.fullmatch" ? `^${String(pos[0].value)}$` : String(pos[0].value))) return [];
-    if (/^re\.(?:findall|search|match|fullmatch|split|finditer)$/.test(ct2)) return withStep3((_m = args[1]) != null ? _m : [], line);
+    if (/^re\.(?:search|match|fullmatch)$/.test(ct2) && ((_m = pos[0]) == null ? void 0 : _m.type) === "Str" && isNarrow(ct2 === "re.fullmatch" ? `^${String(pos[0].value)}$` : String(pos[0].value))) return [];
+    if (/^re\.(?:findall|search|match|fullmatch|split|finditer)$/.test(ct2)) return withStep3((_n2 = args[1]) != null ? _n2 : [], line);
     for (const [re2, kinds] of SANITIZE2) if (re2.test(ct2)) return withStep3(makeSafe3(merge3(...args, recvVal), kinds), line);
     if (/(?:^|\.)_*(?:\w*safe_\w*|\w*_safe|sanitize\w*|clean_\w+|validate_\w+|\w*_within|is_safe_\w*|escape_\w+|check_\w*(?:path|name|id)\w*|ensure_\w*(?:within|inside|under|safe)\w*|\w*_checked\w*|get_checked\w*)$/i.test(ct2) && !/^(?:safe_load|safe_dump)$/.test(method))
       return withStep3(makeSafe3(merge3(...args, recvVal), ALL_KINDS), line);
@@ -110607,19 +110670,29 @@ var Ctx3 = class _Ctx3 {
     if (recvVal.length && STRING_METHODS2.has(method)) {
       const pasted22 = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : [];
       if (method === "get" || method === "getlist" || method === "pop" || method === "setdefault") {
-        const key = ((_n2 = pos[0]) == null ? void 0 : _n2.type) === "Str" ? String(pos[0].value) : void 0;
-        return withStep3(merge3(pick22(recvVal, key), (_o = args[1]) != null ? _o : []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
+        const key = ((_o = pos[0]) == null ? void 0 : _o.type) === "Str" ? String(pos[0].value) : void 0;
+        return withStep3(merge3(pick22(recvVal, key), (_p = args[1]) != null ? _p : []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
       }
       if (method === "keys") return withStep3(recvVal.filter((f3) => f3.field === void 0), line);
-      return withStep3(merge3(pick22(recvVal, void 0), pasted22), line);
+      const bare = /^l?strip$/.test(method) && ((_q = pos[0]) == null ? void 0 : _q.type) === "Str" && String(pos[0].value).includes("/");
+      return withStep3(merge3(pick22(recvVal, void 0), pasted22), line).map((f3) => bare ? __spreadProps(__spreadValues({}, f3), { noSlash: true }) : f3);
     }
     if (!recvVal.length && (method === "format" || method === "format_map") && (recvNode == null ? void 0 : recvNode.type) === "Str") {
       const lead = String(recvNode.value).split("{")[0];
-      return pasted(withStep3(pick22(lead && !SCHEME_ONLY.test(lead) ? makeSafe3(allArgs, ["ssrf", "redirect"]) : allArgs, void 0), line), String(recvNode.value));
+      return pasted(withStep3(pick22(lead && !SCHEME_ONLY.test(lead) ? after2(makeSafe3(allArgs, ["ssrf"]), lead, true) : allArgs, void 0), line), String(recvNode.value));
     }
     if (!recvVal.length && method === "join" && recv === "os.sep") return withStep3(pick22(allArgs, void 0), line);
-    if (!recvVal.length && method === "join" && (recvNode == null ? void 0 : recvNode.type) === "Str") return pasted(withStep3(pick22(allArgs, void 0), line), String(recvNode.value));
-    if (method === "save" && recvVal.some((f3) => f3.upload) && ((_p = args[0]) == null ? void 0 : _p.length)) this.sink("file", args[0], n, `${recv.length > 20 ? "file" : recv}.save()`);
+    if (!recvVal.length && method === "join" && (recvNode == null ? void 0 : recvNode.type) === "Str") {
+      const list = ((_r2 = pos[0]) == null ? void 0 : _r2.type) === "List" || ((_s2 = pos[0]) == null ? void 0 : _s2.type) === "Tuple" ? pos[0].elts : void 0;
+      let before = "";
+      const v2 = list ? merge3(...list.map((e, i) => {
+        const x3 = after2(this.expr(e, env), before);
+        before += (i || shape2(e) !== "\0" || x3.some((f3) => !f3.safe.has("redirect")) ? shape2(e) : "\0/") + String(recvNode.value);
+        return x3;
+      })) : allArgs;
+      return pasted(withStep3(pick22(v2, void 0), line), String(recvNode.value));
+    }
+    if (method === "save" && recvVal.some((f3) => f3.upload) && ((_t2 = args[0]) == null ? void 0 : _t2.length)) this.sink("file", args[0], n, `${recv.length > 20 ? "file" : recv}.save()`);
     if (recvVal.length && /^(?:read_text|read_bytes|write_text|write_bytes|unlink|rmdir|iterdir|open|rename|replace|touch|mkdir|glob|rglob)$/.test(method) && recvNode && (/(?:^|\.)(?:Path|PurePath|pathlib\.Path)\(\)$/.test(recv) || recvNode.type === "BinOp" || recvVal.some((f3) => f3.steps.some((s) => /^(?:Path|pathlib\.Path|PurePath|Path \/|\w*\.joinpath)\(?\)?$/.test(s.text)))))
       this.sink("file", recvVal, n, `Path.${method}()`);
     if (recvVal.length && /^(?:open|read_text|read_bytes|resolve|absolute|joinpath|with_name|with_suffix|as_posix|expanduser)$/.test(method) && recvNode) {
@@ -110629,7 +110702,7 @@ var Ctx3 = class _Ctx3 {
     if (!recvVal.length && method === "joinpath" && allArgs.length) return withStep3(allArgs, line);
     const lines = this.content.split(/\r?\n/).slice(Math.max(0, n.line - 9), n.line).join("\n");
     for (const [i, a] of pos.entries()) {
-      if ((a == null ? void 0 : a.type) !== "Name" || !((_q = args[i]) == null ? void 0 : _q.length)) continue;
+      if ((a == null ? void 0 : a.type) !== "Name" || !((_u = args[i]) == null ? void 0 : _u.length)) continue;
       const id = String(a.id);
       if (new RegExp(`\\bif\\s+(?:not\\s+)?${id}\\s+(?:not\\s+)?in\\s+[\\w.]*[A-Z_]{3,}|\\bif\\s+${id}\\s+in\\s*[\\[({]`).test(lines)) args[i] = makeSafe3(args[i], ALL_KINDS);
     }
@@ -110642,11 +110715,11 @@ var Ctx3 = class _Ctx3 {
       return withStep3(merge3(...args, ...[...kwVals].map(([k2, v2]) => v2.map((f3) => __spreadProps(__spreadValues({}, f3), { field: k2 })))), line);
     }
     const qualified = recv === "self" || recv === "cls" ? this.cls ? `${this.cls}.${method}` : "" : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : "";
-    const def = (_t2 = known == null ? void 0 : known.fn) != null ? _t2 : recvVal.length ? void 0 : (_s2 = (_r2 = qualified ? this.project.lookup(qualified) : void 0) != null ? _r2 : !recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0) != null ? _s2 : recvNode && kwVals.size && [...kwVals.values()].some((v2) => v2.length) ? this.project.lookupByKeywords(method, [...kwVals.keys()]) : void 0;
+    const def = (_x = known == null ? void 0 : known.fn) != null ? _x : recvVal.length ? void 0 : (_w = (_v = qualified ? this.project.lookup(qualified) : void 0) != null ? _v : !recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0) != null ? _w : recvNode && kwVals.size && [...kwVals.values()].some((v2) => v2.length) ? this.project.lookupByKeywords(method, [...kwVals.keys()]) : void 0;
     if (def && (allArgs.length || def === (known == null ? void 0 : known.fn) && mods.readsRequest(def))) {
-      const first = String((_w = (_v = (_u = def.node.params) == null ? void 0 : _u[0]) == null ? void 0 : _v.name) != null ? _w : "");
-      const bound = !!def.cls && (first === "self" || first === "cls") && !((_x = def.node.decorators) != null ? _x : []).some((d2) => text3(d2) === "staticmethod");
-      const self = recv === "self" ? (_y = env.get("self")) != null ? _y : [] : [];
+      const first = String((_A = (_z = (_y = def.node.params) == null ? void 0 : _y[0]) == null ? void 0 : _z.name) != null ? _A : "");
+      const bound = !!def.cls && (first === "self" || first === "cls") && !((_B = def.node.decorators) != null ? _B : []).some((d2) => text3(d2) === "staticmethod");
+      const self = recv === "self" ? (_C = env.get("self")) != null ? _C : [] : [];
       return withStep3(this.invoke(def, bound ? [self, ...args] : args, kwVals, line, (known == null ? void 0 : known.fn) ? known.on : void 0), line);
     }
     if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) return withStep3(allArgs, line);
@@ -110735,7 +110808,7 @@ var Ctx3 = class _Ctx3 {
       const node2 = ((_o = args[i]) == null ? void 0 : _o.length) ? pos[i] : kw.get("url");
       if (v2.length && (ct2 !== "Request" || /from\s+(?:urllib[\w.]*|six\.moves[\w.]*)\s+import[^\n]*\bRequest\b/.test(this.content)) && this.hostFromInput(node2, env, n.line)) this.sink("ssrf", v2, n, `${ct2}()`);
     }
-    if (/^(?:redirect|flask\.redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse|web\.HTTPFound|HTTPFound|bottle\.redirect|shortcuts\.redirect)$/.test(ct2) || method === "redirect" && recv === "self" && /tornado/.test(this.content)) {
+    if (/^(?:redirect|flask\.redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse|web\.HTTPFound|HTTPFound|bottle\.redirect|shortcuts\.redirect|cherrypy\.HTTPRedirect)$/.test(ct2) || method === "redirect" && (recv === "self" && this.isTornado() || recv === "response" && /\bsanic\b/i.test(this.content))) {
       const by = ["url", "location", "redirect_to"].find((k2) => {
         var _a32;
         return (_a32 = kwVals.get(k2)) == null ? void 0 : _a32.length;
@@ -110802,10 +110875,11 @@ var Ctx3 = class _Ctx3 {
   }
   /** A redirect target that can leave the site: not a path on our own origin. */
   leavesSite(node2) {
+    var _a22;
     if (!node2) return false;
     const lead = literalLead2(node2);
-    if (!lead) return true;
-    return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead);
+    if (!lead || lead === "/" && node2.type !== "Str" || lead === "/" && node2.type === "Str" && ((_a22 = node2.parts) != null ? _a22 : []).length > 0) return true;
+    return !siteFixed(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead);
   }
   /** The only check on the redirect target is one that `//evil.com` passes. */
   weakRedirect(line, f3) {
@@ -115845,7 +115919,7 @@ var RULES7 = {
     detail: "`runAsUser: 0` (or `runAsNonRoot: false`) runs the workload as root. Pick a non-zero user id."
   }
 };
-var near2 = (lines, i, before, after) => lines.slice(Math.max(0, i - before), i + after + 1).join("\n");
+var near2 = (lines, i, before, after5) => lines.slice(Math.max(0, i - before), i + after5 + 1).join("\n");
 function portsIn2(block) {
   const from = block.match(/\b(?:from_port|FromPort)\b["']?\s*[:=]\s*["']?(-?\d+)/);
   const to2 = block.match(/\b(?:to_port|ToPort)\b["']?\s*[:=]\s*["']?(-?\d+)/);
@@ -118007,11 +118081,11 @@ var TAINT_RE2 = {
   js: /\b(?:req|request|ctx\.request|ctx)\.(?:body|query|params|headers|cookies|url|originalUrl|path)\b|\blocation\.(?:search|hash|href|pathname)\b|\bsearchParams\b|\bdocument\.(?:cookie|referrer|URL)\b|\b(?:event|e|evt|msg)\.data\b|\bwindow\.name\b|\bformData\b|\.files\b|\buserInput\b/,
   py: /\bparams\s*\[\s*["']|\bparse_qsl?\s*\(|\bQUERY_STRING\b|\bquery_string\b|\brequest\.(?:args|form|json|data|values|files|GET|POST|body|query_params|path_params|cookies|headers|get_json)\b|\bself\.request\b|\bflask\.request\b/
 };
-function around2(content, lineStart, before, after) {
+function around2(content, lineStart, before, after5) {
   let a = lineStart;
   for (let k2 = 0; k2 < before && a > 0; k2++) a = content.lastIndexOf("\n", a - 2) + 1;
   let b3 = lineStart;
-  for (let k2 = 0; k2 <= after && b3 !== -1; k2++) b3 = content.indexOf("\n", b3 + 1);
+  for (let k2 = 0; k2 <= after5 && b3 !== -1; k2++) b3 = content.indexOf("\n", b3 + 1);
   return content.slice(a, b3 === -1 ? void 0 : b3);
 }
 function contextAllows2(ruleId, content, lineStart) {
@@ -120031,7 +120105,7 @@ var GENERATED_FILE2 = /(?:\.min\.[jt]s|\.bundle\.js|\.(?:g|freezed)\.dart|_pb2?\
 var TEST_FILE2 = /(^|\/)(?:tests?|spec|__tests__|e2e|[^/]+\.Tests?)\/|(^|\/)src\/androidTest\/|\.(?:test|spec)\.[cm]?[jt]sx?$|(^|\/)test_[^/]+\.py$|[^/]+_test\.(?:py|go|rb|cc|cpp)$|[^/]+Test\.(?:java|kt|cs)$|_spec\.rb$/i;
 var SWIFT_TEST_FILE2 = /(?:^|\/)[^/]+Tests(?:\/.*)?\.swift$/i;
 var NOISE2 = /^(?:[{}()[\];,]+|else\s*\{?|\}?\s*else\s*(?:if.*)?\{?|return;?|break;?|continue;?|pass|end|fi|done|<\/?\w+\s*\/?>)$/;
-var TABLE_ROWS = 4;
+var TABLE_ROWS2 = 4;
 var DATA_ROW2 = /^\{?\s*[-+]?\d[\w.]*(?:[\s,]+[-+]?\d[\w.]*)*[\s,]*(?:[}\]);][\s,}\]);]*)?(?:\/\/|\/\*|$)/;
 var IMPORTISH2 = /^(?:\}\s*from\s|import\b|from\s+\S+\s+import\b|#include\b|using\s+\w|require\s*\(|use\s+\w|package\b|export\s+\*|export\s+\{)/;
 var COMMENT2 = /^(?:\/\/|#|\*|\/\*|--|;;)/;
@@ -120065,7 +120139,7 @@ function significantLines2(content) {
     if (DATA_ROW2.test(text7)) {
       let end = i + 1;
       while (end < lines.length && DATA_ROW2.test(lines[end].trim().replace(/\s+/g, " "))) end++;
-      if (end - i >= TABLE_ROWS) {
+      if (end - i >= TABLE_ROWS2) {
         i = end - 1;
         continue;
       }
@@ -120241,6 +120315,64 @@ var duplicateCodeScanner2 = {
   }
 };
 
+// ../core/src/scanners/narrow.ts
+var NOTHING2 = { yes: [], no: [] };
+var not2 = (p2) => ({ yes: p2.no, no: p2.yes });
+var both2 = (a, b3) => ({ yes: [...a.yes, ...b3.yes], no: a.no.filter((k2) => b3.no.includes(k2)) });
+var either2 = (a, b3) => not2(both2(not2(a), not2(b3)));
+var NARROW_RE2 = /^\^(?!.*(?:\.[*+{]|\[\^|\\[SDW]|\(\?s\))).*(?:\$|\\[Zz])$/;
+function isNarrow2(pattern) {
+  if (!NARROW_RE2.test(pattern)) return false;
+  let depth = 0, set2 = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const c3 = pattern[i];
+    if (c3 === "\\") i++;
+    else if (set2) set2 = c3 !== "]";
+    else if (c3 === "[") set2 = true;
+    else if (c3 === "(") depth++;
+    else if (c3 === ")") depth--;
+    else if (c3 === "|" && !depth && !(pattern[i - 1] === "$" && pattern[i + 1] === "^")) return false;
+  }
+  return true;
+}
+var isNegated2 = (pattern) => /^\[\^[^\]]+\][+*]?$/.test(pattern);
+function mayGuard2(pattern, kind) {
+  if (isNarrow2(pattern) || /^\(?\[\^/.test(pattern)) return true;
+  if (kind === "file") return /\\\.\\\.|\\\.\{2|\[\.\]\{?|\\\/|\[\\*\//.test(pattern);
+  if (kind === "ssrf" || kind === "redirect") return /[a-z0-9-]\\?\.[a-z]{2,}|localhost|127|\^\(?\\?\/|\(\?!/i.test(pattern.replace(/^\^?\(?(?:\?:)?(?:ftp\|)?https?\??\)?:(?:\\?\/){0,2}/, ""));
+  if (kind === "xss") return /[<>]/.test(pattern);
+  return new Set(pattern.match(/[;|&`<>'"]|\\\$|\\n/g) ?? []).size >= 3;
+}
+var patternName2 = (name) => !/^(?:url|link|http|email|mail)/i.test(name.split(".").pop() ?? "");
+var KNOWN_LIST2 = /(?:^|\.)_?[A-Z][A-Z0-9_]+$|(?:^|[._a-z])(?:[aA]llow|[wW]hite_?[lL]ist|[pP]ermitted|[sS]upported|[vV]alid[A-Z_])/;
+var HOST_NAME2 = /^(?:host(?:_?name)?|origin|domain|netloc)$/i;
+var HOST_PART2 = /^(.+)\.(?:hostname|host|origin|netloc)$/;
+var pin2 = (name) => {
+  if (!name || !/^[\w$.[\]"]+$/.test(name) || name.includes("[]")) return [];
+  const host = HOST_PART2.exec(name);
+  return host ? [name, `host:${host[1]}`] : HOST_NAME2.test(name) ? [name, `host:${name}`] : [name];
+};
+function narrow2(env, names, members2, siteKnown) {
+  for (const n of names) {
+    if (!n.startsWith("host:")) continue;
+    const of = n.slice(5);
+    const srcs = new Set((env.get(of) ?? []).map((f3) => f3.src));
+    if (!srcs.size) {
+      members2.add(n);
+      continue;
+    }
+    for (const [k2, v2] of env) if (v2.some((f3) => srcs.has(f3.src))) env.set(k2, v2.flatMap((f3) => srcs.has(f3.src) ? siteKnown([f3]) : [f3]));
+  }
+  for (const n of names) {
+    if (n.startsWith("host:")) continue;
+    if (env.has(n)) env.set(n, []);
+    else if (/[.[]/.test(n)) members2.add(n);
+  }
+}
+function common2(sets) {
+  return new Set([...sets[0] ?? []].filter((k2) => sets.every((s) => s.has(k2))));
+}
+
 // ../core/src/scanners/redirect-check.ts
 function weakRedirectCheck2(window2) {
   if (pinnedSite2(window2)) return false;
@@ -120258,6 +120390,13 @@ function pinnedSite2(window2) {
   if (/\^\\?\/(?:\[(?:a-z|A-Z|\\w|\^\\?\/)|\\w|\(\?!(?:\\?\/|\[\\?\/))/.test(code)) return true;
   const slash = /(?:starts_?with|strpos|strncmp)\s*\([^)\n]*['"`]\/['"`]|\[\s*0\s*\]\s*[!=]==?\s*['"`]\/['"`]/i.test(code);
   return slash && (/(?:starts_?with|strpos|strncmp|substr)\s*\([^\n]*['"`]\/\/['"`]/i.test(code) || /\[\s*1\s*\]\s*[!=]==?\s*['"`]\//.test(code));
+}
+function siteFixed2(before) {
+  const s = before.replace(/^\s*location\s*:\s*/i, "");
+  if (/^(?:[a-z][\w+.-]*:|\0+:?)?\/\//i.test(s)) return /^[^/]*\/\/[^/\\?#]+[/?#]/.test(s);
+  if (/^(?:\/[^/\\]|[?#])/.test(s)) return true;
+  if (/^[\w.\0-]+[/?#]/.test(s)) return true;
+  return /^[\w.-]+$/.test(s) && !/^(?:h|ht|htt|https?|j|ja|jav|javascript|data|\/)$/i.test(s);
 }
 
 // ../core/src/scanners/php-taint/sources.ts
@@ -120294,64 +120433,6 @@ function livewireProperty2(name, content) {
   if (!name || !/\bLivewire\\/.test(content) || !/\bextends\s+\\?[\w\\]*Component\b/.test(content)) return false;
   const at2 = new RegExp(`^([^\\n]*)\\bpublic\\s+(?:\\??string\\s+)?\\$${name}\\b`, "m").exec(content);
   return !!at2 && !/Locked/.test(content.slice(Math.max(0, at2.index - 80), at2.index + at2[0].length).split(/;|\{/).pop() ?? "");
-}
-
-// ../core/src/scanners/narrow.ts
-var NOTHING2 = { yes: [], no: [] };
-var not2 = (p2) => ({ yes: p2.no, no: p2.yes });
-var both2 = (a, b3) => ({ yes: [...a.yes, ...b3.yes], no: a.no.filter((k2) => b3.no.includes(k2)) });
-var either2 = (a, b3) => not2(both2(not2(a), not2(b3)));
-var NARROW_RE2 = /^\^(?!.*(?:\.[*+{]|\[\^|\\[SDW]|\(\?s\))).*(?:\$|\\[Zz])$/;
-function isNarrow2(pattern) {
-  if (!NARROW_RE2.test(pattern)) return false;
-  let depth = 0, set2 = false;
-  for (let i = 0; i < pattern.length; i++) {
-    const c3 = pattern[i];
-    if (c3 === "\\") i++;
-    else if (set2) set2 = c3 !== "]";
-    else if (c3 === "[") set2 = true;
-    else if (c3 === "(") depth++;
-    else if (c3 === ")") depth--;
-    else if (c3 === "|" && !depth && !(pattern[i - 1] === "$" && pattern[i + 1] === "^")) return false;
-  }
-  return true;
-}
-var isNegated2 = (pattern) => /^\[\^[^\]]+\][+*]?$/.test(pattern);
-function mayGuard2(pattern, kind) {
-  if (isNarrow2(pattern) || /^\(?\[\^/.test(pattern)) return true;
-  if (kind === "file") return /\\\.\\\.|\\\.\{2|\[\.\]\{?|\\\/|\[\\*\//.test(pattern);
-  if (kind === "ssrf" || kind === "redirect") return /[a-z0-9-]\\?\.[a-z]{2,}|\\\/(?!\\\/)|localhost|127|\^\/|\(\?!/i.test(pattern);
-  if (kind === "xss") return /[<>]/.test(pattern);
-  return new Set(pattern.match(/[;|&`<>'"]|\\\$|\\n/g) ?? []).size >= 3;
-}
-var patternName2 = (name) => !/^(?:url|link|http|email|mail)/i.test(name.split(".").pop() ?? "");
-var KNOWN_LIST2 = /(?:^|\.)_?[A-Z][A-Z0-9_]+$|(?:^|[._a-z])(?:[aA]llow|[wW]hite_?[lL]ist|[pP]ermitted|[sS]upported|[vV]alid[A-Z_])/;
-var HOST_NAME2 = /^(?:host(?:_?name)?|origin|domain|netloc)$/i;
-var HOST_PART2 = /^(.+)\.(?:hostname|host|origin|netloc)$/;
-var pin2 = (name) => {
-  if (!name || !/^[\w$.[\]"]+$/.test(name) || name.includes("[]")) return [];
-  const host = HOST_PART2.exec(name);
-  return host ? [name, `host:${host[1]}`] : HOST_NAME2.test(name) ? [name, `host:${name}`] : [name];
-};
-function narrow2(env, names, members2, siteKnown) {
-  for (const n of names) {
-    if (!n.startsWith("host:")) continue;
-    const of = n.slice(5);
-    const srcs = new Set((env.get(of) ?? []).map((f3) => f3.src));
-    if (!srcs.size) {
-      members2.add(n);
-      continue;
-    }
-    for (const [k2, v2] of env) if (v2.some((f3) => srcs.has(f3.src))) env.set(k2, v2.flatMap((f3) => srcs.has(f3.src) ? siteKnown([f3]) : [f3]));
-  }
-  for (const n of names) {
-    if (n.startsWith("host:")) continue;
-    if (env.has(n)) env.set(n, []);
-    else if (/[.[]/.test(n)) members2.add(n);
-  }
-}
-function common2(sets) {
-  return new Set([...sets[0] ?? []].filter((k2) => sets.every((s) => s.has(k2))));
 }
 
 // ../core/src/scanners/php-taint/env.ts
@@ -121241,7 +121322,7 @@ function merge4(...vals) {
     for (const f3 of v2) {
       if (f3.safe.size >= ALL_SAFE2.length && ALL_SAFE2.every((k2) => f3.safe.has(k2))) continue;
       const from = f3.steps.slice(0, 2).map((x3) => `${x3.file ?? ""}:${x3.line}:${x3.text}`).join(">");
-      const key = `${f3.src ?? ""}|${f3.param ?? ""}|${f3.at ?? ""}|${f3.sel ?? ""}|${f3.loose ? 1 : 0}|${[...f3.safe].sort().join(",")}|${f3.weak}|${from}`;
+      const key = `${f3.src ?? ""}|${f3.param ?? ""}|${f3.at ?? ""}|${f3.sel ?? ""}|${f3.loose ? 1 : 0}|${[...f3.safe].sort().join(",")}|${f3.weak}|${f3.noSlash ? 1 : 0}|${from}`;
       if (seen.has(key)) continue;
       const slot = `${f3.at ?? ""}|${f3.sel ?? ""}`;
       const n = slots.get(slot) ?? 0;
@@ -121979,10 +122060,10 @@ var Ctx4 = class _Ctx4 {
         return this.loop(n.body, cur);
       }
       case "try": {
-        const after = this.body(n.body, cloneEnv2(env));
-        const arms = after ? [after] : [];
+        const after5 = this.body(n.body, cloneEnv2(env));
+        const arms = after5 ? [after5] : [];
         for (const c3 of n.catches ?? []) {
-          const e = this.body(c3.body, mergeEnvs2([env, after ?? env]));
+          const e = this.body(c3.body, mergeEnvs2([env, after5 ?? env]));
           if (e) arms.push(e);
         }
         let out = arms.length ? mergeEnvs2(arms) : null;
@@ -122039,9 +122120,9 @@ var Ctx4 = class _Ctx4 {
   loop(body, start) {
     let cur = start;
     for (let i = 0; i < 2; i++) {
-      const after = this.body(body, cloneEnv2(cur));
-      if (!after) return cur;
-      const joined = mergeEnvs2([cur, after]);
+      const after5 = this.body(body, cloneEnv2(cur));
+      if (!after5) return cur;
+      const joined = mergeEnvs2([cur, after5]);
       if (!joined.differs(cur, sameFacts2)) return cur;
       cur = joined;
     }
@@ -122618,24 +122699,29 @@ var Ctx4 = class _Ctx4 {
     let sqlSoFar = "";
     let markup3 = "";
     let ownBase = false;
+    let before = "";
     const open2 = (text7, q3) => (text7.replace(/\\./g, "").split(q3).length - 1) % 2 === 1;
     for (let i = 0; i < parts.length; i++) {
       const p2 = parts[i];
       if (p2?.kind === "string") {
         sqlSoFar += String(p2.value);
         markup3 += String(p2.value);
+        before += String(p2.value);
         continue;
       }
       let v2 = this.expr(p2, env);
       if (i === 0) ownBase = !v2.length && p2?.kind !== "number" && !(parts[1]?.kind === "string" && /^:?\/\//.test(String(parts[1].value)));
       if (v2.length) {
         if (ownBase) v2 = v2.map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, "redirect", "ssrf"]) }));
+        if (siteFixed2(before)) v2 = makeSafe4(v2, /^https?:/i.test(before) ? ["redirect", "ssrf"] : ["redirect"]);
+        else if (/^(?:\s*location\s*:\s*)?\/$/i.test(before)) v2 = v2.map((f3) => f3.noSlash ? { ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, "redirect"]) } : f3);
         const quoted = open2(sqlSoFar, "'") || open2(sqlSoFar, '"');
         if (!quoted) v2 = v2.map((f3) => f3.safe.has("sqlq") && !f3.safe.has("sql") ? { ...f3, safe: new Set([...f3.safe].filter((k2) => k2 !== "sqlq")), weak: true } : f3);
         if (markup3) v2 = placed2(v2, markup3).map((f3) => f3.safe.has("mid") ? f3 : { ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, "mid"]) });
         out = merge4(out, v2);
       }
       markup3 += literalText2(p2) || "0";
+      before += "\0";
       sqlSoFar += literalText2(p2) || "0";
     }
     return withStep4(flat2(out), this.step(at2, "string"));
@@ -122667,13 +122753,14 @@ var Ctx4 = class _Ctx4 {
   readSink(v2, arg, at2, label) {
     const own2 = exprText2(arg);
     if (literalText2(arg) === "php://input") return;
-    if (/^(?:https?|ftp):\/\/[^\/$]+\//i.test(leadingLiteral2(arg))) return;
+    if (/^(?:https?|ftp):\/\/[^/$]+\//i.test(leadingLiteral2(arg))) return;
     let first = arg;
     while (first?.kind === "bin" && first.type === ".") first = first.left;
     if (first?.kind === "encapsed") first = first.value?.[0]?.expression;
     if (first !== arg && /url|uri|endpoint|host/i.test(exprText2(first))) return this.sink("ssrf", v2, arg, at2, label);
     const checked = arg?.kind === "variable" && typeof arg.name === "string" && new RegExp(`\\$${arg.name}\\s*=\\s*filter_var\\([^;]*FILTER_VALIDATE_URL|filter_var\\(\\s*\\$${arg.name}\\s*,\\s*FILTER_VALIDATE_URL`).test(this.content);
-    const isUrl = (f3) => !f3.safe.has("mid") && !f3.safe.has("ssrf") && (checked || URL_WORD2.test(own2) || URL_WORD2.test(f3.src ?? "") || f3.steps.some((x3) => URL_WORD2.test(x3.text)));
+    const rebuilt = /:\/\//.test(literalText2(arg));
+    const isUrl = (f3) => !f3.safe.has("mid") && !f3.safe.has("ssrf") && (checked || rebuilt || URL_WORD2.test(own2) || URL_WORD2.test(f3.src ?? "") || f3.steps.some((x3) => URL_WORD2.test(x3.text)));
     this.sink("ssrf", v2.filter(isUrl), arg, at2, label);
     if (label !== "getimagesize()") this.sink("file", v2.filter((f3) => !isUrl(f3) && !(arg?.kind === "variable" && f3.safe.has("mid") && URL_WORD2.test(own2))), arg, at2, label);
   }
@@ -122711,6 +122798,7 @@ var Ctx4 = class _Ctx4 {
       for (const item of n.arguments?.[0]?.items ?? []) if (/^base_ur[il]$/.test(literalText2(item?.key))) this.sink("ssrf", this.expr(item.value, env), item.value, n, "new Client(base_uri)");
     }
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf3(n.what)}`);
+    if (/(?:^|\\)imagick$/.test(cls)) this.readSink(args[0] ?? [], n.arguments?.[0], n, "new Imagick()");
     if (/(?:^|\\)pdo$/.test(cls)) return [];
     const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName2(cls), "__construct") : null;
     return ctor ? this.applyCallee(ctor, args, n, `new ${nameOf3(n.what)}()`) : [];
@@ -122829,8 +122917,8 @@ var Ctx4 = class _Ctx4 {
       if (/^(?:storeas|storepubliclyas|putfileas|move|moveto)$/.test(method)) {
         const named = merge4(...args).filter((f3) => /->getClient/.test(f3.src ?? ""));
         if (named.length) {
-          const shape = argNodes.map((a) => `${exprText2(a)} ${literalText2(a)}`).join(" ");
-          const web = method === "move" || method === "moveto" ? !/storage_path|sys_get_temp_dir|tmp|cache/i.test(shape) : method === "storepubliclyas" || /public/i.test(shape);
+          const shape5 = argNodes.map((a) => `${exprText2(a)} ${literalText2(a)}`).join(" ");
+          const web = method === "move" || method === "moveto" ? !/storage_path|sys_get_temp_dir|tmp|cache/i.test(shape5) : method === "storepubliclyas" || /public/i.test(shape5);
           if (web && !this.checksUpload(n)) this.sink("upload", named, argNodes[argNodes.length - 1], n, `${recv}->${nameOf3(what.offset)}()`);
           return [];
         }
@@ -122840,6 +122928,8 @@ var Ctx4 = class _Ctx4 {
         this.sink("ssrf", args[urlArg] ?? [], argNodes[urlArg], n, `${recv}->${method}()`);
         return [];
       }
+      if (method === "fromshellcommandline") this.sink("cmd", args[0] ?? [], argNodes[0], n, "Process::fromShellCommandline()");
+      if (method === "load" && args[0]?.length && (/^domdocument$/i.test(shortName2(this.classOf(what.what) ?? "")) || new RegExp(`${recv.replace(/\W/g, "\\$&")}\\s*=\\s*new\\s+\\\\?DOMDocument\\b`, "i").test(this.content))) this.readSink(args[0], argNodes[0], n, `${recv}->load()`);
       if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`);
       if (method === "loadxml" || method === "load") return [];
       if (/^(?:safe|sanitize|clean|validate[d]?|normali[sz]e|whitelist|allowlist|allowed|ensure)[A-Z_]/.test(nameOf3(what.offset)) && args.some((a) => a.length))
@@ -122968,7 +123058,7 @@ var Ctx4 = class _Ctx4 {
     if (fn2 === "header") {
       const lead = leadingLiteral2(argNodes[0]);
       if (/^\s*location\s*:/i.test(lead) || argNodes[0]?.kind !== "string" && !lead && args[0]?.length) {
-        if (/^\s*location\s*:\s*$/i.test(lead) || !lead) this.sink("redirect", args[0] ?? [], argNodes[0], n, "header('Location: \u2026')");
+        if (!siteFixed2(lead)) this.sink("redirect", args[0] ?? [], argNodes[0], n, "header('Location: \u2026')");
       }
       return [];
     }
@@ -123018,6 +123108,7 @@ var Ctx4 = class _Ctx4 {
       }
       return withStep4(merge4(...args.map((a, i) => i > 0 && numeric.has(i) && !text7.has(i) ? [] : a)), { line, text: label, file: this.file });
     }
+    if (/^l?trim$/.test(fn2) && literalText2(argNodes[1]).includes("/")) return withStep4(flat2(args[0] ?? []), { line: lineOf11(n), text: `${fn2}()` }).map((f3) => ({ ...f3, noSlash: true }));
     if (PASSTHROUGH2.has(fn2)) return withStep4(KEEPS_KEYS2.has(fn2) ? merge4(...args) : fn2 === "array_merge" ? merge4(...args.map((a) => a.map((f3) => /^\d/.test(f3.at ?? "") ? { ...f3, at: void 0 } : f3))) : flat2(merge4(...args)), { line, text: label, file: this.file });
     return [];
   }
@@ -123913,7 +124004,9 @@ function addressChecked2(contents, f3) {
   const check2 = /NO_PRIV_RANGE|NO_RES_RANGE|wp_http_validate_url|wp_safe_remote_|\b(?:is|assert|check|validate|verify|ensure|guard|block|reject)_?\w*(?:ssrf|safe|public|private|internal|local|allowed|external|trusted)\w*\s*\(|SafeHttp|UrlSafety|UnsafeUrl|ssrf\w*(?:guard|protect|check|valid|safe)\w*|starts_with:https?:\/\/\w|(?:allow|white|trust|permit)\w*(?:hosts?|domains?|urls?|origins?)|in_array\s*\(\s*\$\w*(?:host|domain|url)|\$\w*host\w*\s*[!=]==?|(?:str_starts_with|strpos|strncmp)\s*\(\s*\$\w*(?:url|uri|link)\w*\s*,(?!\s*['"](?:https?|\/|:|ftp))/i;
   const at2 = [...f3.steps.filter((s) => s.line > 0), { file: f3.file, line: f3.line }];
   return at2.some((s) => {
-    const lines = (contents.get(s.file ?? f3.file) ?? "").split(/\r?\n/);
+    const whole3 = contents.get(s.file ?? f3.file) ?? "";
+    if (/new\s+\\?(?:\w+\\)*NoPrivateNetworkHttpClient\s*\(/.test(whole3)) return true;
+    const lines = whole3.split(/\r?\n/);
     let from = Math.min(s.line, lines.length) - 1;
     for (let n = 0; from > 0 && n < 80 && !/\bfunction\s+\w+\s*\(/.test(lines[from]); n++) from--;
     return check2.test(lines.slice(Math.max(0, from), s.line).filter((l3) => !/^\s*(?:\/\/|#|\*|\/\*)/.test(l3)).join("\n"));
@@ -123926,7 +124019,13 @@ function guardedNearby2(content, line, source, kind) {
   if (kind === "redirect" && /getHost\s*\(|getSchemeAndHttpHost\s*\(|PHP_URL_HOST|\$_SERVER\[\s*['"](?:HTTP_HOST|SERVER_NAME)['"]\s*\]\s*[!=]==?|redirect_allow|allowed_?hosts|isSameOrigin|is_safe_url|wp_validate_redirect/i.test(window2)) return true;
   const key = sourceKey2(source);
   if (!key) return false;
-  return window2.split("\n").some((l3) => l3.includes(key) && /\b(?:in_array|array_key_exists|preg_match)\s*\(|\bisset\s*\(\s*\$(?!_(?:GET|POST|REQUEST|COOKIE|SERVER|FILES)\b)\w+\s*\[\s*\$/.test(l3));
+  return window2.split("\n").some((l3) => {
+    if (!l3.includes(key)) return false;
+    const m2 = /\bpreg_match\s*\(\s*(['"])(.)((?:(?!\1)[^\\]|\\.)*)\2[a-zA-Z]*\1/.exec(l3);
+    if (m2) return mayGuard2(m2[3], kind === "path-traversal" || kind === "include" ? "file" : kind);
+    if ((kind === "ssrf" || kind === "redirect" || kind === "file") && /scheme/i.test(l3) && /['"]https?['"]/.test(l3)) return false;
+    return /\b(?:in_array|array_key_exists|preg_match)\s*\(|\bisset\s*\(\s*\$(?!_(?:GET|POST|REQUEST|COOKIE|SERVER|FILES)\b)\w+\s*\[\s*\$/.test(l3);
+  });
 }
 
 // ../core/src/scanners/path-helpers.ts
@@ -124771,6 +124870,13 @@ function literalLead3(n) {
   if (n.type === "BinaryExpression" && n.operator === "+") return literalLead3(n.left);
   return "";
 }
+function shape3(n) {
+  if (n?.type === "StringLiteral") return String(n.value);
+  if (n?.type === "TemplateLiteral") return n.quasis.map((q3) => q3.value?.cooked ?? "").join("\0");
+  if (n?.type === "BinaryExpression" && n.operator === "+") return shape3(n.left) + shape3(n.right);
+  return "\0";
+}
+var after3 = (v2, before) => siteFixed2(before) ? makeSafe5(v2, ["redirect"]) : before === "/" ? v2.map((f3) => f3.noSlash || /\bparams\b/.test(f3.src) ? makeSafe5([f3], ["redirect"])[0] : f3) : v2;
 function literalAll3(n) {
   if (!n) return "";
   if (n.type === "StringLiteral") return String(n.value);
@@ -124782,7 +124888,7 @@ function merge5(...vals) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   for (const v2 of vals) for (const f3 of v2) {
-    const key = `${f3.src}|${[...f3.safe].sort().join(",")}|${f3.steps[0]?.file}:${f3.steps[0]?.line}`;
+    const key = `${f3.src}|${[...f3.safe].sort().join(",")}|${f3.steps[0]?.file}:${f3.steps[0]?.line}${f3.noSlash ? "|/" : ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(f3);
@@ -125342,7 +125448,7 @@ var Ctx5 = class _Ctx4 {
         const lit = (i) => quasis[i]?.value?.cooked ?? "";
         const v2 = merge5(...(n.expressions ?? []).map((e, i) => {
           const x3 = this.expr(e, env);
-          const out = fixed ? makeSafe5(x3, ["ssrf", "redirect"]) : x3;
+          const out = fixed ? makeSafe5(x3, ["ssrf", "redirect"]) : after3(x3, quasis.slice(0, i + 1).map((_q, k2) => lit(k2)).join("\0"));
           if (i === 0 && !lit(0).trim() && !x3.length && !/^:?\/\//.test(lit(1)) && !/^['"]?$/.test(text5(e))) fixed = true;
           return out;
         }));
@@ -125361,7 +125467,7 @@ var Ctx5 = class _Ctx4 {
         if (n.operator !== "+") return [];
         const left = n.left;
         const ownBase = !l3.length && r2.length && !/^:?\/\/$/.test(literalAll3(left).trim().slice(-3)) && left.type !== "StringLiteral" && !(literalLead3(left) && !/^https?:\/\/[^/]+\//.test(literalLead3(left)));
-        return this.pasted(merge5(l3, ownBase ? makeSafe5(r2, ["ssrf", "redirect"]) : r2), n);
+        return this.pasted(merge5(l3, ownBase ? makeSafe5(r2, ["ssrf", "redirect"]) : after3(r2, shape3(left))), n);
       }
       case "LogicalExpression": {
         const l3 = this.expr(n.left, env);
@@ -125551,8 +125657,8 @@ var Ctx5 = class _Ctx4 {
       if (typed) return withStep5(makeSafe5(args[0].map((f3) => f3.field === void 0 ? { ...f3, typed } : f3).filter((f3) => f3.field === void 0 || !typed.has(f3.field.split(".")[0])), ["nosql"]), line);
     }
     if (/(?:^|\.)(?:slugify|slug|\w*[sS]afe\w*|\w*Within\w*|\w*[sS]anitiz\w*|normali[sz]e\w*Name|clean\w*|\w*[vV]alidat\w*|escape\w*|\w*[eE]scaped?|encode\w*)$/.test(ct2) && !SANITIZE3.some(([re2]) => re2.test(ct2))) {
-      const shape = /^(?:safeParse|safeParseAsync|validateSync|validateAsync|validate)$/.test(method);
-      if (!shape) return withStep5(makeSafe5(merge5(...args, recvVal), ["file", "cmd", "xss", "redirect", .../[eE]scape/.test(method) ? ["sql"] : []]), line);
+      const shape5 = /^(?:safeParse|safeParseAsync|validateSync|validateAsync|validate)$/.test(method);
+      if (!shape5) return withStep5(makeSafe5(merge5(...args, recvVal), ["file", "cmd", "xss", "redirect", .../[eE]scape/.test(method) ? ["sql"] : []]), line);
       return withStep5(merge5(...args), line);
     }
     for (const [re2, kinds] of SANITIZE3) {
@@ -125618,6 +125724,8 @@ var Ctx5 = class _Ctx4 {
       }
     }
     if (!recvVal.length && method === "concat" && recvNode) return this.pasted(withStep5(merge5(...args), line), recvNode);
+    if (recvVal.length && /^replace(?:All)?$/.test(method) && argNodes[0]?.type === "RegExpLiteral" && /^\^[^a-z]*\/[^a-z]*[+*]\)?$|^\(?\[?\\\/\]?\)?\+?$/.test(String(argNodes[0].pattern)) && (String(argNodes[0].pattern).startsWith("^") || String(argNodes[0].flags ?? "").includes("g")) && literalAll3(argNodes[1]) === "")
+      return withStep5(recvVal, line).map((f3) => ({ ...f3, noSlash: true }));
     if (recvVal.length && (STRING_METHODS3.has(method) || /^(?:then)$/.test(method))) return withStep5(merge5(recvVal, method === "concat" || method === "replace" || method === "join" ? merge5(...args) : []), line);
     if (recvNode?.type === "Identifier" && /^(?:push|unshift|append|set|add)$/.test(method) && args.some((a) => a.length)) {
       const k2 = String(recvNode.name);
@@ -125788,8 +125896,8 @@ var Ctx5 = class _Ctx4 {
   leavesSite(n) {
     if (!n) return false;
     const lead = literalLead3(n);
-    if (!lead) return true;
-    return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/$]/.test(lead);
+    if (!lead || lead === "/" && n.type !== "StringLiteral") return true;
+    return !siteFixed2(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/$]/.test(lead);
   }
   sink(kind, v2, at2, label) {
     const line = lineOf12(at2);
@@ -127663,6 +127771,12 @@ function literalAll4(n) {
   if (n.type === "Call" && n.func?.type === "Attribute" && n.func.attr === "join") return literalAll4(n.func.value);
   return "";
 }
+function shape4(n) {
+  if (n?.type === "Str") return String(n.value).replaceAll("{}", "\0");
+  if (n?.type === "Paren") return shape4(n.value);
+  if (n?.type === "BinOp" && n.op === "+") return shape4(n.left) + shape4(n.right);
+  return "\0";
+}
 function literalLead4(n) {
   if (!n) return "";
   if (n.type === "Str") return String(n.value).split("{}")[0];
@@ -127672,6 +127786,7 @@ function literalLead4(n) {
   if (n.type === "Call" && n.func?.type === "Attribute" && n.func.attr === "format") return literalLead4(n.func.value);
   return "";
 }
+var after4 = (v2, before, fixed = false) => before === "/" ? v2.map((f3) => f3.noSlash || f3.segment ? makeSafe6([f3], ["redirect"])[0] : f3) : fixed || siteFixed2(before) ? makeSafe6(v2, ["redirect"]) : v2;
 var elements2 = (v2, iter) => {
   const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text6(iter.func));
   return keys ? v2.filter((f3) => f3.field === void 0 || f3.field.startsWith("#")) : v2;
@@ -127681,7 +127796,7 @@ function merge6(...vals) {
   const seen = /* @__PURE__ */ new Set();
   for (const v2 of vals) for (const f3 of v2) {
     if (f3.safe.size >= ALL_KINDS2.length) continue;
-    const key = `${f3.src}|${[...f3.safe].sort().join(",")}|${f3.steps[0]?.file}:${f3.steps[0]?.line}|${f3.field ?? ""}`;
+    const key = `${f3.src}|${[...f3.safe].sort().join(",")}|${f3.steps[0]?.file}:${f3.steps[0]?.line}|${f3.field ?? ""}${f3.noSlash ? "|/" : ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(f3);
@@ -128152,9 +128267,18 @@ var Ctx6 = class _Ctx4 {
     const k2 = String(key.value);
     return v2.filter((f3) => !(/\.(?:cleaned|validated)_data$/.test(f3.src) && f3.steps.length <= 2 && this.project.isTyped(k2)) && !(f3.src === "self.kwargs" && f3.steps.length <= 2 && (/(?:^|_)(?:id|pk|slug)$/.test(k2) || /^(?:int|float|uuid|slug)$/.test(this.project.urls.converter(this.cls ?? "", k2) ?? "")))).map((f3) => f3.src === "self.kwargs" && this.project.urls.converter(this.cls ?? "", k2) === "path" ? { ...f3, segment: false } : f3);
   }
+  /** web2py runs `applications/<app>/controllers/*.py` with `request`, `redirect` and `db` already in scope: no import names the framework. */
+  isWeb2py() {
+    return /(?:^|\/)(?:controllers|models)\/[^/]+\.py$/.test(this.file) && /\brequest\.(?:vars|get_vars|post_vars|args|folder)\b/.test(this.content) && !/^\s*(?:from|import)\s[^\n]*\brequest\b/m.test(this.content);
+  }
+  /** A Tornado handler: the framework is named here, or the base class lives in another file of the project. */
+  isTornado() {
+    return /\btornado\b/i.test(this.content) || /(?:^|[,.\w])\w*Handler\b/.test(this.clsBases) && !/HTTPRequestHandler|StreamRequestHandler|BaseRequestHandler/.test(this.clsBases);
+  }
   /** `request` is the web request: imported from a framework, or a view's first parameter. */
   looksLikeRequest(recv) {
     if (recv === "self.request") return /\b(?:tornado|django|rest_framework|View|Handler)\b/.test(this.content);
+    if (recv === "request" && this.isWeb2py()) return true;
     return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|robyn|blacksheep|cherrypy|ninja|frappe|odoo|web\.Request|HttpRequest)\b/.test(this.content);
   }
   expr(n, env) {
@@ -128195,7 +128319,7 @@ var Ctx6 = class _Ctx4 {
           const before = lits[i] ?? "";
           if (before && !/[/\\]$/.test(before)) v2 = makeSafe6(v2, ["file"]);
           const lead = lits.slice(0, i + 1).join("");
-          if (!hostOpen || !(lead === "" || SCHEME_ONLY2.test(lead))) v2 = makeSafe6(v2, ["ssrf", "redirect"]);
+          if (!hostOpen || !(lead === "" || SCHEME_ONLY2.test(lead))) v2 = after4(makeSafe6(v2, ["ssrf"]), lits.slice(0, i + 1).join("\0"), true);
           else if (v2.length) hostOpen = false;
           else if (i === 0 && !lead) hostOpen = /^:?\/\//.test(lits[1] ?? "");
           else if (i > 0 || lead) hostOpen = SCHEME_ONLY2.test(lead) || lead === "";
@@ -128209,7 +128333,7 @@ var Ctx6 = class _Ctx4 {
         if (n.op === "+") {
           const leftLead = literalAll4(n.left);
           const leftFixed = n.left.type === "Str" ? !SCHEME_ONLY2.test(leftLead) && leftLead !== "" : !l3.length || l3.every((f3) => f3.safe.has("ssrf"));
-          return pasted2(merge6(l3, leftFixed ? makeSafe6(r2, ["ssrf", "redirect"]) : r2), `${leftLead} ${literalAll4(n.right)}`);
+          return pasted2(merge6(l3, after4(leftFixed ? makeSafe6(r2, ["ssrf"]) : r2, shape4(n.left), leftFixed)), `${leftLead} ${literalAll4(n.right)}`);
         }
         if (n.op === "%") {
           if (/(?:^|\.)Markup\(\)$/.test(text6(n.left))) return merge6(l3, makeSafe6(pick4(r2, void 0), ["xss"]));
@@ -128366,7 +128490,8 @@ var Ctx6 = class _Ctx4 {
     if (fw) return this.framed(n, fw);
     if (recvNode && /^(?:request|req|self\.request)$/.test(recv) && REQ_CALL2.test(method) && this.looksLikeRequest(recv))
       return [this.fact(n, `${recv}.${method}()`)];
-    if (recv === "self" && TORNADO_GET2.test(method) && /\btornado\b/.test(this.content)) return [this.fact(n, `self.${method}(${pos[0]?.type === "Str" ? `'${pos[0].value}'` : ""})`)];
+    if (recv === "request" && method === "args" && this.isWeb2py()) return [{ ...this.fact(n, `request.args(${pos[0]?.type === "Num" ? pos[0].value : ""})`), segment: true }];
+    if (recv === "self" && TORNADO_GET2.test(method) && this.isTornado()) return [this.fact(n, `self.${method}(${pos[0]?.type === "Str" ? `'${pos[0].value}'` : ""})`)];
     if (method === "parse_args" && /reqparse|webargs/.test(this.content)) return [this.fact(n, `${recv}.parse_args()`)];
     if (CLEAN_FUNCS4.test(ct2)) return [];
     if (/^(?:io\.)?(?:BytesIO|StringIO)$/.test(ct2)) return withStep6(makeSafe6(merge6(...args), ["file", "cmd", "sql", "ssrf", "redirect"]), line);
@@ -128389,14 +128514,24 @@ var Ctx6 = class _Ctx4 {
         return withStep6(merge6(pick4(recvVal, key), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
       }
       if (method === "keys") return withStep6(recvVal.filter((f3) => f3.field === void 0), line);
-      return withStep6(merge6(pick4(recvVal, void 0), pasted3), line);
+      const bare = /^l?strip$/.test(method) && pos[0]?.type === "Str" && String(pos[0].value).includes("/");
+      return withStep6(merge6(pick4(recvVal, void 0), pasted3), line).map((f3) => bare ? { ...f3, noSlash: true } : f3);
     }
     if (!recvVal.length && (method === "format" || method === "format_map") && recvNode?.type === "Str") {
       const lead = String(recvNode.value).split("{")[0];
-      return pasted2(withStep6(pick4(lead && !SCHEME_ONLY2.test(lead) ? makeSafe6(allArgs, ["ssrf", "redirect"]) : allArgs, void 0), line), String(recvNode.value));
+      return pasted2(withStep6(pick4(lead && !SCHEME_ONLY2.test(lead) ? after4(makeSafe6(allArgs, ["ssrf"]), lead, true) : allArgs, void 0), line), String(recvNode.value));
     }
     if (!recvVal.length && method === "join" && recv === "os.sep") return withStep6(pick4(allArgs, void 0), line);
-    if (!recvVal.length && method === "join" && recvNode?.type === "Str") return pasted2(withStep6(pick4(allArgs, void 0), line), String(recvNode.value));
+    if (!recvVal.length && method === "join" && recvNode?.type === "Str") {
+      const list = pos[0]?.type === "List" || pos[0]?.type === "Tuple" ? pos[0].elts : void 0;
+      let before = "";
+      const v2 = list ? merge6(...list.map((e, i) => {
+        const x3 = after4(this.expr(e, env), before);
+        before += (i || shape4(e) !== "\0" || x3.some((f3) => !f3.safe.has("redirect")) ? shape4(e) : "\0/") + String(recvNode.value);
+        return x3;
+      })) : allArgs;
+      return pasted2(withStep6(pick4(v2, void 0), line), String(recvNode.value));
+    }
     if (method === "save" && recvVal.some((f3) => f3.upload) && args[0]?.length) this.sink("file", args[0], n, `${recv.length > 20 ? "file" : recv}.save()`);
     if (recvVal.length && /^(?:read_text|read_bytes|write_text|write_bytes|unlink|rmdir|iterdir|open|rename|replace|touch|mkdir|glob|rglob)$/.test(method) && recvNode && (/(?:^|\.)(?:Path|PurePath|pathlib\.Path)\(\)$/.test(recv) || recvNode.type === "BinOp" || recvVal.some((f3) => f3.steps.some((s) => /^(?:Path|pathlib\.Path|PurePath|Path \/|\w*\.joinpath)\(?\)?$/.test(s.text)))))
       this.sink("file", recvVal, n, `Path.${method}()`);
@@ -128509,7 +128644,7 @@ var Ctx6 = class _Ctx4 {
       const node2 = args[i]?.length ? pos[i] : kw.get("url");
       if (v2.length && (ct2 !== "Request" || /from\s+(?:urllib[\w.]*|six\.moves[\w.]*)\s+import[^\n]*\bRequest\b/.test(this.content)) && this.hostFromInput(node2, env, n.line)) this.sink("ssrf", v2, n, `${ct2}()`);
     }
-    if (/^(?:redirect|flask\.redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse|web\.HTTPFound|HTTPFound|bottle\.redirect|shortcuts\.redirect)$/.test(ct2) || method === "redirect" && recv === "self" && /tornado/.test(this.content)) {
+    if (/^(?:redirect|flask\.redirect|HttpResponseRedirect|HttpResponsePermanentRedirect|RedirectResponse|web\.HTTPFound|HTTPFound|bottle\.redirect|shortcuts\.redirect|cherrypy\.HTTPRedirect)$/.test(ct2) || method === "redirect" && (recv === "self" && this.isTornado() || recv === "response" && /\bsanic\b/i.test(this.content))) {
       const by = ["url", "location", "redirect_to"].find((k2) => kwVals.get(k2)?.length);
       const v2 = args[0]?.length ? args[0] : by ? kwVals.get(by) : [];
       if (v2.length && this.leavesSite(args[0]?.length ? pos[0] : kw.get(by ?? "url"))) this.sink("redirect", v2, n, `${ct2}()`);
@@ -128574,8 +128709,8 @@ var Ctx6 = class _Ctx4 {
   leavesSite(node2) {
     if (!node2) return false;
     const lead = literalLead4(node2);
-    if (!lead) return true;
-    return !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead);
+    if (!lead || lead === "/" && node2.type !== "Str" || lead === "/" && node2.type === "Str" && (node2.parts ?? []).length > 0) return true;
+    return !siteFixed2(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead);
   }
   /** The only check on the redirect target is one that `//evil.com` passes. */
   weakRedirect(line, f3) {

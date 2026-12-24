@@ -335,3 +335,54 @@ describe("what a condition proves about a value", () => {
     `if (strpos($value, '..') !== false) exit; readfile($value);`,
   ])("PHP: %s is not", async (b) => { expect(await php(b)).toMatch(/cmdi|path/) })
 })
+
+describe("php-taint — a check on the scheme is not a check on the site", () => {
+  const php = async (body: string) => (await rules("php-taint", { "a.php": `<?php\n${body}\n` })).join()
+  it.each([
+    `$u = $_GET['url']; if (!preg_match('#^https?://#i', $u)) exit; echo file_get_contents($u);`,
+    `$u = parse_url($_GET['b']); if (!in_array($u['scheme'], ['http', 'https'])) exit; $x = file_get_contents($u['scheme'] . '://' . $u['host'] . $u['path']);`,
+    `$d = new DOMDocument; $d->load($_GET['u']);`,
+    `$i = new Imagick($_GET['u']);`,
+  ])("%s", async (b) => { expect(await php(b)).toMatch(/ssrf|path-traversal/) })
+  it("a shell command line given to Symfony Process", async () => {
+    expect(await php(`use Symfony\\Component\\Process\\Process;\nProcess::fromShellCommandline('ls ' . $_GET['c']);`)).toContain("cmdi")
+  })
+  it("a client that refuses private networks is a check", async () => {
+    expect(await php(`use Symfony\\Component\\HttpClient\\NoPrivateNetworkHttpClient;\nclass F { function __construct($h) { $this->http = new NoPrivateNetworkHttpClient($h); }\n function go() { return $this->http->request('GET', $_GET['u']); } }`)).toBe("")
+  })
+  it("a pattern that names the site is a check", async () => {
+    expect(await php(`$u = $_GET['url']; if (!preg_match('#^https://api\\.example\\.com/#', $u)) exit; echo file_get_contents($u);`)).toBe("")
+  })
+})
+
+describe("py-taint — frameworks that hand data in without naming themselves", () => {
+  const py = async (file: string, body: string) => (await rules("py-taint", { [file]: body })).join()
+  it.each([
+    ["web2py query field", "applications/a/controllers/default.py", "def f():\n    redirect(request.get_vars.next)\n"],
+    ["web2py positional part", "applications/a/controllers/default.py", "import os\ndef f():\n    os.system('ls ' + request.args(0))\n"],
+    ["Tornado handler with its base elsewhere", "a.py", "from .base import IPythonHandler\nclass L(IPythonHandler):\n    def get(self):\n        self.redirect(self.get_argument('next', default='/'))\n"],
+    ["CherryPy redirect", "a.py", "import cherrypy\nclass R:\n    @cherrypy.expose\n    def go(self, url):\n        raise cherrypy.HTTPRedirect(url)\n"],
+    ["Sanic redirect", "a.py", "from sanic import Sanic, response\napp = Sanic('a')\n@app.get('/a')\nasync def a(request):\n    return response.redirect(request.args.get('u'))\n"],
+  ])("%s", async (_n, f, b) => { expect(await py(f, b)).toMatch(/redirect|cmdi/) })
+  it("a request object of the project's own in a controllers folder is not web2py", async () => {
+    expect(await py("app/controllers/a.py", "from app.models import request\ndef f():\n    redirect(request.vars.next)\n")).toBe("")
+  })
+})
+
+describe("a redirect target put together from pieces: does our own text name the site?", () => {
+  // JavaScript, PHP, Python; Q is the request value.
+  const open = [["'/' + Q", "'/' . Q", "'/' + Q"], ["`/${Q}`", "\"/{Q}\"", "f'/{Q}'"], ["'//' + Q", "'//' . Q", "'//' + Q"], ["Q + '/x'", "Q . '/x'", "Q + '/x'"]]
+  const fixed = [
+    ["'/a/' + Q", "'/a/' . Q", "'/a/' + Q"], ["`/a/${Q}`", "\"/a/{Q}\"", "f'/a/{Q}'"], ["'/?x=' + Q", "'/?x=' . Q", "'/?x=' + Q"], ["'page?id=' + Q", "'index.php?id=' . Q", "'page?id=' + Q"],
+    ["'https://x.com/' + Q", "'https://x.com/' . Q", "'https://x.com/' + Q"], ["'/' + Q.replace(/^\\/+/, '')", "'/' . ltrim(Q, '/')", "'/' + Q.lstrip('/')"], ["'/' + lang + '/' + Q", "'/' . $lang . '/' . Q", "'/' + lang + '/' + Q"],
+  ]
+  const seen = async ([j, p, y]: string[]) => {
+    const J = j!.replaceAll("Q", "req.query.x"), P = p!.replaceAll("{Q}", "{$_GET['x']}").replaceAll("Q", "$_GET['x']"), Y = y!.replaceAll("{Q}", '{request.args.get("x")}').replaceAll("Q", "request.args.get('x')")
+    const js = (b: string) => rules("js-taint", { "a.js": `const app = require('express')();\napp.get('/r', (req, res) => { ${b} })\n` })
+    const php = (b: string) => rules("php-taint", { "a.php": `<?php\n${b}\n` })
+    const py = (b: string) => rules("py-taint", { "a.py": `from flask import Flask, request, redirect\napp = Flask(__name__)\n@app.route('/r')\ndef f():\n    ${b}\n` })
+    return (await Promise.all([js(`res.redirect(${J})`), js(`const u = ${J}; res.redirect(u)`), php(`header('Location: ' . ${P});`), php(`$u = ${P}; header("Location: $u");`), py(`return redirect(${Y})`), py(`u = ${Y}\n    return redirect(u)`)])).map((r) => r.filter((x) => x.endsWith("redirect")).length)
+  }
+  it.each(open)("%s leaves it open", async (...f) => { expect(await seen(f)).toEqual([1, 1, 1, 1, 1, 1]) })
+  it.each(fixed)("%s fixes it", async (...f) => { expect(await seen(f)).toEqual([0, 0, 0, 0, 0, 0]) })
+})
