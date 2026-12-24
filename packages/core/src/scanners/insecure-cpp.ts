@@ -3,6 +3,8 @@ import { maskNativeSource } from "./native-source-mask"
 
 /** Explicit libcurl bypass: https://curl.se/libcurl/c/CURLOPT_SSL_VERIFYPEER.html */
 export function scanCppTlsSource(source: string): NativeTlsHit[] {
+  // Masking strings and comments walks every character: only where there is something to find.
+  if (!/CURLOPT_SSL_VERIFY(?:PEER|HOST)/.test(source)) return []
   const code = maskNativeSource(source), hits: NativeTlsHit[] = []
   for (const m of code.matchAll(/\bcurl_easy_setopt\s*\(\s*[A-Za-z_]\w*\s*,\s*CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*(?:0(?:[uUlL]{0,3})|false)\s*\)/g)) {
     if (/[.>\w]/.test(code[m.index! - 1] ?? "")) continue

@@ -39,6 +39,26 @@ describe("significantLines", () => {
   })
 })
 
+describe("data tables", () => {
+  it("are not code", () => {
+    const rows = ["0x00, 0x1f, 0xFF,", "127,", "{ 1, -2, 3.5f },", "0x00, 0x00, //....", "12};"]
+    expect(significantLines(rows.join("\n"))).toEqual([])
+    expect(significantLines("fail(\n  401,\n  message,\n  2,\n)").map((l) => l.text)).toEqual(["fail(", "401,", "message,", "2,"])
+    expect(significantLines("run(1, 2)\nx = 0x10\n3 * width + height\n").length).toBe(3)
+  })
+  it("a long row that turns out to be something else is dismissed quickly", () => {
+    const t = Date.now()
+    for (const row of ["0x00, ".repeat(20000) + "!", "1".repeat(100000) + "!", "0x00" + ",".repeat(20000) + "!"]) significantLines(row)
+    expect(Date.now() - t).toBeLessThan(1000)
+  })
+  it("a repeated block of tens of thousands of lines is compared once", () => {
+    const body = Array.from({ length: 30000 }, (_, i) => ({ text: `register_${i} : volatile_uint32_type_${i}`, line: i + 1 }))
+    const t = Date.now()
+    findDuplicates(new Map([["a.h", body], ["b.h", body], ["c.h", body]]))
+    expect(Date.now() - t).toBeLessThan(3000)
+  })
+})
+
 describe("findDuplicates", () => {
   /** Twelve distinct, comfortably long lines. */
   const body = (tag: string) =>

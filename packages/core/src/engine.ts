@@ -1,3 +1,4 @@
+import { sharingTrees } from "./ast"
 import type { Scanner, ScanContext } from "./scanner"
 import { scanReportSchema, SCHEMA_VERSION, type Grade, type Issue, type RepoProfile, type ScanReport } from "./schema"
 import { extToLanguage, detectTools, detectChecklist, summarizeActivity } from "./profile"
@@ -261,6 +262,37 @@ async function applyInlineIgnores(issues: Issue[], ctx: ScanContext): Promise<Is
 export async function runScan(
   ctx: ScanContext,
   scanners: Scanner[] = defaultScanners,
+  onProgress?: (p: ScanProgress) => void,
+): Promise<ScanReport> {
+  return sharingTrees(() => scanAll(keepingFiles(ctx), scanners, onProgress))
+}
+
+/** Characters of source kept in memory during a scan. */
+const MAX_KEPT_FILES = 24_000_000
+
+/** The same context, reading each file from disk once: some twenty-five scanners go over the same list. */
+function keepingFiles(ctx: ScanContext): ScanContext {
+  const files = new Map<string, Promise<string | null>>()
+  let size = 0
+  const readFile = (file: string): Promise<string | null> => {
+    const known = files.get(file)
+    if (known) return known
+    const reading = ctx.readFile(file)
+    if (size < MAX_KEPT_FILES) {
+      files.set(file, reading)
+      reading.then(
+        (text) => { size += text?.length ?? 0; if (size > MAX_KEPT_FILES) files.delete(file) },
+        () => files.delete(file),
+      )
+    }
+    return reading
+  }
+  return Object.assign(Object.create(ctx) as ScanContext, { readFile })
+}
+
+async function scanAll(
+  ctx: ScanContext,
+  scanners: Scanner[],
   onProgress?: (p: ScanProgress) => void,
 ): Promise<ScanReport> {
   const issues: Issue[] = []

@@ -72,7 +72,42 @@ export function looksGenerated(content: string, file: string): boolean {
   return content.length / (newlines + 1) > MINIFIED_AVG_LINE
 }
 
+/**
+ * Trees kept while a scan runs. Six scanners read the same JavaScript, and each
+ * used to parse it again. A tree takes some 75 times its source in memory, so
+ * only the first million characters are kept; past that, files are parsed anew
+ * (evicting would be useless: every scanner walks the files in the same order).
+ */
+const MAX_KEPT_SOURCE = 1_000_000
+let kept: Map<string, Node | null> | null = null
+let keptSize = 0
+let scans = 0
+
+/** Run `scan` with parsed trees shared between its scanners. Trees must not be changed. */
+export async function sharingTrees<T>(scan: () => Promise<T>): Promise<T> {
+  if (!scans++) kept = new Map()
+  try {
+    return await scan()
+  } finally {
+    if (!--scans) { kept = null; keptSize = 0 }
+  }
+}
+
 export function parseFile(content: string, file: string, opts: { comments?: boolean } = {}): Node | null {
+  if (!kept) return parseSource(content, file, opts)
+  // The name decides the syntax and whether the file counts as generated.
+  const key = `${opts.comments ? "c" : ""}${pluginsFor(file).join()}${GENERATED_NAME.test(file) ? "g" : ""}\0${content}`
+  const known = kept.get(key)
+  if (known !== undefined) return known
+  const tree = parseSource(content, file, opts)
+  if (keptSize + content.length <= MAX_KEPT_SOURCE) {
+    keptSize += content.length
+    kept.set(key, tree)
+  }
+  return tree
+}
+
+function parseSource(content: string, file: string, opts: { comments?: boolean }): Node | null {
   if (looksGenerated(content, file)) return null
   try {
     return parse(content, {

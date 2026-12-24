@@ -6,6 +6,7 @@ export interface NativeTlsHit { rule: { id: string; severity: Severity; title: s
  * https://docs.rs/reqwest/latest/reqwest/struct.ClientBuilder.html
  * https://docs.rs/native-tls/latest/native_tls/struct.TlsConnectorBuilder.html */
 export function scanRustTlsSource(source: string): NativeTlsHit[] {
+  if (!/danger_accept_invalid_(?:certs|hostnames)/.test(source)) return []
   let code = maskNativeSource(source)
   // Rust unit tests commonly live beside production code. Hide only explicit
   // #[cfg(test)] mod blocks; code is already free of strings/comments, so a

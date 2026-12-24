@@ -92,6 +92,14 @@ const SWIFT_TEST_FILE = /(?:^|\/)[^/]+Tests(?:\/.*)?\.swift$/i
 const NOISE =
   /^(?:[{}()[\];,]+|else\s*\{?|\}?\s*else\s*(?:if.*)?\{?|return;?|break;?|continue;?|pass|end|fi|done|<\/?\w+\s*\/?>)$/
 
+/**
+ * A row of a data table: `0x00, 0x1f,` or `127,`. Fonts, firmware images and
+ * sample buffers are kept as C arrays; one SDK had three files of a million such
+ * lines, which are nobody's copy-paste and took hours to compare.
+ */
+const TABLE_ROWS = 4
+const DATA_ROW = /^\{?\s*[-+]?\d[\w.]*(?:[\s,]+[-+]?\d[\w.]*)*[\s,]*(?:[}\]);][\s,}\]);]*)?(?:\/\/|\/\*|$)/
+
 const IMPORTISH = /^(?:\}\s*from\s|import\b|from\s+\S+\s+import\b|#include\b|using\s+\w|require\s*\(|use\s+\w|package\b|export\s+\*|export\s+\{)/
 
 const COMMENT = /^(?:\/\/|#|\*|\/\*|--|;;)/
@@ -138,6 +146,12 @@ export function significantLines(content: string): NormalizedLine[] {
     }
     if (!text || COMMENT.test(text)) continue
     text = text.replace(/\s+/g, " ")
+    if (DATA_ROW.test(text)) {
+      // `401,` on its own is an argument; a table goes on.
+      let end = i + 1
+      while (end < lines.length && DATA_ROW.test(lines[end].trim().replace(/\s+/g, " "))) end++
+      if (end - i >= TABLE_ROWS) { i = end - 1; continue }
+    }
     if (NOISE.test(text) || IMPORTISH.test(text)) continue
     out.push({ text, line: i + 1 })
   }
@@ -188,7 +202,7 @@ const SVG_TAG =
 const ATTRIBUTE = /^[a-z][\w-]*(?::[\w-]+)?=["'][^"']*["']\s*\/?>?$/i
 
 /**
- * Is this block a pasted SVG rather than code?
+ * One line of markup, for telling a pasted SVG from code.
  *
  * vite's SponsorBanner.vue carries an inline logo whose `<filter>` definitions
  * repeat twelve times — which made it the loudest finding in the whole run and
@@ -197,12 +211,30 @@ const ATTRIBUTE = /^[a-z][\w-]*(?::[\w-]+)?=["'][^"']*["']\s*\/?>?$/i
  * one SVG element, so that duplicated JSX — which is real duplication people do
  * want to hear about — still reports.
  */
-function isPastedSvg(block: NormalizedLine[]): boolean {
-  const markup = block.filter((l) => SVG_TAG.test(l.text) || ATTRIBUTE.test(l.text) || /^<\/?\w/.test(l.text))
-  return (
-    markup.length / block.length >= DECLARATIVE_SHARE && block.some((l) => SVG_TAG.test(l.text))
-  )
+const isMarkup = (text: string) => SVG_TAG.test(text) || ATTRIBUTE.test(text) || /^<\/?\w/.test(text)
+
+/**
+ * Running totals over a file's lines, so that a question about any block is one
+ * subtraction. A register header can hold a repeated block tens of thousands of
+ * lines long, and it is asked about once per line.
+ */
+class Totals {
+  private sums = new Map<(text: string) => number, Float64Array>()
+  constructor(private lines: NormalizedLine[]) {}
+  of(count: (text: string) => number, from: number, length: number): number {
+    let sum = this.sums.get(count)
+    if (!sum) {
+      sum = new Float64Array(this.lines.length + 1)
+      for (let i = 0; i < this.lines.length; i++) sum[i + 1] = sum[i] + count(this.lines[i].text)
+      this.sums.set(count, sum)
+    }
+    return sum[Math.min(from + length, this.lines.length)] - sum[from]
+  }
 }
+const chars = (text: string) => text.length + 1
+const declarative = (text: string) => (isDeclarative(text) ? 1 : 0)
+const markup = (text: string) => (isMarkup(text) ? 1 : 0)
+const svgTag = (text: string) => (SVG_TAG.test(text) ? 1 : 0)
 
 /** Cheap, stable string hash (FNV-1a, 32-bit) for window keys. */
 function hash(s: string): string {
@@ -273,6 +305,9 @@ export function findDuplicates(files: Map<string, NormalizedLine[]>): DuplicateB
 
   for (const [file, fileKeys] of keys) {
     const lines = files.get(file) as NormalizedLine[]
+    const totals = new Totals(lines)
+    // The block tried at the previous line, when it was not reported.
+    let last: { i: number; partners: Occurrence[]; extra: number } | null = null
 
     for (let i = 0; i < fileKeys.length; i++) {
       if (isCovered(file, i)) continue
@@ -285,19 +320,19 @@ export function findDuplicates(files: Map<string, NormalizedLine[]>): DuplicateB
       if (partners.length === 0) continue
 
       // 3) Extend while every partner keeps matching in lockstep.
-      let extra = 0
-      for (;;) {
-        const next = i + extra + 1
-        const nextKey = keys.get(file)?.[next]
-        if (nextKey === undefined) break
-        const nextGroup = windows.get(nextKey)
-        if (!nextGroup) break
-        const allFollow = partners.every((p) =>
-          nextGroup.some((o) => o.file === p.file && o.index === p.index + extra + 1),
-        )
-        if (!allFollow) break
-        extra++
+      //    One line further into the same copies ends at the same place.
+      const same: boolean = last !== null && last.i === i - 1 && last.extra > 0 && last.partners.length === partners.length &&
+        partners.every((p, k) => last!.partners[k].file === p.file && last!.partners[k].index + 1 === p.index)
+      let extra: number = same ? last!.extra - 1 : 0
+      if (!same) {
+        const partnerKeys = partners.map((p) => keys.get(p.file) as string[])
+        for (;;) {
+          const nextKey = fileKeys[i + extra + 1]
+          if (nextKey === undefined || !partners.every((p, k) => partnerKeys[k][p.index + extra + 1] === nextKey)) break
+          extra++
+        }
       }
+      last = { i, partners, extra }
 
       const length = WINDOW + extra
       const place = (o: Occurrence) => {
@@ -309,13 +344,9 @@ export function findDuplicates(files: Map<string, NormalizedLine[]>): DuplicateB
         }
       }
 
-      const block = lines.slice(i, i + length)
-      const text = block.map((l) => l.text).join("\n")
-      if (text.length < MIN_CHARS) continue
-      if (block.filter((l) => isDeclarative(l.text)).length / block.length >= DECLARATIVE_SHARE) {
-        continue
-      }
-      if (isPastedSvg(block)) continue
+      if (totals.of(chars, i, length) - 1 < MIN_CHARS) continue
+      if (totals.of(declarative, i, length) / length >= DECLARATIVE_SHARE) continue
+      if (totals.of(markup, i, length) / length >= DECLARATIVE_SHARE && totals.of(svgTag, i, length) > 0) continue
 
       cover(file, i, i + extra)
       for (const p of partners) cover(p.file, p.index, p.index + extra)

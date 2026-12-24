@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, unlinkSync } from "node:
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { SimpleGit } from "simple-git"
-import { buildScanContext, getRepoMetadata, probePublishedUrl } from "../src/context"
+import { blameReader, buildScanContext, getRepoMetadata, parseBlame, probePublishedUrl } from "../src/context"
 import type { SafeResponse } from "../src/safe-network"
 
 describe("probePublishedUrl", () => {
@@ -318,5 +318,44 @@ describe("buildScanContext file collection", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe("line ages", () => {
+  const A = "a".repeat(40), B = "b".repeat(40), DAY = 86_400_000
+  const porcelain = (rows: [string, number, number?][]) => rows.map(([sha, line, time]) => `${sha} 1 ${line} 1\n${time ? `author x\ncommitter-time ${time}\nfilename f\n` : ""}\tcommitter-time 1`).join("\n")
+
+  it("a commit's details follow only its first line", () => {
+    expect([...parseBlame(porcelain([[A, 3, 100], [B, 5, 200], [A, 9]]))]).toEqual([[3, 100_000], [5, 200_000], [9, 100_000]])
+  })
+
+  it("lines asked for together take one call per file, and are remembered", async () => {
+    const calls: [string, number[]][] = []
+    const age = blameReader(async (file, lines) => { calls.push([file, lines]); return porcelain(lines.map((n) => [String(n % 10).repeat(40), n, 10 * 86_400])) }, () => 30 * DAY)
+    expect(await Promise.all([age("a", 1), age("b", 2), age("a", 3), age("a", 1)])).toEqual([20, 20, 20, 20])
+    expect(calls).toEqual([["a", [1, 3]], ["b", [2]]])
+    await age("a", 3)
+    expect(calls.length).toBe(2)
+  })
+
+  it("one line git cannot answer for does not cost the others their age", async () => {
+    const age = blameReader(async (_, lines) => { if (lines.includes(99)) throw new Error("file has only 5 lines"); return porcelain(lines.map((n) => [A, n, 10 * 86_400])) }, () => 30 * DAY)
+    expect(await Promise.all([age("a", 1), age("a", 99), age("a", 2)])).toEqual([20, 0, 20])
+  })
+
+  it("reads added lines from the history past a line of megabytes", async () => {
+    const root = mkdtempSync(join(tmpdir(), "history-"))
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: root })
+    try {
+      git("init", "-q")
+      writeFileSync(join(root, "a.js"), `first = "é"\n${"x".repeat(3_000_000)}\nlast = 2\n`)
+      git("add", "a.js"); git("commit", "-qm", "one")
+      writeFileSync(join(root, "a.js"), "+++ plus\nno newline")
+      git("commit", "-qam", "two")
+      const ctx = await buildScanContext(root)
+      const texts = (await ctx.git.historyAdditions!({ maxCommits: 10 })).map((x) => x.text)
+      expect(texts).toEqual(["no newline", 'first = "é"', "last = 2"])
+      expect(await ctx.git.blameAgeDays("a.js", 2)).toBe(0)
+    } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })

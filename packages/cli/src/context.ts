@@ -103,41 +103,125 @@ export async function getRepoMetadata(git: SimpleGit, root: string): Promise<Rep
  * stop early (the process is killed). Lines longer than MAX_BUFFERED are
  * dropped rather than accumulated, so no single string can grow without bound.
  */
-function streamLines(cwd: string, args: string[], onLine: (line: string) => boolean): Promise<void> {
-  const MAX_BUFFERED = 1 << 20;
+function streamLines(cwd: string, args: string[], wanted: (first: number) => boolean, onLine: (line: string) => boolean): Promise<void> {
+  // Longer than any line the callers keep, whatever its characters take in bytes.
+  const MAX_LINE_BYTES = 1 << 14;
   return new Promise((resolve, reject) => {
     const child = spawn("git", args, { cwd, stdio: ["ignore", "pipe", "ignore"] });
-    let pending = "";
+    let pending: Buffer | null = null;
     let skipping = false;
     let stopped = false;
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
+    // Work on bytes: a minified bundle in the history is one line of megabytes,
+    // and most lines of a patch are never looked at.
+    child.stdout.on("data", (chunk: Buffer) => {
       if (stopped) return;
-      const parts = (pending + chunk).split("\n");
-      pending = parts.pop() ?? "";
-      for (const line of parts) {
+      let from = 0;
+      for (;;) {
+        const end = chunk.indexOf(10, from);
+        if (end < 0) break;
         if (skipping) {
           skipping = false; // tail of an over-long line
-          continue;
+        } else {
+          const line: Buffer = pending ? Buffer.concat([pending, chunk.subarray(from, end)]) : chunk.subarray(from, end);
+          if (line.length <= MAX_LINE_BYTES && (!line.length || wanted(line[0])) && !onLine(line.toString("utf8"))) {
+            stopped = true;
+            child.kill();
+            return;
+          }
         }
-        if (!onLine(line)) {
-          stopped = true;
-          child.kill();
-          return;
-        }
+        pending = null;
+        from = end + 1;
       }
-      if (pending.length > MAX_BUFFERED) {
-        pending = "";
-        skipping = true;
-      }
+      if (skipping || from >= chunk.length) return;
+      const rest = chunk.subarray(from);
+      const kept: Buffer = pending ? Buffer.concat([pending, rest]) : Buffer.from(rest);
+      pending = kept.length > MAX_LINE_BYTES || !wanted(kept[0]) ? null : kept;
+      skipping = pending === null;
     });
     child.on("error", reject);
     child.on("close", (code) => {
-      if (!stopped && pending && !skipping) onLine(pending);
+      if (!stopped && pending && !skipping) onLine(pending.toString("utf8"));
       if (code !== 0 && !stopped) reject(new Error(`git ${args[0]} exited with ${code}`));
       else resolve();
     });
   });
+}
+
+/**
+ * Files whose past nobody searches: other people's code, build output, pictures.
+ * One blog kept its bundles in git and had six gigabytes of patches in a hundred
+ * commits, which also used up the line limit before its own code was reached.
+ */
+const NOT_IN_HISTORY = [
+  "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "composer.lock", "Cargo.lock", "poetry.lock", "go.sum",
+  "*.min.js", "*.min.mjs", "*.min.cjs", "*.min.css", "*.map", "*.svg", "*.css", "*.pdf", "*.woff*", "*.ttf", "*.eot",
+  "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.ico", "vendor/**", "node_modules/**", ".yarn/**",
+];
+
+/** Ages from `git blame --porcelain`: the commit's details follow only its first line. */
+export function parseBlame(out: string): Map<number, number> {
+  const times = new Map<string, number>(), lines: [number, string][] = [];
+  let sha = "";
+  for (const l of out.split("\n")) {
+    const head = /^([0-9a-f]{40,64}) \d+ (\d+)/.exec(l);
+    if (head) { sha = head[1]; lines.push([Number(head[2]), sha]); continue; }
+    if (l.startsWith("committer-time ")) times.set(sha, parseInt(l.slice(15), 10) * 1000);
+  }
+  return new Map(lines.flatMap(([n, s]) => (times.has(s) ? [[n, times.get(s)!] as [number, number]] : [])));
+}
+
+/**
+ * Line ages, asked for one at a time and answered per file: everything requested
+ * in the same turn goes to one `git blame`, a few files at once. A repository
+ * with ten thousand TODOs used to start ten thousand processes, one by one.
+ */
+export function blameReader(blame: (file: string, lines: number[]) => Promise<string>, now = Date.now) {
+  const MAX_RANGES = 200, AT_ONCE = 4;
+  type Ask = { line: number; done: (age: number) => void };
+  const known = new Map<string, Promise<number>>();
+  const asked = new Map<string, Ask[]>();
+  const queue: [string, Ask[]][] = [];
+  let running = 0, scheduled = false;
+  const age = (at: number | undefined) => (at === undefined ? 0 : Math.max(0, Math.floor((now() - at) / 86_400_000)));
+  const answer = async (file: string, asks: Ask[]) => {
+    try {
+      const ages = parseBlame(await blame(file, [...new Set(asks.map((a) => a.line))]));
+      for (const a of asks) a.done(age(ages.get(a.line)));
+    } catch {
+      // One line past the end fails the whole call: ask again one by one.
+      // A single line that fails is uncommitted, or git is not there: unknown age.
+      if (asks.length === 1) return asks[0].done(0);
+      for (const a of asks) await answer(file, [a]);
+    }
+  };
+  const next = () => {
+    while (running < AT_ONCE && queue.length) {
+      const [file, asks] = queue.shift()!;
+      running++;
+      void answer(file, asks).finally(() => { running--; next(); });
+    }
+  };
+  return (file: string, line: number): Promise<number> => {
+    const key = `${file}\0${line}`;
+    const hit = known.get(key);
+    if (hit) return hit;
+    const promise = new Promise<number>((done) => {
+      const l = asked.get(file);
+      if (l) l.push({ line, done });
+      else asked.set(file, [{ line, done }]);
+    });
+    known.set(key, promise);
+    if (!scheduled) {
+      scheduled = true;
+      setImmediate(() => {
+        scheduled = false;
+        for (const [f, l] of asked) for (let i = 0; i < l.length; i += MAX_RANGES) queue.push([f, l.slice(i, i + MAX_RANGES)]);
+        asked.clear();
+        next();
+      });
+    }
+    return promise;
+  };
 }
 
 export async function buildScanContext(root: string): Promise<ScanContext> {
@@ -149,9 +233,10 @@ export async function buildScanContext(root: string): Promise<ScanContext> {
   try { history = (await git.revparse(["--is-shallow-repository"])).trim() === "true" ? "shallow" : "available"; } catch { /* not a git repository */ }
 
   // Per-project config (.repo-anti-rot.json) — defaults when absent/invalid.
+  let realRoot: Promise<string> | undefined;
   const readRel = async (relPath: string): Promise<string | null> => {
     try {
-      const base = await fs.realpath(root);
+      const base = await (realRoot ??= fs.realpath(root));
       const file = await fs.realpath(resolve(root, relPath));
       const rel = relative(base, file);
       if (!rel || rel === ".." || rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || isAbsolute(rel)) return null;
@@ -222,30 +307,11 @@ export async function buildScanContext(root: string): Promise<ScanContext> {
       }
     },
     git: {
-      blameAgeDays: async (relPath: string, line: number): Promise<number> => {
-        try {
-          // simple-git has no `.blame()` helper, so drive porcelain blame through
-          // `raw` and read the `committer-time` epoch from the header block. The
-          // `-L a,b` range limits blame to the single line we care about; `--`
-          // keeps paths that look like options unambiguous.
-          const out = await git.raw([
-            "blame",
-            "--porcelain",
-            "-L",
-            `${line},${line}`,
-            "--",
-            relPath,
-          ]);
-          const m = out.match(/^committer-time (\d+)/m);
-          if (!m) return 0;
-          const commitMs = parseInt(m[1], 10) * 1000;
-          const ageDays = Math.floor((Date.now() - commitMs) / (1000 * 60 * 60 * 24));
-          return Math.max(0, ageDays);
-        } catch {
-          // uncommitted line, file not in git, or git unavailable → unknown age
-          return 0;
-        }
-      },
+      // simple-git has no `.blame()` helper, so drive porcelain blame through `raw`.
+      // The `-L a,b` ranges limit it to the lines we care about; `--` keeps paths
+      // that look like options unambiguous.
+      blameAgeDays: blameReader((relPath, lines) =>
+        git.raw(["blame", "--porcelain", ...lines.flatMap((n) => ["-L", `${n},${n}`]), "--", relPath])),
       listBranches: async (): Promise<{ name: string; lastCommit: string; behind: number; ageDays: number }[]> => {
         try {
           const branches = await git.branch(['--all', '--no-color']);
@@ -317,7 +383,10 @@ export async function buildScanContext(root: string): Promise<ScanContext> {
               "-n", String(maxCommits),
               "--format=%x01%h%x02%at",
               "-p",
+              "--", ".", ...NOT_IN_HISTORY.map((g) => `:(exclude,icase,glob)**/${g}`),
             ],
+            // Headers (\x01, "diff --git") and added lines.
+            (first) => first === 1 || first === 43 || first === 100,
             (line) => {
               if (line.startsWith("\x01")) {
                 const [sha, at] = line.slice(1).split("\x02");

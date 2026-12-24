@@ -206,6 +206,10 @@ export const secretsScanner: Scanner = {
       // skip empty, oversized, or binary (NUL-containing) files
       if (!content || content.length > MAX_BYTES || content.includes(NUL)) continue
 
+      // One pass over the whole text settles most files; none of the patterns is
+      // tied to the start or end of a line, so nothing found by line is missed.
+      if (!ASSIGN_RE.test(content) && !DETECTORS.some((d) => d.re.test(content))) continue
+
       // Secrets in test/example/fixture files are downgraded, not dropped.
       const lowConf = isLowConfidenceSecretFile(file)
 

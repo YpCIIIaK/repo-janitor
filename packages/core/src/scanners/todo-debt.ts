@@ -97,7 +97,7 @@ export const todoDebtScanner: Scanner = {
   id: "todo-debt",
   category: "todo",
   async run(ctx: ScanContext): Promise<Issue[]> {
-    const issues: Issue[] = []
+    const found: { file: string; hit: Hit }[] = []
 
     for (const file of ctx.files) {
       if (!SOURCE_RE.test(file)) continue
@@ -110,7 +110,8 @@ export const todoDebtScanner: Scanner = {
       // Vendored copies of other projects: their TODOs are upstream's to resolve.
       if (/(^|\/)(?:vendor|vendored|third[-_]party|node_modules|bower_components|external|deps)\/|\.min\.[cm]?js$/i.test(file.replace(/\\/g, "/"))) continue
       const content = await ctx.readFile(file)
-      if (!content) continue
+      // Without a marker anywhere there is nothing to parse for.
+      if (!content || !/TODO|FIXME|HACK|XXX/.test(content)) continue
       // Go generators copy their own TODOs into output that must not be edited.
       // Require the canonical marker before the package declaration; filenames
       // and generated-header examples inside handwritten code are not enough.
@@ -119,7 +120,7 @@ export const todoDebtScanner: Scanner = {
         if (packageOffset >= 0 && /^\/\/ Code generated [^\r\n]+ DO NOT EDIT\.\r?$/m.test(content.slice(0, packageOffset))) continue
       }
 
-      const ast = parseFile(content, file, { comments: true })
+      const ast = parseFile(content, file)
       const hits = ast ? collectFromAst(ast) : collectFromText(content)
       // The same bare marker repeated dozens of times is a file-level convention
       // (generated stubs, translation tables), not dozens of separate debts.
@@ -142,23 +143,27 @@ export const todoDebtScanner: Scanner = {
             /^\s*{\s*$/.test(sourceLines[hit.line - 2] ?? "")
           if (exercisePrompt || textbookStub) continue
         }
-        const ageDays = await ctx.git.blameAgeDays(file, hit.line)
-        const summary = hit.text ? `: ${truncate(hit.text)}` : ""
-        issues.push({
-          id: `todo-${file}:${hit.line}`,
-          category: "todo",
-          severity: severityFor(ageDays),
-          title: `${hit.marker}${summary}`,
-          location: `${file}:${hit.line}`,
-          ageDays,
-          detail:
-            ageDays >= STALE_DAYS
-              ? `${hit.marker} marker has been open for over a year (${ageDays} days). Stale debt — resolve or remove it.`
-              : `${hit.marker} marker found in a comment${hit.text ? `: "${truncate(hit.text)}"` : ""}.`,
-        })
+        found.push({ file, hit })
       }
     }
 
-    return issues
+    // Asked together, so that git is started once per file.
+    const ages = await Promise.all(found.map(({ file, hit }) => ctx.git.blameAgeDays(file, hit.line)))
+    return found.map(({ file, hit }, i): Issue => {
+      const ageDays = ages[i]
+      const summary = hit.text ? `: ${truncate(hit.text)}` : ""
+      return {
+        id: `todo-${file}:${hit.line}`,
+        category: "todo",
+        severity: severityFor(ageDays),
+        title: `${hit.marker}${summary}`,
+        location: `${file}:${hit.line}`,
+        ageDays,
+        detail:
+          ageDays >= STALE_DAYS
+            ? `${hit.marker} marker has been open for over a year (${ageDays} days). Stale debt — resolve or remove it.`
+            : `${hit.marker} marker found in a comment${hit.text ? `: "${truncate(hit.text)}"` : ""}.`,
+      }
+    })
   },
 }
