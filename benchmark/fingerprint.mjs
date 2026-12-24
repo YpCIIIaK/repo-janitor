@@ -151,3 +151,15 @@ export function staleScanners(prev, sha, fps, globalFp) {
   // scanner code is unchanged since they were stamped.
   return prev.fingerprint && prev.fingerprint === globalFp ? [] : null
 }
+
+/**
+ * Fingerprints to record with a stored result. After a forced run of some scanners (`forced` lists them)
+ * only those are current: the others keep what they were recorded with, so a later run still sees them as stale.
+ */
+export function stampAfter(prev, forced, fps, globalFp) {
+  if (!forced?.length || !prev) return { fingerprint: globalFp, base: fps.base, scanners: fps.scanners }
+  const scanners = { ...prev.scanners }
+  for (const id of forced) scanners[id] = fps.scanners[id]
+  const complete = prev.base === fps.base && Object.keys(fps.scanners).every((id) => scanners[id] === fps.scanners[id])
+  return { fingerprint: complete ? globalFp : prev.fingerprint, base: prev.base, scanners: prev.scanners ? scanners : undefined }
+}

@@ -13,7 +13,7 @@ import { availableParallelism } from "node:os"
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { newestSource, scanFingerprint, scannerFingerprints, staleScanners } from "./fingerprint.mjs"
+import { newestSource, scanFingerprint, scannerFingerprints, staleScanners, stampAfter } from "./fingerprint.mjs"
 import { readInventory, writeInventory, treePaths } from "./inventory.mjs"
 import { mayProduce, sparseGlobs } from "./scanner-inputs.mjs"
 
@@ -202,7 +202,7 @@ async function scanAndStore(repo, dir, only, prevResult, prevReport, inv, sparse
   const resultPath = join(outDir, `${repo.name}.json`)
   writeFileSync(
     `${resultPath}.pending`,
-    JSON.stringify({ repo: repo.name, sha: repo.sha, fingerprint, base: fps.base, scanners: fps.scanners, seconds: only ? prevResult?.seconds : Math.round((Date.now() - started) / 1000), ...(only ? { rerun: only } : {}), findings }, null, 1),
+    JSON.stringify({ repo: repo.name, sha: repo.sha, ...stampAfter(only ? prevResult : null, forced, fps, fingerprint), seconds: only ? prevResult?.seconds : Math.round((Date.now() - started) / 1000), ...(only ? { rerun: only } : {}), findings }, null, 1),
   )
   renameSync(pendingReport, reportPath)
   renameSync(`${resultPath}.pending`, resultPath)
