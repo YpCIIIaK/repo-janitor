@@ -247,7 +247,7 @@ function merge(...vals: Value[]): Value {
   const out: Value = []
   const seen = new Set<string>()
   for (const v of vals) for (const f of v) {
-    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}${f.noSlash ? "|/" : ""}`
+    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.noSlash ? "|/" : ""}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(f)
@@ -256,9 +256,13 @@ function merge(...vals: Value[]): Value {
   return out
 }
 
+/** Marks on a value from `Object.entries` / `Object.fromEntries`: a field's name, or what a field of a name we chose holds. */
+const NAME = "#k", HELD = "#v"
+/** The names of an object's fields: the client's in a request object, ours in an object literal. */
+const names = (v: Value): Value => v.filter((f) => f.field === undefined || f.field === NAME)
 /** Reading `.prop` of a value: facts held in other fields of an object literal stay behind. */
 const pick = (v: Value, prop: string | undefined): Value =>
-  v.filter((f) => !(prop !== undefined && f.typed?.has(prop.split(".")[0])) && (f.field === undefined || prop === undefined || f.field === prop || f.field.startsWith(`${prop}.`)))
+  v.filter((f) => !(prop !== undefined && f.typed?.has(prop.split(".")[0])) && (f.field === undefined || prop === undefined || f.field === prop || f.field.startsWith("#") || f.field.startsWith(`${prop}.`)))
     .map((f) => (f.field === undefined ? (f.typed && prop !== undefined ? { ...f, typed: undefined } : f) : { ...f, field: f.field.includes(".") ? f.field.slice(f.field.indexOf(".") + 1) : undefined }))
 /** The value put under `.key` of an object: `{ data: { path: x } }` keeps x under `data.path`, three levels deep. */
 const under = (v: Value, key: string): Value => v.map((f) => ({ ...f, field: f.field === undefined ? key : [key, ...f.field.split(".")].slice(0, 3).join(".") }))
@@ -282,6 +286,11 @@ const GENERIC = new Set(["get", "set", "run", "main", "init", "handler", "handle
 
 class Project {
   private schemas: Map<string, string[]> | null = null
+  private made: boolean | undefined
+  /** Uploads go through multer, and no file of the project looks at the name the client gave. */
+  get ownUploadNames(): boolean {
+    return (this.made ??= [...this.contents.values()].some((c) => /['"]multer['"]/.test(c)) && ![...this.contents.values()].some((c) => /\boriginalname\b/i.test(c)))
+  }
   /** The fields of a zod schema that hold no free text; null when it is not one we can read. */
   schema(on: Node | undefined, content: string, _safe: boolean): Set<string> | null {
     let source = ""
@@ -481,10 +490,15 @@ class Ctx {
     return /^(?:req|request)$/.test(last) || (n?.type === "Identifier" && this.reqNames.has(t)) || /^(?:ctx|context)$/.test(t)
   }
 
+  /** Inside `Object.fromEntries(…)`: a two-element array is a name and what it holds. */
+  private pairs = false
+  /** Every text a variable was given, our unknown pieces as `\0`. */
+  private begun = new Map<string, string[]>()
+
   private bind(pattern: Node | undefined, v: Value, env: Env, at: Node) {
     if (!pattern) return
     switch (pattern.type) {
-      case "Identifier": this.locals.add(String(pattern.name)); env.set(String(pattern.name), v.length ? withStep(v, this.step(pattern, String(pattern.name))) : []); return
+      case "Identifier": this.locals.add(String(pattern.name)); this.begun.set(String(pattern.name), at.type === "VariableDeclarator" && at.init ? [shape(at.init as Node)] : []); env.set(String(pattern.name), v.length ? withStep(v, this.step(pattern, String(pattern.name))) : []); return
       case "AssignmentPattern": this.bind(pattern.left as Node, merge(v, this.expr(pattern.right as Node, env)), env, at); return
       case "ObjectPattern":
         for (const p of (pattern.properties as Node[]) ?? []) {
@@ -496,7 +510,8 @@ class Ctx {
         }
         return
       case "ArrayPattern":
-        for (const e of (pattern.elements as Node[]) ?? []) this.bind(e, v, env, at)
+        // `[k, v]` of Object.entries().
+        for (const [i, e] of ((pattern.elements as Node[]) ?? []).entries()) this.bind(e, v.some((f) => f.field === NAME || f.field === HELD) ? pick(v.filter((f) => f.field === undefined || f.field === (i ? HELD : NAME)), undefined) : v, env, at)
         return
       case "RestElement": this.bind(pattern.argument as Node, v, env, at); return
       case "TSParameterProperty": this.bind(pattern.parameter as Node, v, env, at); return
@@ -650,7 +665,10 @@ class Ctx {
   private closure(fn: Node, env: Env, args: Value[] = [], cls = this.cls): Value {
     if (this.nest >= MAX_NEST || this.callStack.has(fn)) return []
     const stack = new Set(this.callStack).add(fn)
-    return new Ctx(this.project, this.file, this.content, this.calls, this.nest + 1, stack, cls, this.scope, this.reqNames).fn(fn, args, env)
+    const inner = new Ctx(this.project, this.file, this.content, this.calls, this.nest + 1, stack, cls, this.scope, this.reqNames)
+    inner.pairs = this.pairs
+    inner.begun = new Map(this.begun)
+    return inner.fn(fn, args, env)
   }
 
   /** One of the project's functions, with these arguments. The same input is analysed once. */
@@ -771,6 +789,8 @@ class Ctx {
       if (rest[0] === "context" && rest[1] === "params") return this.fact(t, n)
       // MCP: request.params.arguments of a tool call.
       if (rest[0] === "params" && rest[1] === "arguments") return this.fact(t, n, { origin: "tool" })
+      // multer makes the stored name up itself, unless the project builds it from the client's.
+      if (rest[0] === "file" && rest[1] === "filename" && rest.length === 2 && this.project.ownUploadNames) return []
       if (/^files?$/.test(rest[0] ?? "") && /^(?:path|filepath|tempFilePath|buffer|mimetype|destination|size)$/.test(rest.at(-1) ?? "")) return []
       // A bare `c.` or `r.` is too short a name to trust without a request-shaped member after it.
       if (rest.length && REQ_MEMBER.test(rest[0]) && !(/^(?:c|r|e)$/.test(parts[reqIdx]) && !/^(?:req|request)$/.test(parts[reqIdx + 1] ?? "") && !this.reqNames.has(parts[reqIdx]) && !/^(?:query|body|headers|cookies|searchParams)$/.test(rest[0]))) return this.fact(t, n)
@@ -863,8 +883,12 @@ class Ctx {
       }
       case "SequenceExpression": { let last: Value = []; for (const e of (n.expressions as Node[]) ?? []) last = this.expr(e, env); return last }
       case "AssignmentExpression": {
-        const v = n.operator === "+=" ? this.pasted(merge(this.expr(n.left as Node, env), this.expr(n.right as Node, env)), n.right as Node) : this.expr(n.right as Node, env)
         const left = n.left as Node
+        // `url += '&page=' + x`: what the text started with has decided the site.
+        const begun = left.type === "Identifier" ? this.begun.get(String(left.name)) : undefined
+        const tail = this.expr(n.right as Node, env)
+        const v = n.operator === "+=" ? this.pasted(merge(this.expr(left, env), begun?.length && begun.every(siteFixed) ? makeSafe(tail, ["redirect", "ssrf"]) : tail), n.right as Node) : tail
+        if (left.type === "Identifier" && n.operator === "=") this.begun.set(String(left.name), [...(begun ?? []), shape(n.right as Node)])
         if (left.type === "Identifier" && this.nest && n.operator === "=") { const ent = this.entity(n.right as Node); if (ent) this.scope.set(String(left.name), ent) }
         this.assign(left, v, env)
         return v
@@ -883,7 +907,14 @@ class Ctx {
         }
         return merge(...vals)
       }
-      case "ArrayExpression": return merge(...((n.elements as Node[]) ?? []).map((e) => this.expr(e, env)))
+      case "ArrayExpression":
+        if (this.pairs && (n.elements as Node[])?.length === 2) {
+          this.pairs = false
+          const [k, v] = (n.elements as Node[]).map((e) => pick(this.expr(e, env), undefined))
+          this.pairs = true
+          return merge(k!.map((f) => ({ ...f, field: NAME })), v!.map((f) => ({ ...f, field: HELD })))
+        }
+        return merge(...((n.elements as Node[]) ?? []).map((e) => this.expr(e, env)))
       case "ArrowFunctionExpression":
       case "FunctionExpression": this.closure(n, env); return []
       case "ClassDeclaration":
@@ -970,7 +1001,10 @@ class Ctx {
       return withStep(got, this.step(n, "new Promise()"))
     }
     const fnArgs = argNodes.map((a) => (/Function|Arrow/.test(String(a.type)) ? null : a))
+    const outer = this.pairs
+    this.pairs = /^Object\.fromEntries$/.test(text(callee)) || outer && /\.(?:map|flatMap|filter|sort|concat)$/.test(text(callee))
     const args = fnArgs.map((a) => (a ? this.expr(a, env) : []))
+    this.pairs = outer
     const written = text(callee)
     const ent = this.entity(callee)
     // A package member goes by its package's name, whatever the file calls it.
@@ -987,6 +1021,12 @@ class Ctx {
     const shown = written.length > 50 ? method : written
     const label = `${shown}()`
     const line = this.step(n, label)
+    if (args[0]?.length) {
+      if (ct === "Object.keys") return withStep(pick(names(args[0]), undefined), line)
+      if (ct === "Object.values") return withStep(pick(args[0], undefined), line)
+      if (ct === "Object.entries") return withStep(merge(pick(names(args[0]), undefined).map((f) => ({ ...f, field: NAME })), pick(args[0], undefined).map((f) => ({ ...f, field: HELD }))), line)
+      if (ct === "Object.fromEntries") return withStep(args[0].map((f) => (f.field === NAME ? { ...f, field: undefined } : f)), line)
+    }
 
     this.sinks(n, ct, method, recv, args, argNodes, isNew, ent)
 
@@ -1282,6 +1322,9 @@ class Ctx {
     if (method === "html" && /^\$|jQuery/.test(recv) && a0.length) this.sink("xss", a0, n, "$().html()")
     if (/^(?:append|prepend|after|before|replaceWith)$/.test(method) && /^\$|jQuery/.test(recv) && a0.some((f) => f.html)) this.sink("xss", a0.filter((f) => f.html), n, `$().${method}()`)
     if (/^(?:send|write|end)$/.test(method) && /^(?:res|response|reply|rep|ctx\.res|this\.res)(?:$|\.)/.test(recv) && a0.length) {
+      // `res.type('text').send(…)`: the type is set in the same chain, and no browser makes a page of it.
+      const typed = /\.(?:type|contentType|set|header|setHeader)\(\s*(?:['"]content-type['"]\s*,\s*)?['"](?:text|txt|json|csv|text\/(?:plain|csv)|application\/json)\b[^)]*\)/i.test(this.content.slice(Number(n.start ?? 0), Number(node0?.start ?? 0)))
+      if (typed) return []
       if (/<[a-zA-Z!/]/.test(literalAll(node0))) this.sink("xss", a0, n, `${recv}.${method}(html)`)
       // Express serves a string as text/html unless told otherwise; Fastify and bare Node do not.
       else this.html(a0, n, `${recv}.${method}(text)`, method === "send" && /\bexpress\b|\bres\b/.test(this.content) && !/fastify/i.test(this.content))

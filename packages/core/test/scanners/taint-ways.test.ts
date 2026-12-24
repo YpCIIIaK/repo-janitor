@@ -469,3 +469,50 @@ describe("php-taint — who chose the name", () => {
     `if (preg_match('/[^a-z\\'"]/', ${Q})) die; $db->query("SELECT 1 FROM t WHERE a = '" . ${Q} . "'");`,
   ])("%s is not", async (b) => { expect(await php(b)).toMatch(/sqli|code/) })
 })
+
+describe("js-taint — the type of a response", () => {
+  const js = async (b: string) => (await rules("js-taint", { "a.js": `const app = require('express')()\napp.get('/', (req, res) => { ${b} })\n` })).join()
+  it("text is not a page", async () => {
+    for (const t of ["type('text')", "type('text/plain')", "set('Content-Type', 'text/plain; charset=utf-8')"]) expect(await js(`res.${t}.send('<b>' + req.query.x)`)).toBe("")
+    expect(await js("res.type('html').send('<b>' + req.query.x)")).toContain("xss")
+    expect(await js("res.status(200).send('<b>' + req.query.x + \".type('text')\")")).toContain("xss")
+  })
+})
+
+describe("whose field names", () => {
+  const js = async (b: string) => (await rules("js-taint", { "a.js": `const app = require('express')(), db = require('better-sqlite3')('x')\napp.post('/', (req, res) => { ${b} })\n` })).join()
+  const set = "db.prepare(`UPDATE t SET ${Object.keys(v).join(',')}`)"
+  it.each([
+    `const v = { a: req.body.a }; ${set}`,
+    `const v = { ...{ a: req.body.a }, b: 1 }; ${set}`,
+    `const v = Object.fromEntries(FIELDS.map(f => [f, req.body[f]])); ${set}`,
+    "for (const [k, x] of Object.entries({ a: req.body.a })) db.prepare(`UPDATE t SET ${k} = ?`)",
+    "let u = API + '/accounts/' + ID + '?a=1'; u += '&c=' + req.query.c; fetch(u)",
+  ])("ours: %s", async (b) => { expect(await js(b)).toBe("") })
+  it.each([
+    `const v = req.body; ${set}`,
+    `const v = { ...req.body, b: 1 }; ${set}`,
+    `const v = Object.fromEntries(req.body.list.map(f => [f, 1])); ${set}`,
+    "for (const [k, x] of Object.entries(req.body)) db.prepare(`UPDATE t SET ${k} = ?`)",
+    "for (const [k, x] of Object.entries({ a: req.body.a })) db.prepare(`UPDATE t SET a = '${x}'`)",
+    "db.prepare(`UPDATE t SET ${Object.values({ a: req.body.a }).join(',')}`)",
+    "let u = ''; u += req.query.c; fetch(u)",
+    "let u; u += req.query.c; fetch(u + '/x')",
+  ])("the client's: %s", async (b) => { expect(await js(b)).toMatch(/sqli|ssrf/) })
+  const py = async (b: string) => (await rules("py-taint", { "a.py": `import requests\nfrom flask import Flask, request\napp = Flask(__name__)\n@app.route('/')\ndef v():\n    cur = db.cursor()\n    x = request.args.get('x')\n    ${b}\n` })).join()
+  it.each([
+    "requests.get('{}/var/{}'.format(BASE, x))",
+    "requests.get('%s/var/%s' % (BASE, x))",
+    "cur.execute('SELECT %d' % x)",
+    "for k, v in {'a': x}.items():\n        cur.execute('UPDATE t SET %s = 1' % k)",
+  ])("python, ours: %s", async (b) => { expect(await py(b)).toBe("") })
+  it.each([
+    "requests.get('{}/var/{}'.format(x, 1))",
+    "requests.get('https://%s/var/%s' % (x, 1))",
+    "requests.get('{1}/{0}'.format(1, x))",
+    "cur.execute('SELECT {a} {b}'.format(a=1, b=x))",
+    "cur.execute('SELECT %(a)s' % {'a': x})",
+    "for k, v in request.get_json().items():\n        cur.execute('UPDATE t SET %s = 1' % k)",
+    "for k, v in {'a': x}.items():\n        cur.execute('UPDATE t SET a = %s' % v)",
+  ])("python, the client's: %s", async (b) => { expect(await py(b)).toMatch(/sqli|ssrf/) })
+})

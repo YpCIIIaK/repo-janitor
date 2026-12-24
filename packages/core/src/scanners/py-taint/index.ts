@@ -230,7 +230,7 @@ function literalLead(n: Expr | undefined): string {
   if (n.type === "Paren") return literalLead(n.value as Expr)
   if (n.type === "BinOp" && n.op === "+") return literalLead(n.left as Expr)
   if (n.type === "BinOp" && n.op === "%") return literalLead(n.left as Expr).split("%")[0]
-  if (n.type === "Call" && (n.func as Expr)?.type === "Attribute" && (n.func as Expr).attr === "format") return literalLead((n.func as Expr).value as Expr)
+  if (n.type === "Call" && (n.func as Expr)?.type === "Attribute" && (n.func as Expr).attr === "format") return literalLead((n.func as Expr).value as Expr).split("{")[0]
   return ""
 }
 
@@ -834,6 +834,9 @@ class Ctx {
           // "… %s …" % x pastes x; a number format (%d) does not carry text.
           const lit = literalAll(n.left as Expr)
           if (lit && !/%(?:\([^)]*\))?[-#0 +]*\d*(?:\.\d+)?[sr]/.test(lit)) return []
+          const rt = n.right as Expr
+          const whole = (n.left as Expr).type === "Str" && !((n.left as Expr).parts as Expr[])?.length && !/^(?:Name|Attribute|Call|Starred)$/.test(String(rt.type)) || !r.some((f) => f.field?.startsWith("#")) && rt.type === "Name" && (lit.match(/%[^%]/g) ?? []).length === 1
+          if (whole && !l.length) return pasted(withStep(this.fill(lit, /%%|%(?:\((\w+)\))?[-#0 +]*[\d.*]*[a-zA-Z]/g, (name, i) => pick(rt.type === "Tuple" || rt.type === "Dict" ? r.filter((f) => f.field === undefined || f.field === (name || `#${i}`)) : r, undefined)), this.step(n, "% format")), lit)
           return pasted(withStep(pick(merge(l, r), undefined), this.step(n, "% format")), lit)
         }
         if (n.op === "/" && l.length) return l // Path(a) / b
@@ -1010,11 +1013,14 @@ class Ctx {
         const key = pos[0]?.type === "Str" ? String(pos[0].value) : undefined
         return withStep(merge(pick(recvVal, key), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`))
       }
+      if (method === "items") return withStep(merge(recvVal.filter((f) => f.field === undefined).map((f) => ({ ...f, field: "#0" })), pick(recvVal, undefined).map((f) => ({ ...f, field: "#1" }))), line)
       if (method === "keys") return withStep(recvVal.filter((f) => f.field === undefined), line)
       const bare = /^l?strip$/.test(method) && pos[0]?.type === "Str" && String(pos[0].value).includes("/")
       return withStep(merge(pick(recvVal, undefined), pasted), line).map((f) => (bare ? { ...f, noSlash: true } : f))
     }
     if (!recvVal.length && (method === "format" || method === "format_map") && recvNode?.type === "Str") {
+      const filled = !(recvNode.parts as Expr[])?.length && !argNodes.some((a) => a.star) ? this.fill(String(recvNode.value), /\{\{|\}\}|\{(\w*)[^{}]*\}/g, (name, i) => (method === "format_map" ? pick(args[0] ?? [], name) : name && !/^\d/.test(name) ? kwVals.get(name) ?? [] : args[name ? Number(name) : i] ?? [])) : undefined
+      if (filled) return pasted(withStep(filled, line), String(recvNode.value))
       const lead = String(recvNode.value).split("{")[0]
       return pasted(withStep(pick(lead && !SCHEME_ONLY.test(lead) ? after(makeSafe(allArgs, ["ssrf"]), lead, true) : allArgs, undefined), line), String(recvNode.value))
     }
@@ -1074,6 +1080,22 @@ class Ctx {
     // Value wrappers whose instance is still the text it was built from.
     if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) return withStep(allArgs, line)
     return []
+  }
+
+  /** Values put into the holes of a text: only one with nothing but a scheme before it picks the host. */
+  private fill(template: string, hole: RegExp, value: (name: string, i: number) => Value): Value {
+    const out: Value[] = []
+    let before = "", at = 0, i = 0
+    for (const m of template.matchAll(hole)) {
+      before += template.slice(at, m.index)
+      at = m.index + m[0].length
+      if (/^(?:\{\{|\}\}|%%)$/.test(m[0])) { before += m[0][0]; continue }
+      const v = /^%.*[dfiegxc]$/.test(m[0]) ? [] : pick(value(m[1] ?? "", i), undefined)
+      i++
+      out.push(before === "" || SCHEME_ONLY.test(before) ? v : after(makeSafe(v, ["ssrf"]), before, siteFixed(before)))
+      before += "\0"
+    }
+    return merge(...out)
   }
 
   /** A function handed in as a parameter: another file's function of the same name is not it. */
@@ -1230,7 +1252,7 @@ class Ctx {
       if (left.type === "Str" || left.type === "BinOp") return this.hostFromInput(left, env, line, depth + 1) || (literalLead(left) !== "" && /^(?:https?:)?\/\/$/i.test(literalLead(left).trim()) && this.expr(node.right as Expr, env).length > 0)
       return this.expr(left, env).length > 0
     }
-    if (node.type === "Call" && (node.func as Expr)?.type === "Attribute" && (node.func as Expr).attr === "format") {
+    if (node.type === "BinOp" && node.op === "%" || node.type === "Call" && (node.func as Expr)?.type === "Attribute" && (node.func as Expr).attr === "format") {
       const lead = literalLead(node)
       if (lead && !/^(?:https?:)?\/\/$/i.test(lead.trim())) return false
       return true
@@ -1259,7 +1281,7 @@ class Ctx {
     const lead = literalLead(node)
     // "/" + x: pieces that cannot bring a second slash were marked when the text was put together.
     if (!lead || lead === "/" && node.type !== "Str" || lead === "/" && node.type === "Str" && ((node.parts as Expr[]) ?? []).length > 0) return true
-    return !siteFixed(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{]/.test(lead)
+    return !siteFixed(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/{%]/.test(lead)
   }
 
   /** The only check on the redirect target is one that `//evil.com` passes. */
@@ -1307,7 +1329,7 @@ export function guardedNear(content: string, line: number, src: string, kind: Ki
 function guardedBy(window: string, key: string, kind: Kind, content = window): boolean {
   const k = key.replace(/[^\w]/g, "")
   // Containment: a resolved path compared with its base (a bare `.startswith('/features/')` routes, it does not confine).
-  if (kind === "file" && /os\.path\.commonpath|os\.path\.commonprefix|is_relative_to|relative_to\s*\(|(?:realpath|abspath|normpath|resolve)\([^\n]*\)[\s\S]{0,400}?\.startswith\s*\(|\.\.['"]\s+(?:not\s+)?in\b|safe_join/.test(window)) return true
+  if (kind === "file" && /os\.path\.commonpath|os\.path\.commonprefix|is_relative_to|relative_to\s*\(|\bin\s+[^\n:]*\.parents\b|(?:realpath|abspath|normpath|resolve)\([^\n]*\)[\s\S]{0,400}?\.startswith\s*\(|\.\.['"]\s+(?:not\s+)?in\b|safe_join/.test(window)) return true
   if (kind === "redirect" && /url_has_allowed_host_and_scheme|is_safe_url|\.netloc\b|\.startswith\s*\(\s*['"]\/|urlparse\(/.test(window)) return true
   if (kind === "ssrf" && /\.netloc\b|\.hostname\b|ALLOWED_\w*HOSTS|allowed_\w*hosts|ipaddress\.|is_private/.test(window)) return true
   if (!k || k.length < 3) return false
