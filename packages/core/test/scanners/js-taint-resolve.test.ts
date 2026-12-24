@@ -94,3 +94,30 @@ describe("js-taint — control flow", () => {
     expect(await rules({ "a.js": ok })).toEqual([])
   })
 })
+
+describe("js-taint — robustness", () => {
+  it("an if whose body is a bare loop does not stop the scan", async () => {
+    const src = `if (list) for (const a of list) { a.go() }\napp.get('/', (req, res) => { eval(req.query.c) })\n`
+    expect(await rules({ "a.js": src, "b.js": "if (x) function f() {}\n" })).toContain("js-taint-code-injection@a.js:2")
+  })
+})
+
+describe("js-taint — shapes from the web-app review (2026-12-24)", () => {
+  const h = (body: string) => `const fs = require('fs')\napp.get('/', async (req, res) => {\n  ${body}\n})\n`
+  it("a value behind our own base URL does not choose the host", async () => {
+    expect(await rules({ "a.js": h("await fetch(`${API}/users/${req.query.id}`)") })).toEqual([])
+    expect(await rules({ "a.js": h("await fetch(API + '/users/' + req.query.id)") })).toEqual([])
+    expect(await rules({ "a.js": h("const u = new URL(API); u.searchParams.set('q', req.query.q); u.search = req.query.s; await fetch(u)") })).toEqual([])
+    expect(await rules({ "a.js": h("await fetch(`${proto}://${req.query.host}/x`)") })).toContain("js-taint-ssrf@a.js:3")
+    expect(await rules({ "a.js": h("await fetch('http://' + req.query.host)") })).toContain("js-taint-ssrf@a.js:3")
+  })
+  it("character allowlists and placeholders", async () => {
+    expect(await rules({ "a.js": h("fs.readFileSync('/d/' + req.query.f.replace(/[^\\w.-]/g, '_'))") })).toEqual([])
+    expect(await rules({ "a.js": h("fs.readFileSync('/d/' + req.query.f.replace(/[^\\w./-]/g, '_'))") })).toContain("js-taint-path-traversal@a.js:3")
+    expect(await rules({ "a.js": h("db.query(`SELECT * FROM t WHERE id IN (${req.body.ids.map(() => '?').join()})`, req.body.ids)") })).toEqual([])
+  })
+  it("an upload's temporary path is ours, its name is the client's", async () => {
+    expect(await rules({ "a.js": h("fs.createReadStream(req.file.path)") })).toEqual([])
+    expect(await rules({ "a.js": h("fs.createWriteStream('/up/' + req.file.originalname)") })).toContain("js-taint-path-traversal@a.js:3")
+  })
+})

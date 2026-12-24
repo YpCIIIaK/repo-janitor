@@ -137,7 +137,7 @@ const PASS_FUNCS = new Set([
 ])
 const CLEAN_FUNCS = /^(?:parseInt|parseFloat|Number|Boolean|isNaN|Math\.\w+|Date\.\w+|crypto\.\w+|bcrypt\.\w+|uuid\w*|validator\.is\w+|Number\.\w+|\w+\.length)$/
 const SANITIZE: [RegExp, Kind[]][] = [
-  [/^(?:encodeURIComponent|encodeURI|escape|querystring\.escape)$/, ["xss", "redirect", "cmd", "sql", "file"]],
+  [/^(?:encodeURIComponent|encodeURI|escape|querystring\.escape)$/, ["xss", "redirect", "cmd", "sql", "file", "ssrf"]],
   [/(?:^|\.)(?:escapeHtml|escapeHTML|htmlEscape|encodeHTML|sanitizeHtml|sanitize|purify|xss|filterXSS|he\.encode|he\.escape|_\.escape|validator\.escape|DOMPurify\.sanitize|escape_html)$/, ["xss"]],
   [/^path\.basename$/, ["file"]],
   [/(?:^|\.)(?:escape|escapeId|escapeLiteral|escapeIdentifier|format)$/, ["sql"]],
@@ -578,6 +578,8 @@ class Ctx {
       let root: Node = left
       while (root.type === "MemberExpression") root = root.object as Node
       if (root.type === "ThisExpression") { env.set(lt, v); return }
+      // url.search = …, url.pathname = …: parts of a URL behind the host.
+      if (/^(?:search|hash|pathname|username|password|port)$/.test(name)) v = makeSafe(v, ["ssrf", "redirect"])
       // obj.field = tainted: the object (by its root name) now carries it.
       if (root.type === "Identifier" && v.length) {
         const k = String(root.name)
@@ -595,6 +597,7 @@ class Ctx {
       const rest = parts.slice(reqIdx + 1).filter((p) => p !== "request" && p !== "nextUrl" && p !== "req")
       // MCP: request.params.arguments of a tool call.
       if (rest[0] === "params" && rest[1] === "arguments") return this.fact(t, n, { origin: "tool" })
+      if (/^files?$/.test(rest[0] ?? "") && /^(?:path|filepath|tempFilePath|buffer|mimetype|destination|size)$/.test(rest.at(-1) ?? "")) return []
       // A bare `c.` or `r.` is too short a name to trust without a request-shaped member after it.
       if (rest.length && REQ_MEMBER.test(rest[0]) && !(/^(?:c|r|e)$/.test(parts[reqIdx]) && !/^(?:req|request)$/.test(parts[reqIdx + 1] ?? "") && !this.reqNames.has(parts[reqIdx]) && !/^(?:query|body|headers|cookies|searchParams)$/.test(rest[0]))) return this.fact(t, n)
     }
@@ -605,7 +608,9 @@ class Ctx {
     if (/(?:^|\.)(?:route|activatedRoute|router\.routerState)\.snapshot\.(?:queryParams|params|fragment|queryParamMap|paramMap)(?:\.|$)/.test(t)) return this.fact(t, n, { client: true })
     // Vue router: this.$route.query.q, route.query.q after useRoute().
     if (/(?:^|\.)\$route\.(?:query|params|hash)(?:\.|$)/.test(t) || (/^route\.(?:query|params|hash)(?:\.|$)/.test(t) && /\buseRoute\s*\(/.test(this.content))) return this.fact(t, n, { client: true })
-    if (/^(?:event|e|evt|msg|message)\.data$/.test(t) && /addEventListener\s*\(\s*['"]message['"]|onmessage/.test(this.content)) return this.fact(t, n, { client: true })
+    if (/^(?:event|e|evt|msg|message)\.data$/.test(t) && /addEventListener\s*\(\s*['"]message['"]|onmessage/.test(this.content) &&
+      // Messages of our own server, worker or extension, not of whatever page frames us.
+      !/new\s+(?:EventSource|WebSocket|ReconnectingWebSocket|SharedWorker|Worker|BroadcastChannel)\b|\bfigma\b|pluginMessage|\bvscode\b|acquireVsCodeApi|DedicatedWorker|importScripts/.test(this.content)) return this.fact(t, n, { client: true })
     return []
   }
 
@@ -624,10 +629,22 @@ class Ctx {
         // `.length` and friends carry no text.
         const prop = !n.computed ? String((n.property as Node)?.name ?? "") : ""
         if (/^(?:length|size|byteLength)$/.test(prop)) return []
+        // An uploaded file's temporary path, bytes and size are the server's; its name is the client's.
+        if (/^(?:filepath|tempFilePath|buffer|mimetype|destination)$|^path$/.test(prop) && obj.some((f) => /\.files?$/.test(f.src))) return obj.filter((f) => !/\.files?$/.test(f.src))
         return pick(obj, prop || undefined)
       }
       case "TemplateLiteral": {
-        const v = merge(...((n.expressions as Node[]) ?? []).map((e) => this.expr(e, env)))
+        // `${API}/users/${id}`: our own base comes first, so later holes no longer choose the site
+        // (`${proto}://${host}` leaves it open).
+        let fixed = false
+        const quasis = (n.quasis as Node[]) ?? []
+        const lit = (i: number) => (quasis[i]?.value as { cooked?: string })?.cooked ?? ""
+        const v = merge(...((n.expressions as Node[]) ?? []).map((e, i) => {
+          const x = this.expr(e, env)
+          const out = fixed ? makeSafe(x, ["ssrf", "redirect"]) : x
+          if (i === 0 && !lit(0).trim() && !x.length && !/^:?\/\//.test(lit(1)) && !/^['"]?$/.test(text(e))) fixed = true
+          return out
+        }))
         return this.pasted(withStep(pick(v, undefined), this.step(n, "`…${}`")), n)
       }
       case "TaggedTemplateExpression": {
@@ -641,7 +658,10 @@ class Ctx {
       case "BinaryExpression": {
         const l = this.expr(n.left as Node, env)
         const r = this.expr(n.right as Node, env)
-        return n.operator === "+" ? this.pasted(merge(l, r), n) : []
+        if (n.operator !== "+") return []
+        const left = n.left as Node
+        const ownBase = !l.length && r.length && !/^:?\/\/$/.test(literalAll(left).trim().slice(-3)) && left.type !== "StringLiteral" && !(literalLead(left) && !/^https?:\/\/[^/]+\//.test(literalLead(left)))
+        return this.pasted(merge(l, ownBase ? makeSafe(r, ["ssrf", "redirect"]) : r), n)
       }
       case "LogicalExpression": return merge(this.expr(n.left as Node, env), this.expr(n.right as Node, env))
       case "ConditionalExpression": this.expr(n.test as Node, env); return merge(this.expr(n.consequent as Node, env), this.expr(n.alternate as Node, env))
@@ -770,6 +790,8 @@ class Ctx {
       const cb = this.callbackArgs(method, recv, argNodes, a)
       const ret = this.closure(a, env, cb ?? (method === "reduce" ? [recvVal, recvVal] : elementCb ? [recvVal, []] : []))
       if (/^(?:map|flatMap|then|reduce)$/.test(method) && ret.length) return withStep(ret, line)
+      // ids.map(() => '?'): the new list holds what the callback returned, nothing of the old one.
+      if (/^(?:map|flatMap)$/.test(method)) return []
     }
 
     // Request sources that are calls: req.get('x'), req.header('x'), req.param('x'), await req.json(), searchParams.get().
@@ -822,12 +844,25 @@ class Ctx {
       return []
     }
 
+    // name.replace(/[^\w.-]/g, '_'): a character allowlist leaves nothing to inject.
+    if (/^replace(?:All)?$/.test(method) && recvVal.length && argNodes[0]?.type === "RegExpLiteral") {
+      const pat = String(argNodes[0].pattern), all = /g/.test(String(argNodes[0].flags ?? "")) || /\]\+$/.test(pat)
+      if (all && /^\[\^[^\]]*\]\+?$/.test(pat) && literalAll(argNodes[1]).length <= 1) {
+        const cls = pat.replace(/^\[\^|\]\+?$/g, "").replace(/\\[wds.-]/g, "")
+        if (!/[/\\<>'"`$;|&()]/.test(cls)) return []
+      }
+      // JSON.stringify(x).replace(/</g, '\\u003c') inside a script tag.
+      if (/^(?:<|\[<[^\]]*\])$/.test(pat) && /g/.test(String(argNodes[0].flags ?? ""))) return withStep(makeSafe(recvVal, ["xss"]), line)
+    }
+    // file.split('.').pop(): an extension has no dots left to climb with.
+    if (method === "split" && recvVal.length && argNodes[0]?.type === "StringLiteral" && argNodes[0].value === ".") return withStep(makeSafe(pick(recvVal, undefined), ["file"]), line)
     // Methods on a tainted value that hand its text on.
     if (recvVal.length && (STRING_METHODS.has(method) || /^(?:then)$/.test(method))) return withStep(merge(recvVal, method === "concat" || method === "replace" || method === "join" ? merge(...args) : []), line)
     // `['ping', host].join(' ')`, parts.push(x)
     if (recvNode?.type === "Identifier" && /^(?:push|unshift|append|set|add)$/.test(method) && args.some((a) => a.length)) {
       const k = String(recvNode.name)
-      if (env.has(k)) env.set(k, merge(env.get(k) ?? [], withStep(merge(...args), line)))
+      const added = /^(?:append|set)$/.test(method) && argNodes.length >= 2 ? makeSafe(args[1] ?? [], ["ssrf", "redirect"]) : merge(...args)
+      if (env.has(k)) env.set(k, merge(env.get(k) ?? [], withStep(added, line)))
     }
     return []
   }
@@ -950,7 +985,7 @@ class Ctx {
     if (/^(?:send|write|end)$/.test(method) && /^(?:res|response|reply|rep|ctx\.res|this\.res)(?:$|\.)/.test(recv) && a0.length) {
       if (/<[a-zA-Z!/]/.test(literalAll(node0))) this.sink("xss", a0, n, `${recv}.${method}(html)`)
       // Express serves a string as text/html unless told otherwise; Fastify and bare Node do not.
-      else this.html(a0, n, `${recv}.${method}()`, method === "send" && /\bexpress\b|\bres\b/.test(this.content) && !/fastify/i.test(this.content))
+      else this.html(a0, n, `${recv}.${method}(text)`, method === "send" && /\bexpress\b|\bres\b/.test(this.content) && !/fastify/i.test(this.content))
     }
     if (method === "html" && /^(?:c|ctx|context)$/.test(recv) && a0.length) this.sink("xss", a0.filter((f) => f.html || f.str), n, `${recv}.html()`)
     if (isNew && /^(?:Response|NextResponse)$/.test(ct) && a0.length && /text\/html/.test(this.around(n))) this.sink("xss", a0, n, `new ${ct}(html)`)
@@ -1060,14 +1095,20 @@ export const jsTaintScanner: Scanner = {
       // Only files that can see a request, a URL or a message are roots; the rest are indexed for calls.
       const ast = parseSource(content, norm)
       if (!ast) continue
-      index(project, ast, norm, content)
-      project.modules.add(norm, ast.program as Node)
+      try {
+        index(project, ast, norm, content)
+        project.modules.add(norm, ast.program as Node)
+      } catch (e) {
+        ctx.log(`[js-taint] ${norm}: ${e instanceof Error ? e.message : String(e)}`)
+        continue
+      }
       project.contents.set(norm, content)
       files.push({ file: norm, content, ast })
     }
     const ROOT = /\b(?:_?req|request|ctx|event|c)\b|@(?:Query|Body|Param|Headers|Args)\b|\b(?:registerTool|addTool|bodyParams|urlParams|Meteor\.methods|searchParams|publicProcedure|protectedProcedure)\b|\.input\(|\.tool\s*\(|\b(?:socket|ws|client|conn|connection)\.on\s*\(|\}\s*(?::\s*\w+)?\s*,\s*(?:res|reply|response)\b|\.on\s*\(\s*['"](?:message|data)|location\.|document\.(?:URL|referrer|write)|searchParams|useSearchParams|addEventListener\s*\(\s*['"]message|innerHTML|dangerouslySetInnerHTML|\.snapshot\.|bypassSecurityTrust/
     for (const f of files) {
       if (project.work > MAX_WORK) break
+      try {
       const serves = ROOT.test(f.content)
       const risky = LIB_SINK.test(f.content)
       if (!serves && !risky) continue
@@ -1077,6 +1118,10 @@ export const jsTaintScanner: Scanner = {
       if (serves) root().fn({ type: "Program", params: [], body: { type: "BlockStatement", body: program?.body ?? [] } } as Node, [], new EnvMap())
       // Library use: what an exported function pastes into a shell, eval or SQL text.
       if (risky) root().library(program)
+      } catch (e) {
+        // One file with a shape we did not expect must not take the other files' findings with it.
+        ctx.log(`[js-taint] ${f.file}: ${e instanceof Error ? e.message : String(e)}`)
+      }
     }
 
     const issues: Issue[] = []
@@ -1097,6 +1142,8 @@ export const jsTaintScanner: Scanner = {
       let confidence: Issue["confidence"] = f.guarded || f.fact.origin === "lib" ? "low" : crossFile || f.fact.origin === "tool" ? "medium" : "high"
       // File and network tools of an AI agent read what they are asked to: only a missing boundary makes it a bug.
       if (f.fact.origin === "tool" && (f.kind === "file" || f.kind === "ssrf" || f.kind === "code")) confidence = "low"
+      // Plain text sent with the default type: HTML to the browser, but only a link or a form can carry it there.
+      if (f.kind === "xss" && /\(text\)$/.test(f.fact.steps.at(-1)?.text ?? "") && confidence !== "low") confidence = /\.body\b|json\(/.test(f.fact.src) ? "low" : "medium"
       // Electron's main process: "requests" come from the app's own window, not from the network.
       const srcFile = files.find((x) => x.file === (f.fact.steps[0]?.file ?? f.file))?.content ?? ""
       if (/from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)/.test(srcFile) || /(?:^|\/)(?:electron|main)\/[^/]*$/.test(f.fact.steps[0]?.file ?? "") && /electron/.test(srcFile)) confidence = "low"

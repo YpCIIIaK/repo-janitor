@@ -133,7 +133,9 @@ export class Modules {
       case "IfStatement":
       case "TryStatement": {
         const b = (s.type === "TryStatement" ? s.block : s.consequent) as Node
-        for (const x of (b?.body as Node[]) ?? []) this.statement(mod, x)
+        // `if (x) stmt` has no block: its own `body` may be a function's or a class's.
+        if (b?.type === "BlockStatement") for (const x of (b.body as Node[]) ?? []) this.statement(mod, x)
+        else if (b) this.statement(mod, b)
         return
       }
     }

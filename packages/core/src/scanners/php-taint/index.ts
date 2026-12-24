@@ -103,6 +103,8 @@ export const phpTaintScanner: Scanner = {
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"
       // A model field linked by name only: the read may be another model's field of the same name.
       if (/ stored in field \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"
+      // The installer runs once, before the application exists, and asks its operator for these very values.
+      if (/(?:^|\/)(?:install|installer|installation|setup)\//i.test(f.file)) confidence = "low"
       // Request values packed into a query string behind a fixed URL (http_build_query) choose
       // parameters, not where the browser goes: 2 of 2 reviewed "open redirects".
       if (f.kind === "redirect" && f.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low"

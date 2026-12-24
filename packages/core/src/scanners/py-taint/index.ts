@@ -591,6 +591,8 @@ class Ctx {
           const lead = lits.slice(0, i + 1).join("")
           if (!hostOpen || !(lead === "" || SCHEME_ONLY.test(lead))) v = makeSafe(v, ["ssrf", "redirect"])
           else if (v.length) hostOpen = false
+          // f"{base}{path}": our own base comes first; f"{scheme}://{host}" leaves the host open.
+          else if (i === 0 && !lead) hostOpen = /^:?\/\//.test(lits[1] ?? "")
           else if (i > 0 || lead) hostOpen = SCHEME_ONLY.test(lead) || lead === ""
           return v
         })

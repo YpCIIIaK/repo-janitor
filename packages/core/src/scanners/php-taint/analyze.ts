@@ -1502,7 +1502,8 @@ class Ctx {
       }
       if (CLEAN_REQUEST_METHODS.has(method) && REQUEST_RECEIVER.test(recv)) return []
       // Request input
-      if (SOURCE_METHODS.has(method) && REQUEST_RECEIVER.test(recv)) {
+      // `$this->files->get($path)` is Laravel's filesystem, not the request's uploads.
+      if (SOURCE_METHODS.has(method) && REQUEST_RECEIVER.test(recv) && !(/->files$/i.test(recv) && !/req/i.test(recv))) {
         const label = `${recv}->${nameOf(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`
         return [{ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: false }]
       }
@@ -1583,6 +1584,9 @@ class Ctx {
       if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`)
       if (method === "loadxml" || method === "load") return []
       // Project method with a unique name
+      // The project's own checked versions of a value: Kernel::safeReturn($url), $this->validateRedirectUrl($url).
+      if (/^(?:safe|sanitize|clean|validate[d]?|normali[sz]e|whitelist|allowlist|allowed|ensure)[A-Z_]/.test(nameOf(what.offset)) && args.some((a) => a.length))
+        return withStep(makeSafe(merge(...args), ["file", "include", "redirect"]), { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file })
       const cls = this.classOf(what.what)
       const def = (cls && this.project.methodOf(cls, method)) || this.project.lookup(method, true)
       if (def) return this.applyCallee(def, args, n, `${recv}->${nameOf(what.offset)}()`)
@@ -1679,6 +1683,17 @@ class Ctx {
     if (fn === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", args[1] ?? [], argNodes[1], n, "preg_replace /e")
     // preg_replace('/[^a-zA-Z0-9]/', '', $x): a character allowlist leaves nothing dangerous (raspap, freescout).
     if (fn === "preg_replace" && /^\/\[\^[\w\\.\- ]+\]\+?\/[a-z]*$/i.test(literalText(argNodes[0])) && literalText(argNodes[1]) === "") return []
+
+    // array_map('intval', $ids), array_map(fn($x) => (int) $x, $ids): what the callback returns.
+    if (fn === "array_map" && argNodes[1]) {
+      const cb = argNodes[0]
+      const named = cb?.kind === "string" ? lower(String(cb.value)) : cb?.kind === "call" && cb.arguments?.[0]?.kind === "variadicplaceholder" ? lower(nameOf(cb.what)) : ""
+      if (named && CLEAN_FUNCTIONS.has(named)) return []
+      if (named && named in SANITIZERS) return withStep(makeSafe(merge(...args.slice(1)), SANITIZERS[named]), { line, text: label, file: this.file })
+      if (cb?.kind === "arrowfunc" && cb.body?.kind === "cast" && /^(?:int|integer|float|double|bool|boolean)$/.test(cb.body.type)) return []
+    }
+    // A query string: its values cannot choose the host or climb a path, and every value is URL-encoded.
+    if (fn === "http_build_query") return withStep(makeSafe(merge(...args), ["ssrf", "redirect", "file", "include", "xss", "cmd"]), { line, text: label, file: this.file })
 
     // The project's own cleaners: sanitize_resolved_theme(), resolve_language(), clean_path().
     if (/^(?:sanitize|resolve|clean|validate|normali[sz]e|whitelist|allowlist)_/i.test(fn)) return withStep(makeSafe(merge(...args), ["xss", "file", "include", "redirect"]), { line, text: label, file: this.file })
