@@ -99,6 +99,7 @@ export const phpTaintScanner: Scanner = {
       if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = "low"
       // A guard on the same value just above the sink: an allowlist, a pattern check, a same-host check.
       if (guardedNearby(contents.get(f.file) ?? "", f.line, f.source, f.kind)) confidence = "low"
+      if (f.kind === "ssrf" && addressChecked(contents, f)) confidence = "low"
       // Stored data an administrator wrote (settings screens): they would be attacking themselves.
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"
       // A model field linked by name only: the read may be another model's field of the same name.
@@ -252,6 +253,22 @@ function sourceKey(source: string): string | null {
  * For redirects, a comparison with the site's own host. isset() on the superglobal itself only
  * says the key is present. Deep-PHP review 2026-11-17: 3 allowlist and 3 same-host false positives.
  */
+/**
+ * The address is checked before it is fetched: private ranges refused, the host compared or looked up in a list,
+ * a fixed start required, or a helper named for it. Looked for in the function of every step on the way.
+ */
+export function addressChecked(contents: Map<string, string>, f: { file: string; line: number; steps: { file?: string; line: number }[] }): boolean {
+  const check = /NO_PRIV_RANGE|NO_RES_RANGE|wp_http_validate_url|wp_safe_remote_|\b(?:is|assert|check|validate|verify|ensure|guard|block|reject)_?\w*(?:ssrf|safe|public|private|internal|local|allowed|external|trusted)\w*\s*\(|SafeHttp|UrlSafety|UnsafeUrl|ssrf\w*(?:guard|protect|check|valid|safe)\w*|starts_with:https?:\/\/\w|(?:allow|white|trust|permit)\w*(?:hosts?|domains?|urls?|origins?)|in_array\s*\(\s*\$\w*(?:host|domain|url)|\$\w*host\w*\s*[!=]==?|(?:str_starts_with|strpos|strncmp)\s*\(\s*\$\w*(?:url|uri|link)\w*\s*,(?!\s*['"](?:https?|\/|:|ftp))/i
+  const at = [...f.steps.filter((s) => s.line > 0), { file: f.file, line: f.line }]
+  return at.some((s) => {
+    const lines = (contents.get(s.file ?? f.file) ?? "").split(/\r?\n/)
+    let from = Math.min(s.line, lines.length) - 1
+    for (let n = 0; from > 0 && n < 80 && !/\bfunction\s+\w+\s*\(/.test(lines[from]); n++) from--
+    // Comments are not checks: "TODO: validate that the URL is allowed".
+    return check.test(lines.slice(Math.max(0, from), s.line).filter((l) => !/^\s*(?:\/\/|#|\*|\/\*)/.test(l)).join("\n"))
+  })
+}
+
 export function guardedNearby(content: string, line: number, source: string, kind: string): boolean {
   if (!content) return false
   const window = content.split(/\r?\n/).slice(Math.max(0, line - 9), line).join("\n")

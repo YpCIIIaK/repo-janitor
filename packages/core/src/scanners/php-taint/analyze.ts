@@ -130,6 +130,13 @@ interface FnDef {
   busy?: boolean
 }
 
+/** `strpos($url, 'http') === 0`: a start that every address or absolute path has proves nothing about where it leads. */
+const OPEN_START = /^(?:https?(?::\/{0,2})?|\/{1,2}|\.\/)$/i
+/** Functions that open a file or, given an address, make a request. */
+const URL_READERS = new Set(["file_get_contents", "fopen", "readfile", "file", "copy", "simplexml_load_file", "getimagesize"])
+/** A name that says the value is an address: $imageUrl, image_url, $remoteUri, webhook. */
+const URL_WORD = /(?:^|[^a-z])(?:url|uri|href|webhook|endpoint)s?(?:$|[^a-z])|[a-z](?:Url|URL|Uri|URI|Href|Webhook|Endpoint)s?(?![a-z])/
+
 const MAX_FACTS = 6
 const MAX_STEPS = 8
 
@@ -624,6 +631,15 @@ export class Project {
       const found = annotatedParams(action(d))
       if (found.size) d.route = found
     }
+    for (const defs of this.methods.values()) for (const d of defs) {
+      const name = nameOf(d.node.name)
+      // Yii: actionShow($id) reads its parameters from the query string.
+      if (/^action[A-Z]/.test(name) && /\b(?:yii|craft)\\/.test(d.content) && /\bextends\s+\\?[\w\\]*Controller\b/.test(d.content))
+        for (const i of action(d).text) (d.route ??= new Map()).set(i, { name: d.params[i], path: true })
+      // Laravel's validation rule: the value under check is still raw input.
+      if (/^(?:validate|passes)$/.test(name) && d.params.length >= 2 && /Contracts\\Validation\\(?:ValidationRule|InvokableRule|Rule)\b/.test(d.content) && /\bimplements\b[^{]*Rule\b/.test(d.content))
+        (d.route ??= new Map()).set(1, { name: d.params[1], path: true })
+    }
     for (const f of this.files) for (const route of laravelRoutes(f.content)) {
       for (const d of this.methods.get(route.method) ?? []) {
         if (d.cls !== route.cls) continue
@@ -1001,7 +1017,7 @@ class Ctx {
       }
       // Path containment: strpos(realpath($p), $base) === 0 keeps $p inside $base.
       if (call?.kind === "call" && /^(?:strpos|stripos|mb_strpos)$/.test(lower(nameOf(call.what))) && other?.kind === "number" && Number(other.value) === 0) {
-        const k = keyOf(this.unwrap(call.arguments?.[0]))
+        const k = OPEN_START.test(literalText(call.arguments?.[1])) ? null : keyOf(this.unwrap(call.arguments?.[0]))
         if (k) return negated ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
       }
       if (call?.kind === "call") {
@@ -1018,7 +1034,7 @@ class Ctx {
     }
     if (test.kind === "call" && /^(?:str_starts_with|wp_is_stream|validate_file)$/.test(lower(nameOf(test.what)))) {
       const fn = lower(nameOf(test.what))
-      const k = keyOf(this.unwrap(test.arguments?.[0]))
+      const k = fn === "str_starts_with" && OPEN_START.test(literalText(test.arguments?.[1])) ? null : keyOf(this.unwrap(test.arguments?.[0]))
       // validate_file() returns 0 when the path is fine: `if (validate_file($p) !== 0) die` / `if (0 === validate_file($p))`.
       if (!k) return { whenTrue: [], whenFalse: [] }
       return fn === "validate_file" ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
@@ -1525,6 +1541,46 @@ class Ctx {
   /** Env of the expression being evaluated (for sink-side checks). */
   private currentEnv: Env | null = null
 
+  /** file_get_contents($x): a whole address from the request is a request made by the server, anything else a file. */
+  private readSink(v: Value, arg: Node, at: Node, label: string) {
+    const own = exprText(arg)
+    if (literalText(arg) === "php://input") return
+    // $baseUrl . '/x?q=' . $q: an address of ours; the rest of it is not a file name.
+    let first = arg
+    while (first?.kind === "bin" && first.type === ".") first = first.left
+    if (first?.kind === "encapsed") first = first.value?.[0]?.expression
+    if (first !== arg && /url|uri|endpoint|host/i.test(exprText(first))) return this.sink("ssrf", v, arg, at, label)
+    const checked = arg?.kind === "variable" && typeof arg.name === "string" &&
+      new RegExp(`\\$${arg.name}\\s*=\\s*filter_var\\([^;]*FILTER_VALIDATE_URL|filter_var\\(\\s*\\$${arg.name}\\s*,\\s*FILTER_VALIDATE_URL`).test(this.content)
+    const isUrl = (f: Fact) => !f.safe.has("mid") && !f.safe.has("ssrf") && (checked || URL_WORD.test(own) || URL_WORD.test(f.src ?? "") || f.steps.some((x) => URL_WORD.test(x.text)))
+    this.sink("ssrf", v.filter(isUrl), arg, at, label)
+    // $verifyUrl = $base . '?key=' . $_GET['key']: part of an address, not of a file name.
+    if (label !== "getimagesize()") this.sink("file", v.filter((f) => !isUrl(f) && !(arg?.kind === "variable" && f.safe.has("mid") && URL_WORD.test(own))), arg, at, label)
+  }
+
+  /** An HTTP client by its class or by how the chain starts: `new Client` (Guzzle), Laravel's `Http::…->`, `createGuzzleClient()`. */
+  private isHttpClient(n: Node): boolean {
+    if (/GuzzleHttp|HttpClient/.test(this.content) && /^(?:guzzle)?(?:http)?client(?:interface)?$/i.test(this.classOf(n) ?? "")) return true
+    for (let c = n; c; c = c.kind === "call" || c.kind === "propertylookup" || c.kind === "nullsafepropertylookup" ? c.what : null) {
+      if (c.kind === "call" && /^create(?:guzzle|http)\w*client$|^httpclient$/i.test(nameOf(c.what?.offset ?? c.what))) return true
+      if (c.kind === "staticlookup") return /^Http$/i.test(shortName(nameOf(c.what))) && /Facades\\Http\b/.test(this.content)
+    }
+    return false
+  }
+
+  /** Whether this function checks the type of an uploaded file (Laravel rules here or in its form request, or by hand). */
+  private checksUpload(at: Node): boolean {
+    const end = at?.loc?.start?.offset ?? 0
+    const start = Math.max(this.content.lastIndexOf("function", end), 0)
+    const rules = /mimes:|mimetypes:|extensions:|['"|]image['"|]|File::(?:types|image)|Rule::(?:file|imageFile)|(?:allowed|valid|white|permitted|accepted|supported)\w*(?:ext|type|mime)|(?:ext|type|mime)\w*(?:allowed|valid)|in_array\s*\([^;]*ext/i
+    if (rules.test(this.content.slice(start, end))) return true
+    // public function store(StorePhotoRequest $request): its rules() live in that class.
+    const form = /function\s+\w+\s*\([^)]*?\b(\w+Request)\s+\$/.exec(this.content.slice(start, start + 600))?.[1]
+    if (!form || /^(?:Http|Server|Symfony)?Request$/.test(form)) return false
+    const info = this.project.methodOf(shortName(form), "rules")
+    return !info || rules.test(info.content)
+  }
+
   private args(n: Node, env: Env): Value[] {
     this.currentEnv = env
     return (n.arguments ?? []).map((a: Node) => this.expr(a?.kind === "variadic" ? a.what : a, env))
@@ -1536,6 +1592,8 @@ class Ctx {
     if (n.what?.kind === "variable") this.sink("code", this.expr(n.what, env), n.what, n, "new $class")
     if (/(?:^|\\)(?:redirectresponse|redirect)$/.test(cls)) this.sink("redirect", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
     if (/(?:^|\\)(?:splfileobject|splfileinfo|directoryiterator|ziparchive)$/.test(cls)) this.sink("file", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
+    if (/^(?:guzzle)?(?:http)?client$/.test(lower(shortName(cls) ?? "")) && /GuzzleHttp/.test(this.content))
+      for (const item of n.arguments?.[0]?.items ?? []) if (/^base_ur[il]$/.test(literalText(item?.key))) this.sink("ssrf", this.expr(item.value, env), item.value, n, "new Client(base_uri)")
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
     if (/(?:^|\\)pdo$/.test(cls)) return []
     const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null
@@ -1648,7 +1706,22 @@ class Ctx {
       }
       // setUrl() is a fetch only on an HTTP client; on a bookmark or an entry it stores a link (wallabag, shaarli).
       if (method === "setopt" || (method === "seturl" && /curl|http|client|request|fetch|guzzle/i.test(recv))) this.sink("ssrf", args[method === "setopt" ? 1 : 0] ?? [], argNodes[method === "setopt" ? 1 : 0], n, `${recv}->${method}()`)
-      if (/^(?:request|get|post|put|delete|head|patch)$/.test(method) && /(?:client|guzzle|http)$/i.test(recv)) {
+      if (/^getclient(?:originalname|originalextension|filename)$/.test(method) && !args.length) {
+        // The name the client gave the file. Symfony drops its folders; PSR-7 does not.
+        const safe = ALL_SAFE.filter((k) => k !== "upload" && !(method === "getclientfilename" && k === "file"))
+        const label = `${recv}->${nameOf(what.offset)}()`
+        return [{ src: label, safe: new Set<SafeKind>(safe), steps: [{ line, text: label, file: this.file }], weak: false }]
+      }
+      if (/^(?:storeas|storepubliclyas|putfileas|move|moveto)$/.test(method)) {
+        const named = merge(...args).filter((f) => /->getClient/.test(f.src ?? ""))
+        if (named.length) {
+          const shape = argNodes.map((a) => `${exprText(a)} ${literalText(a)}`).join(" ")
+          const web = method === "move" || method === "moveto" ? !/storage_path|sys_get_temp_dir|tmp|cache/i.test(shape) : method === "storepubliclyas" || /public/i.test(shape)
+          if (web && !this.checksUpload(n)) this.sink("upload", named, argNodes[argNodes.length - 1], n, `${recv}->${nameOf(what.offset)}()`)
+          return []
+        }
+      }
+      if (/^(?:request|get|post|put|delete|head|patch|getasync|postasync)$/.test(method) && (/(?:client|guzzle|http)$/i.test(recv) || this.isHttpClient(what.what))) {
         const urlArg = method === "request" ? 1 : 0
         this.sink("ssrf", args[urlArg] ?? [], argNodes[urlArg], n, `${recv}->${method}()`)
         return []
@@ -1727,7 +1800,10 @@ class Ctx {
         if (fn === "mail" && i === 4) kind = "cmd"
         // Opening a URL chosen by the request is SSRF rather than path traversal.
         if (kind === "file" && /^(?:https?|ftp):\/\//i.test(leadingLiteral(argNodes[i]))) kind = "ssrf"
-        if (fn === "fopen" && argNodes[0] && literalText(argNodes[0]) === "php://input") continue
+        if (kind === "file" && URL_READERS.has(fn) && i === 0) {
+          this.readSink(args[i], argNodes[i], n, label)
+          continue
+        }
         if (fn === "redirect" && i === 0 && !argNodes.length) continue
         if (kind === "privesc" && (leadingLiteral(argNodes[i]) || argNodes[i]?.kind === "bin" || argNodes[i]?.kind === "encapsed")) continue
         this.sink(kind, args[i], argNodes[i], n, label)

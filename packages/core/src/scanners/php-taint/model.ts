@@ -274,6 +274,7 @@ export const FUNCTION_SINKS: Record<string, { arg: number | "last"; kind: SinkKi
   register_shutdown_function: [{ arg: 0, kind: "code" }],
   fopen: [{ arg: 0, kind: "file" }],
   file_get_contents: [{ arg: 0, kind: "file" }],
+  getimagesize: [{ arg: 0, kind: "file" }],
   file_put_contents: [{ arg: 0, kind: "file" }],
   readfile: [{ arg: 0, kind: "file" }],
   file: [{ arg: 0, kind: "file" }],

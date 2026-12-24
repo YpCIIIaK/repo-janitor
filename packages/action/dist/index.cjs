@@ -117506,6 +117506,7 @@ var FUNCTION_SINKS2 = {
   register_shutdown_function: [{ arg: 0, kind: "code" }],
   fopen: [{ arg: 0, kind: "file" }],
   file_get_contents: [{ arg: 0, kind: "file" }],
+  getimagesize: [{ arg: 0, kind: "file" }],
   file_put_contents: [{ arg: 0, kind: "file" }],
   readfile: [{ arg: 0, kind: "file" }],
   file: [{ arg: 0, kind: "file" }],
@@ -117709,6 +117710,9 @@ function originOf2(f3) {
   return o2;
 }
 var originText = (f3) => `${f3.source}|${f3.steps.filter((x3) => x3.line).map((x3) => `${x3.file ?? f3.file}:${x3.line}`).join(">")}`;
+var OPEN_START = /^(?:https?(?::\/{0,2})?|\/{1,2}|\.\/)$/i;
+var URL_READERS = /* @__PURE__ */ new Set(["file_get_contents", "fopen", "readfile", "file", "copy", "simplexml_load_file", "getimagesize"]);
+var URL_WORD = /(?:^|[^a-z])(?:url|uri|href|webhook|endpoint)s?(?:$|[^a-z])|[a-z](?:Url|URL|Uri|URI|Href|Webhook|Endpoint)s?(?![a-z])/;
 var MAX_FACTS4 = 6;
 var MAX_STEPS2 = 8;
 var parser2 = new import_php_parser2.Engine({
@@ -118142,6 +118146,13 @@ var Project4 = class {
       const found = annotatedParams(action(d2));
       if (found.size) d2.route = found;
     }
+    for (const defs of this.methods.values()) for (const d2 of defs) {
+      const name = nameOf2(d2.node.name);
+      if (/^action[A-Z]/.test(name) && /\b(?:yii|craft)\\/.test(d2.content) && /\bextends\s+\\?[\w\\]*Controller\b/.test(d2.content))
+        for (const i of action(d2).text) (d2.route ??= /* @__PURE__ */ new Map()).set(i, { name: d2.params[i], path: true });
+      if (/^(?:validate|passes)$/.test(name) && d2.params.length >= 2 && /Contracts\\Validation\\(?:ValidationRule|InvokableRule|Rule)\b/.test(d2.content) && /\bimplements\b[^{]*Rule\b/.test(d2.content))
+        (d2.route ??= /* @__PURE__ */ new Map()).set(1, { name: d2.params[1], path: true });
+    }
     for (const f3 of this.files) for (const route of laravelRoutes(f3.content)) {
       for (const d2 of this.methods.get(route.method) ?? []) {
         if (d2.cls !== route.cls) continue;
@@ -118481,7 +118492,7 @@ var Ctx4 = class _Ctx4 {
         return negated ? { whenTrue: [], whenFalse: [pinned] } : { whenTrue: [pinned], whenFalse: [] };
       }
       if (call?.kind === "call" && /^(?:strpos|stripos|mb_strpos)$/.test(lower4(nameOf2(call.what))) && other?.kind === "number" && Number(other.value) === 0) {
-        const k2 = keyOf2(this.unwrap(call.arguments?.[0]));
+        const k2 = OPEN_START.test(literalText2(call.arguments?.[1])) ? null : keyOf2(this.unwrap(call.arguments?.[0]));
         if (k2) return negated ? { whenTrue: [], whenFalse: [k2] } : { whenTrue: [k2], whenFalse: [] };
       }
       if (call?.kind === "call") {
@@ -118497,7 +118508,7 @@ var Ctx4 = class _Ctx4 {
     }
     if (test.kind === "call" && /^(?:str_starts_with|wp_is_stream|validate_file)$/.test(lower4(nameOf2(test.what)))) {
       const fn2 = lower4(nameOf2(test.what));
-      const k2 = keyOf2(this.unwrap(test.arguments?.[0]));
+      const k2 = fn2 === "str_starts_with" && OPEN_START.test(literalText2(test.arguments?.[1])) ? null : keyOf2(this.unwrap(test.arguments?.[0]));
       if (!k2) return { whenTrue: [], whenFalse: [] };
       return fn2 === "validate_file" ? { whenTrue: [], whenFalse: [k2] } : { whenTrue: [k2], whenFalse: [] };
     }
@@ -118953,6 +118964,39 @@ var Ctx4 = class _Ctx4 {
     const k2 = n?.kind === "variable" && typeof n.name === "string" ? n.name.toLowerCase() : null;
     return !!k2 && (this.prefixedVars.get(k2) ?? false);
   }
+  /** file_get_contents($x): a whole address from the request is a request made by the server, anything else a file. */
+  readSink(v2, arg, at2, label) {
+    const own2 = exprText2(arg);
+    if (literalText2(arg) === "php://input") return;
+    let first = arg;
+    while (first?.kind === "bin" && first.type === ".") first = first.left;
+    if (first?.kind === "encapsed") first = first.value?.[0]?.expression;
+    if (first !== arg && /url|uri|endpoint|host/i.test(exprText2(first))) return this.sink("ssrf", v2, arg, at2, label);
+    const checked = arg?.kind === "variable" && typeof arg.name === "string" && new RegExp(`\\$${arg.name}\\s*=\\s*filter_var\\([^;]*FILTER_VALIDATE_URL|filter_var\\(\\s*\\$${arg.name}\\s*,\\s*FILTER_VALIDATE_URL`).test(this.content);
+    const isUrl = (f3) => !f3.safe.has("mid") && !f3.safe.has("ssrf") && (checked || URL_WORD.test(own2) || URL_WORD.test(f3.src ?? "") || f3.steps.some((x3) => URL_WORD.test(x3.text)));
+    this.sink("ssrf", v2.filter(isUrl), arg, at2, label);
+    if (label !== "getimagesize()") this.sink("file", v2.filter((f3) => !isUrl(f3) && !(arg?.kind === "variable" && f3.safe.has("mid") && URL_WORD.test(own2))), arg, at2, label);
+  }
+  /** An HTTP client by its class or by how the chain starts: `new Client` (Guzzle), Laravel's `Http::…->`, `createGuzzleClient()`. */
+  isHttpClient(n) {
+    if (/GuzzleHttp|HttpClient/.test(this.content) && /^(?:guzzle)?(?:http)?client(?:interface)?$/i.test(this.classOf(n) ?? "")) return true;
+    for (let c3 = n; c3; c3 = c3.kind === "call" || c3.kind === "propertylookup" || c3.kind === "nullsafepropertylookup" ? c3.what : null) {
+      if (c3.kind === "call" && /^create(?:guzzle|http)\w*client$|^httpclient$/i.test(nameOf2(c3.what?.offset ?? c3.what))) return true;
+      if (c3.kind === "staticlookup") return /^Http$/i.test(shortName(nameOf2(c3.what))) && /Facades\\Http\b/.test(this.content);
+    }
+    return false;
+  }
+  /** Whether this function checks the type of an uploaded file (Laravel rules here or in its form request, or by hand). */
+  checksUpload(at2) {
+    const end = at2?.loc?.start?.offset ?? 0;
+    const start = Math.max(this.content.lastIndexOf("function", end), 0);
+    const rules = /mimes:|mimetypes:|extensions:|['"|]image['"|]|File::(?:types|image)|Rule::(?:file|imageFile)|(?:allowed|valid|white|permitted|accepted|supported)\w*(?:ext|type|mime)|(?:ext|type|mime)\w*(?:allowed|valid)|in_array\s*\([^;]*ext/i;
+    if (rules.test(this.content.slice(start, end))) return true;
+    const form = /function\s+\w+\s*\([^)]*?\b(\w+Request)\s+\$/.exec(this.content.slice(start, start + 600))?.[1];
+    if (!form || /^(?:Http|Server|Symfony)?Request$/.test(form)) return false;
+    const info = this.project.methodOf(shortName(form), "rules");
+    return !info || rules.test(info.content);
+  }
   args(n, env) {
     this.currentEnv = env;
     return (n.arguments ?? []).map((a) => this.expr(a?.kind === "variadic" ? a.what : a, env));
@@ -118963,6 +119007,9 @@ var Ctx4 = class _Ctx4 {
     if (n.what?.kind === "variable") this.sink("code", this.expr(n.what, env), n.what, n, "new $class");
     if (/(?:^|\\)(?:redirectresponse|redirect)$/.test(cls)) this.sink("redirect", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf2(n.what)}`);
     if (/(?:^|\\)(?:splfileobject|splfileinfo|directoryiterator|ziparchive)$/.test(cls)) this.sink("file", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf2(n.what)}`);
+    if (/^(?:guzzle)?(?:http)?client$/.test(lower4(shortName(cls) ?? "")) && /GuzzleHttp/.test(this.content)) {
+      for (const item of n.arguments?.[0]?.items ?? []) if (/^base_ur[il]$/.test(literalText2(item?.key))) this.sink("ssrf", this.expr(item.value, env), item.value, n, "new Client(base_uri)");
+    }
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf2(n.what)}`);
     if (/(?:^|\\)pdo$/.test(cls)) return [];
     const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null;
@@ -119059,7 +119106,21 @@ var Ctx4 = class _Ctx4 {
         return [];
       }
       if (method === "setopt" || method === "seturl" && /curl|http|client|request|fetch|guzzle/i.test(recv)) this.sink("ssrf", args[method === "setopt" ? 1 : 0] ?? [], argNodes[method === "setopt" ? 1 : 0], n, `${recv}->${method}()`);
-      if (/^(?:request|get|post|put|delete|head|patch)$/.test(method) && /(?:client|guzzle|http)$/i.test(recv)) {
+      if (/^getclient(?:originalname|originalextension|filename)$/.test(method) && !args.length) {
+        const safe = ALL_SAFE2.filter((k2) => k2 !== "upload" && !(method === "getclientfilename" && k2 === "file"));
+        const label2 = `${recv}->${nameOf2(what.offset)}()`;
+        return [{ src: label2, safe: new Set(safe), steps: [{ line, text: label2, file: this.file }], weak: false }];
+      }
+      if (/^(?:storeas|storepubliclyas|putfileas|move|moveto)$/.test(method)) {
+        const named = merge4(...args).filter((f3) => /->getClient/.test(f3.src ?? ""));
+        if (named.length) {
+          const shape = argNodes.map((a) => `${exprText2(a)} ${literalText2(a)}`).join(" ");
+          const web = method === "move" || method === "moveto" ? !/storage_path|sys_get_temp_dir|tmp|cache/i.test(shape) : method === "storepubliclyas" || /public/i.test(shape);
+          if (web && !this.checksUpload(n)) this.sink("upload", named, argNodes[argNodes.length - 1], n, `${recv}->${nameOf2(what.offset)}()`);
+          return [];
+        }
+      }
+      if (/^(?:request|get|post|put|delete|head|patch|getasync|postasync)$/.test(method) && (/(?:client|guzzle|http)$/i.test(recv) || this.isHttpClient(what.what))) {
         const urlArg = method === "request" ? 1 : 0;
         this.sink("ssrf", args[urlArg] ?? [], argNodes[urlArg], n, `${recv}->${method}()`);
         return [];
@@ -119120,7 +119181,10 @@ var Ctx4 = class _Ctx4 {
         if (fn2 === "unserialize" && argNodes[1] && /allowed_classes/.test(literalText2(argNodes[1]) + JSON.stringify(argNodes[1]).slice(0, 400))) continue;
         if (fn2 === "mail" && i === 4) kind = "cmd";
         if (kind === "file" && /^(?:https?|ftp):\/\//i.test(leadingLiteral2(argNodes[i]))) kind = "ssrf";
-        if (fn2 === "fopen" && argNodes[0] && literalText2(argNodes[0]) === "php://input") continue;
+        if (kind === "file" && URL_READERS.has(fn2) && i === 0) {
+          this.readSink(args[i], argNodes[i], n, label);
+          continue;
+        }
         if (fn2 === "redirect" && i === 0 && !argNodes.length) continue;
         if (kind === "privesc" && (leadingLiteral2(argNodes[i]) || argNodes[i]?.kind === "bin" || argNodes[i]?.kind === "encapsed")) continue;
         this.sink(kind, args[i], argNodes[i], n, label);
@@ -119881,6 +119945,7 @@ var phpTaintScanner2 = {
       if (/HTTP_HOST|^\$_SERVER$/.test(f3.source) && f3.kind !== "sql" && f3.kind !== "cmd") confidence = confidence === "high" ? "medium" : "low";
       if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f3.source) && f3.kind !== "sql" && f3.kind !== "cmd") confidence = "low";
       if (guardedNearby2(contents.get(f3.file) ?? "", f3.line, f3.source, f3.kind)) confidence = "low";
+      if (f3.kind === "ssrf" && addressChecked(contents, f3)) confidence = "low";
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
       if (/ stored in field \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f3.source)) confidence = "low";
       if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f3.file)) confidence = "low";
@@ -120008,6 +120073,16 @@ function trace2(f3) {
 }
 function sourceKey2(source) {
   return source.match(/\[\s*['"]([\w-]+)['"]\s*\]|\(\s*['"]([\w-]+)['"]\s*\)/)?.slice(1).find(Boolean) ?? null;
+}
+function addressChecked(contents, f3) {
+  const check2 = /NO_PRIV_RANGE|NO_RES_RANGE|wp_http_validate_url|wp_safe_remote_|\b(?:is|assert|check|validate|verify|ensure|guard|block|reject)_?\w*(?:ssrf|safe|public|private|internal|local|allowed|external|trusted)\w*\s*\(|SafeHttp|UrlSafety|UnsafeUrl|ssrf\w*(?:guard|protect|check|valid|safe)\w*|starts_with:https?:\/\/\w|(?:allow|white|trust|permit)\w*(?:hosts?|domains?|urls?|origins?)|in_array\s*\(\s*\$\w*(?:host|domain|url)|\$\w*host\w*\s*[!=]==?|(?:str_starts_with|strpos|strncmp)\s*\(\s*\$\w*(?:url|uri|link)\w*\s*,(?!\s*['"](?:https?|\/|:|ftp))/i;
+  const at2 = [...f3.steps.filter((s) => s.line > 0), { file: f3.file, line: f3.line }];
+  return at2.some((s) => {
+    const lines = (contents.get(s.file ?? f3.file) ?? "").split(/\r?\n/);
+    let from = Math.min(s.line, lines.length) - 1;
+    for (let n = 0; from > 0 && n < 80 && !/\bfunction\s+\w+\s*\(/.test(lines[from]); n++) from--;
+    return check2.test(lines.slice(Math.max(0, from), s.line).filter((l3) => !/^\s*(?:\/\/|#|\*|\/\*)/.test(l3)).join("\n"));
+  });
 }
 function guardedNearby2(content, line, source, kind) {
   if (!content) return false;
