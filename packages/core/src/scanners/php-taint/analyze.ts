@@ -117,6 +117,10 @@ interface SinkUse {
 interface Summary {
   /** What parameters taken by reference hold when the function ends. */
   refs?: Map<number, Value>
+  /** What the method stored in its object (`$this->title = $title`), by property. */
+  sets?: Map<string, Value>
+  /** It returns `$this`. */
+  fluent?: boolean
   /** Facts the function returns: request data, or `param` facts for pass-through. */
   returns: Value
   /** Parameters that reach a sink inside the function. */
@@ -213,7 +217,8 @@ function take(v: Value, key: string | null): Value {
   for (const f of v) {
     if (f.at !== undefined) {
       const [head, ...rest] = f.at.split(SEP)
-      if (k === undefined || head === k) out.push({ ...f, at: rest.length ? rest.join(SEP) : undefined })
+      // Properties of an object of ours are kept as `->name`; nobody walks over them.
+      if (k === undefined ? !head.startsWith("->") : head === k || head === `->${k}`) out.push({ ...f, at: rest.length ? rest.join(SEP) : undefined })
     } else if (f.param === undefined || f.loose) out.push(f)
     else if (k === undefined || (f.sel?.split(SEP).length ?? 0) >= 3) out.push({ ...f, loose: true })
     else out.push({ ...f, sel: f.sel === undefined ? k : f.sel + SEP + k })
@@ -221,7 +226,7 @@ function take(v: Value, key: string | null): Value {
   return out
 }
 /** The value as text or as a list whose elements moved: where it sat no longer matters. */
-const flat = (v: Value): Value => v.some((f) => f.at !== undefined || f.param !== undefined && !f.loose) ? v.map((f) => ({ ...f, at: undefined, loose: f.param !== undefined ? true : undefined })) : v
+const flat = (v: Value): Value => v.some((f) => f.at !== undefined || f.param !== undefined && !f.loose) ? v.filter((f) => !f.at?.startsWith("->")).map((f) => ({ ...f, at: undefined, loose: f.param !== undefined ? true : undefined })) : v
 /** The part of an argument that a parameter fact of the callee stands for. */
 function chosen(arg: Value, use: { sel?: string; loose?: boolean }): Value {
   let v = arg
@@ -414,6 +419,16 @@ export class Project {
   readonly storedWrites = new Map<string, Fact[]>()
   /** Seeded for pass 2: reading these tables yields what pass 1 saw written into them. */
   storedSources?: Map<string, Fact[]>
+  /** `$this->name` inside a method stands for the property of whatever object the method is called on: a parameter numbered from 1000. */
+  private fieldIds = new Map<string, number>()
+  private fieldNames: string[] = []
+  fieldParam(name: string): number {
+    const k = name.toLowerCase()
+    let id = this.fieldIds.get(k)
+    if (id === undefined) { id = 1000 + this.fieldNames.length; this.fieldIds.set(k, id); this.fieldNames.push(k) }
+    return id
+  }
+  fieldName(id: number): string { return this.fieldNames[id - 1000] ?? "" }
   /** Closures being analysed right now: one that calls itself is not entered twice. */
   readonly running = new Set<object>()
   private fns = new Map<string, FnDef[]>()
@@ -838,7 +853,7 @@ export class Project {
       env.set(p, [param, ...author, ...routed])
     })
     ctx.saveEnd(ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env))
-    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks), refs: ctx.summary!.refs }
+    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks), refs: ctx.summary!.refs, sets: ctx.summary!.sets, fluent: ctx.summary!.fluent }
     def.busy = false
     return def.summary
   }
@@ -966,6 +981,7 @@ class Ctx {
       case "return": {
         const v = n.expr ? this.expr(n.expr, env) : []
         this.saveRefs(env)
+        if (this.summary && n.expr?.kind === "variable" && n.expr.name === "this") this.summary.fluent = true
         if (this.summary && v.length) this.summary.returns = merge(this.summary.returns, withStep(v, { line: lineOf(n), text: "return", file: this.file }))
         return null
       }
@@ -1254,7 +1270,17 @@ class Ctx {
   /** Parameters taken by reference: what they hold at the end goes back to the caller. */
   refs = new Map<string, number>()
   private saveRefs(env: Env | null) {
-    if (!env || !this.summary || !this.refs.size) return
+    if (!env || !this.summary) return
+    if (this.cls) for (const k of env.keysUnder("$this")) {
+      const prop = /^->(\w+)$/.exec(k.slice(5))?.[1], v = prop ? env.get(k) : undefined
+      if (!prop || !v?.length) continue
+      // Reading `$this->a` and leaving it alone is no write.
+      const wrote = v.filter((f) => !(f.param === this.project.fieldParam(prop) && f.sel === undefined))
+      if (!wrote.length) continue
+      this.summary.sets ??= new Map()
+      this.summary.sets.set(prop, merge(this.summary.sets.get(prop) ?? [], wrote))
+    }
+    if (!this.refs.size) return
     this.summary.refs ??= new Map()
     for (const [name, i] of this.refs) this.summary.refs.set(i, merge(this.summary.refs.get(i) ?? [], env.get(name) ?? []))
   }
@@ -1389,6 +1415,8 @@ class Ctx {
         if (owner) {
           const stored = this.project.field(owner.cls, owner.prop)
           if (stored) return [{ ...stored, steps: [...stored.steps, this.step(n, exprText(n))].slice(-MAX_STEPS) }]
+          if (this.summary && this.cls && n.kind !== "staticlookup" && n.what?.kind === "variable" && n.what.name === "this")
+            return [{ param: this.project.fieldParam(owner.prop), safe: new Set(), steps: [this.step(n, exprText(n))], weak: false }]
         }
         // Another object's property that request data was set on somewhere (pass 2).
         if (!owner && n.kind !== "staticlookup" && !(n.what?.kind === "variable" && n.what.name === "this") && typeof n.offset?.name === "string") {
@@ -1711,8 +1739,7 @@ class Ctx {
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
     if (/(?:^|\\)pdo$/.test(cls)) return []
     const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null
-    if (ctor) this.applyCallee(ctor, args, n, `new ${nameOf(n.what)}()`)
-    return []
+    return ctor ? this.applyCallee(ctor, args, n, `new ${nameOf(n.what)}()`) : []
   }
 
   /**
@@ -1806,12 +1833,12 @@ class Ctx {
       }
       // A result set hands out the rows it was read with ($result->fetch_assoc()).
       if (/^fetch(?:_?(?:assoc|array|row|object|all|column|one))?$|^fetchall(?:associative)?$|^row_array$|^result_array$/i.test(method)) {
-        const recvVal = recvAll.filter((f) => f.src)
+        const recvVal = flat(recvAll.filter((f) => f.src))
         if (recvVal.length) return withStep(recvVal, { line, text: `${recv}->${method}()`, file: this.file })
       }
       // Any object that carries request data hands it out through its getters ($data->get_param('x')).
       if (SOURCE_METHODS.has(method)) {
-        const recvVal = recvAll.filter((f) => f.src)
+        const recvVal = flat(recvAll.filter((f) => f.src))
         if (recvVal.length) return withStep(recvVal, { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file })
       }
       if (method === "set_role" || method === "add_role" || method === "add_cap") {
@@ -1848,7 +1875,7 @@ class Ctx {
         return withStep(makeSafe(merge(...args), ["file", "include", "redirect", ...(/^(?:sanit|clean|escape)/.test(nameOf(what.offset)) ? ["xss" as const] : [])]), { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file })
       const cls = this.classOf(what.what)
       const def = (cls && this.project.methodOf(cls, method)) || this.project.lookup(method, true)
-      if (def) return this.applyCallee(def, args, n, `${recv}->${nameOf(what.offset)}()`)
+      if (def) return this.applyCallee(def, args, n, `${recv}->${nameOf(what.offset)}()`, recvAll)
       return []
     }
 
@@ -2066,14 +2093,31 @@ class Ctx {
   }
 
   /** Apply a project function's summary at a call site. */
-  private applyCallee(def: FnDef, args: Value[], call: Node, label: string): Value {
+  private applyCallee(def: FnDef, args: Value[], call: Node, label: string, recvAll: Value = []): Value {
     const s = this.project.summary(def)
     if (!s) return []
     const callStep: Step = { line: lineOf(call), text: label, file: this.file }
+    const env = this.currentEnv
+    // The object the method runs on, and what its properties hold here.
+    const on: Node = /lookup$/.test(call.what?.kind ?? "") && call.what.kind !== "staticlookup" ? call.what.what : null
+    const self = call.kind === "call" && (on?.kind === "variable" && on.name === "this" || call.what?.kind === "staticlookup" && /^(?:parent|self|static)/.test(call.what.what?.kind ?? ""))
+    const seen = new Map<number, Value>()
+    const argOf = (i: number): Value => {
+      if (i < 1000) return args[i] ?? []
+      let v = seen.get(i)
+      if (!v) {
+        v = []
+        const name = this.project.fieldName(i)
+        if (self) v = env?.get(`$this->${name}`) ?? (this.summary && this.cls ? [{ param: i, safe: new Set(), steps: [], weak: false }] : [])
+        else if (on && env) v = env.get(`${exprText(on).toLowerCase()}->${name}`) ?? take(recvAll.filter((f) => f.at?.startsWith("->") || f.param !== undefined && !f.loose && on.kind === "variable"), name)
+        seen.set(i, v)
+      }
+      return v
+    }
     // Parameters that reach sinks inside the callee.
     for (const use of s.sinks) {
       if ((use.kind === "account" || use.kind === "privesc") && this.guarded) continue
-      const arg = chosen(args[use.param] ?? [], use)
+      const arg = chosen(argOf(use.param), use)
       if (!arg.length) continue
       for (const f of arg) {
         if (f.safe.has(use.kind) || use.safe.has(use.kind)) continue
@@ -2093,14 +2137,28 @@ class Ctx {
       let out: Value = []
       for (const r of v) {
         if (r.src) out = merge(out, [{ ...r, steps: [...r.steps, callStep].slice(-MAX_STEPS) }])
-        else if (r.param !== undefined && args[r.param]?.length) {
-          const part = chosen(args[r.param], r)
+        else if (r.param !== undefined && argOf(r.param).length) {
+          const part = chosen(argOf(r.param), r)
           out = merge(out, (r.at === undefined ? part : r.at.split(SEP).reduceRight((v, k) => put(v, k), part)).map((f) => ({ ...f, safe: new Set([...f.safe, ...r.safe]), steps: [...f.steps, callStep].slice(-MAX_STEPS), weak: f.weak || r.weak })))
         }
       }
       return out
     }
-    const env = this.currentEnv
+    const made: Value[] = []
+    for (const [prop, v] of s.sets ?? []) {
+      const got = resolve(v)
+      if (!got.length) continue
+      if (call.kind === "new") made.push(put(got, `->${prop}`))
+      else if (on && !self && on.kind !== "variable") made.push(put(got, `->${prop}`))
+      else if (self && env) env.set(`$this->${prop}`, merge(env.get(`$this->${prop}`) ?? [], got))
+      else if (on?.kind === "variable" && typeof on.name === "string" && env) {
+        const k = on.name.toLowerCase()
+        env.set(k, merge(env.get(k) ?? [], put(got, `->${prop}`)))
+      }
+    }
+    if (call.kind === "new") return merge(...made)
+    // `return $this`: the same object, for the next call of the chain.
+    if (s.fluent && on && !self) return merge(on.kind === "variable" && typeof on.name === "string" ? (env?.get(on.name.toLowerCase()) ?? []).filter((f) => f.at?.startsWith("->")) : recvAll.filter((f) => f.at?.startsWith("->")), ...made, resolve(s.returns))
     if (env) for (const [i, v] of s.refs ?? []) {
       const target = call.arguments?.[i]
       if (target && v.length && /^(?:variable|offsetlookup|propertylookup)$/.test(target.kind)) this.assignTo(target, resolve(v), env)
@@ -2110,6 +2168,7 @@ class Ctx {
 
   /** Reach a sink: report request data, or record a parameter use for the summary. */
   private sink(kind: SinkKind, v: Value, argNode: Node, at: Node, sink: string) {
+    v = v.filter((f) => !f.at?.startsWith("->"))
     if (!v.length) return
     if (kind === "sql") this.recordStoredWrite(v, argNode, at)
     if (kind === "upload") {

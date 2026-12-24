@@ -117781,14 +117781,14 @@ function take(v2, key) {
   for (const f3 of v2) {
     if (f3.at !== void 0) {
       const [head, ...rest] = f3.at.split(SEP);
-      if (k2 === void 0 || head === k2) out.push({ ...f3, at: rest.length ? rest.join(SEP) : void 0 });
+      if (k2 === void 0 ? !head.startsWith("->") : head === k2 || head === `->${k2}`) out.push({ ...f3, at: rest.length ? rest.join(SEP) : void 0 });
     } else if (f3.param === void 0 || f3.loose) out.push(f3);
     else if (k2 === void 0 || (f3.sel?.split(SEP).length ?? 0) >= 3) out.push({ ...f3, loose: true });
     else out.push({ ...f3, sel: f3.sel === void 0 ? k2 : f3.sel + SEP + k2 });
   }
   return out;
 }
-var flat = (v2) => v2.some((f3) => f3.at !== void 0 || f3.param !== void 0 && !f3.loose) ? v2.map((f3) => ({ ...f3, at: void 0, loose: f3.param !== void 0 ? true : void 0 })) : v2;
+var flat = (v2) => v2.some((f3) => f3.at !== void 0 || f3.param !== void 0 && !f3.loose) ? v2.filter((f3) => !f3.at?.startsWith("->")).map((f3) => ({ ...f3, at: void 0, loose: f3.param !== void 0 ? true : void 0 })) : v2;
 function chosen(arg, use) {
   let v2 = arg;
   for (const k2 of use.sel?.split(SEP) ?? []) v2 = take(v2, k2);
@@ -117939,6 +117939,9 @@ var Project4 = class {
   constructor() {
     /** Request data written to a table: table → the facts that reached the INSERT/UPDATE (pass 1). */
     this.storedWrites = /* @__PURE__ */ new Map();
+    /** `$this->name` inside a method stands for the property of whatever object the method is called on: a parameter numbered from 1000. */
+    this.fieldIds = /* @__PURE__ */ new Map();
+    this.fieldNames = [];
     /** Closures being analysed right now: one that calls itself is not entered twice. */
     this.running = /* @__PURE__ */ new Set();
     this.fns = /* @__PURE__ */ new Map();
@@ -117961,6 +117964,19 @@ var Project4 = class {
     this.failed = /* @__PURE__ */ new Set();
     /** Included files already run in this pass, by file and the data in scope: what they wrote, or null if they exit. */
     this.includeRuns = /* @__PURE__ */ new Map();
+  }
+  fieldParam(name) {
+    const k2 = name.toLowerCase();
+    let id = this.fieldIds.get(k2);
+    if (id === void 0) {
+      id = 1e3 + this.fieldNames.length;
+      this.fieldIds.set(k2, id);
+      this.fieldNames.push(k2);
+    }
+    return id;
+  }
+  fieldName(id) {
+    return this.fieldNames[id - 1e3] ?? "";
   }
   /** define('NAME', <request data>) anywhere in the project. */
   taintConstant(name, f3) {
@@ -118328,7 +118344,7 @@ var Project4 = class {
       env.set(p2, [param, ...author, ...routed]);
     });
     ctx.saveEnd(ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env));
-    def.summary = { returns: ctx.summary.returns, sinks: distinctUses(ctx.summary.sinks), refs: ctx.summary.refs };
+    def.summary = { returns: ctx.summary.returns, sinks: distinctUses(ctx.summary.sinks), refs: ctx.summary.refs, sets: ctx.summary.sets, fluent: ctx.summary.fluent };
     def.busy = false;
     return def.summary;
   }
@@ -118450,6 +118466,7 @@ var Ctx4 = class _Ctx4 {
       case "return": {
         const v2 = n.expr ? this.expr(n.expr, env) : [];
         this.saveRefs(env);
+        if (this.summary && n.expr?.kind === "variable" && n.expr.name === "this") this.summary.fluent = true;
         if (this.summary && v2.length) this.summary.returns = merge4(this.summary.returns, withStep4(v2, { line: lineOf11(n), text: "return", file: this.file }));
         return null;
       }
@@ -118703,7 +118720,16 @@ var Ctx4 = class _Ctx4 {
     return { line: lineOf11(n), text: text7, file: this.file };
   }
   saveRefs(env) {
-    if (!env || !this.summary || !this.refs.size) return;
+    if (!env || !this.summary) return;
+    if (this.cls) for (const k2 of env.keysUnder("$this")) {
+      const prop = /^->(\w+)$/.exec(k2.slice(5))?.[1], v2 = prop ? env.get(k2) : void 0;
+      if (!prop || !v2?.length) continue;
+      const wrote = v2.filter((f3) => !(f3.param === this.project.fieldParam(prop) && f3.sel === void 0));
+      if (!wrote.length) continue;
+      this.summary.sets ??= /* @__PURE__ */ new Map();
+      this.summary.sets.set(prop, merge4(this.summary.sets.get(prop) ?? [], wrote));
+    }
+    if (!this.refs.size) return;
     this.summary.refs ??= /* @__PURE__ */ new Map();
     for (const [name, i] of this.refs) this.summary.refs.set(i, merge4(this.summary.refs.get(i) ?? [], env.get(name) ?? []));
   }
@@ -118833,6 +118859,8 @@ var Ctx4 = class _Ctx4 {
         if (owner) {
           const stored = this.project.field(owner.cls, owner.prop);
           if (stored) return [{ ...stored, steps: [...stored.steps, this.step(n, exprText2(n))].slice(-MAX_STEPS2) }];
+          if (this.summary && this.cls && n.kind !== "staticlookup" && n.what?.kind === "variable" && n.what.name === "this")
+            return [{ param: this.project.fieldParam(owner.prop), safe: /* @__PURE__ */ new Set(), steps: [this.step(n, exprText2(n))], weak: false }];
         }
         if (!owner && n.kind !== "staticlookup" && !(n.what?.kind === "variable" && n.what.name === "this") && typeof n.offset?.name === "string") {
           const read = this.fieldRead(n.offset.name, n, exprText2(n.what));
@@ -119128,8 +119156,7 @@ var Ctx4 = class _Ctx4 {
     if (/(?:^|\\)(?:soapclient)$/.test(cls)) this.sink("ssrf", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf2(n.what)}`);
     if (/(?:^|\\)pdo$/.test(cls)) return [];
     const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null;
-    if (ctor) this.applyCallee(ctor, args, n, `new ${nameOf2(n.what)}()`);
-    return [];
+    return ctor ? this.applyCallee(ctor, args, n, `new ${nameOf2(n.what)}()`) : [];
   }
   /**
    * A filter constant handed to any call decides what comes back, whoever implements it:
@@ -119209,11 +119236,11 @@ var Ctx4 = class _Ctx4 {
         if (method === "get_contents" || method === "get_contents_array") return [];
       }
       if (/^fetch(?:_?(?:assoc|array|row|object|all|column|one))?$|^fetchall(?:associative)?$|^row_array$|^result_array$/i.test(method)) {
-        const recvVal = recvAll.filter((f3) => f3.src);
+        const recvVal = flat(recvAll.filter((f3) => f3.src));
         if (recvVal.length) return withStep4(recvVal, { line, text: `${recv}->${method}()`, file: this.file });
       }
       if (SOURCE_METHODS2.has(method)) {
-        const recvVal = recvAll.filter((f3) => f3.src);
+        const recvVal = flat(recvAll.filter((f3) => f3.src));
         if (recvVal.length) return withStep4(recvVal, { line, text: `${recv}->${nameOf2(what.offset)}()`, file: this.file });
       }
       if (method === "set_role" || method === "add_role" || method === "add_cap") {
@@ -119246,7 +119273,7 @@ var Ctx4 = class _Ctx4 {
         return withStep4(makeSafe4(merge4(...args), ["file", "include", "redirect", .../^(?:sanit|clean|escape)/.test(nameOf2(what.offset)) ? ["xss"] : []]), { line, text: `${recv}->${nameOf2(what.offset)}()`, file: this.file });
       const cls = this.classOf(what.what);
       const def2 = cls && this.project.methodOf(cls, method) || this.project.lookup(method, true);
-      if (def2) return this.applyCallee(def2, args, n, `${recv}->${nameOf2(what.offset)}()`);
+      if (def2) return this.applyCallee(def2, args, n, `${recv}->${nameOf2(what.offset)}()`, recvAll);
       return [];
     }
     if (what?.kind === "variable" || what?.kind === "offsetlookup" || what?.kind === "encapsed" || what?.kind === "bin") {
@@ -119447,13 +119474,29 @@ var Ctx4 = class _Ctx4 {
     }
   }
   /** Apply a project function's summary at a call site. */
-  applyCallee(def, args, call, label) {
+  applyCallee(def, args, call, label, recvAll = []) {
     const s = this.project.summary(def);
     if (!s) return [];
     const callStep = { line: lineOf11(call), text: label, file: this.file };
+    const env = this.currentEnv;
+    const on2 = /lookup$/.test(call.what?.kind ?? "") && call.what.kind !== "staticlookup" ? call.what.what : null;
+    const self = call.kind === "call" && (on2?.kind === "variable" && on2.name === "this" || call.what?.kind === "staticlookup" && /^(?:parent|self|static)/.test(call.what.what?.kind ?? ""));
+    const seen = /* @__PURE__ */ new Map();
+    const argOf = (i) => {
+      if (i < 1e3) return args[i] ?? [];
+      let v2 = seen.get(i);
+      if (!v2) {
+        v2 = [];
+        const name = this.project.fieldName(i);
+        if (self) v2 = env?.get(`$this->${name}`) ?? (this.summary && this.cls ? [{ param: i, safe: /* @__PURE__ */ new Set(), steps: [], weak: false }] : []);
+        else if (on2 && env) v2 = env.get(`${exprText2(on2).toLowerCase()}->${name}`) ?? take(recvAll.filter((f3) => f3.at?.startsWith("->") || f3.param !== void 0 && !f3.loose && on2.kind === "variable"), name);
+        seen.set(i, v2);
+      }
+      return v2;
+    };
     for (const use of s.sinks) {
       if ((use.kind === "account" || use.kind === "privesc") && this.guarded) continue;
-      const arg = chosen(args[use.param] ?? [], use);
+      const arg = chosen(argOf(use.param), use);
       if (!arg.length) continue;
       for (const f3 of arg) {
         if (f3.safe.has(use.kind) || use.safe.has(use.kind)) continue;
@@ -119471,14 +119514,27 @@ var Ctx4 = class _Ctx4 {
       let out = [];
       for (const r2 of v2) {
         if (r2.src) out = merge4(out, [{ ...r2, steps: [...r2.steps, callStep].slice(-MAX_STEPS2) }]);
-        else if (r2.param !== void 0 && args[r2.param]?.length) {
-          const part = chosen(args[r2.param], r2);
+        else if (r2.param !== void 0 && argOf(r2.param).length) {
+          const part = chosen(argOf(r2.param), r2);
           out = merge4(out, (r2.at === void 0 ? part : r2.at.split(SEP).reduceRight((v3, k2) => put(v3, k2), part)).map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...r2.safe]), steps: [...f3.steps, callStep].slice(-MAX_STEPS2), weak: f3.weak || r2.weak })));
         }
       }
       return out;
     };
-    const env = this.currentEnv;
+    const made = [];
+    for (const [prop, v2] of s.sets ?? []) {
+      const got = resolve4(v2);
+      if (!got.length) continue;
+      if (call.kind === "new") made.push(put(got, `->${prop}`));
+      else if (on2 && !self && on2.kind !== "variable") made.push(put(got, `->${prop}`));
+      else if (self && env) env.set(`$this->${prop}`, merge4(env.get(`$this->${prop}`) ?? [], got));
+      else if (on2?.kind === "variable" && typeof on2.name === "string" && env) {
+        const k2 = on2.name.toLowerCase();
+        env.set(k2, merge4(env.get(k2) ?? [], put(got, `->${prop}`)));
+      }
+    }
+    if (call.kind === "new") return merge4(...made);
+    if (s.fluent && on2 && !self) return merge4(on2.kind === "variable" && typeof on2.name === "string" ? (env?.get(on2.name.toLowerCase()) ?? []).filter((f3) => f3.at?.startsWith("->")) : recvAll.filter((f3) => f3.at?.startsWith("->")), ...made, resolve4(s.returns));
     if (env) for (const [i, v2] of s.refs ?? []) {
       const target = call.arguments?.[i];
       if (target && v2.length && /^(?:variable|offsetlookup|propertylookup)$/.test(target.kind)) this.assignTo(target, resolve4(v2), env);
@@ -119487,6 +119543,7 @@ var Ctx4 = class _Ctx4 {
   }
   /** Reach a sink: report request data, or record a parameter use for the summary. */
   sink(kind, v2, argNode, at2, sink) {
+    v2 = v2.filter((f3) => !f3.at?.startsWith("->"));
     if (!v2.length) return;
     if (kind === "sql") this.recordStoredWrite(v2, argNode, at2);
     if (kind === "upload") {
@@ -120093,6 +120150,7 @@ var phpTaintScanner2 = {
     const issues = [];
     const seen = /* @__PURE__ */ new Set();
     const byId = /* @__PURE__ */ new Map();
+    const inside = /* @__PURE__ */ new Map();
     const reach = reachability2(project);
     const CAP = /\b(?:current_user_can|is_super_admin|user_can|check_admin_referer)\s*\(/;
     for (const f3 of project.findings.sort(byPlace2)) {
@@ -120144,7 +120202,11 @@ var phpTaintScanner2 = {
         ...f3.alt?.length ? { altFlows: distinctFlows2(flowOf4(f3), f3.alt.map(flowOf4)) } : {}
       });
       byId.set(id, issues[issues.length - 1]);
+      const from = f3.steps[0], to2 = f3.steps[f3.steps.length - 1];
+      if (from?.file && to2?.file && from.line && to2.line && !(from.file === f3.file && from.line === f3.line) && `${to2.file}:${to2.line}` !== `${f3.file}:${f3.line}`)
+        inside.set(issues[issues.length - 1], `${f3.kind}|${f3.source}|${from.file}:${from.line}|${to2.file}:${to2.line}`);
     }
+    mergeSamePath(issues, inside);
     for (const a of auditAccessControl2(project)) {
       if (issues.length >= MAX_FINDINGS6) break;
       const rule = `php-taint-${a.kind}`;
@@ -120211,6 +120273,20 @@ var phpTaintScanner2 = {
     return issues;
   }
 };
+function mergeSamePath(issues, inside) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const [i, k2] of inside) groups.set(k2, [...groups.get(k2) ?? [], i]);
+  const drop = /* @__PURE__ */ new Set();
+  const rank3 = { high: 0, medium: 1, low: 2 };
+  for (const l3 of groups.values()) {
+    if (l3.length < 2) continue;
+    const [best, ...rest] = [...l3].sort((a, b3) => (rank3[a.confidence ?? "high"] ?? 0) - (rank3[b3.confidence ?? "high"] ?? 0));
+    for (const i of rest) drop.add(i);
+    const named = rest.slice(0, 3).map((i) => i.location).join(", ");
+    best.detail += ` The same path is also entered from ${named}${rest.length > 3 ? ` and ${rest.length - 3} more places` : ""}.`;
+  }
+  if (drop.size) issues.splice(0, issues.length, ...issues.filter((i) => !drop.has(i)));
+}
 function byPlace2(a, b3) {
   return a.file.localeCompare(b3.file) || a.line - b3.line;
 }

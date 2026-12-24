@@ -66,6 +66,7 @@ export const phpTaintScanner: Scanner = {
     // xss_r/index.php echoes $html from low.php, medium.php and high.php, and
     // each source file is a separate place to fix.
     const byId = new Map<string, Issue>()
+    const inside = new Map<Issue, string>()
     const reach = reachability(project)
     const CAP = /\b(?:current_user_can|is_super_admin|user_can|check_admin_referer)\s*\(/
     for (const f of project.findings.sort(byPlace)) {
@@ -125,7 +126,12 @@ export const phpTaintScanner: Scanner = {
         ...(f.alt?.length ? { altFlows: distinctFlows(flowOf(f), f.alt.map(flowOf)) } : {}),
       })
       byId.set(id, issues[issues.length - 1])
+      // Reported at the call that hands the value in: the source and the dangerous call may both be further inside.
+      const from = f.steps[0], to = f.steps[f.steps.length - 1]
+      if (from?.file && to?.file && from.line && to.line && !(from.file === f.file && from.line === f.line) && `${to.file}:${to.line}` !== `${f.file}:${f.line}`)
+        inside.set(issues[issues.length - 1], `${f.kind}|${f.source}|${from.file}:${from.line}|${to.file}:${to.line}`)
     }
+    mergeSamePath(issues, inside)
 
     // Broken access control: public / any-user entry points reaching privileged actions.
     for (const a of auditAccessControl(project)) {
@@ -184,6 +190,25 @@ export const phpTaintScanner: Scanner = {
     if (issues.length >= MAX_FINDINGS) ctx.log(`[php-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
     return issues
   },
+}
+
+/**
+ * A framework that reads the request and opens the file itself, called from 196 pages, is one thing to fix, not 196:
+ * findings with the same source line and the same dangerous line become the most certain one, which names the other callers.
+ */
+function mergeSamePath(issues: Issue[], inside: Map<Issue, string>) {
+  const groups = new Map<string, Issue[]>()
+  for (const [i, k] of inside) groups.set(k, [...(groups.get(k) ?? []), i])
+  const drop = new Set<Issue>()
+  const rank = { high: 0, medium: 1, low: 2 } as Record<string, number>
+  for (const l of groups.values()) {
+    if (l.length < 2) continue
+    const [best, ...rest] = [...l].sort((a, b) => (rank[a.confidence ?? "high"] ?? 0) - (rank[b.confidence ?? "high"] ?? 0))
+    for (const i of rest) drop.add(i)
+    const named = rest.slice(0, 3).map((i) => i.location).join(", ")
+    best.detail += ` The same path is also entered from ${named}${rest.length > 3 ? ` and ${rest.length - 3} more places` : ""}.`
+  }
+  if (drop.size) issues.splice(0, issues.length, ...issues.filter((i) => !drop.has(i)))
 }
 
 function byPlace(a: Finding, b: Finding) {

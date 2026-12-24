@@ -75,3 +75,19 @@ describe("php-taint — ways of handing data on", () => {
     expect(await run("foreach (['a' => $x] as $y => $v) {}")).toEqual([])
   })
 })
+
+describe("php-taint — data kept in objects", () => {
+  const run = (body: string) => rules("php-taint", {
+    "a.php": `<?php\nclass K { public $a; private $b = 'k'; function __construct($a = '') { $this->a = $a; } function getA() { return $this->a; } function getB() { return $this->b; } function setA($v) { $this->a = $v; return $this; } function show() { readfile($this->a); } function both() { $this->show(); } }\n$x = $_GET['n'];\n${body}\n`,
+  })
+  it("follows constructor, setter, getter, chain and method", async () => {
+    expect(await missed({
+      property: "$k = new K($x); readfile($k->a);", getter: "$k = new K($x); readfile($k->getA());", inline: "readfile((new K($x))->getA());", method: "$k = new K($x); $k->show();", "method through a method": "$k = new K($x); $k->both();",
+      setter: "$k = new K(''); $k->setA($x); $k->show();", chain: "$k = new K(''); $k->setA($x)->show();", argument: "function t($k) { $k->show(); } t(new K($x));",
+    }, run)).toEqual([])
+  })
+  it("another object of the class and another property stay clean", async () => {
+    expect(await run("$k = new K($x); $j = new K('k'); $j->both();")).toEqual([])
+    expect(await run("$k = new K($x); readfile($k->getB());")).toEqual([])
+  })
+})
