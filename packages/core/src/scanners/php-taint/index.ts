@@ -1,3 +1,4 @@
+import { redirectRule, redirectsFollowed } from "../ssrf-redirect"
 import { mayGuard } from "../narrow"
 import { mergeSamePath } from "../merge-paths"
 import { pinnedSite } from "../redirect-check"
@@ -74,7 +75,9 @@ export const phpTaintScanner: Scanner = {
     const CAP = /\b(?:current_user_can|is_super_admin|user_can|check_admin_referer)\s*\(/
     for (const f of project.findings.sort(byPlace)) {
       if (issues.length >= MAX_FINDINGS) break
-      const rule = RULES[f.kind]
+      const checked = f.kind === "ssrf" && addressChecked(contents, f)
+      const hops = checked && redirectsFollowed("php-taint", contents, f.steps, f)
+      const rule = hops ? redirectRule("php-taint") : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       if (seen.has(id)) {
         const first = byId.get(id)
@@ -105,7 +108,7 @@ export const phpTaintScanner: Scanner = {
       if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = "low"
       // A guard on the same value just above the sink: an allowlist, a pattern check, a same-host check.
       if (guardedNearby(contents.get(f.file) ?? "", f.line, f.source, f.kind)) confidence = "low"
-      if (f.kind === "ssrf" && addressChecked(contents, f)) confidence = "low"
+      if (checked) confidence = hops && confidence !== "low" ? "medium" : "low"
       // Stored data an administrator wrote (settings screens): they would be attacking themselves.
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"
       // A model field linked by name only: the read may be another model's field of the same name.

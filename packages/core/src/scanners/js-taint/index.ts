@@ -2,6 +2,7 @@ import { pathHelpers } from "../path-helpers"
 import { builtAt, mergeSamePath } from "../merge-paths"
 import type { Scanner, ScanContext } from "../../scanner"
 import { weakPrefixCheck } from "../path-prefix"
+import { redirectRule, redirectsFollowed } from "../ssrf-redirect"
 import { handlerParams, type Given } from "./sources"
 import { pinnedSite, siteFixed, weakRedirectCheck } from "../redirect-check"
 import type { FlowStep, Issue, Severity } from "../../schema"
@@ -1495,7 +1496,8 @@ export const jsTaintScanner: Scanner = {
     const issues: Issue[] = []
     const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
-      const rule = f.prefix && f.guarded ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
+      const hops = f.kind === "ssrf" && f.guarded && redirectsFollowed("js-taint", project.contents, f.fact.steps, f)
+      const rule = hops ? redirectRule("js-taint") : f.prefix && f.guarded ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`
       const flow = flowOf(f)
       const existing = byId.get(id)
@@ -1519,6 +1521,7 @@ export const jsTaintScanner: Scanner = {
       // Headers and cookies are set by the attacker in their own request: reflected XSS or a redirect from them needs another bug.
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f.fact.src) && confidence !== "low") confidence = "low"
       if (f.kind === "file" && f.prefix && f.guarded && f.fact.origin !== "lib") confidence = "medium"
+      if (hops && f.fact.origin !== "lib") confidence = "medium"
       let ageDays = 0
       try { ageDays = await ctx.git.blameAgeDays(f.file, f.line) } catch { /* blame unavailable */ }
       const line = files.find((x) => x.file === f.file)?.content.split(/\r?\n/)[f.line - 1]?.trim().slice(0, 200)

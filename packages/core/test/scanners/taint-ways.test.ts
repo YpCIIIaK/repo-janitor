@@ -516,3 +516,28 @@ describe("whose field names", () => {
     "for k, v in {'a': x}.items():\n        cur.execute('UPDATE t SET a = %s' % v)",
   ])("python, the client's: %s", async (b) => { expect(await py(b)).toMatch(/sqli|ssrf/) })
 })
+
+describe("an address checked once, and redirects", () => {
+  const js = async (call: string) => (await rules("js-taint", { "a.js": `const app = require('express')()\napp.get('/', async (req, res) => {\n  const url = req.query.url\n  if (await isPrivateAddress(url)) return res.sendStatus(400)\n  const r = await ${call}\n  res.json(await r.json())\n})\n` })).join()
+  const py = async (call: string) => (await rules("py-taint", { "a.py": `import requests, httpx\nfrom flask import Flask, request\napp = Flask(__name__)\n@app.route('/')\ndef v():\n    url = request.args.get('url')\n    if is_private_url(url):\n        abort(400)\n    r = ${call}\n    return r.json()\n` })).join()
+  const php = async (call: string) => (await rules("php-taint", { "a.php": `<?php\n$url = $_GET['url'];\nif (!isSSRFSafeURL($url)) { exit; }\n${call}\n` })).join()
+  it("are followed by default or on request", async () => {
+    expect(await js("fetch(url)")).toBe("js-taint-ssrf-redirect")
+    expect(await py("requests.get(url, timeout=5)")).toBe("py-taint-ssrf-redirect")
+    expect(await py("httpx.get(url, follow_redirects=True)")).toBe("py-taint-ssrf-redirect")
+    expect(await php("$h = get_headers($url);")).toBe("php-taint-ssrf-redirect")
+    expect(await php("$ch = curl_init($url); curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);")).toBe("php-taint-ssrf-redirect")
+  })
+  it("a check in the function next to it is not about this address", async () => {
+    const src = `import requests, ipaddress\nfrom flask import Flask, request\napp = Flask(__name__)\ndef parse(t):\n    ip = ipaddress.ip_address(t)\n    return None if ip.is_private else ip\n@app.route('/')\ndef v():\n    url = request.args.get('url')\n    if not validate_url(url):\n        abort(400)\n    return requests.get(url).text\n`
+    expect(await rules("py-taint", { "a.py": src })).not.toContain("py-taint-ssrf-redirect")
+  })
+  it("are off, or each hop is checked", async () => {
+    expect(await js("fetch(url, { redirect: 'manual' })")).toBe("")
+    expect(await js("fetch(url, { dispatcher: guardedAgent })")).toBe("")
+    expect(await py("requests.get(url, allow_redirects=False)")).toBe("")
+    expect(await py("httpx.get(url)")).toBe("")
+    expect(await php("$ch = curl_init($url);")).toBe("")
+    expect(await php("$c = stream_context_create(['http' => ['follow_location' => 0]]); $h = get_headers($url, 1, $c);")).toBe("")
+  })
+})

@@ -23,11 +23,11 @@ describe("php-taint — reading an address is a request by the server, reading a
     expect(await page("getimagesize($_POST['p']);")).toEqual([])
   })
 
-  it("an address that was checked first is not reported; a comment about checking is", async () => {
+  it("an address that was checked first is reported only for the redirects it follows; a comment about checking is no check", async () => {
     const f = (check: string) => page(`$url = $_GET['url'];\n${check}\n$r = file_get_contents($url);`)
-    expect(await f("$ip = gethostbyname(parse_url($url, PHP_URL_HOST));\nif (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)) exit;")).toEqual([])
+    expect(await f("$ip = gethostbyname(parse_url($url, PHP_URL_HOST));\nif (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)) exit;")).toEqual(["php-taint-ssrf-redirect"])
     expect(await f("if (!in_array($host, $hosts)) exit;")).toEqual([])
-    expect(await f("if (!isPublicHost($url)) exit;")).toEqual([])
+    expect(await f("if (!isPublicHost($url)) exit;")).toEqual(["php-taint-ssrf-redirect"])
     expect(await f("if (!str_starts_with($url, $base)) exit;")).toEqual([])
     expect(await f("if (strpos($url, 'http') !== 0) exit;")).toEqual(["php-taint-ssrf"])
     expect(await f("// TODO: allow only allowedHosts here")).toEqual(["php-taint-ssrf"])
