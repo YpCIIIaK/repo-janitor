@@ -98,6 +98,8 @@ export const phpTaintScanner: Scanner = {
       // The Host header / the whole $_SERVER array: web servers usually accept only configured hosts.
       // Still worth a look for SQL and shell; for paths, includes, redirects and output, listed with --all.
       if (/HTTP_HOST|^\$_SERVER$/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = confidence === "high" ? "medium" : "low"
+      // Sending the browser back where it came from: an attacker's page would only get its own visitor back.
+      if (f.kind === "redirect" && /HTTP_REFERER/.test(f.source)) confidence = "low"
       // The request path ($_SERVER['REQUEST_URI'], PHP_SELF, PATH_INFO) arrives URL-encoded and
       // mostly flows into the app's own links and same-page redirects: 7 of 7 reviewed were noise.
       if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = "low"
@@ -289,7 +291,7 @@ export function guardedNearby(content: string, line: number, source: string, kin
   if (!content) return false
   const window = content.split(/\r?\n/).slice(Math.max(0, line - 9), line).join("\n")
   if (kind === "redirect" && pinnedSite(window)) return true
-  if (kind === "redirect" && /getHost\s*\(|getSchemeAndHttpHost\s*\(|PHP_URL_HOST|\$_SERVER\[\s*['"](?:HTTP_HOST|SERVER_NAME)['"]\s*\]\s*[!=]==?|redirect_allow|allowed_?hosts|isSameOrigin|is_safe_url|wp_validate_redirect/i.test(window)) return true
+  if (kind === "redirect" && /getHost\s*\(|getSchemeAndHttpHost\s*\(|PHP_URL_HOST|\$_SERVER\[\s*['"](?:HTTP_HOST|SERVER_NAME)['"]\s*\]\s*[!=]==?|redirect_allow|allowed_?hosts|isSameOrigin|is_safe_url|\b(?:allows|isAllowed|isTrusted|isRegistered)_?(?:Redirect|Host|Domain|Origin)|wp_validate_redirect/i.test(window)) return true
   const key = sourceKey(source)
   if (!key) return false
   return window.split("\n").some((l) => {

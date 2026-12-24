@@ -443,3 +443,29 @@ describe("names that only look alike", () => {
     expect(await rules("py-taint", { "b.py": other, "a.py": gate("def install(app, is_admin):") })).toEqual([])
   })
 })
+
+describe("php-taint — who chose the name", () => {
+  const php = async (b: string) => (await rules("php-taint", { "a.php": `<?php\n${b}\n` })).join()
+  const Q = "$_POST['v']"
+  it.each([
+    `foreach (load_fields() as $f) $out[$f['col']] = ${Q}; foreach ($out as $k => $v) $db->query("UPDATE t SET $k = 1");`,
+    `call_user_func([$this, 'run' . ucfirst(${Q})]);`,
+    `$file = $request->file('zip'); copy($file['tmp_name'], '/tmp/x');`,
+    `class S { static function sanitize_identifier($n) { return preg_match('/x/', $n) ? $n : ''; } } $c = S::sanitize_identifier($_POST['c']); $db->query("SELECT $c FROM t");`,
+    `header('Location: ' . $_SERVER['HTTP_REFERER']);`,
+    `function up($db, $data) { $set = implode(',', array_keys($data)); $db->query("UPDATE t SET $set"); } up($db, ['a' => ${Q}]);`,
+    `function up($db, $data) { foreach ($data as $k => $v) $db->query("UPDATE t SET $k = 1"); } up($db, ['a' => ${Q}]);`,
+    `const BAD = '/[^a-zA-Z0-9_]/'; function name($r) { if (preg_match(BAD, $r)) { throw new Exception('x'); } return $r; } $p = name(${Q}); $db->query("SELECT 1 FROM $p");`,
+  ])("%s is fine", async (b) => { expect(await php(b)).toBe("") })
+  it.each([
+    `foreach ($_POST as $k => $v) $db->query("UPDATE t SET $k = 1");`,
+    `$out[$_POST['k']] = 1; $out[$_POST['k']] = ${Q}; foreach ($out as $k => $v) $db->query("UPDATE t SET $k = 1");`,
+    `foreach (load_fields() as $f) $out[$f['col']] = ${Q}; foreach ($out as $k => $v) $db->query("UPDATE t SET a = '$v'");`,
+    `$out[] = ${Q}; $db->query("SELECT " . $out[0]);`,
+    `call_user_func(${Q});`,
+    `function up($db, $data) { $set = implode(',', array_keys($data)); $db->query("UPDATE t SET $set"); } up($db, $_POST);`,
+    `function up($db, $data) { foreach ($data as $k => $v) $db->query("UPDATE t SET $k = 1"); } up($db, $_POST['row']);`,
+    `function up($db, $data) { foreach ($data as $k => $v) $db->query("UPDATE t SET x = '$v'"); } up($db, ['a' => ${Q}]);`,
+    `if (preg_match('/[^a-z\\'"]/', ${Q})) die; $db->query("SELECT 1 FROM t WHERE a = '" . ${Q} . "'");`,
+  ])("%s is not", async (b) => { expect(await php(b)).toMatch(/sqli|code/) })
+})

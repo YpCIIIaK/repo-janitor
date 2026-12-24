@@ -44,6 +44,11 @@ export const isNegated = (pattern: string) => /^\[\^[^\]]+\][+*]?$/.test(pattern
  * through; a list of shell characters or `..` is weak but meant as one.
  */
 export function mayGuard(pattern: string, kind: string): boolean {
+  // `/[^a-z'.\/]/` lets the listed characters through: a quote, `<` or `../` among them is no protection where it does harm.
+  if (isNegated(pattern)) {
+    const lets = pattern.slice(2, pattern.lastIndexOf("]")), climbs = lets.includes(".") && lets.includes("/")
+    return !(/^sql/.test(kind) ? lets.includes("'") : kind === "xss" ? lets.includes("<") : kind === "file" ? climbs : false)
+  }
   if (isNarrow(pattern) || /^\(?\[\^/.test(pattern)) return true
   if (kind === "file") return /\\\.\\\.|\\\.\{2|\[\.\]\{?|\\\/|\[\\*\//.test(pattern)
   // `^https?://` fixes the scheme, not the site.

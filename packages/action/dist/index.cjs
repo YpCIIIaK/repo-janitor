@@ -120337,6 +120337,10 @@ function isNarrow2(pattern) {
 }
 var isNegated2 = (pattern) => /^\[\^[^\]]+\][+*]?$/.test(pattern);
 function mayGuard2(pattern, kind) {
+  if (isNegated2(pattern)) {
+    const lets = pattern.slice(2, pattern.lastIndexOf("]")), climbs = lets.includes(".") && lets.includes("/");
+    return !(/^sql/.test(kind) ? lets.includes("'") : kind === "xss" ? lets.includes("<") : kind === "file" ? climbs : false);
+  }
   if (isNarrow2(pattern) || /^\(?\[\^/.test(pattern)) return true;
   if (kind === "file") return /\\\.\\\.|\\\.\{2|\[\.\]\{?|\\\/|\[\\*\//.test(pattern);
   if (kind === "ssrf" || kind === "redirect") return /[a-z0-9-]\\?\.[a-z]{2,}|localhost|127|\^\(?\\?\/|\(\?!/i.test(pattern.replace(/^\^?\(?(?:\?:)?(?:ftp\|)?https?\??\)?:(?:\\?\/){0,2}/, ""));
@@ -121343,7 +121347,7 @@ function merge4(...vals) {
     for (const f3 of v2) {
       if (f3.safe.size >= ALL_SAFE2.length && ALL_SAFE2.every((k2) => f3.safe.has(k2))) continue;
       const from = f3.steps.slice(0, 2).map((x3) => `${x3.file ?? ""}:${x3.line}:${x3.text}`).join(">");
-      const key = `${f3.src ?? ""}|${f3.param ?? ""}|${f3.at ?? ""}|${f3.sel ?? ""}|${f3.loose ? 1 : 0}|${[...f3.safe].sort().join(",")}|${f3.weak}|${f3.noSlash ? 1 : 0}|${from}`;
+      const key = `${f3.src ?? ""}|${f3.param ?? ""}|${f3.at ?? ""}|${f3.sel ?? ""}|${f3.loose ? 1 : 0}|${f3.keys ? 1 : 0}|${[...f3.safe].sort().join(",")}|${f3.weak}|${f3.noSlash ? 1 : 0}|${from}`;
       if (seen.has(key)) continue;
       const slot = `${f3.at ?? ""}|${f3.sel ?? ""}`;
       const n = slots.get(slot) ?? 0;
@@ -121358,13 +121362,14 @@ function merge4(...vals) {
 }
 var SEP2 = "	";
 var put2 = (v2, key) => key === null ? flat2(v2) : v2.map((f3) => ({ ...f3, at: [key.toLowerCase(), ...f3.at === void 0 ? [] : f3.at.split(SEP2)].slice(0, 3).join(SEP2) }));
+var OUR_KEY = "*";
 function take2(v2, key) {
   const k2 = key?.toLowerCase();
   const out = [];
   for (const f3 of v2) {
     if (f3.at !== void 0) {
       const [head, ...rest] = f3.at.split(SEP2);
-      if (k2 === void 0 ? !head.startsWith("->") : head === k2 || head === `->${k2}`) out.push({ ...f3, at: rest.length ? rest.join(SEP2) : void 0 });
+      if (k2 === void 0 ? !head.startsWith("->") : head === k2 || head === OUR_KEY || head === `->${k2}`) out.push({ ...f3, at: rest.length ? rest.join(SEP2) : void 0 });
     } else if (f3.param === void 0 || f3.loose) out.push(f3);
     else if (k2 === void 0 || (f3.sel?.split(SEP2).length ?? 0) >= 3) out.push({ ...f3, loose: true });
     else out.push({ ...f3, sel: f3.sel === void 0 ? k2 : f3.sel + SEP2 + k2 });
@@ -121372,9 +121377,11 @@ function take2(v2, key) {
   return out;
 }
 var flat2 = (v2) => v2.some((f3) => f3.at !== void 0 || f3.param !== void 0 && !f3.loose) ? v2.filter((f3) => !f3.at?.startsWith("->")).map((f3) => ({ ...f3, at: void 0, loose: f3.param !== void 0 ? true : void 0 })) : v2;
+var namesIn = (v2) => v2.filter((f3) => f3.at === void 0).map((f3) => f3.param !== void 0 && !f3.loose ? { ...f3, loose: true, keys: true } : f3);
 function chosen2(arg, use) {
   let v2 = arg;
   for (const k2 of use.sel?.split(SEP2) ?? []) v2 = take2(v2, k2);
+  if (use.keys) return namesIn(v2);
   return use.loose ? flat2(v2) : v2;
 }
 var litKey2 = (n) => n?.kind === "string" || n?.kind === "number" ? String(n.value) : null;
@@ -121435,13 +121442,13 @@ function sameFacts2(a, b3) {
   if (a.length !== b3.length) return false;
   return a.every((f3, i) => {
     const g2 = b3[i];
-    return f3 === g2 || f3.src === g2.src && f3.param === g2.param && f3.at === g2.at && f3.sel === g2.sel && f3.loose === g2.loose && f3.weak === g2.weak && f3.safe.size === g2.safe.size && [...f3.safe].every((k2) => g2.safe.has(k2));
+    return f3 === g2 || f3.src === g2.src && f3.param === g2.param && f3.at === g2.at && f3.sel === g2.sel && f3.loose === g2.loose && f3.keys === g2.keys && f3.weak === g2.weak && f3.safe.size === g2.safe.size && [...f3.safe].every((k2) => g2.safe.has(k2));
   });
 }
 var shortName2 = (n) => typeof n === "string" ? n.split("\\").pop().toLowerCase() : "";
 function taintOf2(env) {
   const out = [];
-  for (const [k2, v2] of env) if (v2.length) out.push(`${k2}=${v2.map((f3) => `${f3.src ?? f3.param}/${f3.at ?? ""}/${f3.sel ?? ""}/${f3.weak ? 1 : 0}/${[...f3.safe].sort().join("+")}/${f3.steps.map((x3) => `${x3.file}:${x3.line}`).join(">")}`).join(",")}`);
+  for (const [k2, v2] of env) if (v2.length) out.push(`${k2}=${v2.map((f3) => `${f3.src ?? f3.param}/${f3.at ?? ""}/${f3.sel ?? ""}${f3.keys ? "#" : ""}/${f3.weak ? 1 : 0}/${[...f3.safe].sort().join("+")}/${f3.steps.map((x3) => `${x3.file}:${x3.line}`).join(">")}`).join(",")}`);
   return out.sort().join(";");
 }
 function distinctUses2(uses) {
@@ -122078,7 +122085,7 @@ var Ctx4 = class _Ctx4 {
         const src = this.expr(n.source, env);
         const cur = cloneEnv2(env);
         const line = lineOf11(n);
-        if (n.key) this.assignTo(n.key, withStep4(flat2(src.filter((f3) => f3.at === void 0)), { line, text: `foreach key`, file: this.file }), cur);
+        if (n.key) this.assignTo(n.key, withStep4(namesIn(src), { line, text: `foreach key`, file: this.file }), cur);
         if (n.value) this.assignTo(n.value, withStep4(take2(src, null), { line, text: `foreach value`, file: this.file }), cur);
         return this.loop(n.body, cur);
       }
@@ -122231,7 +122238,11 @@ var Ctx4 = class _Ctx4 {
       if (!VALIDATORS2.has(fn2)) return { whenTrue: [], whenFalse: [] };
       const arg = fn2 === "preg_match" ? test.arguments?.[1] : test.arguments?.[0];
       if (fn2 === "preg_match") {
-        const pattern = literalText2(test.arguments?.[0]);
+        const pattern = literalText2(test.arguments?.[0]) || this.constantText(test.arguments?.[0]);
+        if (/^(\W)\[\^(?:\\[wd-]|[\w ,-])+\]\+?\1[iDu]*$/.test(pattern)) {
+          const k2 = keyOf2(this.unwrap(arg));
+          return k2 ? { whenTrue: [], whenFalse: [k2] } : { whenTrue: [], whenFalse: [] };
+        }
         const close = pattern.search(/[^\w\s][a-zA-Z]*$/);
         if (close < 1 || /m/.test(pattern.slice(close + 1)) || !isNarrow2(pattern.slice(1, close))) return { whenTrue: [], whenFalse: [] };
       }
@@ -122240,6 +122251,12 @@ var Ctx4 = class _Ctx4 {
       return name ? { whenTrue: [name], whenFalse: [] } : { whenTrue: [], whenFalse: [] };
     }
     return { whenTrue: [], whenFalse: [] };
+  }
+  /** The text of a constant written in this file: `const NAME_RE = '/…/'`, `self::NAME_RE`, `define('NAME_RE', '/…/')`. */
+  constantText(n) {
+    const name = nameOf3(n?.kind === "staticlookup" ? n.offset : n).split("\\").pop().replace(/\W/g, "");
+    if (!name) return "";
+    return new RegExp(`(?:\\bconst\\s+(?:\\w+\\s+)?${name}\\s*=|\\bdefine\\s*\\(\\s*['"]${name}['"]\\s*,)\\s*(['"])(.*?)\\1\\s*[;)]`).exec(this.content)?.[2] ?? "";
   }
   validate(env, names) {
     const all = names.filter((n) => !/^(?:path|site):/.test(n));
@@ -122442,11 +122459,11 @@ var Ctx4 = class _Ctx4 {
       if (base?.kind === "variable" && typeof base.name === "string") {
         const key = base.name.toLowerCase();
         let kept3 = v2;
-        for (let t2 = target; t2?.kind === "offsetlookup"; t2 = t2.what) kept3 = put2(kept3, litKey2(t2.offset));
+        for (let t2 = target; t2?.kind === "offsetlookup"; t2 = t2.what) kept3 = put2(kept3, this.keyFor(t2.offset, env));
         env.set(key, merge4(env.get(key) ?? [], withStep4(kept3, this.step(target, `$${base.name}[]`))));
       } else if (base) {
         let kept3 = v2;
-        for (let t2 = target; t2?.kind === "offsetlookup"; t2 = t2.what) kept3 = put2(kept3, litKey2(t2.offset));
+        for (let t2 = target; t2?.kind === "offsetlookup"; t2 = t2.what) kept3 = put2(kept3, this.keyFor(t2.offset, env));
         this.assignTo(base, kept3, env, true);
       }
     } else if (target.kind === "propertylookup" || target.kind === "nullsafepropertylookup" || target.kind === "staticlookup") {
@@ -122465,6 +122482,10 @@ var Ctx4 = class _Ctx4 {
         if (item) this.assignTo(item.kind === "entry" ? item.value : item, take2(v2, key), env);
       }
     }
+  }
+  /** The key an element is stored under: as written, ours but unknown, or null when the request chose it. */
+  keyFor(offset, env) {
+    return litKey2(offset) ?? (offset && this.expr(offset, env).length ? null : OUR_KEY);
   }
   /** Request data in `n`, after evaluating any sinks inside it. */
   expr(n, env) {
@@ -122488,7 +122509,7 @@ var Ctx4 = class _Ctx4 {
           if (stored) return [{ src: `$_SESSION['${n.offset.value}'] \u2190 ${stored.src}`, safe: new Set(stored.safe), steps: [{ line: stored.line, text: `${stored.src} \u2192 $_SESSION['${n.offset.value}']`, file: stored.file }, this.step(n, `$_SESSION['${n.offset.value}']`)], weak: stored.weak }];
           return [];
         }
-        if (n.offset?.kind === "string" && /^(?:tmp_name|size|error)$/.test(String(n.offset.value)) && exprText2(base).toLowerCase().startsWith("$_files")) return [];
+        if (n.offset?.kind === "string" && /^(?:tmp_name|size|error)$/.test(String(n.offset.value)) && (exprText2(base).startsWith("$_FILES") || String(n.offset.value) === "tmp_name")) return [];
         if (base?.kind === "variable" && /^(?:request|req|wp_rest_request)$/i.test(String(base.name)) && !env.has(String(base.name).toLowerCase())) {
           const label = `$${base.name}[${n.offset?.kind === "string" ? `'${n.offset.value}'` : "\u2026"}]`;
           return [{ src: label, safe: /* @__PURE__ */ new Set(), steps: [this.step(n, label)], weak: false }];
@@ -122832,8 +122853,9 @@ var Ctx4 = class _Ctx4 {
    * filter in a parameter, so the wrapper's own body cannot tell an integer from raw text.
    */
   call(n, env) {
-    const v2 = this.callInner(n, env);
+    let v2 = this.callInner(n, env);
     if (!v2.length) return v2;
+    if (/^(?:sanitize|quote|escape|validate|check)_?\w*(?:identifier|column|table|field)(?:_?name)?s?$/i.test(nameOf3(n.what?.offset ?? n.what))) v2 = makeSafe4(v2, ["sql", "sqlq"]);
     const filters = (n.arguments ?? []).map((a) => exprText2(a) + nameOf3(a)).join(" ");
     if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP|EMAIL|MAC)\b|FILTER_SANITIZE_NUMBER_(?:INT|FLOAT)\b/.test(filters)) return [];
     if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)\b/.test(filters)) return makeSafe4(v2, ["xss"]);
@@ -123056,6 +123078,7 @@ var Ctx4 = class _Ctx4 {
         const i = s.arg === "last" ? args.length - 1 : s.arg;
         if (i < 0 || i >= args.length) continue;
         let kind = s.kind;
+        if (kind === "code" && fn2.startsWith("call_user_func") && this.prefixed(argNodes[i], env)) continue;
         if ((fn2 === "array_map" || fn2 === "usort") && argNodes[i]?.kind !== "variable") continue;
         if (fn2 === "unserialize" && argNodes[1] && /allowed_classes/.test(literalText2(argNodes[1]) + JSON.stringify(argNodes[1]).slice(0, 4e3))) continue;
         if (fn2 === "mail" && i === 4) kind = "cmd";
@@ -123134,6 +123157,7 @@ var Ctx4 = class _Ctx4 {
       }
       return withStep4(merge4(...args.map((a, i) => i > 0 && numeric.has(i) && !text7.has(i) ? [] : a)), { line, text: label, file: this.file });
     }
+    if (fn2 === "array_keys") return withStep4(namesIn(args[0] ?? []), { line, text: label, file: this.file });
     if (/^l?trim$/.test(fn2) && literalText2(argNodes[1]).includes("/")) return withStep4(flat2(args[0] ?? []), { line: lineOf11(n), text: `${fn2}()` }).map((f3) => ({ ...f3, noSlash: true }));
     if (PASSTHROUGH2.has(fn2)) return withStep4(KEEPS_KEYS2.has(fn2) ? merge4(...args) : fn2 === "array_merge" ? merge4(...args.map((a) => a.map((f3) => /^\d/.test(f3.at ?? "") ? { ...f3, at: void 0 } : f3))) : flat2(merge4(...args)), { line, text: label, file: this.file });
     return [];
@@ -123196,7 +123220,7 @@ var Ctx4 = class _Ctx4 {
         if (use.kind === "sql" && use.safe.has("sqlq") && !use.weak) continue;
         const fact = { ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...use.safe]), steps: keepSteps2([...f3.steps, callStep, ...use.steps]), weak: f3.weak || use.weak };
         if (f3.param !== void 0) {
-          this.summary?.sinks.push({ param: f3.param, kind: use.kind, line: use.line, file: use.file, sink: use.sink, steps: fact.steps, safe: fact.safe, weak: fact.weak, sel: f3.sel });
+          this.summary?.sinks.push({ param: f3.param, kind: use.kind, line: use.line, file: use.file, sink: use.sink, steps: fact.steps, safe: fact.safe, weak: fact.weak, sel: f3.sel, keys: f3.keys });
         } else if (f3.src) {
           const inner = { line: use.line, text: use.sink, file: use.file };
           this.emit(use.kind, { ...fact, steps: keepSteps2([...fact.steps, inner]) }, this.file, lineOf11(call), label);
@@ -123252,7 +123276,7 @@ var Ctx4 = class _Ctx4 {
     }
     const dynamicCall = kind === "code" && /^(?:\$obj->\$method\(\)|\$function\(\)|new \$class|call_user_func(?:_array)?\(\)|forward_static_call\(\)|usort\(\)|array_map\(\)|register_shutdown_function\(\))$/.test(sink);
     if (dynamicCall) {
-      if (argNode?.kind === "offsetlookup") {
+      if (argNode?.kind === "offsetlookup" && !/^\$_(?:GET|POST|REQUEST|COOKIE)\b/.test(exprText2(argNode))) {
         const k2 = keyOf2(argNode);
         if (!k2 || !this.currentEnv?.has(k2)) return;
       }
@@ -123264,7 +123288,7 @@ var Ctx4 = class _Ctx4 {
       if (f3.safe.has(kind)) continue;
       if (kind === "sql" && f3.safe.has("sqlq")) continue;
       if (f3.param !== void 0) {
-        this.summary?.sinks.push({ param: f3.param, kind, line: lineOf11(at2), file: this.file, sink, steps: f3.steps, safe: f3.safe, weak: f3.weak, sel: f3.sel });
+        this.summary?.sinks.push({ param: f3.param, kind, line: lineOf11(at2), file: this.file, sink, steps: f3.steps, safe: f3.safe, weak: f3.weak, sel: f3.sel, keys: f3.keys });
         continue;
       }
       this.emit(kind, f3, this.file, lineOf11(at2), sink);
@@ -123874,6 +123898,7 @@ var phpTaintScanner2 = {
       let confidence = f3.weak ? "medium" : "high";
       if (adminOnly) confidence = confidence === "high" ? "medium" : "low";
       if (/HTTP_HOST|^\$_SERVER$/.test(f3.source) && f3.kind !== "sql" && f3.kind !== "cmd") confidence = confidence === "high" ? "medium" : "low";
+      if (f3.kind === "redirect" && /HTTP_REFERER/.test(f3.source)) confidence = "low";
       if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f3.source) && f3.kind !== "sql" && f3.kind !== "cmd") confidence = "low";
       if (guardedNearby2(contents.get(f3.file) ?? "", f3.line, f3.source, f3.kind)) confidence = "low";
       if (f3.kind === "ssrf" && addressChecked2(contents, f3)) confidence = "low";
@@ -124027,7 +124052,7 @@ function guardedNearby2(content, line, source, kind) {
   if (!content) return false;
   const window2 = content.split(/\r?\n/).slice(Math.max(0, line - 9), line).join("\n");
   if (kind === "redirect" && pinnedSite2(window2)) return true;
-  if (kind === "redirect" && /getHost\s*\(|getSchemeAndHttpHost\s*\(|PHP_URL_HOST|\$_SERVER\[\s*['"](?:HTTP_HOST|SERVER_NAME)['"]\s*\]\s*[!=]==?|redirect_allow|allowed_?hosts|isSameOrigin|is_safe_url|wp_validate_redirect/i.test(window2)) return true;
+  if (kind === "redirect" && /getHost\s*\(|getSchemeAndHttpHost\s*\(|PHP_URL_HOST|\$_SERVER\[\s*['"](?:HTTP_HOST|SERVER_NAME)['"]\s*\]\s*[!=]==?|redirect_allow|allowed_?hosts|isSameOrigin|is_safe_url|\b(?:allows|isAllowed|isTrusted|isRegistered)_?(?:Redirect|Host|Domain|Origin)|wp_validate_redirect/i.test(window2)) return true;
   const key = sourceKey2(source);
   if (!key) return false;
   return window2.split("\n").some((l3) => {
