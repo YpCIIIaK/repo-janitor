@@ -130,3 +130,144 @@ describe("js-taint — dangerous calls by library", () => {
     expect(await missed({ location: "res.location(x)", Response: "return new Response(null, { status: 302, headers: { Location: x } })" }, run("redirect", ""))).toEqual([])
   })
 })
+
+describe("py-taint — Django class views", () => {
+  const run = (base: string, method: string, body: string) => rules("py-taint", { "a.py": `from django.views.generic import ${base}\nclass C(${base}):\n  def ${method}(self):\n    ${body}\n` })
+  it("redirect to what the method returns or puts in self.url", async () => {
+    expect((await run("RedirectView", "get_redirect_url", "return self.request.GET.get('next')")).join()).toContain("redirect")
+    expect((await run("RedirectView", "get_redirect_url", "self.url = self.request.GET.get('next')")).join()).toContain("redirect")
+    expect((await run("FormView", "get_success_url", "return self.request.GET.get('next')")).join()).toContain("redirect")
+    expect(await run("FormView", "get_success_url", "return '/items/' + self.request.GET.get('id')")).toEqual([])
+    expect(await run("FormView", "get_title", "return self.request.GET.get('next')")).toEqual([])
+  })
+})
+
+describe("js-taint — data a framework hands in", () => {
+  const X = "execSync('ls ' + x)"
+  const run = (file: string) => async (src: string) => (await rules("js-taint", { [file]: `import { execSync } from 'child_process'\n${src}` })).filter((r) => r.includes("cmdi"))
+  it("by the place of the function, not the names of its parameters", async () => {
+    expect(await missed({
+      "odd names": `import express from 'express'\nconst app = express()\napp.post('/a', (q, s) => { const x = q.body.n; ${X} })`, elysia: `new Elysia().post('/a', ({ body: { x } }) => { ${X} })`,
+      graphql: `const resolvers = { Mutation: { a: async (_, { x }) => { ${X} } } }`, onCall: `import * as functions from 'firebase-functions'\nexport const f = functions.https.onCall((data, context) => { const x = data.x; ${X} })`,
+      "bare node": `import http from 'http'\nhttp.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c }); req.on('end', () => { const x = JSON.parse(b).x; ${X} }) })`,
+      "for await": `import http from 'http'\nhttp.createServer(async (req, res) => { let x = ''; for await (const c of req) x += c; ${X} })`,
+      meteor: `import { Meteor } from 'meteor/meteor'\nMeteor.methods({ 'a.run'(x) { ${X} } })`,
+    }, run("a.ts"))).toEqual([])
+    expect(await missed({ params: `export async function GET(request: Request, { params }: { params: { x: string } }) { const x = params.x; ${X} }` }, run("app/a/[x]/route.ts"))).toEqual([])
+    expect(await missed({ load: `export async function load({ url }) { const x = url.searchParams.get('x'); ${X} }`, actions: `export const actions = { default: async ({ request }) => { const d = await request.formData(); const x = d.get('x'); ${X} } }` }, run("src/routes/a/+page.server.ts"))).toEqual([])
+    expect((await rules("js-taint", { "app/actions.ts": `'use server'\nimport { execSync } from 'child_process'\nexport async function act(x: string) { ${X} }` })).join()).toContain("cmdi")
+  })
+  it("an answer to our own request is not a request", async () => {
+    expect(await run("a.ts")(`api.get('/a', (q, s) => { const x = q.body.n; ${X} })`)).toEqual([])
+    expect(await run("a.ts")(`$.get('/a', (data) => { const x = data.n; ${X} })`)).toEqual([])
+    expect(await run("a.ts")(`export async function act(x: number) { ${X} }`)).toEqual([])
+  })
+})
+
+describe("py-taint — data a framework hands in", () => {
+  const S = "os.system('ls ' + x)"
+  const run = async (src: string) => (await rules("py-taint", { "a.py": `import os\n${src}\n` })).filter((r) => r.includes("cmdi"))
+  it("in parameters, forms and messages", async () => {
+    expect(await missed({
+      "flask kwargs": `from flask import Flask\n@app.route('/a/<x>')\ndef a(**kw):\n  x = kw['x']\n  ${S}`, add_url_rule: `from flask import Flask\ndef a(x):\n  ${S}\napp.add_url_rule('/a/<x>', view_func=a)`,
+      wtf: `from flask_wtf import FlaskForm\ndef a():\n  form = F()\n  x = form.x.data\n  ${S}`, "django url": `from django.urls import path\ndef a(request, x):\n  ${S}\nurlpatterns = [path('a/<str:x>', a)]`,
+      "self.kwargs": `from django.views import View\nclass A(View):\n  def get(self, request, *args, **kwargs):\n    x = self.kwargs['x']\n    ${S}`, cleaned_data: `from django import forms\ndef a(request):\n  form = F(request.POST)\n  x = form.cleaned_data['x']\n  ${S}`,
+      ninja: `from ninja import NinjaAPI\n@api.get('/a')\ndef a(request, x: str):\n  ${S}`, websocket: `from fastapi import WebSocket\n@app.websocket('/a')\nasync def a(ws: WebSocket):\n  x = await ws.receive_text()\n  ${S}`,
+      depends: `from fastapi import FastAPI, Depends\ndef p(x: str):\n  return x\n@app.get('/a')\ndef a(x = Depends(p)):\n  ${S}`, falcon: `import falcon\nclass A:\n  def on_post(self, req, resp):\n    x = req.media['x']\n    ${S}`,
+      cherrypy: `import cherrypy\nclass A:\n  @cherrypy.expose\n  def a(self, x):\n    ${S}`, odoo: `from odoo import http\nclass A(http.Controller):\n  @http.route('/a', auth='public')\n  def a(self, **kw):\n    x = kw.get('x')\n    ${S}`, frappe: `import frappe\n@frappe.whitelist()\ndef a(x):\n  ${S}`,
+      lambda: `def lambda_handler(event, context):\n  x = event['queryStringParameters']['x']\n  ${S}`, socketio: `from flask_socketio import SocketIO\n@socketio.on('run')\ndef run(data):\n  x = data['x']\n  ${S}`, gradio: `import gradio as gr\ndef go(x):\n  ${S}\ngr.Interface(fn=go, inputs='text', outputs='text')`,
+      streamlit: `import streamlit as st\nx = st.text_input('a')\n${S}`, telegram: `from telegram.ext import CommandHandler\nasync def run(update, context):\n  x = ' '.join(context.args)\n  ${S}`, socket: `import socket\ns = socket.socket()\nc, a = s.accept()\nx = c.recv(1024).decode()\n${S}`,
+    }, run)).toEqual([])
+  })
+  it("a number, a slug, a database key and a client's own socket are not", async () => {
+    expect(await run(`from django.urls import path\ndef a(request, x):\n  ${S}\nurlpatterns = [path('a/<int:x>', a)]`)).toEqual([])
+    expect(await run(`from django import forms\nclass F(forms.Form):\n  n = forms.IntegerField()\ndef a(request):\n  form = F(request.POST)\n  x = form.cleaned_data['n']\n  ${S}`)).toEqual([])
+    expect(await run(`import socket\ns = socket.socket()\ns.connect(('h', 1))\nx = s.recv(1024).decode()\n${S}`)).toEqual([])
+    expect(await run(`def lambda_handler(event, context):\n  x = event['Records'][0]['s3']\n  y = event['queryStringParameters']\n  ${S}`)).toEqual([])
+  })
+})
+
+describe("Location without a redirect", () => {
+  it("201 Created is not one", async () => {
+    const js = (code: number) => rules("js-taint", { "a.ts": `import http from 'http'\nhttp.createServer((req, res) => { const x = new URL(req.url, 'http://a').searchParams.get('x'); res.writeHead(${code}, { Location: x }) })` })
+    expect(await js(201)).toEqual([])
+    expect((await js(302)).join()).toContain("redirect")
+    const py = (code: number) => rules("py-taint", { "a.py": `from flask import Response, request\n@app.route('/a')\ndef a():\n  return Response('', status=${code}, headers={'Location': request.args.get('x')})\n` })
+    expect(await py(201)).toEqual([])
+    expect((await py(302)).join()).toContain("redirect")
+  })
+  it("a store of the project's own called fs is not the file system", async () => {
+    const run = (decl: string) => rules("js-taint", { "a.ts": `import express from 'express'\n${decl}\nconst app = express()\napp.get('/a', (req, res) => { fs.rmSync(req.query.n) })` })
+    expect(await run("const fs = teamSpace(actor)")).toEqual([])
+    expect((await run("const fs = require('fs')")).join()).toContain("path-traversal")
+  })
+})
+
+describe("php-taint — data a framework hands in", () => {
+  const X = "system('ls ' . $x);"
+  const run = async (src: string) => (await rules("php-taint", { "app/a.php": `<?php\n${src}\n` })).filter((r) => r.includes("cmdi"))
+  const laravel = (body: string) => `use Illuminate\\Http\\Request; class C { function a(Request $request) { ${body} ${X} } }`
+  it("arguments, helpers and properties", async () => {
+    expect(await missed({
+      validate: laravel("$d = $request->validate(['a' => 'required|string']); $x = $d['a'];"), property: laravel("$x = $request->a;"),
+      validated: `use App\\Http\\Requests\\StoreThing; class StoreThing { function rules() { return ['a' => 'required']; } } class C { function a(StoreThing $request) { $x = $request->validated()['a']; ${X} } }`,
+      "route closure": `Route::get('/a/{x}', function ($x) { ${X} });`, "slim args": `$app->get('/a/{x}', function ($request, $response, $args) { $x = $args['x']; ${X} });`,
+      livewire: `use Livewire\\Component; class C extends Component { public $x = ''; function save() { $x = $this->x; ${X} } }`, codeigniter: `class C extends CI_Controller { public function a($x) { ${X} } }`,
+      "cakephp 2": `class C extends AppController { function a() { $x = $this->request->data['a']; ${X} } }`, prestashop: `$x = Tools::getValue('a'); ${X}`, laminas: `class C { function aAction() { $x = $this->params()->fromQuery('a'); ${X} } }`,
+      "WP_REST_Request": `function cb(WP_REST_Request $request) { $x = $request['a']; ${X} }`, drupal: `class C { function submitForm(array &$form, $form_state) { $x = $form_state->getValue('a'); ${X} } }`, moodle: `$x = required_param('a', PARAM_RAW); ${X}`,
+    }, run)).toEqual([])
+  })
+  it("a typed rule, a locked property, a typed parameter and a private method are not", async () => {
+    expect(await run(laravel("$d = $request->validate(['a' => 'required|integer']); $x = $d['a'];"))).toEqual([])
+    expect(await run(`use Livewire\\Component; class C extends Component { #[Locked] public $x = ''; function save() { $x = $this->x; ${X} } }`)).toEqual([])
+    expect(await run(`$x = required_param('a', PARAM_INT); ${X}`)).toEqual([])
+    expect(await run(`class C extends CI_Controller { private function a($x) { ${X} } }`)).toEqual([])
+    expect(await run(`Route::get('/a/{x}', function (int $x) { ${X} });`)).toEqual([])
+  })
+})
+
+describe("py-taint — values that cannot carry text", () => {
+  const S = "os.system('ls ' + x)"
+  const run = async (src: string) => (await rules("py-taint", { "a.py": `import os, re\n${src}\n` }))
+  const flask = (body: string) => run(`from flask import request\n@app.route('/a')\ndef a():\n${body.split("\n").map((l) => `  ${l}`).join("\n")}`)
+  it("a group of an anchored pattern", async () => {
+    expect(await flask(`m = re.search(r'^(rs\\d+)$', request.form['a'])\nx = m.group(1)\n${S}`)).toEqual([])
+    expect((await flask(`m = re.search(r'^(.*)$', request.form['a'])\nx = m.group(1)\n${S}`)).join()).toContain("cmdi")
+    expect((await flask(`m = re.search(r'(rs\\d+)', request.form['a'])\nx = m.string\n${S}`)).join()).toContain("cmdi")
+  })
+  it("the keys of a dict written in the code", async () => {
+    const sql = (it: string) => flask(`u = {}\nu['email'] = request.form['a']\nc = ', '.join(f"{k} = ?" for k in ${it})\ncursor.execute(f"UPDATE t SET {c} WHERE id = 1")`)
+    expect(await sql("u")).toEqual([])
+    expect(await sql("u.keys()")).toEqual([])
+    expect((await sql("u.values()")).join()).toContain("sqli")
+    expect((await sql("request.form")).join()).toContain("sqli")
+  })
+  it("a number field of a model", async () => {
+    const app = (type: string) => run(`from fastapi import FastAPI\nfrom pydantic import BaseModel\napp = FastAPI()\nclass M(BaseModel):\n  a: ${type}\n@app.post('/a')\ndef a(m: M):\n  x = f"{m.a}"\n  ${S}`)
+    expect(await app("int")).toEqual([])
+    expect((await app("str")).join()).toContain("cmdi")
+  })
+  it("a store called s, a language model's engine", async () => {
+    expect(await run(`from fastapi import FastAPI\napp = FastAPI()\n@app.get('/a/{x}')\ndef a(x: str):\n  s = store()\n  return s.get(x)`)).toEqual([])
+    expect(await flask("p = f'ask {request.form[\"a\"]}'\nreturn_ = query_engine.query(p)")).toEqual([])
+  })
+})
+
+describe("php-taint — redirects and fixed lists", () => {
+  const run = (body: string) => rules("php-taint", { "a.php": `<?php\n$x = $_GET['a'];\n${body}\n` })
+  it("a path of our own in front keeps the visitor on the site", async () => {
+    expect(await run("header('Location: /items/' . $x);")).toEqual([])
+    expect(await run("redirect('items/view/' . $x);")).toEqual([])
+    expect((await run("redirect($x);")).join()).toContain("redirect")
+    expect((await run("redirect('/' . $x);")).join()).toContain("redirect")
+  })
+  it("array_search in a fixed list pins the value", async () => {
+    expect(await run("if (is_numeric(array_search($x, ['a', 'b'], true))) { system($x); }")).toEqual([])
+    expect(await run("if (array_search($x, ['a', 'b'], true) !== false) { system($x); }")).toEqual([])
+  })
+  it("one shared reader called from many pages is one finding", async () => {
+    const files = (n: number) => ({ "lib.php": "<?php\nfunction show() { $f = $_GET['f']; load($f); }\nfunction load($f) { readfile($f); }", ...Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}.php`, "<?php\n$f = $_GET['f'];\nload($f);"])) })
+    expect((await rules("php-taint", files(3))).length).toBe(4)
+    expect((await rules("php-taint", files(12))).length).toBeLessThanOrEqual(3)
+  })
+})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { weakRedirectCheck } from "../../src/scanners/redirect-check"
+import { pinnedSite, weakRedirectCheck } from "../../src/scanners/redirect-check"
 import { jsTaintScanner } from "../../src/scanners/js-taint"
 import { pyTaintScanner } from "../../src/scanners/py-taint"
 import { makeContext } from "../helpers"
@@ -60,5 +60,16 @@ describe("py-taint — Tornado URL groups", () => {
     expect(await rules(app("/files/([^/]+)"))).toEqual([])
     expect(await rules(app("/files/([\\w-]+)"))).toEqual([])
     expect(await rules({ "srv/h.py": app("x")["srv/h.py"] })).toEqual([])
+  })
+})
+
+describe("checks that hold a redirect to one site", () => {
+  it("accepts a whole origin, a dotted suffix and a look at the second slash", () => {
+    for (const w of [`if (!x.startsWith('https://good.com/')) x = '/'`, `if not urlparse(x).netloc.endswith('.good.com'):`, `if (/^\\/[a-z]/.test(x)) go(x)`, `if (/^\\/(?!\\/)/.test(x)) go(x)`, `if (!str_starts_with($x, '/') || str_starts_with($x, '//')) $x = '/';`])
+      expect(pinnedSite(w), w).toBe(true)
+  })
+  it("rejects an origin without the slash, a suffix without the dot and a lone slash", () => {
+    for (const w of [`if (!x.startsWith('https://good.com')) x = '/'`, `if not urlparse(x).netloc.endswith('good.com'):`, `if (/^\\//.test(x)) go(x)`, `if (x.startsWith('/')) go(x)`, `if (strpos($x, '/') !== 0) $x = '/';`])
+      expect(pinnedSite(w), w).toBe(false)
   })
 })

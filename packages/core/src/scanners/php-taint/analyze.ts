@@ -14,6 +14,7 @@
  *
  * Calls to unknown functions and methods return clean values: precision first.
  */
+import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, TYPED_RULE } from "./sources"
 import { Env as EnvMap } from "./env"
 import { Engine } from "php-parser"
 /** Forward-slash path helpers (the core also runs in the browser: no node:path). */
@@ -178,6 +179,18 @@ function nameOf(n: Node): string {
   if (n.kind === "name" || n.kind === "identifier") return String(n.name ?? "")
   return ""
 }
+
+/** The text a string expression starts with, up to its first variable part. */
+function leadText(n: Node): string {
+  if (!n) return ""
+  if (n.kind === "string") return String(n.value)
+  if (n.kind === "bin" && n.type === ".") return leadText(n.left)
+  if (n.kind === "encapsed") { const p = n.value?.[0]?.expression ?? n.value?.[0]; return p?.kind === "string" ? String(p.value) : "" }
+  return ""
+}
+
+/** A long path keeps where it began and how it ended. */
+const keepSteps = (l: Step[]): Step[] => (l.length > MAX_STEPS ? [...l.slice(0, 2), ...l.slice(2 - MAX_STEPS)] : l)
 
 function merge(...vals: Value[]): Value {
   const out: Value = []
@@ -654,6 +667,41 @@ export class Project {
     return impl?.length === 1 ? this.methodOf(impl[0], method, hops + 1) : null
   }
 
+  /** Closures given to a router, with what it passes to each parameter. */
+  readonly routeClosures = new Map<Node, Value[]>()
+
+  /** Route::get('/a/{x}', function ($x) …), $app->get('/a/{x}', function ($request, $response, $args) …), $worker->onMessage = function ($connection, $data) …. */
+  private markClosures() {
+    for (const { file, content, ast } of this.files) {
+      if (!/Route::|\$(?:app|router|r|group|route)->|onMessage/.test(content)) continue
+      const stack: Node[] = [ast]
+      while (stack.length) {
+        const n = stack.pop()
+        if (!n || typeof n !== "object") continue
+        if (Array.isArray(n)) { stack.push(...n); continue }
+        const fact = (at: Node, src: string, segment = false): Value => [{ src, safe: new Set<SafeKind>(segment ? ["file", "include"] : []), steps: [{ line: Number(at.loc?.start?.line ?? 0), text: src, file }], weak: false }]
+        const named = (p: Node) => lower(String(p?.name?.name ?? p?.name ?? ""))
+        const isFn = (x: Node) => x?.kind === "closure" || x?.kind === "arrowfunc"
+        if (n.kind === "call" && /^(?:staticlookup|propertylookup)$/.test(n.what?.kind) && /^(?:get|post|put|patch|delete|any|match|map)$/i.test(nameOf(n.what.offset)) && (/^(?:\\?Route|\$(?:app|router|r|group|route))$/.test(exprText(n.what.what)) || /^Route::/.test(exprText(n.what.what)))) {
+          const args: Node[] = n.arguments ?? [], cb = args.find(isFn), uri = args.map((a) => literalText(a)).find((t) => t.includes("{") || t.startsWith("/")) ?? ""
+          if (cb) {
+            const holes = [...uri.matchAll(/\{(\w+)(\?)?(?::([^}]*))?\}/g)].filter((m) => !/^(?:\\d|\[0-9\])/.test(m[3] ?? "")).map((m) => m[1].toLowerCase())
+            const slim = (cb.arguments ?? []).length >= 3 && /req/.test(named(cb.arguments[0]))
+            this.routeClosures.set(cb, (cb.arguments ?? []).map((p: Node, i: number): Value => {
+              const name = named(p), type = shortName(String(p?.type?.name ?? ""))
+              if (/^(?:int|float|bool)$/i.test(String(p?.type?.name ?? p?.type?.raw ?? ""))) return []
+              if (slim && i === 2) return holes.length ? fact(p, "route arguments", true) : []
+              if (holes.includes(name)) return /(?:^|_)id$/.test(name) ? [] : fact(p, `route {${name}}`, true)
+              return /^(?:request|serverrequestinterface)$/.test(type) && !/^(?:request|req)$/.test(name) ? fact(p, `request ($${name})`) : []
+            }))
+          }
+        }
+        if (n.kind === "assign" && /^onMessage$/.test(nameOf(n.left?.offset)) && isFn(n.right)) this.routeClosures.set(n.right, [[], fact(n.right, "message")])
+        for (const k of Object.keys(n)) if (k !== "loc" && n[k] && typeof n[k] === "object") stack.push(n[k])
+      }
+    }
+  }
+
   /** Marks add_shortcode callbacks so their attributes count as (author-level) input. */
   private markShortcodes() {
     for (const { file, content, ast } of this.files) {
@@ -689,7 +737,7 @@ export class Project {
       text: d.params.map((_, i) => i).filter((i) => { const t = d.node.arguments?.[i]?.type; return !t || /^string$/i.test(String(t.name ?? t.raw ?? "")) }),
     })
     for (const defs of this.methods.values()) for (const d of defs) {
-      if (!d.params.length || !/Route\s*\(/.test(d.content)) continue
+      if (!d.params.length || !/Route\s*\(|MapQueryParameter/.test(d.content)) continue
       const found = annotatedParams(action(d))
       if (found.size) d.route = found
     }
@@ -698,6 +746,8 @@ export class Project {
       // Yii: actionShow($id) reads its parameters from the query string.
       if (/^action[A-Z]/.test(name) && /\b(?:yii|craft)\\/.test(d.content) && /\bextends\s+\\?[\w\\]*Controller\b/.test(d.content))
         for (const i of action(d).text) (d.route ??= new Map()).set(i, { name: d.params[i], path: true })
+      const whole = controllerArgs(name, String(d.node.visibility ?? ""), d.content)
+      if (whole !== null && !d.route) for (const i of action(d).text) (d.route ??= new Map()).set(i, { name: d.params[i], path: whole })
       // Laravel's validation rule: the value under check is still raw input.
       if (/^(?:validate|passes)$/.test(name) && d.params.length >= 2 && /Contracts\\Validation\\(?:ValidationRule|InvokableRule|Rule)\b/.test(d.content) && /\bimplements\b[^{]*Rule\b/.test(d.content))
         (d.route ??= new Map()).set(1, { name: d.params[1], path: true })
@@ -713,6 +763,7 @@ export class Project {
   run() {
     this.markShortcodes()
     this.markRoutes()
+    this.markClosures()
     // Request data stored in the session, a constant or an object field is read back
     // elsewhere: run again while those stores keep growing (at most three passes).
     let before = -1
@@ -830,6 +881,13 @@ export class Project {
     return defs[0]
   }
 
+  /** The array literal a method returns (`rules()` of a form request). */
+  returnedArray(cls: string, method: string): Node | null {
+    const d = cls ? this.methodOf(cls, method) : null
+    const ret = (d?.node.body?.children ?? []).filter((c: Node) => c?.kind === "return")
+    return ret?.length === 1 && ret[0].expr?.kind === "array" ? ret[0].expr : null
+  }
+
   summary(def: FnDef): Summary | null {
     if (def.summary) return def.summary
     if (def.busy) return null
@@ -846,7 +904,7 @@ export class Project {
       if (def.node.arguments?.[i]?.byref) ctx.refs.set(p, i)
       const param: Fact = { param: i, safe: new Set(scalar ? ALL_SAFE : []), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }
       const author: Fact[] = def.shortcode && i < 2 ? [{ src: `shortcode ${i ? "content" : "attributes"} ($${p})`, safe: new Set(), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: true }]
-        : def.rest && i === 0 ? [{ src: `REST request ($${p})`, safe: new Set(), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }] : []
+        : (def.rest && i === 0) || (t?.kind === "name" && (shortName(t.name) === "wp_rest_request" || (/^(?:request|serverrequestinterface)$/.test(shortName(t.name)) && !/^(?:request|req)$/.test(p) && /Illuminate\\Http|Symfony\\Component\\HttpFoundation|Psr\\Http/.test(def.content)))) ? [{ src: `REST request ($${p})`, safe: new Set(), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }] : []
       const url = scalar ? undefined : def.route?.get(i)
       // One URL segment holds no slash: a path built from it stays in its folder.
       const routed: Fact[] = url ? [{ src: `route {${url.name}}`, safe: new Set<SafeKind>(url.path ? [] : ["file", "include"]), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }] : []
@@ -1107,6 +1165,8 @@ class Ctx {
     }
     if (test.kind === "call") {
       const fn = lower(nameOf(test.what))
+      // is_numeric(array_search($x, ['a', 'b'], true))
+      if (/^is_(?:numeric|int|string)$/.test(fn) && test.arguments?.[0]?.kind === "call" && lower(nameOf(test.arguments[0].what)) === "array_search") return this.guards(test.arguments[0])
       if (!VALIDATORS.has(fn)) return { whenTrue: [], whenFalse: [] }
       const arg = fn === "preg_match" ? test.arguments?.[1] : test.arguments?.[0]
       if (fn === "preg_match") {
@@ -1294,6 +1354,8 @@ class Ctx {
     if (fn.kind === "arrowfunc") for (const [k, v] of uses) inner.set(k, v)
     for (const u of fn.uses ?? []) if (typeof u.name === "string") inner.set(u.name.toLowerCase(), uses.get(u.name.toLowerCase()) ?? [])
     const params: Node[] = fn.arguments ?? []
+    const given = args.length ? null : this.project.routeClosures.get(fn)
+    if (given) args = given
     params.forEach((p, i) => {
       const name = lower(nameOf(p) || String(p?.name?.name ?? p?.name ?? ""))
       if (name) inner.set(name, args[i] ?? [])
@@ -1350,7 +1412,7 @@ class Ctx {
     } else if (target.kind === "propertylookup" || target.kind === "nullsafepropertylookup" || target.kind === "staticlookup") {
       const owner = this.fieldOwner(target)
       const src = v.find((f) => f.src)
-      if (owner && src) this.project.taintField(owner.cls, owner.prop, { ...src, at: undefined, steps: [...src.steps, this.step(target, exprText(target))].slice(-MAX_STEPS) })
+      if (owner && src) this.project.taintField(owner.cls, owner.prop, { ...src, at: undefined, steps: keepSteps([...src.steps, this.step(target, exprText(target))]) })
       // Another object's property: a model field ($post->title = $_POST['t']; $user->name = …).
       if (!owner && target.kind !== "staticlookup" && !(target.what?.kind === "variable" && target.what.name === "this") && typeof target.offset?.name === "string")
         this.recordFieldWrite(target.offset.name, v, target, exprText(target.what))
@@ -1411,10 +1473,16 @@ class Ctx {
       case "staticlookup": {
         const key = exprText(n).toLowerCase()
         if (env.has(key)) return env.get(key)!
+        const own = (weak = false): Value => [{ src: exprText(n), safe: new Set(), steps: [this.step(n, exprText(n))], weak }]
+        // Laravel's `$request->name`, CakePHP's `$this->request->data`, OpenCart's `$this->request->get`.
+        if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && /Illuminate\\Http\\Request|Http\\Requests\\/.test(this.content) && typeof n.offset?.name === "string") return REQUEST_OWN.test(n.offset.name) ? [] : own()
+        if (n.kind === "propertylookup" && requestProperty(exprText(n.what), nameOf(n.offset))) return own()
+        // Livewire: the browser can set any public property that is not locked.
+        if (n.kind === "propertylookup" && n.what?.name === "this" && livewireProperty(nameOf(n.offset), this.content)) return own(true)
         const owner = this.fieldOwner(n)
         if (owner) {
           const stored = this.project.field(owner.cls, owner.prop)
-          if (stored) return [{ ...stored, steps: [...stored.steps, this.step(n, exprText(n))].slice(-MAX_STEPS) }]
+          if (stored) return [{ ...stored, steps: keepSteps([...stored.steps, this.step(n, exprText(n))]) }]
           if (this.summary && this.cls && n.kind !== "staticlookup" && n.what?.kind === "variable" && n.what.name === "this")
             return [{ param: this.project.fieldParam(owner.prop), safe: new Set(), steps: [this.step(n, exprText(n))], weak: false }]
         }
@@ -1426,8 +1494,8 @@ class Ctx {
         // `$obj->a` of a tainted object (`$data = (object) $_POST; $data->name`).
         if (n.kind !== "staticlookup" && n.what?.kind !== "variable" || (n.what?.kind === "variable" && n.what.name !== "this")) {
           const inner = this.expr(n.what, env)
-          const own = take(inner, typeof n.offset?.name === "string" ? n.offset.name : null)
-          if (own.length) return withStep(own, this.step(n, exprText(n)))
+          const taken = take(inner, typeof n.offset?.name === "string" ? n.offset.name : null)
+          if (taken.length) return withStep(taken, this.step(n, exprText(n)))
         }
         // `$request->name` on a Laravel/Symfony request is input too.
         if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && !/^(?:query|request|attributes|cookies|headers|files|server)$/i.test(nameOf(n.offset))) {
@@ -1439,7 +1507,7 @@ class Ctx {
         const cname = String(n.name).replace(/^\\/, "")
         if (env.has(`#${cname}`)) return env.get(`#${cname}`)!
         const c = this.project.constant(cname)
-        return c ? [{ ...c, steps: [...c.steps, this.step(n, String(n.name))].slice(-MAX_STEPS) }] : []
+        return c ? [{ ...c, steps: keepSteps([...c.steps, this.step(n, String(n.name))]) }] : []
       }
       case "string":
       case "number":
@@ -1598,6 +1666,7 @@ class Ctx {
         const inner: Env = new EnvMap()
         for (const u of n.uses ?? []) if (typeof u.name === "string") inner.set(u.name.toLowerCase(), env.get(u.name.toLowerCase()) ?? [])
         if (n.kind === "arrowfunc") for (const [k, v] of env) inner.set(k, v)
+        for (const [i, v] of (this.project.routeClosures.get(n) ?? []).entries()) if (v.length) inner.set(lower(String(n.arguments?.[i]?.name?.name ?? n.arguments?.[i]?.name ?? "")), v)
         const ctx = new Ctx(this.project, this.file, this.content, null)
         if (n.kind === "arrowfunc") ctx.expr(n.body, inner)
         else ctx.block(n.body?.children ?? [], inner)
@@ -1772,6 +1841,23 @@ class Ctx {
         return []
       }
       if (CLEAN_REQUEST_METHODS.has(method) && REQUEST_RECEIVER.test(recv)) return []
+      // Laravel: $request->validate(['a' => 'required|string']) and validated() of a form request give the checked fields.
+      if (/^(?:validate|validated|safe)$/.test(method) && (REQUEST_RECEIVER.test(recv) || recv === "$this" && method === "validate" && /^\$request$/.test(exprText(argNodes[0])))) {
+        const own = method === "validate" ? argNodes[recv === "$this" ? 1 : 0] : this.project.returnedArray(this.classOf(what.what), "rules")
+        const label = `${recv}->${nameOf(what.offset)}()`
+        const fact = (at?: string): Fact => ({ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: false, ...(at === undefined ? {} : { at }) })
+        if (own?.kind !== "array") return /validate/.test(method) || method === "safe" ? [fact()] : []
+        return (own.items ?? []).flatMap((it: Node) => {
+          const key = it?.key?.kind === "string" ? String(it.key.value) : ""
+          const rules = it?.value?.kind === "array" ? (it.value.items ?? []).map((x: Node) => literalText(x?.value ?? x)).join("|") : literalText(it?.value)
+          return !key || /[.*]/.test(key) || TYPED_RULE.test(rules) ? [] : [fact(key)]
+        })
+      }
+      const fw = frameworkCall(recv, method, argNodes[0]?.kind === "string" ? String(argNodes[0].value) : "", this.content)
+      if (fw) {
+        const label = `${recv}->${nameOf(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`
+        return [{ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: fw.weak }]
+      }
       // Request input
       // `$this->files->get($path)` is Laravel's filesystem, not the request's uploads.
       if (SOURCE_METHODS.has(method) && REQUEST_RECEIVER.test(recv) && !(/->files$/i.test(recv) && !/req/i.test(recv))) {
@@ -1892,7 +1978,10 @@ class Ctx {
     if (["current_user_can", "user_can", "is_super_admin", "check_password_reset_key", "wp_check_password", "current_user_can_for_blog"].includes(fn)) this.guarded = true
 
     // Sources
-    if (fn === "file_get_contents" && literalText(argNodes[0]) === "php://input") return [{ src: "php://input", safe: new Set(), steps: [{ line, text: "php://input", file: this.file }], weak: false }]
+    // Moodle's readers: the PARAM_ type decides what comes through. ThinkPHP's I('get.a').
+    if (fn === "required_param" || fn === "optional_param") return MOODLE_TEXT.test(argNodes.map(exprText).join(" ")) ? [{ src: `${fn}('${literalText(argNodes[0])}')`, safe: new Set(), steps: [{ line, text: `${fn}()`, file: this.file }], weak: false }] : []
+    if (fn === "i" && /^(?:get|post|param|request|cookie|put)\./.test(literalText(argNodes[0]))) return [{ src: `I('${literalText(argNodes[0])}')`, safe: new Set(), steps: [{ line, text: "I()", file: this.file }], weak: false }]
+    if ((fn === "file_get_contents" || fn === "fopen") && literalText(argNodes[0]) === "php://input") return [{ src: "php://input", safe: new Set(), steps: [{ line, text: "php://input", file: this.file }], weak: false }]
     if (fn === "filter_input") {
       const filter = exprText(argNodes[2]) + nameOf(argNodes[2])
       if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP|EMAIL)|FILTER_SANITIZE_NUMBER/i.test(filter)) return []
@@ -1917,7 +2006,7 @@ class Ctx {
       // Visible to the rest of this flow exactly as defined here.
       env.set(`#${String(argNodes[0].value)}`, args[1] ?? [])
       const src = args[1]?.find((f) => f.src)
-      if (src) this.project.taintConstant(String(argNodes[0].value), { ...src, steps: [...src.steps, { line, text: `define('${argNodes[0].value}')`, file: this.file }].slice(-MAX_STEPS) })
+      if (src) this.project.taintConstant(String(argNodes[0].value), { ...src, steps: keepSteps([...src.steps, { line, text: `define('${argNodes[0].value}')`, file: this.file }]) })
       return []
     }
     const here: Step = { line, text: label, file: this.file }
@@ -2122,13 +2211,13 @@ class Ctx {
       for (const f of arg) {
         if (f.safe.has(use.kind) || use.safe.has(use.kind)) continue
         if (use.kind === "sql" && use.safe.has("sqlq") && !use.weak) continue
-        const fact: Fact = { ...f, safe: new Set([...f.safe, ...use.safe]), steps: [...f.steps, callStep, ...use.steps].slice(-MAX_STEPS), weak: f.weak || use.weak }
+        const fact: Fact = { ...f, safe: new Set([...f.safe, ...use.safe]), steps: keepSteps([...f.steps, callStep, ...use.steps]), weak: f.weak || use.weak }
         if (f.param !== undefined) {
           this.summary?.sinks.push({ param: f.param, kind: use.kind, line: use.line, file: use.file, sink: use.sink, steps: fact.steps, safe: fact.safe, weak: fact.weak, sel: f.sel })
         } else if (f.src) {
           // Report where request data enters the project function; the sink inside it is in the trace.
           const inner: Step = { line: use.line, text: use.sink, file: use.file }
-          this.emit(use.kind, { ...fact, steps: [...fact.steps, inner].slice(-MAX_STEPS) }, this.file, lineOf(call), label)
+          this.emit(use.kind, { ...fact, steps: keepSteps([...fact.steps, inner]) }, this.file, lineOf(call), label)
         }
       }
     }
@@ -2136,10 +2225,10 @@ class Ctx {
     const resolve = (v: Value): Value => {
       let out: Value = []
       for (const r of v) {
-        if (r.src) out = merge(out, [{ ...r, steps: [...r.steps, callStep].slice(-MAX_STEPS) }])
+        if (r.src) out = merge(out, [{ ...r, steps: keepSteps([...r.steps, callStep]) }])
         else if (r.param !== undefined && argOf(r.param).length) {
           const part = chosen(argOf(r.param), r)
-          out = merge(out, (r.at === undefined ? part : r.at.split(SEP).reduceRight((v, k) => put(v, k), part)).map((f) => ({ ...f, safe: new Set([...f.safe, ...r.safe]), steps: [...f.steps, callStep].slice(-MAX_STEPS), weak: f.weak || r.weak })))
+          out = merge(out, (r.at === undefined ? part : r.at.split(SEP).reduceRight((v, k) => put(v, k), part)).map((f) => ({ ...f, safe: new Set([...f.safe, ...r.safe]), steps: keepSteps([...f.steps, callStep]), weak: f.weak || r.weak })))
         }
       }
       return out
@@ -2170,6 +2259,8 @@ class Ctx {
   private sink(kind: SinkKind, v: Value, argNode: Node, at: Node, sink: string) {
     v = v.filter((f) => !f.at?.startsWith("->"))
     if (!v.length) return
+    // redirect('invoices/view/' . $id): a path of our own comes first.
+    if (kind === "redirect" && /^(?!https?$|\/|\\)[\w-]+\/|^\/[\w-]+/i.test(leadText(argNode))) return
     if (kind === "sql") this.recordStoredWrite(v, argNode, at)
     if (kind === "upload") {
       // An extension / type check shortly before the move (WordPress or by hand) is the fix for this rule.

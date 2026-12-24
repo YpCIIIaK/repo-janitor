@@ -1,7 +1,8 @@
 import { pathHelpers } from "../path-helpers"
 import type { Scanner, ScanContext } from "../../scanner"
 import { weakPrefixCheck } from "../path-prefix"
-import { weakRedirectCheck } from "../redirect-check"
+import { handlerParams, type Given } from "./sources"
+import { pinnedSite, weakRedirectCheck } from "../redirect-check"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { parse } from "@babel/parser"
 import { looksGenerated, type Node } from "../../ast"
@@ -263,6 +264,8 @@ class Project {
   readonly fns = new Map<string, FnDef[]>()
   readonly findings: Finding[] = []
   readonly modules = new Modules()
+  /** Functions a framework calls, with what it puts in each parameter. */
+  readonly given = new Map<object, Map<number, Given>>()
   readonly contents = new Map<string, string>()
   private reported = new Set<string>()
   /** Work left for the file being analysed as a root, and spent in all. */
@@ -386,6 +389,12 @@ class Ctx {
         else if (!REQ_NAME.test(name)) this.reqNames.delete(name)
       }
       let v = args[i] ?? []
+      const given = v.length ? undefined : this.project.given.get(node)?.get(i)
+      if (given?.as === "request") {
+        if (id?.type === "ObjectPattern") { this.bindRequest(id, env); return }
+        if (name) this.reqNames.add(name)
+      } else if (given && !/^TS(?:Number|Boolean)Keyword$/.test(String(((id?.typeAnnotation as Node)?.typeAnnotation as Node)?.type ?? "")))
+        v = this.fact(`${given.src}${name ? ` ${name}` : ""}`, p, given.field ? { field: given.field } : {})
       const deco = ((p.decorators ?? id?.decorators) as Node[] | undefined)?.map((d) => text(d.expression as Node).replace(/\(\)$/, "")).find((d) => PARAM_DECORATOR.test(d))
       const scalar = /^TS(?:Number|Boolean)Keyword$/.test(String(((id?.typeAnnotation as Node)?.typeAnnotation as Node)?.type ?? ""))
       if (deco && !scalar && !/Parse(?:Int|Float|Bool|UUID|Enum)Pipe/.test(this.lineText(p))) v = merge(v, this.fact(`@${deco}() ${name || "params"}`, p))
@@ -509,7 +518,9 @@ class Ctx {
         return
       case "ForInStatement":
       case "ForOfStatement": {
-        const right = this.expr(s.right as Node, env)
+        // for await (const chunk of req)
+        const rt = s.await ? text(s.right as Node) : ""
+        const right = rt && (/^(?:req|request)$/.test(rt) || this.reqNames.has(rt)) ? this.fact(`${rt} body`, s) : this.expr(s.right as Node, env)
         const left = s.left as Node
         if (left.type === "VariableDeclaration") for (const d of (left.declarations as Node[]) ?? []) this.bind(d.id as Node, right, env, d)
         else this.assign(left, right, env)
@@ -692,6 +703,8 @@ class Ctx {
     const reqIdx = parts.findIndex((p, i) => (REQ_NAME.test(p) && i <= 1) || (i === 0 && this.reqNames.has(p)) || (i === 1 && parts[0] === "this" && /^(?:ctx|request|req)$/.test(p)))
     if (reqIdx >= 0) {
       const rest = parts.slice(reqIdx + 1).filter((p) => p !== "request" && p !== "nextUrl" && p !== "req")
+      // h3: event.context.params.
+      if (rest[0] === "context" && rest[1] === "params") return this.fact(t, n)
       // MCP: request.params.arguments of a tool call.
       if (rest[0] === "params" && rest[1] === "arguments") return this.fact(t, n, { origin: "tool" })
       if (/^files?$/.test(rest[0] ?? "") && /^(?:path|filepath|tempFilePath|buffer|mimetype|destination|size)$/.test(rest.at(-1) ?? "")) return []
@@ -905,7 +918,7 @@ class Ctx {
     this.sinks(n, ct, method, recv, args, argNodes, isNew, ent)
 
     // Meteor.methods({ rename(id, name) { … } }): the arguments come from the client.
-    if (/^Meteor\.(?:methods|publish)$/.test(ct)) for (const a of argNodes) for (const p of (a.properties as Node[]) ?? []) {
+    if (/(?:^|\.)Meteor\.(?:methods|publish)$|^meteor\/meteor\.(?:methods|publish)$/.test(ct) || /^Meteor\.(?:methods|publish)$/.test(written)) for (const a of argNodes) for (const p of (a.properties as Node[]) ?? []) {
       const m = p.type === "ObjectMethod" ? p : (p.value as Node)
       if (/Function|Arrow|ObjectMethod/.test(String(m?.type))) this.closure(m, env, ((m.params as Node[]) ?? []).map((x) => this.fact(`Meteor method argument ${String(x.name ?? "")}`, x)))
     }
@@ -1034,6 +1047,8 @@ class Ctx {
     const event = argNodes[0]?.type === "StringLiteral" ? String(argNodes[0].value) : ""
     if (method === "on" && event && /^(?:socket|ws|client|conn|connection|sock|webSocket|websocket)$/i.test(recv.split(".").pop() ?? "") && !/^(?:close|error|open|connect|disconnect|connection|end|timeout|drain|finish|ping|pong)$/.test(event))
       return [this.fact(`${recv}.on('${event}') message`, cb)]
+    // Bare Node: req.on("data", (chunk) => …) is the body.
+    if (method === "on" && event === "data" && (/^(?:req|request)$/.test(recv) || this.reqNames.has(recv))) return [this.fact(`${recv}.on('data') body`, cb)]
     if (/^(?:query|mutation|subscription)$/.test(method) && /[pP]rocedure|\.input\(\)/.test(recv) && argNodes.length === 1)
       return [this.fact("procedure input", cb).map((f) => ({ ...f, field: "input" }))]
     if (/^(?:tool|registerTool)$/.test(method) && /server|mcp/i.test(recv) && argNodes.length >= 2) return [this.fact("tool arguments", cb, { origin: "tool" })]
@@ -1112,7 +1127,9 @@ class Ctx {
       this.sink("code", a0, n, ct)
 
     // Files
-    if (/^(?:fs|fsp|fse|fs\.promises|promises|fsExtra|fs-extra|fsPromises)$/.test(recv) && /^(?:readFile|readFileSync|createReadStream|createWriteStream|writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|readdir|readdirSync|open|openSync|copyFile|copyFileSync|rename|renameSync|readJson|readJSON|readJsonSync|outputFile|outputFileSync|remove|removeSync|move|copy|mkdir|mkdirSync|cp|cpSync|emptyDir)$/.test(method)) {
+    // `const fs = teamSpace(actor)`: a store of the project's own under a familiar name.
+    const ownStore = /^\w+$/.test(recv) && new RegExp(`\\b(?:const|let)\\s+${recv}\\s*=\\s*(?![^\\n]*(?:require|import|promises|\\bfs\\b[^\\n]*=\\s*(?:fs|gracefulFs)\\b))`).test(this.content)
+    if (!ownStore && /^(?:fs|fsp|fse|fs\.promises|promises|fsExtra|fs-extra|fsPromises)$/.test(recv) && /^(?:readFile|readFileSync|createReadStream|createWriteStream|writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|readdir|readdirSync|open|openSync|copyFile|copyFileSync|rename|renameSync|readJson|readJSON|readJsonSync|outputFile|outputFileSync|remove|removeSync|move|copy|mkdir|mkdirSync|cp|cpSync|emptyDir)$/.test(method)) {
       const target = /^(?:copyFile|copyFileSync|rename|renameSync|move|copy|cp|cpSync)$/.test(method) ? merge(a0, args[1] ?? []) : a0
       if (target.length) this.sink("file", target, n, `${recv}.${method}()`)
     }
@@ -1160,7 +1177,8 @@ class Ctx {
     if (method === "location" && /^(?:res|response|this\.res)$/.test(recv) && a0.length && this.leavesSite(node0)) this.sink("redirect", a0, n, `${recv}.location()`)
     if (/^(?:setHeader|writeHead|header|set)$/.test(method) && /^(?:res|response|reply|ctx)(?:$|\.)/.test(recv) && /^location$/i.test(literalAll(node0)) && args[1]?.length && this.leavesSite(argNodes[1])) this.sink("redirect", args[1], n, `${recv}.${method}('Location')`)
     // res.writeHead(302, { Location: next }), new Response(null, { status: 302, headers: { Location: next } })
-    if (method === "writeHead" || (isNew && ct === "Response")) {
+    // 201 Created names the new resource in Location; the browser stays where it is.
+    if ((method === "writeHead" || (isNew && ct === "Response")) && !/\b20\d\b|CREATED|ACCEPTED/i.test(this.around(n).slice(0, 400))) {
       const opts = argNodes.find((a) => a?.type === "ObjectExpression")
       const prop = (o: Node | undefined, k: RegExp) => ((o?.properties as Node[]) ?? []).find((q) => k.test(String((q.key as Node)?.name ?? (q.key as Node)?.value ?? "")))?.value as Node | undefined
       const headers = method === "writeHead" ? opts : prop(opts, /^headers$/)
@@ -1266,6 +1284,7 @@ function guardedBy(window: string, key: string, kind: Kind): boolean {
   // `if (typeof req.body.id !== 'string')`: an operator object cannot get past a type check.
   if (kind === "nosql" && key && new RegExp(`typeof\\s+[\\w.]*\\b${key.replace(/[^\w]/g, "")}\\b\\s*!==?\\s*['"]string`).test(window)) return true
   if ((kind === "file") && /\.startsWith\s*\(|path\.relative\s*\(|includes\s*\(\s*['"]\.\.['"]|isPathInside|isSubPath|realpath/.test(window)) return true
+  if (kind === "redirect" && pinnedSite(window)) return true
   if (kind === "redirect" && /\.startsWith\s*\(\s*['"]\/|allowed\w*\.(?:includes|has)\s*\(|new URL\([^)]*\)\.(?:host|origin)\s*[!=]==/.test(window)) return true
   // A lookup in a known list: games.find((g) => g.filename === remixId).
   if (key && key.length > 2 && new RegExp(`\\.(?:find|some|findIndex|filter)\\([^)]*===\\s*${key.replace(/[^\w]/g, "")}\\b`).test(window)) return true
@@ -1290,6 +1309,7 @@ export const jsTaintScanner: Scanner = {
   id: "js-taint",
   category: "security",
   async run(ctx: ScanContext): Promise<Issue[]> {
+    const handled = new Set<string>()
     const project = new Project()
     const files: { file: string; content: string; ast: Node }[] = []
     for (const file of ctx.files) {
@@ -1310,6 +1330,9 @@ export const jsTaintScanner: Scanner = {
       try {
         index(project, ast, norm, content)
         project.modules.add(norm, ast.program as Node)
+        const given = handlerParams(ast.program as Node, norm, content)
+        for (const [fn, m] of given) project.given.set(fn, m)
+        if (given.size) handled.add(norm)
       } catch (e) {
         ctx.log(`[js-taint] ${norm}: ${e instanceof Error ? e.message : String(e)}`)
         continue
@@ -1321,7 +1344,7 @@ export const jsTaintScanner: Scanner = {
     for (const f of files) {
       if (project.work > MAX_WORK) break
       try {
-      const serves = ROOT.test(f.content)
+      const serves = handled.has(f.file) || ROOT.test(f.content)
       const risky = LIB_SINK.test(f.content)
       if (!serves && !risky) continue
       const program = f.ast.program as Node

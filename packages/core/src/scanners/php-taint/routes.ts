@@ -26,10 +26,13 @@ function fill(a: Action, uri: string, rules: string, out: Map<number, RouteParam
 /** The parameters of one action named by the annotations right above it. */
 export function annotatedParams(a: Action): Map<number, RouteParam> {
   const out = new Map<number, RouteParam>()
-  if (!a.text.length || !/Route\s*\(/.test(a.content)) return out
+  if (!a.text.length || !/Route\s*\(|MapQueryParameter/.test(a.content)) return out
   const above = a.content.slice(Math.max(0, a.start - 1500), a.start)
   // No further up than the end of the previous member.
   const near = above.slice(Math.max(above.lastIndexOf("}\n"), above.lastIndexOf(";\n"), 0)) + a.content.slice(a.start, a.start + 600).split("function")[0] + "\n"
+  // #[MapQueryParameter] string $sort
+  const list = a.content.slice(a.start, a.start + 1500).split(/\)\s*(?::|\{)/)[0] ?? ""
+  for (const m of list.matchAll(/#\[(?:\w+\\)*MapQueryParameter[^\]]*\]\s*(?:\??string\s+)?\$(\w+)/g)) { const i = a.params.indexOf(m[1].toLowerCase()); if (a.text.includes(i)) out.set(i, { name: m[1], path: true }) }
   for (const m of near.matchAll(SYMFONY)) fill(a, m[1], m[2], out)
   return out
 }

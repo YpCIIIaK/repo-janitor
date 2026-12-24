@@ -144,7 +144,7 @@ export const REQUEST_RECEIVER = /(?:^(?:\\?\w+\\)*\w*(?:Request|Input)$|->input$
 /** Validators that make a value safe for every sink when they hold. */
 export const VALIDATORS = new Set([
   "is_numeric", "is_int", "is_integer", "is_float", "is_bool", "ctype_digit", "ctype_alnum", "ctype_alpha",
-  "ctype_xdigit", "preg_match", "in_array", "array_key_exists", "filter_var", "is_uuid", "checkdate",
+  "ctype_xdigit", "preg_match", "in_array", "array_search", "array_key_exists", "filter_var", "is_uuid", "checkdate",
 ])
 
 /** Results that carry no request data whatever the input. */

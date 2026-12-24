@@ -9,7 +9,7 @@ import type { Expr, PyNode, Stmt } from "./parse"
  * the engine falls back to its lookup by unique name.
  */
 export interface FnDef { name: string; node: Stmt; file: string; content: string; cls?: string }
-interface ClassDef { name: string; file: string; bases: string[]; methods: Map<string, FnDef>; attrs: Map<string, string> }
+interface ClassDef { name: string; file: string; content: string; bases: string[]; methods: Map<string, FnDef>; attrs: Map<string, string> }
 interface Import { module: string; name?: string }
 interface FileInfo { imports: Map<string, Import>; fns: Map<string, FnDef>; classes: Map<string, ClassDef> }
 
@@ -63,7 +63,7 @@ export class Modules {
 
   private addClass(info: FileInfo, s: Stmt, file: string, content: string) {
     const name = String(s.name)
-    const cls: ClassDef = { name, file, bases: ((s.bases as PyNode[]) ?? []).map((b) => dotted(b.value as Expr)).filter(Boolean), methods: new Map(), attrs: new Map() }
+    const cls: ClassDef = { name, file, content, bases: ((s.bases as PyNode[]) ?? []).map((b) => dotted(b.value as Expr)).filter(Boolean), methods: new Map(), attrs: new Map() }
     for (const m of (s.body as Stmt[]) ?? []) {
       if (m.type !== "FunctionDef") continue
       cls.methods.set(String(m.name), { name: String(m.name), node: m, file, content, cls: name })
@@ -210,18 +210,38 @@ export class Modules {
     return (this.classes.get(name) ?? []).some((c) => c.bases.some((b) => this.isModel(b.split(".").pop() ?? "", hops + 1)))
   }
 
+  private texts = new Map<string, string>()
+  /** The body of the only class of that name, as written. */
+  private classText(name: string): string {
+    const known = this.texts.get(name)
+    if (known !== undefined) return known
+    const l = this.classes.get(name) ?? []
+    let body = ""
+    if (l.length === 1) {
+      const lines = l[0].content.split(/\r?\n/)
+      const start = lines.findIndex((x) => new RegExp(`^\\s*class\\s+${name}\\b`).test(x))
+      const len = lines.slice(start + 1).findIndex((x) => /^\S/.test(x))
+      if (start >= 0) body = lines.slice(start + 1, len < 0 ? undefined : start + 1 + len).join("\n")
+    }
+    this.texts.set(name, body)
+    return body
+  }
+
+  /** The declared type of a model's field (`pid: int`), looked up through its base classes. */
+  fieldType(model: string, field: string, hops = 0): string {
+    const own = new RegExp(`^\\s+${field}\\s*:\\s*([^=#\\n]+)`, "m").exec(this.classText(model))?.[1]?.trim()
+    if (own || hops > 4) return own ?? ""
+    const l = this.classes.get(model) ?? []
+    return l.length === 1 ? l[0].bases.map((x) => this.fieldType(x.split(".").pop() ?? "", field, hops + 1)).find(Boolean) ?? "" : ""
+  }
+
   /**
    * The model's own validator holds the address to a fixed list of hosts and raises otherwise.
    * Only for a model with a single address: with two, the text does not say which one was checked.
    */
   pinsHost(name: string): boolean {
-    const l = this.classes.get(name) ?? []
-    if (l.length !== 1) return false
-    const lines = [...l[0].methods.values()][0]?.content.split(/\r?\n/) ?? []
-    const start = lines.findIndex((x) => new RegExp(`^\\s*class\\s+${name}\\b`).test(x))
-    if (start < 0) return false
-    const len = lines.slice(start + 1).findIndex((x) => /^\S/.test(x))
-    const body = lines.slice(start + 1, len < 0 ? undefined : start + 1 + len).join("\n")
+    const body = this.classText(name)
+    if (!body) return false
     const addresses = body.match(/^\s+\w*(?:ur[li]|host|endpoint|address|domain|webhook|callback|server|link|src|image)\w*\s*:/gim) ?? []
     return addresses.length === 1 && /@(?:\w+\.)?(?:field_validator|model_validator|validator|root_validator)\b/.test(body) && /\braise\b/.test(body) &&
       /\.(?:netloc|hostname)(?:\.lower\(\))?\s*(?:not\s+in\s*(?:[{([]\s*["']|[A-Z_]+\b)|!=\s*["'])/.test(body)

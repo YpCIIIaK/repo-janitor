@@ -1,3 +1,4 @@
+import { pinnedSite } from "../redirect-check"
 import type { FlowStep, Issue } from "../../schema"
 import type { Scanner, ScanContext } from "../../scanner"
 import { Project, type Finding } from "./analyze"
@@ -129,7 +130,7 @@ export const phpTaintScanner: Scanner = {
       // Reported at the call that hands the value in: the source and the dangerous call may both be further inside.
       const from = f.steps[0], to = f.steps[f.steps.length - 1]
       if (from?.file && to?.file && from.line && to.line && !(from.file === f.file && from.line === f.line) && `${to.file}:${to.line}` !== `${f.file}:${f.line}`)
-        inside.set(issues[issues.length - 1], `${f.kind}|${f.source}|${from.file}:${from.line}|${to.file}:${to.line}`)
+        inside.set(issues[issues.length - 1], `${f.kind}|${to.file}:${to.line}`)
     }
     mergeSamePath(issues, inside)
 
@@ -194,19 +195,21 @@ export const phpTaintScanner: Scanner = {
 
 /**
  * A framework that reads the request and opens the file itself, called from 196 pages, is one thing to fix, not 196:
- * findings with the same source line and the same dangerous line become the most certain one, which names the other callers.
+ * findings that end in the same dangerous line become the most certain one, which names the other callers.
  */
+const MANY_CALLERS = 8
 function mergeSamePath(issues: Issue[], inside: Map<Issue, string>) {
   const groups = new Map<string, Issue[]>()
   for (const [i, k] of inside) groups.set(k, [...(groups.get(k) ?? []), i])
   const drop = new Set<Issue>()
   const rank = { high: 0, medium: 1, low: 2 } as Record<string, number>
   for (const l of groups.values()) {
-    if (l.length < 2) continue
+    // A few callers may each need their own check; many mean that the shared code is the place to fix.
+    if (l.length < MANY_CALLERS) continue
     const [best, ...rest] = [...l].sort((a, b) => (rank[a.confidence ?? "high"] ?? 0) - (rank[b.confidence ?? "high"] ?? 0))
     for (const i of rest) drop.add(i)
-    const named = rest.slice(0, 3).map((i) => i.location).join(", ")
-    best.detail += ` The same path is also entered from ${named}${rest.length > 3 ? ` and ${rest.length - 3} more places` : ""}.`
+    const named = rest.slice(0, 10).map((i) => i.location).join(", ")
+    best.detail += ` The same path is also entered from ${named}${rest.length > 10 ? ` and ${rest.length - 10} more places` : ""}.`
   }
   if (drop.size) issues.splice(0, issues.length, ...issues.filter((i) => !drop.has(i)))
 }
@@ -297,6 +300,7 @@ export function addressChecked(contents: Map<string, string>, f: { file: string;
 export function guardedNearby(content: string, line: number, source: string, kind: string): boolean {
   if (!content) return false
   const window = content.split(/\r?\n/).slice(Math.max(0, line - 9), line).join("\n")
+  if (kind === "redirect" && pinnedSite(window)) return true
   if (kind === "redirect" && /getHost\s*\(|getSchemeAndHttpHost\s*\(|PHP_URL_HOST|\$_SERVER\[\s*['"](?:HTTP_HOST|SERVER_NAME)['"]\s*\]\s*[!=]==?|redirect_allow|allowed_?hosts|isSameOrigin|is_safe_url|wp_validate_redirect/i.test(window)) return true
   const key = sourceKey(source)
   if (!key) return false

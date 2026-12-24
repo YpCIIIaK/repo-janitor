@@ -1,6 +1,7 @@
 import { pathHelpers } from "../path-helpers"
 import { weakPrefixCheck } from "../path-prefix"
-import { weakRedirectCheck } from "../redirect-check"
+import { callSource, frameworkParam, isFramed, memberSource, typedFields, UrlTable, type FrameworkSource } from "./sources"
+import { pinnedSite, weakRedirectCheck } from "../redirect-check"
 import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { Env as EnvMap } from "../php-taint/env"
@@ -42,6 +43,10 @@ interface Fact {
   segment?: boolean
   /** The path of the request itself: redirecting to it is only a hole with a second leading slash. */
   ownPath?: boolean
+  /** The Pydantic model this is an object of: its fields have declared types. */
+  model?: string
+  /** A chat message, a field of a UI app or a raw socket: outside data, but not a public web request. */
+  weak?: boolean
   /** An uploaded file object: only its `.filename` is a name the client chose. */
   upload?: boolean
   /** Pasted into a string; `html` when the text around it is markup. */
@@ -137,7 +142,7 @@ const ROOT_WORK = 1_500_000
 const HTML_TEXT = /<\/?[a-zA-Z][^<>]*>|<[a-zA-Z][\w-]*\s[^<>]*=\s*["']?\s*(?:\{\}|%s)|<!DOCTYPE/i
 
 /** request.<member> that carries client data (Flask, Django, DRF, Starlette, aiohttp, Bottle, Tornado). */
-const REQ_MEMBER = /^(?:args|form|values|vars|get_vars|post_vars|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|uri|full_path|path|raw_post_data|content|text|POST_data)$/
+const REQ_MEMBER = /^(?:args|form|values|vars|get_vars|post_vars|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|uri|full_path|path|raw_post_data|content|text|POST_data|media|matchdict|stream|bounded_stream)$/
 const REQ_NAME = /^(?:request|req|self\.request|flask\.request|bottle\.request|r)$/
 const REQ_CALL = /^(?:get_json|get_data|json|form|body|text|post|read|content|getlist)$/
 /** Tornado handler methods that read the request. */
@@ -148,7 +153,7 @@ const STRING_METHODS = new Set([
   "partition", "rpartition", "join", "replace", "encode", "decode", "removeprefix", "removesuffix", "ljust", "rjust", "center",
   "zfill", "expandtabs", "translate", "format", "format_map", "get", "getlist", "getall", "getone", "to_dict", "dict", "items",
   "values", "keys", "copy", "pop", "popitem", "setdefault", "read", "readline", "readlines", "decode", "get_json", "json",
-  "lists", "urlencode", "group", "groups", "groupdict", "__getitem__", "model_dump", "dict", "data", "cleaned_data",
+  "lists", "urlencode", "getvalue", "getfirst", "get_all", "group", "groups", "groupdict", "__getitem__", "model_dump", "dict", "data", "cleaned_data",
 ])
 const PASS_FUNCS = new Set([
   "str", "repr", "bytes", "bytearray", "list", "tuple", "dict", "set", "frozenset", "sorted", "reversed", "next", "iter", "enumerate", "zip",
@@ -216,6 +221,15 @@ function literalLead(n: Expr | undefined): string {
   return ""
 }
 
+/** Going over a dict gives its keys: what sits under the ones written in the code stays behind. */
+const elements = (v: Value, iter: Expr | undefined): Value => {
+  const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text(iter.func as Expr))
+  return keys ? v.filter((f) => f.field === undefined || f.field.startsWith("#")) : v
+}
+
+/** An anchored pattern with no catch-all: what matches it is digits, names, one of a few words. */
+const NARROW_RE = /^\^(?!.*(?:\.[*+{]|\[\^|\\[SDW]|\(\?s\))).*(?:\$|\\Z)$/
+
 function merge(...vals: Value[]): Value {
   const out: Value = []
   const seen = new Set<string>()
@@ -271,6 +285,11 @@ class Project {
   }
   private patterns = new Map<string, string | undefined>()
   /** The URL pattern a Tornado handler class is mounted on: the string with a group just before `, FileHandler`. */
+  readonly urls = new UrlTable(() => this.contents.values())
+  private typed: Set<string> | undefined
+  /** A form field declared as a number, a date or a choice. */
+  isTyped(field: string): boolean { return (this.typed ??= typedFields(this.contents.values())).has(field) }
+
   tornadoPattern(cls: string): string | undefined {
     if (!this.patterns.has(cls)) {
       const at = new RegExp(`,\\s*(?:\\w+\\.)*${cls}\\s*[,)]`)
@@ -356,7 +375,7 @@ function routeOf(fn: Stmt): { path: string } | undefined {
 /** FastAPI / Pydantic-style annotations that cannot carry text. */
 const NON_TEXT_TYPE = /^(?:int|float|bool|UUID|uuid\.UUID|datetime|date|time|Decimal|conint|confloat|PositiveInt|NonNegativeInt|Literal|Enum|IntEnum|Optional\[(?:int|float|bool|UUID)\]|(?:int|float|bool|UUID)\s*\|\s*None)$/
 const FIRST_ARG = ["path", "path_or_file", "filename_or_fp", "file", "filepath", "statement", "sql", "query", "args", "cmd", "command", "source", "template_string"]
-const INJECTED = /^(?:Depends|Security|Header|Cookie|BackgroundTasks|Request|Response|WebSocket|Session|AsyncSession|HTTPConnection|SecurityScopes|OAuth2PasswordRequestForm)\b/
+const INJECTED = /^(?:Depends|Security|BackgroundTasks|Request|Response|WebSocket|Session|AsyncSession|HTTPConnection|SecurityScopes|OAuth2PasswordRequestForm)\b/
 
 function annText(n: Expr | undefined): string {
   if (!n) return ""
@@ -369,6 +388,9 @@ function annText(n: Expr | undefined): string {
   if (n.type === "Str") return String(n.value)
   return ""
 }
+
+/** Methods of Django's class views and of its auth adapters whose result is where the browser is sent. */
+const DJANGO_TARGET = /^(?:get_redirect_url|get_success_url|get_login_redirect_url|get_logout_redirect_url|get_next_page|get_default_redirect_url)$/
 
 class Ctx {
   private returns: Value = []
@@ -386,6 +408,10 @@ class Ctx {
   /** What `self` holds after the body ran (constructors). */
   self: Value = []
   constructor(private project: Project, private file: string, private content: string, private depth: number, private callStack: Set<object>, private route = false) {}
+
+  private framed(n: PyNode, f: FrameworkSource): Value {
+    return [{ ...this.fact(n, f.src), ...(f.segment ? { segment: true } : {}), ...(f.weak ? { weak: true } : {}), ...(f.path ? { safe: new Set<Kind>(["file"]) } : {}) }]
+  }
 
   /** Tornado: `(r"/files/(.*)", FileHandler)` hands each group of the URL pattern to `get(self, path)`. */
   private tornadoParam(node: Stmt, p: PyNode, at: number): Value {
@@ -407,13 +433,19 @@ class Ctx {
     return { src, safe: new Set(), steps: [this.step(n, src)] }
   }
 
+  /** The function being analysed, and the expression whose value is being assigned. */
+  private name = ""
+  private value: Expr | undefined
+
   /** Analyse a function body with `args` bound to its parameters; returns what it returns. */
   fn(node: Stmt, args: Value[], closure: Env, kwargs: Map<string, Value> = new Map()): Value {
+    this.name = String(node.name ?? "")
     const env: Env = closure.fork()
     const params = (node.params as PyNode[]) ?? []
     const route = routeOf(node)
     // GraphQL resolvers (Graphene, Strawberry, Ariadne): arguments after `info` come from the query.
     const names = params.map((p) => String(p.name))
+    const decos = ((node.decorators as Expr[]) ?? []).map((d) => text(d.type === "Call" ? (d.func as Expr) : d))
     const gql = this.depth === 0 && names.includes("info") && /^(?:resolve_\w+|mutate)$|^\w+$/.test(String(node.name)) && /\b(?:graphene|strawberry|ariadne)\b/.test(this.content) ? names.indexOf("info") : -1
     let pos = 0
     for (const p of params) {
@@ -426,6 +458,12 @@ class Ctx {
       else if (p.kind === "varargs") v = merge(...args.slice(pos))
       else if (p.kind === "kwargs") v = merge(...kwargs.values())
       if (!v.length && route && this.depth === 0) v = this.routeParam(node, p, route.path)
+      if (!v.length && this.depth === 0) {
+        const f = frameworkParam(this.name, { name, kind: String(p.kind), index: names.indexOf(name), names }, decos, this.content, this.cls, this.clsBases, this.project.urls)
+        if (f && !NON_TEXT_TYPE.test(annText(p.annotation as Expr))) v = this.framed(p, f)
+        else if (name === "event" && names.length === 2 && /handler$/i.test(this.name) && /queryStringParameters|pathParameters|\bevent(?:\.get\(|\[)\s*["']body["']/.test(this.content))
+          v = ["queryStringParameters", "multiValueQueryStringParameters", "pathParameters", "body", "headers", "rawPath", "rawQueryString"].map((k) => ({ ...this.fact(p, `event.${k}`), field: k }))
+      }
       if (!v.length && this.depth === 0 && p.kind === "pos") v = this.tornadoParam(node, p, names.indexOf(name) - 1)
       if (!v.length && this.depth === 0 && this.cls !== undefined && p.kind === "pos" && this.viewParam(node, name, p)) v = [{ ...this.fact(p, `url parameter ${name}`), segment: true }]
       if (!v.length && this.depth === 0 && !this.cls && names[0] === "request" && name !== "request" && p.kind === "pos" && !p.default && /(?:^|\/)views?(?:\/|[^/]*\.py$)/.test(this.file) && /\bdjango\b/.test(this.content) && !NON_TEXT_TYPE.test(annText(p.annotation as Expr)) && !/(?:^|_)(?:id|pk)$/.test(name))
@@ -454,28 +492,39 @@ class Ctx {
   }
 
   /** A route handler's own parameter, filled from the URL or the body by the framework. */
-  private routeParam(fn: Stmt, p: PyNode, path: string): Value {
+  private routeParam(fn: Stmt, p: PyNode, path: string, fast = false): Value {
     const name = String(p.name)
     if (name === "self" || name === "cls" || name === "request" || name === "req") return []
     const ann = annText(p.annotation as Expr)
     const dflt = p.default as Expr | undefined
     const dfltCall = dflt?.type === "Call" ? text(dflt.func as Expr) : ""
+    // FastAPI: `x = Depends(get_x)` calls get_x with its own parameters filled from the same request.
+    const dep = /^(?:fastapi\.)?Depends$/.test(dfltCall) ? ((dflt!.args as PyNode[]) ?? [])[0]?.value as Expr | undefined : undefined
+    if (dep?.type === "Name" && this.callStack.size < 4) {
+      const known = this.project.modules.resolve(dep, this.file, undefined, this.types)
+      const def = known && "fn" in known ? known.fn : undefined
+      if (!def || this.callStack.has(def.node)) return []
+      const c = new Ctx(this.project, def.file, def.content, this.depth + 1, new Set(this.callStack).add(def.node))
+      return c.fn(def.node, ((def.node.params as PyNode[]) ?? []).map((q) => c.routeParam(def.node, q, path, true)), new EnvMap())
+    }
     if (INJECTED.test(ann) || INJECTED.test(dfltCall.replace(/^\w+\./, ""))) return []
     if (NON_TEXT_TYPE.test(ann.replace(/^Annotated\[([^,\]]+).*$/, "$1").trim())) return []
+    // Flask: `def view(**kwargs)` gets every part of the URL.
+    if (p.kind === "kwargs" && /<(?:(?:string|path|any):)?\w+>/.test(path)) return [{ ...this.fact(p, `route **${name}`), segment: !/<path:/.test(path) }]
     // Flask: <name>, <path:name>, <string:name> are text; <int:name>, <uuid:name> are not.
     const flask = new RegExp(`<(?:(\\w+):)?${name}>`).exec(path)
     if (flask) return /^(?:int|float|uuid)$/.test(flask[1] ?? "") ? [] : [{ ...this.fact(p, `route <${name}>`), segment: flask[1] !== "path" }]
     // FastAPI: {name} path params and every other plain parameter (query, body model).
     const fa = new RegExp(`\\{${name}(:[^}]*)?\\}`).exec(path)
     if (fa) return /^:(?:int|float|uuid)$/.test(fa[1] ?? "") ? [] : [{ ...this.fact(p, `route {${name}}`), segment: fa[1] !== ":path" }]
-    const isFastApi = ((fn.decorators as Expr[]) ?? []).some((d) => /(?:^|\.)(?:get|post|put|patch|delete|api_route)$/.test(text(d.type === "Call" ? (d.func as Expr) : d)) && /\b(?:fastapi|APIRouter|FastAPI)\b/.test(this.content))
+    const isFastApi = fast || ((fn.decorators as Expr[]) ?? []).some((d) => /(?:^|\.)(?:get|post|put|patch|delete|api_route)$/.test(text(d.type === "Call" ? (d.func as Expr) : d)) && /\b(?:fastapi|APIRouter|FastAPI|ninja|litestar)\b/.test(this.content))
     if (!isFastApi) return []
     if (!ann && !dflt) return [this.fact(p, `query ${name}`)]
     if (/UploadFile/.test(ann) || /^(?:File)$/.test(dfltCall.replace(/^\w+\./, "")) && !/str/.test(ann)) return [{ ...this.fact(p, `upload ${name}`), upload: true, safe: new Set<Kind>(UPLOAD_SAFE) }]
-    if (/^(?:str|Optional\[(?:str|dict|Dict|Any).*\]|(?:str|dict) \| None|Any|bytes|List\[str\]|list\[str\]|dict|Dict|Dict\[.*\]|dict\[.*\]|Annotated\[(?:str|Optional\[str\]).*)$/.test(ann) || /^(?:Query|Form|Body|Path)$/.test(dfltCall.replace(/^\w+\./, ""))) return [this.fact(p, `param ${name}`)]
+    if (/^(?:str|Optional\[(?:str|dict|Dict|Any).*\]|(?:str|dict) \| None|Any|bytes|List\[str\]|list\[str\]|dict|Dict|Dict\[.*\]|dict\[.*\]|Annotated\[(?:str|Optional\[str\]).*)$/.test(ann) || /^(?:Query|Form|Body|Path|Header|Cookie)$/.test(dfltCall.replace(/^\w+\./, ""))) return [this.fact(p, `param ${name}`)]
     // A Pydantic body model: its str fields are client text.
     const model = ann.replace(/^(?:Optional|List|list|Annotated)\[([\w.]+).*$/, "$1").replace(/\s*\|\s*None$/, "").split(".").pop() ?? ""
-    if (this.project.modules.isModel(model)) return [{ ...this.fact(p, `body ${name}`), safe: new Set<Kind>(this.project.modules.pinsHost(model) ? ["ssrf"] : []) }]
+    if (this.project.modules.isModel(model)) return [{ ...this.fact(p, `body ${name}`), model, safe: new Set<Kind>(this.project.modules.pinsHost(model) ? ["ssrf"] : []) }]
     if (/^[A-Z]\w*$/.test(ann) && new RegExp(`class\\s+${ann}\\s*\\(\\s*(?:BaseModel|Schema|\\w*Model|\\w*Schema)`).test(this.content)) return [this.fact(p, `body ${name}`)]
     return []
   }
@@ -495,6 +544,8 @@ class Ctx {
         // response.headers["Location"] = x
         if (t.type === "Subscript" && v.length && (t.index as Expr)?.type === "Str" && /^location$/i.test(String((t.index as Expr).value)) && /(?:^|\.)headers$|^(?:response|resp|res|r)$/.test(text(t.value as Expr)))
           this.sink("redirect", v, t, `headers["Location"]`)
+        // Django's RedirectView goes to self.url.
+        if (t.type === "Attribute" && t.attr === "url" && v.length && text(t.value as Expr) === "self" && /RedirectView/.test(this.clsBases ?? "") && this.leavesSite(this.value)) this.sink("redirect", v, t, "self.url")
         // obj.field = x / d['k'] = x: the root object now carries it (under that key for a dict).
         let root: Expr = t
         while (root.type === "Attribute" || root.type === "Subscript") root = root.value as Expr
@@ -532,6 +583,7 @@ class Ctx {
       case "Assign": {
         const v = this.expr(s.value as Expr, env)
         const made = this.project.modules.classOf(s.value as Expr, this.file)
+        this.value = s.value as Expr
         for (const t of (s.targets as Expr[]) ?? []) {
           this.bind(t, v, env)
           if (t.type === "Name") { if ((s.value as Expr)?.type === "Lambda") this.lambdas.set(String(t.id), s.value as Expr); else this.lambdas.delete(String(t.id)) }
@@ -549,7 +601,9 @@ class Ctx {
       case "If": this.expr(s.test as Expr, env); this.branch([(s.body as Stmt[]) ?? [], (s.orelse as Stmt[]) ?? []], env); return
       case "While": this.expr(s.test as Expr, env); this.block((s.body as Stmt[]) ?? [], env); this.block((s.orelse as Stmt[]) ?? [], env); return
       case "For": {
-        const it = this.expr(s.iter as Expr, env)
+        // `async for message in websocket:`
+        const it = s.iter && (s.iter as Expr).type === "Name" && /^(?:ws|websocket|conn|connection|client|socket)$/.test(String((s.iter as Expr).id)) && /^(?:from|import)\s+websockets\b/m.test(this.content) && /\bserve\(/.test(this.content)
+          ? [this.fact(s, `message from ${String((s.iter as Expr).id)}`)] : elements(this.expr(s.iter as Expr, env), s.iter as Expr)
         this.bind(s.target as Expr, it, env)
         this.block((s.body as Stmt[]) ?? [], env)
         this.block((s.orelse as Stmt[]) ?? [], env)
@@ -599,6 +653,8 @@ class Ctx {
   /** What a route returns is the response body: an HTML string built from input is reflected XSS. */
   private ret(e: Expr, env: Env): Value {
     const v = this.expr(e, env)
+    // Django's class views redirect to what these methods return.
+    if (v.length && this.cls && DJANGO_TARGET.test(this.name) && /\bdjango\b|View\b/.test(this.content) && this.leavesSite(e)) this.sink("redirect", v, e, `return from ${this.name}()`)
     if (this.route && this.depth === 0 && v.length) {
       if (/<[a-zA-Z!/][^>]*>/.test(literalAll(e))) this.sink("xss", v, e, "return html")
       // Flask and Bottle send a returned string as text/html.
@@ -612,7 +668,7 @@ class Ctx {
     if (this.depth >= MAX_DEPTH || this.callStack.has(fn)) return []
     const stack = new Set(this.callStack).add(fn)
     // Nested defs and methods keep the depth of a root when they are handlers (`def create_app(): @app.route …`, class views).
-    const root = (routeOf(fn) || cls || isTool(fn) || this.callStack.size === 0) && !args.length
+    const root = (routeOf(fn) || cls || isTool(fn) || isFramed(((fn.decorators as Expr[]) ?? []).map((d) => text(d.type === "Call" ? (d.func as Expr) : d)), this.content) || this.callStack.size === 0) && !args.length
     const c = new Ctx(this.project, this.file, this.content, root ? 0 : this.depth + 1, stack, root ? false : this.route)
     c.types = new Map(this.types)
     c.lambdas = new Map(this.lambdas)
@@ -639,16 +695,27 @@ class Ctx {
         if (attr === "files" || attr === "FILES") return [{ ...this.fact(n, t), upload: true, safe: new Set<Kind>(UPLOAD_SAFE) }]
         return [this.fact(n, t)]
       }
+      const m = memberSource(recv, attr, this.content, this.clsBases)
+      if (m) return this.framed(n, m)
       // http.server handlers: the request line, headers and body.
       if (recv === "self" && /^(?:path|headers|rfile|requestline)$/.test(attr) && /HTTPRequestHandler|RequestHandler\b|Handler$/.test(this.clsBases)) return [this.fact(n, t)]
     }
     return []
   }
 
+  /** `form.cleaned_data["count"]` of an IntegerField is a number; `self.kwargs["pk"]` a key, or what the URL table says. */
+  private keyed(v: Value, key: Expr | undefined): Value {
+    if (key?.type !== "Str") return v
+    const k = String(key.value)
+    return v.filter((f) => !(/\.(?:cleaned|validated)_data$/.test(f.src) && f.steps.length <= 2 && this.project.isTyped(k)) &&
+      !(f.src === "self.kwargs" && f.steps.length <= 2 && (/(?:^|_)(?:id|pk|slug)$/.test(k) || /^(?:int|float|uuid|slug)$/.test(this.project.urls.converter(this.cls ?? "", k) ?? ""))))
+      .map((f) => (f.src === "self.kwargs" && this.project.urls.converter(this.cls ?? "", k) === "path" ? { ...f, segment: false } : f))
+  }
+
   /** `request` is the web request: imported from a framework, or a view's first parameter. */
   private looksLikeRequest(recv: string): boolean {
     if (recv === "self.request") return /\b(?:tornado|django|rest_framework|View|Handler)\b/.test(this.content)
-    return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|web\.Request|HttpRequest)\b/.test(this.content)
+    return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|robyn|blacksheep|cherrypy|ninja|frappe|odoo|web\.Request|HttpRequest)\b/.test(this.content)
   }
 
   expr(n: Expr | undefined, env: Env): Value {
@@ -658,9 +725,13 @@ class Ctx {
       case "Attribute": {
         const src = this.source(n)
         if (src.length) return src
-        const obj = this.expr(n.value as Expr, env)
-        if (!obj.length) return []
         const attr = String(n.attr)
+        const obj = this.expr(n.value as Expr, env).flatMap((f) => {
+          if (!f.model || f.field !== undefined) return [f]
+          const type = this.project.modules.fieldType(f.model, attr)
+          return NON_TEXT_TYPE.test(type) || /^(?:Optional\[)?Literal\[/.test(type) ? [] : [{ ...f, model: this.project.modules.isModel(type) ? type : undefined }]
+        })
+        if (!obj.length) return []
         if (/^(?:validated_data|cleaned_data|initial_data)$/.test(attr)) return withStep(pick(obj, undefined), this.step(n, `.${attr}`))
         if (/^(?:__len__|__class__|__name__|size|status_code|ok|id|pk|is_authenticated|is_staff|is_superuser|count|length|content_type|headers|mimetype)$/.test(attr)) return []
         // request.files['f'].filename / UploadFile.filename: the client's chosen name, now a full source.
@@ -672,7 +743,7 @@ class Ctx {
       case "Subscript": {
         const idx = n.index as Expr
         this.expr(idx, env)
-        const obj = this.expr(n.value as Expr, env)
+        const obj = this.keyed(this.expr(n.value as Expr, env), idx)
         return pick(obj, idx?.type === "Str" ? String(idx.value) : idx?.type === "Num" && /^\d+$/.test(String(idx.value)) && obj.some((f) => f.field?.startsWith("#")) ? `#${idx.value}` : undefined)
       }
       case "Str": {
@@ -744,7 +815,7 @@ class Ctx {
       case "ListComp": case "SetComp": case "GeneratorExp": case "DictComp": {
         const inner: Env = env.fork()
         for (const g of (n.gens as PyNode[]) ?? []) {
-          this.bind(g.target as Expr, pick(this.expr(g.iter as Expr, inner), undefined), inner)
+          this.bind(g.target as Expr, pick(elements(this.expr(g.iter as Expr, inner), g.iter as Expr), undefined), inner)
           for (const c of (g.ifs as Expr[]) ?? []) this.expr(c, inner)
         }
         return merge(this.expr(n.elt as Expr, inner), n.value ? this.expr(n.value as Expr, inner) : [])
@@ -847,6 +918,8 @@ class Ctx {
     for (const a of pos) if (a.type === "Lambda") this.closure(a as Stmt, env, [recvVal])
 
     // Request sources that are calls.
+    const fw = callSource(recv, method, this.content)
+    if (fw) return this.framed(n, fw)
     if (recvNode && /^(?:request|req|self\.request)$/.test(recv) && REQ_CALL.test(method) && this.looksLikeRequest(recv))
       return [this.fact(n, `${recv}.${method}()`)]
     if (recv === "self" && TORNADO_GET.test(method) && /\btornado\b/.test(this.content)) return [this.fact(n, `self.${method}(${pos[0]?.type === "Str" ? `'${pos[0].value}'` : ""})`)]
@@ -862,6 +935,7 @@ class Ctx {
       if (/^\[\^[^\]]*\]\+?$/.test(pat) && pos[1]?.type === "Str" && !String(pos[1].value)) return []
       return withStep(merge(args[1] ?? [], args[2] ?? []), line)
     }
+    if (/^re\.(?:search|match|fullmatch)$/.test(ct) && pos[0]?.type === "Str" && NARROW_RE.test(ct === "re.fullmatch" ? `^${String(pos[0].value)}$` : String(pos[0].value))) return []
     if (/^re\.(?:findall|search|match|fullmatch|split|finditer)$/.test(ct)) return withStep(args[1] ?? [], line)
     for (const [re, kinds] of SANITIZE) if (re.test(ct)) return withStep(makeSafe(merge(...args, recvVal), kinds), line)
     // The project's own confining or validating helpers.
@@ -878,6 +952,7 @@ class Ctx {
         const key = pos[0]?.type === "Str" ? String(pos[0].value) : undefined
         return withStep(merge(pick(recvVal, key), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`))
       }
+      if (method === "keys") return withStep(recvVal.filter((f) => f.field === undefined), line)
       return withStep(merge(pick(recvVal, undefined), pasted), line)
     }
     if (!recvVal.length && (method === "format" || method === "format_map") && recvNode?.type === "Str") {
@@ -952,6 +1027,8 @@ class Ctx {
       const generic = /^(?:execute|query|fetch|fetchrow|fetchval|fetchone|fetchall|scalar|scalars|raw)$/.test(method)
       const lit = literalAll(node0)
       const sqlLike = SQL_TEXT.test(lit)
+      // LlamaIndex: query_engine.query(prompt) asks a language model.
+      if (/(?:query|chat)_?engine$|(?:^|\.|_)(?:index|retriever|llm|rag)$/i.test(recv) && !sqlLike) return
       const dbLike = DB_RECV.test(recv) || /^(?:pd|pandas)$/.test(recv) || /\.objects$/.test(recv)
       const builtSql = sqlLike || (node0?.type === "Name" && new RegExp(`\\b${String(node0.id)}\\s*\\+?=\\s*[fFrRbBuU]{0,2}(?:'''|"""|'|")[^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM)\\b`, "i").test(this.content))
       // A query string passed whole (cursor.execute(q)) is SQL only if it was built by pasting: its facts saw an f-string, % or +.
@@ -1015,7 +1092,9 @@ class Ctx {
     if (/^(?:send_from_directory|flask\.send_from_directory)$/.test(ct) && a0.length) this.sink("file", a0, n, `${ct}(directory)`)
 
     // Outgoing requests
-    const urlCall = /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http|self\._(?:session|client|http)|_?(?:session|client)|requests\.[sS]ession\(\)|httpx\.(?:Async)?Client\(\))$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) ||
+    // `s.get(session)` is a request only where an HTTP library is in use.
+    const http = /^(?:requests|httpx|urllib3|aiohttp)\b/.test(recv) || /\b(?:requests|httpx|aiohttp|urllib3|niquests|curl_cffi|requests_html|cloudscraper|treq|authlib)\b/.test(this.content) && !(/^(?:s|sess|session)$/.test(recv) && !this.madeBy(recv, "[sS]ession|(?:Async)?Client|ClientSession|create_scraper|\\w*[sS]ession\\w*") && new RegExp(`(?<![\\w.])${recv}\\s*=(?!=)`).test(this.content))
+    const urlCall = http && /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http|self\._(?:session|client|http)|_?(?:session|client)|requests\.[sS]ession\(\)|httpx\.(?:Async)?Client\(\))$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) ||
       (/^(?:get|post|put|patch|delete|head|options|request|stream|ws_connect)$/.test(method) && !!recv && this.madeBy(recv, "[sS]ession|(?:Async)?Client|ClientSession|PoolManager|create_scraper")) ||
       (method === "fetch" && !!recv && this.madeBy(recv, "(?:Async)?HTTPClient")) || /^(?:wget\.download|(?:git\.)?Repo\.clone_from|cloudscraper\.get)$/.test(ct) ||
       /^(?:urlopen|urllib\.request\.urlopen|urllib2\.urlopen|request\.urlopen|urlretrieve|urllib\.request\.urlretrieve|requests\.request|httpx\.request|pycurl|urllib\.request\.Request|Request)$/.test(ct)
@@ -1042,7 +1121,9 @@ class Ctx {
     if (/^(?:\w+\.)?(?:\w*Response|make_response|HTTPException|HTTPFound)$/.test(ct)) {
       const h = kw.get("headers") ?? pos.find((p, i) => i > 0 && p?.type === "Dict")
       const at = h?.type === "Dict" ? ((h.keys as (Expr | undefined)[]) ?? []).findIndex((k) => k?.type === "Str" && /^location$/i.test(String(k.value))) : -1
-      if (at >= 0) { const e = (h!.values as Expr[])[at], v = this.expr(e, env); if (v.length && this.leavesSite(e)) this.sink("redirect", v, n, `${ct}({"Location": …})`) }
+      // 201 Created names the new resource in Location; the browser stays where it is.
+      const created = /\b20\d\b|CREATED|ACCEPTED/i.test([...pos, kw.get("status"), kw.get("status_code")].map((x) => (x?.type === "Num" ? String(x.value) : x?.type === "Attribute" ? text(x) : "")).join(" "))
+      if (at >= 0 && !created) { const e = (h!.values as Expr[])[at], v = this.expr(e, env); if (v.length && this.leavesSite(e)) this.sink("redirect", v, n, `${ct}({"Location": …})`) }
     }
 
     // HTML
@@ -1207,9 +1288,9 @@ function libParam(p: PyNode): boolean {
 }
 
 /** `@mcp.tool()`, `@server.tool`, `@tool`: a function an AI agent calls. */
-const isTool = (fn: Stmt): boolean => ((fn.decorators as Expr[]) ?? []).some((d) => /^(?:\w*(?:mcp|server|agent|app)\w*\.tool|tool|function_tool)$/i.test(text(d.type === "Call" ? (d.func as Expr) : d)))
+const isTool = (fn: Stmt): boolean => ((fn.decorators as Expr[]) ?? []).some((d) => /^(?:\w*(?:mcp|server|agent|app)\w*\.(?:tool|call_tool)|tool|function_tool)$/i.test(text(d.type === "Call" ? (d.func as Expr) : d)))
 
-const ROOT = /@(?:\w+\.)?(?:function_)?tool\b|parse_args|\b(?:request|req)\b|RequestHandler|\binfo\b|@\w+\.(?:route|get|post|put|patch|delete)\b|get_argument|get_query_argument|self\.request/
+const ROOT = /@(?:\w+\.)?(?:function_)?tool\b|parse_args|\b(?:request|req)\b|RequestHandler|\binfo\b|@\w+\.(?:route|get|post|put|patch|delete)\b|get_argument|get_query_argument|self\.request|\b(?:streamlit|gradio|whitelist|FieldStorage|websockets|falcon|cherrypy|socketio|telebot|telegram|aiogram|discord|strawberry|dash)\b|def \w*handler\(event|\.accept\(\)|\.receive_(?:text|json|bytes)\(|cleaned_data/
 
 export const pyTaintScanner: Scanner = {
   id: "py-taint",
@@ -1262,6 +1343,8 @@ export const pyTaintScanner: Scanner = {
       if (f.fact.lib) confidence = "low"
       // File and network tools of an AI agent do what they are asked: only a missing boundary makes it a bug.
       if (f.fact.tool) confidence = f.guarded || f.kind === "file" || f.kind === "ssrf" || f.kind === "code" ? "low" : "medium"
+      // A visitor of a UI app, a chat member or a socket peer: who may write there is not in the code.
+      if (f.fact.weak && confidence === "high") confidence = "medium"
       if (f.kind === "redirect" && f.prefix && f.guarded && !f.fact.lib && !f.fact.tool) confidence = "medium"
       if (f.kind === "redirect" && f.fact.ownPath && confidence === "high") confidence = "medium"
       // Headers, cookies and the request's own URL are set by the attacker in their own request:
