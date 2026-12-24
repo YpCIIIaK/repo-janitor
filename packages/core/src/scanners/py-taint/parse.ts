@@ -371,7 +371,7 @@ export class Parser {
     const line = t.line
     if (t.t === "name") {
       switch (t.v) {
-        case "pass": case "break": case "continue": this.next(); return { type: "Pass", line }
+        case "pass": case "break": case "continue": { const w = this.next().v; return { type: w === "pass" ? "Pass" : w === "break" ? "Break" : "Continue", line } }
         case "return": {
           this.next()
           const value = this.atEndOfSimple() ? undefined : this.exprList()

@@ -7,6 +7,8 @@ import type { FlowStep, Issue, Severity } from "../../schema"
 import { parse } from "@babel/parser"
 import { looksGenerated, type Node } from "../../ast"
 import { Env as EnvMap } from "../php-taint/env"
+import { common, mayGuard, narrow, NOTHING, patternName, type Pins } from "../narrow"
+import { constPattern, pinsOf, schemaFields } from "./narrow"
 import { Modules, typeName, type ClassDef, type Entity, type FnDef as ModuleFn, type Scope } from "./modules"
 
 /**
@@ -29,6 +31,9 @@ type Kind = "sql" | "nosql" | "cmd" | "code" | "file" | "ssrf" | "redirect" | "x
 
 interface Step { line: number; text: string; file: string }
 interface Fact {
+  /** Fields of this object a schema has checked to be numbers, enums or ids. */
+  typed?: Set<string>
+
   src: string
   safe: Set<Kind>
   steps: Step[]
@@ -238,8 +243,8 @@ function merge(...vals: Value[]): Value {
 
 /** Reading `.prop` of a value: facts held in other fields of an object literal stay behind. */
 const pick = (v: Value, prop: string | undefined): Value =>
-  v.filter((f) => f.field === undefined || prop === undefined || f.field === prop || f.field.startsWith(`${prop}.`))
-    .map((f) => (f.field === undefined ? f : { ...f, field: f.field.includes(".") ? f.field.slice(f.field.indexOf(".") + 1) : undefined }))
+  v.filter((f) => !(prop !== undefined && f.typed?.has(prop.split(".")[0])) && (f.field === undefined || prop === undefined || f.field === prop || f.field.startsWith(`${prop}.`)))
+    .map((f) => (f.field === undefined ? (f.typed && prop !== undefined ? { ...f, typed: undefined } : f) : { ...f, field: f.field.includes(".") ? f.field.slice(f.field.indexOf(".") + 1) : undefined }))
 /** The value put under `.key` of an object: `{ data: { path: x } }` keeps x under `data.path`, three levels deep. */
 const under = (v: Value, key: string): Value => v.map((f) => ({ ...f, field: f.field === undefined ? key : [key, ...f.field.split(".")].slice(0, 3).join(".") }))
 
@@ -261,6 +266,24 @@ function leaves(n: Node | undefined): boolean {
 const GENERIC = new Set(["get", "set", "run", "main", "init", "handler", "handle", "render", "load", "save", "find", "create", "update", "delete", "remove", "add", "call", "apply", "bind", "exec", "query", "send", "fetch", "request", "start", "stop", "next", "then", "catch", "default", "index", "constructor", "toString", "map", "filter", "use", "listen", "close", "open", "write", "read", "parse"])
 
 class Project {
+  private schemas: Map<string, string[]> | null = null
+  /** The fields of a zod schema that hold no free text; null when it is not one we can read. */
+  schema(on: Node | undefined, content: string, _safe: boolean): Set<string> | null {
+    let source = ""
+    if (on?.type === "Identifier") {
+      if (!this.schemas) {
+        this.schemas = new Map()
+        for (const c of this.contents.values()) for (const m of c.matchAll(/\bconst\s+(\w+)\s*(?::[^=\n]+)?=\s*(?=(?:z|zod|yup)\s*\.\s*object\s*\()/g))
+          this.schemas.set(m[1], [...(this.schemas.get(m[1]) ?? []), c.slice(m.index, m.index + 8200)])
+      }
+      const own = new RegExp(`\\b${String(on.name).replace(/\$/g, "\\$")}\\s*(?::[^=\\n]+)?=\\s*(?=(?:z|zod|yup)\\s*\\.\\s*object\\s*\\()`).exec(content)
+      const all = this.schemas.get(String(on.name)) ?? []
+      source = own ? content.slice(own.index, own.index + 8200) : all.length === 1 ? all[0] : ""
+    } else if (on?.type === "CallExpression" && typeof on.start === "number" && typeof on.end === "number") source = content.slice(on.start, on.end)
+    const fields = source ? schemaFields(source) : null
+    return fields?.size ? fields : null
+  }
+
   readonly fns = new Map<string, FnDef[]>()
   readonly findings: Finding[] = []
   readonly modules = new Modules()
@@ -471,14 +494,40 @@ class Ctx {
     for (const s of stmts ?? []) this.stmt(s, env)
   }
 
-  private branch(nodes: (Node | undefined)[], env: Env) {
+  /** Members of a request (`req.query.kind`) a condition around or above has pinned. */
+  private pinned = new Set<string>()
+  private narrow(env: Env, names: string[]) {
+    if (names.length) narrow(env, names, this.pinned, (v) => makeSafe(v, ["ssrf", "redirect"]))
+  }
+
+  /** An expression evaluated where a condition holds. */
+  private where(n: Node, env: Env, names: string[]): Value {
+    if (!names.length) return this.expr(n, env)
+    const before = this.pinned, e = env.fork()
+    this.pinned = new Set(before)
+    this.narrow(e, names)
+    const v = this.expr(n, e)
+    this.pinned = before
+    env.adopt(EnvMap.join([env.fork(), e], merge))
+    return v
+  }
+
+  private branch(nodes: (Node | undefined)[], env: Env, pins: Pins = NOTHING) {
     const outs: Env[] = []
-    for (const n of nodes) {
+    const before = this.pinned, kept: Set<string>[] = []
+    for (const [i, n] of nodes.entries()) {
       const e = env.fork()
+      this.pinned = new Set(before)
+      this.narrow(e, i ? pins.no : pins.yes)
       if (n) this.stmt(n, e)
+      // `if (!KNOWN.has(x)) continue`: the rest of the loop body sees only known ones.
+      const last = n?.type === "BlockStatement" ? (n.body as Node[]).at(-1) : n
+      if ((pins.yes.length || pins.no.length) && last?.type === "ContinueStatement") continue
+      if (!n || !leaves(n)) kept.push(this.pinned)
       // `if (!ok) return`: what happened inside never reaches the code below.
       if (!n || !leaves(n)) outs.push(e)
     }
+    this.pinned = kept.length ? common(kept) : before
     if (outs.length) env.adopt(EnvMap.join(outs, merge))
   }
 
@@ -510,7 +559,7 @@ class Ctx {
         this.returns = merge(this.returns, this.expr(s.argument as Node, env))
         return
       }
-      case "IfStatement": this.expr(s.test as Node, env); this.branch([s.consequent as Node, s.alternate as Node], env); return
+      case "IfStatement": this.expr(s.test as Node, env); this.branch([s.consequent as Node, s.alternate as Node], env, pinsOf(s.test as Node, text, this.content)); return
       case "ForStatement":
         if (s.init && (s.init as Node).type === "VariableDeclaration") this.stmt(s.init as Node, env)
         else if (s.init) this.expr(s.init as Node, env)
@@ -730,8 +779,9 @@ class Ctx {
       case "Identifier": return env.get(String(n.name)) ?? []
       case "MemberExpression":
       case "OptionalMemberExpression": {
+        if (this.pinned.size && this.pinned.has(text(n))) return []
         const src = this.source(n)
-        if (src.length) return src
+        if (src.length) return this.pinned.has(`host:${text(n)}`) ? makeSafe(src, ["ssrf", "redirect"]) : src
         if (n.computed) this.expr(n.property as Node, env)
         const own = (n.object as Node)?.type === "ThisExpression" ? env.get(text(n)) : undefined
         if (own) return own
@@ -773,8 +823,16 @@ class Ctx {
         const ownBase = !l.length && r.length && !/^:?\/\/$/.test(literalAll(left).trim().slice(-3)) && left.type !== "StringLiteral" && !(literalLead(left) && !/^https?:\/\/[^/]+\//.test(literalLead(left)))
         return this.pasted(merge(l, ownBase ? makeSafe(r, ["ssrf", "redirect"]) : r), n)
       }
-      case "LogicalExpression": return merge(this.expr(n.left as Node, env), this.expr(n.right as Node, env))
-      case "ConditionalExpression": this.expr(n.test as Node, env); return merge(this.expr(n.consequent as Node, env), this.expr(n.alternate as Node, env))
+      case "LogicalExpression": {
+        const l = this.expr(n.left as Node, env)
+        const p = n.operator === "??" ? NOTHING : pinsOf(n.left as Node, text, this.content)
+        return merge(l, this.where(n.right as Node, env, n.operator === "&&" ? p.yes : p.no))
+      }
+      case "ConditionalExpression": {
+        this.expr(n.test as Node, env)
+        const p = pinsOf(n.test as Node, text, this.content)
+        return merge(this.where(n.consequent as Node, env, p.yes), this.where(n.alternate as Node, env, p.no))
+      }
       case "YieldExpression": { const v = this.expr(n.argument as Node, env); this.returns = merge(this.returns, v); return v }
       case "AwaitExpression":
       case "TSAsExpression":
@@ -942,6 +1000,11 @@ class Ctx {
     if (/(?:^|\.)useSearchParams$/.test(ct) || /(?:^|\.)useParams$/.test(ct)) return this.fact(`${method}()`, n, { client: true })
 
     if (CLEAN_FUNCS.test(ct)) return []
+    // z.object({ page: z.number(), name: z.string() }).parse(req.query): only name is text.
+    if (/^(?:parse|parseAsync|safeParse|safeParseAsync)$/.test(method) && !recvVal.length && args[0]?.length) {
+      const typed = this.project.schema(recvNode, this.content, /^safe/.test(method))
+      if (typed) return withStep(makeSafe(args[0].map((f) => (f.field === undefined ? { ...f, typed } : f)).filter((f) => f.field === undefined || !typed.has(f.field.split(".")[0])), ["nosql"]), line)
+    }
     // The project's own confining helpers: slugify(), safeJoin(), resolveWithin(), sanitizeFilename().
     if (/(?:^|\.)(?:slugify|slug|\w*[sS]afe\w*|\w*Within\w*|\w*[sS]anitiz\w*|normali[sz]e\w*Name|clean\w*|\w*[vV]alidat\w*|escape\w*|\w*[eE]scaped?|encode\w*)$/.test(ct) && !SANITIZE.some(([re]) => re.test(ct))) {
       // `validate(schema)(x)`, zod's safeParse and form libraries check the shape; the text goes through.
@@ -1059,6 +1122,7 @@ class Ctx {
   private html(v: Value, n: Node, label: string, defaultsToHtml = false) {
     const near = this.content.split(/\r?\n/).slice(Math.max(0, lineOf(n) - 12), lineOf(n) + 2).join("\n")
     if (/text\/(?:plain|css|csv|javascript|event-stream)|application\/(?:json|xml|javascript|octet-stream|rss|x-ndjson)|image\/|\.type\(\s*['"](?:txt|text|json|js|css|xml)/.test(near)) return
+    if (/\.(?:type|contentType)\(\s*['"](?:text|txt|json|text\/plain|application\/json)['"]\s*\)/.test(this.content.slice(Number(n.start ?? 0), Number(n.end ?? 0)).slice(0, 200))) return
     this.sink("xss", v.filter((f) => f.html || (defaultsToHtml && f.str)), n, label)
   }
 
@@ -1274,10 +1338,10 @@ export function guardedNear(content: string, line: number, src: string, kind: Ki
   const srcKey = src.split(".").pop()?.replace(/\(.*$/, "") ?? ""
   // The value's names along the way in this file (remixId, name), not only the request key.
   const keys = [...new Set([srcKey, ...names.filter((n) => /^[A-Za-z_$][\w$]{2,}$/.test(n))])]
-  return keys.some((key) => guardedBy(window, key, kind))
+  return keys.some((key) => guardedBy(window, key, kind, content))
 }
 
-function guardedBy(window: string, key: string, kind: Kind): boolean {
+function guardedBy(window: string, key: string, kind: Kind, content = window): boolean {
   // isAllowedRedirect(next), assertSafeUrl(url), validatePath(name): the project's own check on this value.
   const k = key.replace(/[^\w]/g, "")
   if (k.length > 1 && kind !== "xss" && new RegExp(`\\b(?:is|has|assert|ensure|check|validate|verify|guard|require|reject|block|match)\\w*(?:Safe|Allow|Valid|Trust|Local|Private|Internal|Public|Within|Inside|Relative|Same|Origin|Host|Domain|Url|URL|Path|Redirect|Ssrf|SSRF|Permitted|Name|Id)\\w*\\s*\\([^;{}]{0,120}\\b${k}\\b`).test(window)) return true
@@ -1288,7 +1352,12 @@ function guardedBy(window: string, key: string, kind: Kind): boolean {
   if (kind === "redirect" && /\.startsWith\s*\(\s*['"]\/|allowed\w*\.(?:includes|has)\s*\(|new URL\([^)]*\)\.(?:host|origin)\s*[!=]==/.test(window)) return true
   // A lookup in a known list: games.find((g) => g.filename === remixId).
   if (key && key.length > 2 && new RegExp(`\\.(?:find|some|findIndex|filter)\\([^)]*===\\s*${key.replace(/[^\w]/g, "")}\\b`).test(window)) return true
-  if (key && key.length > 2 && new RegExp(`(?:includes|has|indexOf)\\s*\\(\\s*[\\w.]*\\b${key.replace(/[^\w]/g, "")}\\b|\\b${key.replace(/[^\w]/g, "")}\\b[^\\n]*\\.test\\(|\\.test\\([^)]*\\b${key.replace(/[^\w]/g, "")}\\b`).test(window)) return true
+  if (key && key.length > 2 && new RegExp(`(?:includes|has|indexOf)\\s*\\(\\s*[\\w.]*\\b${key.replace(/[^\w]/g, "")}\\b`).test(window)) return true
+  // /^\w+$/.test(name), SAFE.test(name): only a pattern that can hold this kind of value back.
+  if (k.length > 2) for (const m of window.matchAll(new RegExp(`(?:/((?:[^/\\\\\\n[]|\\\\.|\\[(?:[^\\]\\\\\\n]|\\\\.)*\\])+)/([a-z]*)|([\\w$.]+))\\.test\\([^)\\n]*\\b${k}\\b`, "g"))) {
+    const pattern = m[1] !== undefined ? m[1] + (m[2].includes("m") ? "m" : "") : /^[\w$]+$/.test(m[3]) ? constPattern(m[3], content) : undefined
+    if (pattern === undefined ? patternName(m[3]) || kind === "ssrf" || kind === "redirect" : mayGuard(pattern, kind)) return true
+  }
   return false
 }
 

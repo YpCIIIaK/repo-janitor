@@ -5,6 +5,8 @@ import { pinnedSite, weakRedirectCheck } from "../redirect-check"
 import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { Env as EnvMap } from "../php-taint/env"
+import { common, isNarrow, mayGuard, narrow, NOTHING, patternName, type Pins } from "../narrow"
+import { constPattern, pinsOf, whole } from "./narrow"
 import { parsePython, type PyNode, type Expr, type Stmt } from "./parse"
 import { Modules, type FnDef } from "./modules"
 
@@ -226,9 +228,6 @@ const elements = (v: Value, iter: Expr | undefined): Value => {
   const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text(iter.func as Expr))
   return keys ? v.filter((f) => f.field === undefined || f.field.startsWith("#")) : v
 }
-
-/** An anchored pattern with no catch-all: what matches it is digits, names, one of a few words. */
-const NARROW_RE = /^\^(?!.*(?:\.[*+{]|\[\^|\\[SDW]|\(\?s\))).*(?:\$|\\Z)$/
 
 function merge(...vals: Value[]): Value {
   const out: Value = []
@@ -565,14 +564,39 @@ class Ctx {
     for (const s of stmts ?? []) this.stmt(s, env)
   }
 
-  private branch(blocks: Stmt[][], env: Env) {
+  /** Members of a request (`body.kind`) a condition around or above has pinned. */
+  private pinned = new Set<string>()
+  private narrow(env: Env, names: string[]) {
+    if (names.length) narrow(env, names, this.pinned, (v) => makeSafe(v, ["ssrf", "redirect"]))
+  }
+
+  /** An expression evaluated where a condition holds. */
+  private where(n: Expr, env: Env, names: string[]): Value {
+    if (!names.length) return this.expr(n, env)
+    const before = this.pinned, e = env.fork()
+    this.pinned = new Set(before)
+    this.narrow(e, names)
+    const v = this.expr(n, e)
+    this.pinned = before
+    return v
+  }
+
+  private branch(blocks: Stmt[][], env: Env, pins: Pins = NOTHING) {
     const outs: Env[] = []
-    for (const b of blocks) {
+    const before = this.pinned, kept: Set<string>[] = []
+    for (const [i, b] of blocks.entries()) {
+      // `if x not in KNOWN: continue`: the rest of the loop body sees only known ones.
+      const skips = (pins.yes.length || pins.no.length) && /^(?:Continue|Break)$/.test(b?.at(-1)?.type ?? "")
       const e = env.fork()
+      this.pinned = new Set(before)
+      this.narrow(e, i ? pins.no : pins.yes)
       this.block(b, e)
+      if (skips) continue
+      if (!leaves(b)) kept.push(this.pinned)
       // `if bad: return`: what happened inside never reaches the code below.
       if (!leaves(b)) outs.push(e)
     }
+    this.pinned = kept.length ? common(kept) : before
     if (outs.length) env.adopt(EnvMap.join(outs, merge))
   }
 
@@ -598,7 +622,7 @@ class Ctx {
         return
       }
       case "Return": if (s.value) this.returns = merge(this.returns, this.ret(s.value as Expr, env)); return
-      case "If": this.expr(s.test as Expr, env); this.branch([(s.body as Stmt[]) ?? [], (s.orelse as Stmt[]) ?? []], env); return
+      case "If": this.expr(s.test as Expr, env); this.branch([(s.body as Stmt[]) ?? [], (s.orelse as Stmt[]) ?? []], env, pinsOf(s.test as Expr, text, this.content)); return
       case "While": this.expr(s.test as Expr, env); this.block((s.body as Stmt[]) ?? [], env); this.block((s.orelse as Stmt[]) ?? [], env); return
       case "For": {
         // `async for message in websocket:`
@@ -646,7 +670,7 @@ class Ctx {
         }
         return
       case "Raise": if (s.exc) this.expr(s.exc as Expr, env); return
-      case "Assert": this.expr(s.test as Expr, env); return
+      case "Assert": this.expr(s.test as Expr, env); this.narrow(env, pinsOf(s.test as Expr, text, this.content).yes); return
     }
   }
 
@@ -723,6 +747,7 @@ class Ctx {
     switch (n.type) {
       case "Name": return env.get(String(n.id)) ?? []
       case "Attribute": {
+        if (this.pinned.size && this.pinned.has(text(n))) return []
         const src = this.source(n)
         if (src.length) return src
         const attr = String(n.attr)
@@ -778,6 +803,8 @@ class Ctx {
           return pasted(merge(l, leftFixed ? makeSafe(r, ["ssrf", "redirect"]) : r), `${leftLead} ${literalAll(n.right as Expr)}`)
         }
         if (n.op === "%") {
+          // Markup('<b>%s</b>') % x escapes x.
+          if (/(?:^|\.)Markup\(\)$/.test(text(n.left as Expr))) return merge(l, makeSafe(pick(r, undefined), ["xss"]))
           // "… %s …" % x pastes x; a number format (%d) does not carry text.
           const lit = literalAll(n.left as Expr)
           if (lit && !/%(?:\([^)]*\))?[-#0 +]*\d*(?:\.\d+)?[sr]/.test(lit)) return []
@@ -789,7 +816,11 @@ class Ctx {
         return []
       }
       case "BoolOp": return merge(...((n.values as Expr[]) ?? []).map((v) => this.expr(v, env)))
-      case "IfExp": this.expr(n.test as Expr, env); return merge(this.expr(n.body as Expr, env), this.expr(n.orelse as Expr, env))
+      case "IfExp": {
+        this.expr(n.test as Expr, env)
+        const p = pinsOf(n.test as Expr, text, this.content)
+        return merge(this.where(n.body as Expr, env, p.yes), this.where(n.orelse as Expr, env, p.no))
+      }
       case "Compare": this.expr(n.left as Expr, env); for (const c of (n.comparators as Expr[]) ?? []) this.expr(c, env); return []
       case "UnaryOp": this.expr(n.operand as Expr, env); return []
       case "Paren": case "Await": case "Starred": return this.expr(n.value as Expr, env)
@@ -935,7 +966,7 @@ class Ctx {
       if (/^\[\^[^\]]*\]\+?$/.test(pat) && pos[1]?.type === "Str" && !String(pos[1].value)) return []
       return withStep(merge(args[1] ?? [], args[2] ?? []), line)
     }
-    if (/^re\.(?:search|match|fullmatch)$/.test(ct) && pos[0]?.type === "Str" && NARROW_RE.test(ct === "re.fullmatch" ? `^${String(pos[0].value)}$` : String(pos[0].value))) return []
+    if (/^re\.(?:search|match|fullmatch)$/.test(ct) && pos[0]?.type === "Str" && isNarrow(ct === "re.fullmatch" ? `^${String(pos[0].value)}$` : String(pos[0].value))) return []
     if (/^re\.(?:findall|search|match|fullmatch|split|finditer)$/.test(ct)) return withStep(args[1] ?? [], line)
     for (const [re, kinds] of SANITIZE) if (re.test(ct)) return withStep(makeSafe(merge(...args, recvVal), kinds), line)
     // The project's own confining or validating helpers.
@@ -1066,12 +1097,12 @@ class Ctx {
 
     // Code
     if (/^(?:eval|exec|compile|builtins\.eval|builtins\.exec|__import__|importlib\.import_module|import_module)$/.test(ct) && a0.length) this.sink("code", a0, n, `${ct}()`)
-    if (/^(?:render_template_string|flask\.render_template_string|Template|jinja2\.Template|Environment\(\)\.from_string|from_string|mako\.template\.Template|Engine\(\)\.from_string|SandboxedEnvironment\(\)\.from_string)$/.test(ct) && a0.length) {
+    if (/^(?:render_template_string|flask\.render_template_string|Template|jinja2\.Template|Environment\(\)\.from_string|from_string|mako\.template\.Template|Engine\(\)\.from_string)$/.test(ct) && a0.length) {
       if (ct === "Template" && !/\bjinja2\b|\bmako\b|from\s+django\.template\s+import|from\s+string\s+import\s+Template/.test(this.content)) { /* unknown Template class */ }
       else if (ct === "Template" && /from\s+string\s+import\s+Template/.test(this.content) && !/\bjinja2\b|\bmako\b/.test(this.content)) { /* string.Template does not run code */ }
       else this.sink("code", a0, n, `${ct}()`)
     }
-    if (method === "from_string" && /env|jinja|Environment|templates?/i.test(recv) && a0.length) this.sink("code", a0, n, `${recv}.from_string()`)
+    if (method === "from_string" && !new RegExp(`\\b${recv.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\w+\\.)*(?:Immutable)?SandboxedEnvironment\\(`).test(this.content) && !/Sandboxed/.test(recv) && /env|jinja|Environment|templates?/i.test(recv) && a0.length) this.sink("code", a0, n, `${recv}.from_string()`)
 
     if (/^(?:numexpr\.evaluate|ne\.evaluate|sympify|sympy\.sympify|parse_expr|sympy\.parsing\.sympy_parser\.parse_expr|runpy\.run_path|runpy\.run_module|pandas\.eval|pd\.eval)$/.test(ct) || method === "eval" && !!recv && /\bpandas\b/.test(this.content) && /(?:^|_|\.)(?:df|data|frame)$|df$/.test(recv)) this.sink("code", a0, n, `${ct}()`)
 
@@ -1226,10 +1257,10 @@ export function guardedNear(content: string, line: number, src: string, kind: Ki
   const window = content.split(/\r?\n/).slice(start, line).join("\n")
   const srcKey = /\['([^']+)'\]|\("([^"]+)"\)|\('([^']+)'\)|\["([^"]+)"\]/.exec(src)?.slice(1).find(Boolean) ?? src.split(".").pop()?.replace(/\(.*$/, "") ?? ""
   const keys = [...new Set([srcKey, ...names.filter((n) => /^[A-Za-z_]\w{2,}$/.test(n))])]
-  return keys.some((key) => guardedBy(window, key, kind))
+  return keys.some((key) => guardedBy(window, key, kind, content))
 }
 
-function guardedBy(window: string, key: string, kind: Kind): boolean {
+function guardedBy(window: string, key: string, kind: Kind, content = window): boolean {
   const k = key.replace(/[^\w]/g, "")
   // Containment: a resolved path compared with its base (a bare `.startswith('/features/')` routes, it does not confine).
   if (kind === "file" && /os\.path\.commonpath|os\.path\.commonprefix|is_relative_to|relative_to\s*\(|(?:realpath|abspath|normpath|resolve)\([^\n]*\)[\s\S]{0,400}?\.startswith\s*\(|\.\.['"]\s+(?:not\s+)?in\b|safe_join/.test(window)) return true
@@ -1242,7 +1273,12 @@ function guardedBy(window: string, key: string, kind: Kind): boolean {
   if (new RegExp(`(?:\\b(?:if|elif|assert|and|or|not|while)\\s+|\\(\\s*)[\\w.]*\\b${k}\\b\\s+(?:not\\s+)?in\\s+[\\w.\\[({]`).test(window)) return true
   // `re.match(r'^\\w+$', x)` / `x.isalnum()` / `x.isdigit()`
   // Only as a condition: `if not re.fullmatch(r'\\w+', x):` — a search that extracts from the value is not a check.
-  if (new RegExp(`\\b(?:if|elif|assert|and|or)\\s+(?:not\\s+)?(?:re\\.(?:match|fullmatch)\\([^\\n]*\\b${k}\\b|[\\w.]+\\.(?:match|fullmatch)\\(\\s*${k}\\b|${k}\\.(?:isalnum|isdigit|isidentifier|isnumeric|isdecimal|isalpha)\\(\\))`).test(window)) return true
+  if (new RegExp(`\\b(?:if|elif|assert|and|or)\\s+(?:not\\s+)?${k}\\.(?:isalnum|isdigit|isidentifier|isnumeric|isdecimal|isalpha)\\(\\)`).test(window)) return true
+  for (const m of window.matchAll(new RegExp(`\\b(?:if|elif|assert|and|or)\\s+(?:not\\s+)?(?:re\\.(match|fullmatch)\\(\\s*(?:r?(["'])((?:(?!\\2)[^\\\\\\n]|\\\\.)+)\\2|([\\w.]+))\\s*,[^\\n]*\\b${k}\\b|([\\w.]+)\\.(match|fullmatch)\\(\\s*${k}\\b)`, "g"))) {
+    const name = m[4] ?? m[5]
+    const pattern = m[3] ?? (/^\w+$/.test(name ?? "") ? constPattern(name!, content) : undefined)
+    if (pattern === undefined ? patternName(name ?? "") || kind === "ssrf" || kind === "redirect" : mayGuard(whole(m[1] ?? m[6], pattern), kind)) return true
+  }
   return false
 }
 
@@ -1251,6 +1287,7 @@ function leaves(b: Stmt[]): boolean {
   const s = b?.at(-1)
   if (!s) return false
   if (s.type === "Return" || s.type === "Raise") return true
+  if (s.type === "ExprStmt" && (s.value as Expr)?.type === "Call" && /^(?:(?:flask\.)?abort|(?:sys\.)?exit|quit|os\._exit|self\.send_error_and_exit|pytest\.fail)$/.test(text((s.value as Expr).func as Expr))) return true
   return s.type === "If" && leaves((s.body as Stmt[]) ?? []) && leaves((s.orelse as Stmt[]) ?? [])
 }
 

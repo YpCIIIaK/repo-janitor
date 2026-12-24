@@ -269,5 +269,69 @@ describe("php-taint — redirects and fixed lists", () => {
     const files = (n: number) => ({ "lib.php": "<?php\nfunction show() { $f = $_GET['f']; load($f); }\nfunction load($f) { readfile($f); }", ...Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}.php`, "<?php\n$f = $_GET['f'];\nload($f);"])) })
     expect((await rules("php-taint", files(3))).length).toBe(4)
     expect((await rules("php-taint", files(12))).length).toBeLessThanOrEqual(3)
+    // Each page builds its own query for a shared wrapper: each is a hole of its own.
+    const pages = { "db.php": "<?php\nfunction run($sql) { return mysqli_query($GLOBALS['c'], $sql); }", ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`p${i}.php`, `<?php\nrun("SELECT * FROM t${i} WHERE a = '" . $_GET['f'] . "'");`])) }
+    expect((await rules("php-taint", pages)).length).toBe(12)
   })
+})
+
+describe("what a condition proves about a value", () => {
+  const js = async (body: string) => (await rules("js-taint", { "a.ts": `import express from 'express'\nimport { exec } from 'child_process'\nimport { z } from 'zod'\nconst app = express()\nconst SAFE = /^[a-z]+$/\nconst BAD = /[a-z]+/\napp.get('/a', async (req, res) => {\n  let value = req.query.name\n  ${body}\n})` })).join()
+  const py = async (body: string) => (await rules("py-taint", { "a.py": `import os, re, requests\nfrom urllib.parse import urlparse\nfrom flask import Flask, request, abort\napp = Flask(__name__)\nSAFE = re.compile(r'^[a-z]+$')\n@app.route('/a')\ndef a():\n  value = request.args.get('name')\n${body.split("\n").map((l) => `  ${l}`).join("\n")}` })).join()
+  const php = async (body: string) => (await rules("php-taint", { "a.php": `<?php\n$value = $_GET['name'];\n${body}` })).join()
+  const J = "exec('ls ' + value)", P = "os.system('ls ' + value)", H = "system('ls ' . $value);"
+
+  it.each([
+    `if (value !== 'a' && value !== 'b') return; ${J}`,
+    `if (!['a', 'b'].includes(value)) return; ${J}`,
+    `if (!SAFE.test(value)) return; ${J}`,
+    `if (/[^a-z]/.test(value)) return; ${J}`,
+    `if (!validator.isInt(value)) return; ${J}`,
+    `value === 'a' && ${J}`,
+    `if (req.query.k !== 'a') return; exec('ls ' + req.query.k)`,
+    `const { name } = z.object({ name: z.enum(['a', 'b']) }).parse(req.query); exec('ls ' + name)`,
+    `for (const v of [value]) { if (!SAFE.test(v)) continue; exec('ls ' + v) }`,
+    `const u = new URL(value); if (u.hostname !== 'api.x.com') return; await fetch(u)`,
+  ])("JS: %s is fine", async (b) => { expect(await js(b)).toBe("") })
+  it.each([
+    `if (value === 'root') return; ${J}`,
+    `if (value === 'a' || req.query.f) ${J}`,
+    `if (value === 'a') { res.end() } ${J}`,
+    `if (value !== 'a') { value = req.query.q } ${J}`,
+    `if (!BAD.test(value)) return; ${J}`,
+    `if (!/^a|b$/.test(value)) return; ${J}`,
+    `if (!/^[a-z]+$/m.test(value)) return; ${J}`,
+    `if (req.query.k !== 'a') return; exec('ls ' + req.query.j)`,
+    `const { name } = z.object({ name: z.string(), n: z.number() }).parse(req.query); exec('ls ' + name)`,
+    `const u = new URL(value); if (u.hostname === 'localhost') return; await fetch(u)`,
+  ])("JS: %s is not", async (b) => { expect(await js(b)).toMatch(/cmdi|ssrf/) })
+  it.each([
+    `if value not in ('a', 'b'):\n  abort(400)\n${P}`,
+    `if not SAFE.match(value):\n  return 'no'\n${P}`,
+    `if not value.isdigit():\n  return 'no'\n${P}`,
+    `y = value if value in ('a', 'b') else 'a'\nos.system('ls ' + y)`,
+    `for v in [value]:\n  if v != 'a':\n    continue\n  os.system('ls ' + v)`,
+    `if urlparse(value).hostname != 'api.x.com':\n  abort(400)\nrequests.get(value)`,
+  ])("Python: %s is fine", async (b) => { expect(await py(b)).toBe("") })
+  it.each([
+    `if value == 'root':\n  abort(400)\n${P}`,
+    `if value == 'a':\n  y = 1\n${P}`,
+    `if not re.match(r'[a-z]+', value):\n  abort(400)\n${P}`,
+    `if not re.match(r'^a.*$', value):\n  abort(400)\n${P}`,
+  ])("Python: %s is not", async (b) => { expect(await py(b)).toContain("cmdi") })
+  it.each([
+    `$y = in_array($value, ['a', 'b']) ? $value : 'a'; system('ls ' . $y);`,
+    `$allowed = ['a' => 1]; if (!isset($allowed[$value])) exit; ${H}`,
+    `if (!preg_match('/^[a-z]+\\z/', $value)) exit; ${H}`,
+    `if (strpos($value, '..') !== false) exit; readfile('/up/' . $value);`,
+    `file_get_contents('https://api.x.com/' . $value);`,
+  ])("PHP: %s is fine", async (b) => { expect(await php(b)).toBe("") })
+  it.each([
+    `$y = in_array($value, ['a']) ? 'a' : $value; system('ls ' . $y);`,
+    `if (!isset($_GET[$value])) exit; ${H}`,
+    `if (!preg_match('/^a|b$/', $value)) exit; ${H}`,
+    `if (!preg_match('/^[a-z]+$/m', $value)) exit; ${H}`,
+    `if (strpos($value, '..') !== false) exit; ${H}`,
+    `if (strpos($value, '..') !== false) exit; readfile($value);`,
+  ])("PHP: %s is not", async (b) => { expect(await php(b)).toMatch(/cmdi|path/) })
 })

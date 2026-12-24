@@ -130,7 +130,11 @@ export const phpTaintScanner: Scanner = {
       // Reported at the call that hands the value in: the source and the dangerous call may both be further inside.
       const from = f.steps[0], to = f.steps[f.steps.length - 1]
       if (from?.file && to?.file && from.line && to.line && !(from.file === f.file && from.line === f.line) && `${to.file}:${to.line}` !== `${f.file}:${f.line}`)
-        inside.set(issues[issues.length - 1], `${f.kind}|${to.file}:${to.line}`)
+        {
+        // The place to fix is where the text was put together: a page that builds its own SQL for a shared query() keeps its finding.
+        const built = f.steps.findLast((s) => s.file && s.line && /^string$|^(?:sprintf|implode|join|vsprintf)\(\)$/.test(s.text)) ?? to
+        inside.set(issues[issues.length - 1], `${f.kind}|${built.file}:${built.line}`)
+      }
     }
     mergeSamePath(issues, inside)
 
@@ -195,7 +199,7 @@ export const phpTaintScanner: Scanner = {
 
 /**
  * A framework that reads the request and opens the file itself, called from 196 pages, is one thing to fix, not 196:
- * findings that end in the same dangerous line become the most certain one, which names the other callers.
+ * findings built or ending in the same line become the most certain one, which names the other callers.
  */
 const MANY_CALLERS = 8
 function mergeSamePath(issues: Issue[], inside: Map<Issue, string>) {

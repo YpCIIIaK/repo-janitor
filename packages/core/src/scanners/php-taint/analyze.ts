@@ -15,6 +15,7 @@
  * Calls to unknown functions and methods return clean values: precision first.
  */
 import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, TYPED_RULE } from "./sources"
+import { isNarrow } from "../narrow"
 import { Env as EnvMap } from "./env"
 import { Engine } from "php-parser"
 /** Forward-slash path helpers (the core also runs in the browser: no node:path). */
@@ -60,6 +61,8 @@ export interface Step {
 }
 
 interface Fact {
+  /** No `..` in it: behind a directory of ours it stays there. */
+  noClimb?: boolean
   src?: string
   param?: number
   safe: Set<SafeKind>
@@ -180,14 +183,8 @@ function nameOf(n: Node): string {
   return ""
 }
 
-/** The text a string expression starts with, up to its first variable part. */
-function leadText(n: Node): string {
-  if (!n) return ""
-  if (n.kind === "string") return String(n.value)
-  if (n.kind === "bin" && n.type === ".") return leadText(n.left)
-  if (n.kind === "encapsed") { const p = n.value?.[0]?.expression ?? n.value?.[0]; return p?.kind === "string" ? String(p.value) : "" }
-  return ""
-}
+/** A map that names what is allowed or where things go. */
+const KNOWN_MAP = /allow|whitelist|valid|permitted|supported|routes|handlers|map$/i
 
 /** A long path keeps where it began and how it ended. */
 const keepSteps = (l: Step[]): Step[] => (l.length > MAX_STEPS ? [...l.slice(0, 2), ...l.slice(2 - MAX_STEPS)] : l)
@@ -1163,8 +1160,25 @@ class Ctx {
       if (!k) return { whenTrue: [], whenFalse: [] }
       return fn === "validate_file" ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
     }
+    // isset($map[$x]): x is one of the keys written down (or loaded) there.
+    if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "offsetlookup") {
+      const at = test.variables[0]
+      const k = at.offset?.kind === "variable" ? keyOf(at.offset) : null
+      const base = exprText(at.what)
+      return k && !/^\$_|\[/.test(base) && (at.what?.kind === "staticlookup" || KNOWN_MAP.test(base) || new RegExp(`${base.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\[|array\\()\\s*['"]`).test(this.content)) ? { whenTrue: [k], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
+    }
     if (test.kind === "call") {
       const fn = lower(nameOf(test.what))
+      // strpos($x, '..') === false: nothing climbs out of the directory in front of it.
+      if (/^(?:strpos|str_contains|strstr)$/.test(fn) && literalText(test.arguments?.[1]) === "..") {
+        const k = keyOf(this.unwrap(test.arguments?.[0]))
+        return k ? { whenTrue: [], whenFalse: [`path:${k}`] } : { whenTrue: [], whenFalse: [] }
+      }
+      // in_array(parse_url($x, PHP_URL_HOST), $hosts)
+      if (fn === "in_array" && test.arguments?.[0]?.kind === "call" && lower(nameOf(test.arguments[0].what)) === "parse_url" && /HOST/.test(nameOf(test.arguments[0].arguments?.[1]) + exprText(test.arguments[0].arguments?.[1]))) {
+        const k = keyOf(this.unwrap(test.arguments[0].arguments?.[0]))
+        return k ? { whenTrue: [`site:${k}`], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
+      }
       // is_numeric(array_search($x, ['a', 'b'], true))
       if (/^is_(?:numeric|int|string)$/.test(fn) && test.arguments?.[0]?.kind === "call" && lower(nameOf(test.arguments[0].what)) === "array_search") return this.guards(test.arguments[0])
       if (!VALIDATORS.has(fn)) return { whenTrue: [], whenFalse: [] }
@@ -1172,7 +1186,8 @@ class Ctx {
       if (fn === "preg_match") {
         const pattern = literalText(test.arguments?.[0])
         // Only anchored patterns without a catch-all validate the whole value.
-        if (!/^.\^/.test(pattern) || !/\$.?[a-zA-Z]*$/.test(pattern) || /\.\*|\.\+|\\S|\[\^/.test(pattern)) return { whenTrue: [], whenFalse: [] }
+        const close = pattern.search(/[^\w\s][a-zA-Z]*$/)
+        if (close < 1 || /m/.test(pattern.slice(close + 1)) || !isNarrow(pattern.slice(1, close))) return { whenTrue: [], whenFalse: [] }
       }
       if (fn === "filter_var" && !/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP)/i.test(exprText(test.arguments?.[1]) + nameOf(test.arguments?.[1]))) return { whenTrue: [], whenFalse: [] }
       const name = keyOf(this.unwrap(arg))
@@ -1183,7 +1198,13 @@ class Ctx {
 
   private validate(env: Env, names: string[]): Env {
     // A check on the canonical form ($real = realpath($path)) covers the original too.
-    const all = [...names]
+    const all = names.filter((n) => !/^(?:path|site):/.test(n))
+    for (const n of names) {
+      const part = /^(path|site):(.*)$/.exec(n)
+      const v = part && env.get(part[2])
+      // Without a directory in front, a name with no dots can still be an absolute path.
+      if (v) env.set(part[2], part[1] === "site" ? makeSafe(v, ["ssrf", "redirect", "file"]) : v.map((f) => ({ ...f, noClimb: true })))
+    }
     for (const n of names) {
       let a = this.aliases.get(n)
       for (let i = 0; a && i < 3; i++, a = this.aliases.get(a)) all.push(a)
@@ -1543,7 +1564,10 @@ class Ctx {
       case "retif":
       case "ternary": {
         this.expr(n.test, env)
-        return merge(n.trueExpr ? this.expr(n.trueExpr, env) : this.expr(n.test, env), this.expr(n.falseExpr, env))
+        const { whenTrue, whenFalse } = this.guards(n.test)
+        // in_array($x, ['a', 'b']) ? $x : 'a'
+        const where = (e: Node, names: string[]) => (names.length ? this.expr(e, this.validate(cloneEnv(env), names)) : this.expr(e, env))
+        return merge(n.trueExpr ? where(n.trueExpr, whenTrue) : this.expr(n.test, env), where(n.falseExpr, whenFalse))
       }
       case "isset":
       case "empty":
@@ -1756,6 +1780,8 @@ class Ctx {
   private readSink(v: Value, arg: Node, at: Node, label: string) {
     const own = exprText(arg)
     if (literalText(arg) === "php://input") return
+    // 'https://api.example.com/' . $x: the site is ours.
+    if (/^(?:https?|ftp):\/\/[^\/$]+\//i.test(leadingLiteral(arg))) return
     // $baseUrl . '/x?q=' . $q: an address of ours; the rest of it is not a file name.
     let first = arg
     while (first?.kind === "bin" && first.type === ".") first = first.left
@@ -2073,9 +2099,10 @@ class Ctx {
         let kind = s.kind
         // A tainted callback in array_map/usort only matters as the callable.
         if ((fn === "array_map" || fn === "usort") && argNodes[i]?.kind !== "variable") continue
-        if (fn === "unserialize" && argNodes[1] && /allowed_classes/.test(literalText(argNodes[1]) + JSON.stringify(argNodes[1]).slice(0, 400))) continue
+        if (fn === "unserialize" && argNodes[1] && /allowed_classes/.test(literalText(argNodes[1]) + JSON.stringify(argNodes[1]).slice(0, 4000))) continue
         if (fn === "mail" && i === 4) kind = "cmd"
         // Opening a URL chosen by the request is SSRF rather than path traversal.
+        if (kind === "file" && /^(?:https?|ftp):\/\/[^/]+\//i.test(leadingLiteral(argNodes[i]))) continue
         if (kind === "file" && /^(?:https?|ftp):\/\//i.test(leadingLiteral(argNodes[i]))) kind = "ssrf"
         if (kind === "file" && URL_READERS.has(fn) && i === 0) {
           this.readSink(args[i], argNodes[i], n, label)
@@ -2258,9 +2285,10 @@ class Ctx {
   /** Reach a sink: report request data, or record a parameter use for the summary. */
   private sink(kind: SinkKind, v: Value, argNode: Node, at: Node, sink: string) {
     v = v.filter((f) => !f.at?.startsWith("->"))
+    if (kind === "file" || kind === "include") v = v.filter((f) => !(f.noClimb && leadingLiteral(argNode).includes("/")))
     if (!v.length) return
     // redirect('invoices/view/' . $id): a path of our own comes first.
-    if (kind === "redirect" && /^(?!https?$|\/|\\)[\w-]+\/|^\/[\w-]+/i.test(leadText(argNode))) return
+    if (kind === "redirect" && /^(?!https?$|\/|\\)[\w-]+\/|^\/[\w-]+/i.test(leadingLiteral(argNode))) return
     if (kind === "sql") this.recordStoredWrite(v, argNode, at)
     if (kind === "upload") {
       // An extension / type check shortly before the move (WordPress or by hand) is the fix for this rule.

@@ -1,0 +1,92 @@
+/**
+ * What a condition proves about the values it tests, shared by the JS and
+ * Python taint engines.
+ *
+ * `if (!["a", "b"].includes(x)) return` leaves x one of two known words below
+ * it, whatever it is called and however far down it is used; `if (BAD.test(x))
+ * return` proves nothing. Each engine reads its own syntax and answers with
+ * the expressions that are pinned when the condition holds (`yes`) and when it
+ * does not (`no`). `host:u` means that only the site of the URL `u` is known.
+ */
+import type { Env } from "./php-taint/env"
+
+export interface Pins { yes: string[]; no: string[] }
+
+export const NOTHING: Pins = { yes: [], no: [] }
+export const not = (p: Pins): Pins => ({ yes: p.no, no: p.yes })
+export const both = (a: Pins, b: Pins): Pins => ({ yes: [...a.yes, ...b.yes], no: a.no.filter((k) => b.no.includes(k)) })
+export const either = (a: Pins, b: Pins): Pins => not(both(not(a), not(b)))
+
+/** An anchored pattern with no catch-all: what matches it is digits, names, one of a few words. */
+export const NARROW_RE = /^\^(?!.*(?:\.[*+{]|\[\^|\\[SDW]|\(\?s\))).*(?:\$|\\[Zz])$/
+/** `^a$|^b$` is anchored in every branch, `^a|b$` is not. */
+export function isNarrow(pattern: string): boolean {
+  if (!NARROW_RE.test(pattern)) return false
+  let depth = 0, set = false
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i]
+    if (c === "\\") i++
+    else if (set) set = c !== "]"
+    else if (c === "[") set = true
+    else if (c === "(") depth++
+    else if (c === ")") depth--
+    else if (c === "|" && !depth && !(pattern[i - 1] === "$" && pattern[i + 1] === "^")) return false
+  }
+  return true
+}
+
+/** `/[^\w]/`: a value it finds nothing in is made of the listed characters. */
+export const isNegated = (pattern: string) => /^\[\^[^\]]+\][+*]?$/.test(pattern)
+
+/**
+ * Can a check with this pattern be the protection for this kind of use? A
+ * partial match (`/[a-z]+/`), a catch-all or a one-sided anchor lets anything
+ * through; a list of shell characters or `..` is weak but meant as one.
+ */
+export function mayGuard(pattern: string, kind: string): boolean {
+  if (isNarrow(pattern) || /^\(?\[\^/.test(pattern)) return true
+  if (kind === "file") return /\\\.\\\.|\\\.\{2|\[\.\]\{?|\\\/|\[\\*\//.test(pattern)
+  if (kind === "ssrf" || kind === "redirect") return /[a-z0-9-]\\?\.[a-z]{2,}|\\\/(?!\\\/)|localhost|127|\^\/|\(\?!/i.test(pattern)
+  if (kind === "xss") return /[<>]/.test(pattern)
+  return new Set(pattern.match(/[;|&`<>'"]|\\\$|\\n/g) ?? []).size >= 3
+}
+/** A pattern kept elsewhere is judged by its name: BAD_CHARS.test(x) guards when it leaves, URL_RE says little about a shell. */
+export const patternName = (name: string) => !/^(?:url|link|http|email|mail)/i.test(name.split(".").pop() ?? "")
+
+/** A list the project wrote down: a constant, or one named as such. */
+export const KNOWN_LIST = /(?:^|\.)_?[A-Z][A-Z0-9_]+$|(?:^|[._a-z])(?:[aA]llow|[wW]hite_?[lL]ist|[pP]ermitted|[sS]upported|[vV]alid[A-Z_])/
+const HOST_NAME = /^(?:host(?:_?name)?|origin|domain|netloc)$/i
+const HOST_PART = /^(.+)\.(?:hostname|host|origin|netloc)$/
+
+/** `u.hostname` pins the site of `u`. */
+export const pin = (name: string): string[] => {
+  if (!name || !/^[\w$.[\]"]+$/.test(name) || name.includes("[]")) return []
+  const host = HOST_PART.exec(name)
+  return host ? [name, `host:${host[1]}`] : HOST_NAME.test(name) ? [name, `host:${name}`] : [name]
+}
+
+interface Fact { src: string }
+/**
+ * Apply pins to a branch's variables. Member expressions that are not
+ * variables (`req.query.name`) go into `members`.
+ */
+export function narrow<F extends Fact>(env: Env<F[]>, names: string[], members: Set<string>, siteKnown: (v: F[]) => F[]) {
+  // Sites first: the names themselves are emptied below.
+  for (const n of names) {
+    if (!n.startsWith("host:")) continue
+    const of = n.slice(5)
+    const srcs = new Set((env.get(of) ?? []).map((f) => f.src))
+    if (!srcs.size) { members.add(n); continue }
+    for (const [k, v] of env) if (v.some((f) => srcs.has(f.src))) env.set(k, v.flatMap((f) => (srcs.has(f.src) ? siteKnown([f]) : [f])))
+  }
+  for (const n of names) {
+    if (n.startsWith("host:")) continue
+    if (env.has(n)) env.set(n, [])
+    else if (/[.[]/.test(n)) members.add(n)
+  }
+}
+
+/** Pins that hold whichever branch was taken. */
+export function common(sets: Set<string>[]): Set<string> {
+  return new Set([...(sets[0] ?? [])].filter((k) => sets.every((s) => s.has(k))))
+}
