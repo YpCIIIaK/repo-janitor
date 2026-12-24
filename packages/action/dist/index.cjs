@@ -122473,13 +122473,13 @@ var Ctx4 = class _Ctx4 {
       case "variable": {
         if (typeof n.name !== "string") return this.expr(n.name, env);
         const name = n.name.toLowerCase();
-        if (SUPERGLOBALS2.has(name)) return [{ src: `$${n.name}`, safe: /* @__PURE__ */ new Set(), steps: [this.step(n, `$${n.name}`)], weak: false }];
-        if (name === "_server") return [{ src: "$_SERVER", safe: /* @__PURE__ */ new Set(), steps: [this.step(n, "$_SERVER")], weak: true }];
+        if (SUPERGLOBALS2.has(name) && n.name === n.name.toUpperCase()) return [{ src: `$${n.name}`, safe: /* @__PURE__ */ new Set(), steps: [this.step(n, `$${n.name}`)], weak: false }];
+        if (n.name === "_SERVER") return [{ src: "$_SERVER", safe: /* @__PURE__ */ new Set(), steps: [this.step(n, "$_SERVER")], weak: true }];
         return env.get(name) ?? (env.has("#=extract") ? take2(env.get("#=extract"), name) : []);
       }
       case "offsetlookup": {
         const base = n.what;
-        if (base?.kind === "variable" && typeof base.name === "string" && base.name.toLowerCase() === "_server") {
+        if (base?.kind === "variable" && typeof base.name === "string" && base.name === "_SERVER") {
           const key = n.offset?.kind === "string" ? String(n.offset.value) : "";
           return TAINTED_SERVER2.test(key) ? [{ src: `$_SERVER['${key}']`, safe: /* @__PURE__ */ new Set(), steps: [this.step(n, `$_SERVER['${key}']`)], weak: key === "HTTP_HOST" }] : [];
         }
@@ -122497,7 +122497,7 @@ var Ctx4 = class _Ctx4 {
         const elem = keyOf2(n);
         if (elem && env.has(elem)) return env.get(elem);
         const v2 = this.expr(base, env);
-        if (base?.kind === "variable" && SUPERGLOBALS2.has(String(base.name).toLowerCase()) && n.offset?.kind === "string") {
+        if (base?.kind === "variable" && SUPERGLOBALS2.has(String(base.name).toLowerCase()) && base.name === String(base.name).toUpperCase() && n.offset?.kind === "string") {
           const label = `$${base.name}['${n.offset.value}']`;
           return v2.map((f3) => ({ ...f3, src: label, steps: [this.step(n, label)] }));
         }
@@ -123094,6 +123094,7 @@ var Ctx4 = class _Ctx4 {
       const text7 = inline ? this.content.slice(n.loc?.start?.offset ?? 0, n.loc?.end?.offset ?? 0) : this.content.split("\n").slice(Math.max(0, line - 7), line).join("\n");
       if (/["']&lt;["']/.test(text7)) return withStep4(makeSafe4(flat2(args[fn2 === "strtr" ? 0 : 2] ?? []), ["xss"]), here);
     }
+    if (/^(?:str_replace|preg_replace)$/.test(fn2) && /^(?:<|\W\\?<\W|\W\[(?:\\?[<>"'&])*<(?:\\?[<>"'&])*\]\+?\W)$/.test(literalText2(argNodes[0])) && argNodes[1]?.kind === "string") return withStep4(escaped2(flat2(args[2] ?? []), "strip_tags", ["xss"]), here);
     if (fn2 === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText2(argNodes[0]))) this.sink("code", args[1] ?? [], argNodes[1], n, "preg_replace /e");
     if (fn2 === "preg_replace" && /^\/\[\^[\w\\.\- ]+\]\+?\/[a-z]*$/i.test(literalText2(argNodes[0])) && literalText2(argNodes[1]) === "") return [];
     if (fn2 === "array_map" && argNodes[1]) {
@@ -128569,7 +128570,7 @@ var Ctx6 = class _Ctx4 {
       return withStep6(merge6(...args, ...[...kwVals].map(([k2, v2]) => v2.map((f3) => ({ ...f3, field: k2 })))), line);
     }
     const qualified = recv === "self" || recv === "cls" ? this.cls ? `${this.cls}.${method}` : "" : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : "";
-    const def = known?.fn ?? (recvVal.length ? void 0 : (qualified ? this.project.lookup(qualified) : void 0) ?? (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0) ?? (recvNode && kwVals.size && [...kwVals.values()].some((v2) => v2.length) ? this.project.lookupByKeywords(method, [...kwVals.keys()]) : void 0));
+    const def = known?.fn ?? (recvVal.length ? void 0 : (qualified ? this.project.lookup(qualified) : void 0) ?? (!recvNode && !this.isParam(method) || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : void 0) ?? (recvNode && kwVals.size && [...kwVals.values()].some((v2) => v2.length) ? this.project.lookupByKeywords(method, [...kwVals.keys()]) : void 0));
     if (def && (allArgs.length || def === known?.fn && mods.readsRequest(def))) {
       const first = String(def.node.params?.[0]?.name ?? "");
       const bound = !!def.cls && (first === "self" || first === "cls") && !(def.node.decorators ?? []).some((d2) => text6(d2) === "staticmethod");
@@ -128578,6 +128579,10 @@ var Ctx6 = class _Ctx4 {
     }
     if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) return withStep6(allArgs, line);
     return [];
+  }
+  /** A function handed in as a parameter: another file's function of the same name is not it. */
+  isParam(name) {
+    return new RegExp(`\\bdef\\s+\\w+\\s*\\([^)]*\\b${name.replace(/\W/g, "")}\\b\\s*[,:=)]`).test(this.content);
   }
   /** The object a method is called on was made by one of these: `c = httpx.Client()`, `with Session() as s`, `client: httpx.AsyncClient`. */
   madeBy(recv, makers) {

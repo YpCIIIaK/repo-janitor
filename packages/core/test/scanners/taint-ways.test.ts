@@ -425,3 +425,21 @@ describe("js-taint — an address looked up and checked before connecting", () =
     expect(await rules("js-taint", { "a.js": "const { fetch: undiciFetch, Agent } = require('undici')\napp.get('/x', async (req, res) => {\n  const url = req.query.url\n  const dispatcher = new Agent({ connect: { lookup: pinnedLookup(url) } })\n  await undiciFetch(url, { dispatcher })\n})\n" })).toEqual([])
   })
 })
+
+describe("names that only look alike", () => {
+  const php = async (b: string) => (await rules("php-taint", { "a.php": `<?php\n${b}\n` })).join()
+  it("$_files is a local variable, $_FILES is the upload", async () => {
+    expect(await php("$_files = get_included_files(); foreach ($_files as $f) echo $f;")).toBe("")
+    expect(await php("$_post = load(); echo $_post['a'];")).toBe("")
+    expect(await php("foreach ($_FILES as $f) echo $f['name'];")).toContain("xss")
+  })
+  it("taking out every < is enough between tags, not inside one", async () => {
+    expect(await php(`$m = preg_replace('/\\</', '', $_GET['m']); echo '<p>' . $m . '</p>';`)).toBe("")
+    expect(await php(`$m = preg_replace('/\\</', '', $_GET['m']); echo '<a title="' . $m . '">';`)).toContain("xss")
+  })
+  it("a function given as a parameter is not another file's function of that name", async () => {
+    const other = "import requests\ndef is_admin(url):\n    return requests.get(url)\n"
+    const gate = (def: string) => `from fastapi import Request\n${def}\n    def gate(request: Request):\n        s = request.headers.get('x-user')\n        return is_admin(s)\n    return gate\n`
+    expect(await rules("py-taint", { "b.py": other, "a.py": gate("def install(app, is_admin):") })).toEqual([])
+  })
+})

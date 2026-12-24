@@ -1062,7 +1062,7 @@ class Ctx {
     }
     const qualified = recv === "self" || recv === "cls" ? (this.cls ? `${this.cls}.${method}` : "") : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : ""
     const def = known?.fn ?? (recvVal.length ? undefined : (qualified ? this.project.lookup(qualified) : undefined) ??
-      (!recvNode || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : undefined) ??
+      (!recvNode && !this.isParam(method) || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : undefined) ??
       (recvNode && kwVals.size && [...kwVals.values()].some((v) => v.length) ? this.project.lookupByKeywords(method, [...kwVals.keys()]) : undefined))
     // Flask's request is global: a helper without tainted arguments may read it itself.
     if (def && (allArgs.length || (def === known?.fn && mods.readsRequest(def)))) {
@@ -1074,6 +1074,11 @@ class Ctx {
     // Value wrappers whose instance is still the text it was built from.
     if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) return withStep(allArgs, line)
     return []
+  }
+
+  /** A function handed in as a parameter: another file's function of the same name is not it. */
+  private isParam(name: string): boolean {
+    return new RegExp(`\\bdef\\s+\\w+\\s*\\([^)]*\\b${name.replace(/\W/g, "")}\\b\\s*[,:=)]`).test(this.content)
   }
 
   /** The object a method is called on was made by one of these: `c = httpx.Client()`, `with Session() as s`, `client: httpx.AsyncClient`. */

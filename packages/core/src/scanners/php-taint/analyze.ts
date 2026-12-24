@@ -1464,14 +1464,15 @@ class Ctx {
       case "variable": {
         if (typeof n.name !== "string") return this.expr(n.name, env)
         const name = n.name.toLowerCase()
-        if (SUPERGLOBALS.has(name)) return [{ src: `$${n.name}`, safe: new Set(), steps: [this.step(n, `$${n.name}`)], weak: false }]
-        if (name === "_server") return [{ src: "$_SERVER", safe: new Set(), steps: [this.step(n, "$_SERVER")], weak: true }]
+        // Variable names are case-sensitive: `$_files` is somebody's local list.
+        if (SUPERGLOBALS.has(name) && n.name === n.name.toUpperCase()) return [{ src: `$${n.name}`, safe: new Set(), steps: [this.step(n, `$${n.name}`)], weak: false }]
+        if (n.name === "_SERVER") return [{ src: "$_SERVER", safe: new Set(), steps: [this.step(n, "$_SERVER")], weak: true }]
         return env.get(name) ?? (env.has("#=extract") ? take(env.get("#=extract")!, name) : [])
       }
       case "offsetlookup": {
         const base = n.what
         // $_SERVER: only the keys a client controls.
-        if (base?.kind === "variable" && typeof base.name === "string" && base.name.toLowerCase() === "_server") {
+        if (base?.kind === "variable" && typeof base.name === "string" && base.name === "_SERVER") {
           const key = n.offset?.kind === "string" ? String(n.offset.value) : ""
           return TAINTED_SERVER.test(key) ? [{ src: `$_SERVER['${key}']`, safe: new Set(), steps: [this.step(n, `$_SERVER['${key}']`)], weak: key === "HTTP_HOST" }] : []
         }
@@ -1491,7 +1492,7 @@ class Ctx {
         const elem = keyOf(n)
         if (elem && env.has(elem)) return env.get(elem)!
         const v = this.expr(base, env)
-        if (base?.kind === "variable" && SUPERGLOBALS.has(String(base.name).toLowerCase()) && n.offset?.kind === "string") {
+        if (base?.kind === "variable" && SUPERGLOBALS.has(String(base.name).toLowerCase()) && base.name === String(base.name).toUpperCase() && n.offset?.kind === "string") {
           const label = `$${base.name}['${n.offset.value}']`
           return v.map((f) => ({ ...f, src: label, steps: [this.step(n, label)] }))
         }
@@ -2157,6 +2158,8 @@ class Ctx {
       const text = inline ? this.content.slice(n.loc?.start?.offset ?? 0, n.loc?.end?.offset ?? 0) : this.content.split("\n").slice(Math.max(0, line - 7), line).join("\n")
       if (/["']&lt;["']/.test(text)) return withStep(makeSafe(flat(args[fn === "strtr" ? 0 : 2] ?? []), ["xss"]), here)
     }
+    // Taking every `<` out leaves no way to open a tag; quotes are still there.
+    if (/^(?:str_replace|preg_replace)$/.test(fn) && /^(?:<|\W\\?<\W|\W\[(?:\\?[<>"'&])*<(?:\\?[<>"'&])*\]\+?\W)$/.test(literalText(argNodes[0])) && argNodes[1]?.kind === "string") return withStep(escaped(flat(args[2] ?? []), "strip_tags", ["xss"]), here)
     if (fn === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", args[1] ?? [], argNodes[1], n, "preg_replace /e")
     // preg_replace('/[^a-zA-Z0-9]/', '', $x): a character allowlist leaves nothing dangerous (raspap, freescout).
     if (fn === "preg_replace" && /^\/\[\^[\w\\.\- ]+\]\+?\/[a-z]*$/i.test(literalText(argNodes[0])) && literalText(argNodes[1]) === "") return []
