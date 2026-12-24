@@ -315,3 +315,18 @@ def s():
   })
 })
 
+
+describe("py-taint — folders named tools", () => {
+  const src = `import os
+from flask import request
+@app.route("/x")
+def x():
+    os.system("ls " + request.args["d"])
+`
+  it("reads a sub-package named tools, skips a folder of scripts", async () => {
+    const at = async (files: Record<string, string>) => (await run(files)).map((i) => i.location)
+    expect(await at({ "web/app/__init__.py": "", "web/app/tools/__init__.py": "", "web/app/tools/backup.py": src })).toEqual(["web/app/tools/backup.py:5"])
+    expect(await at({ "web/app/__init__.py": "", "web/app/setup.py": src })).toHaveLength(1)
+    expect(await at({ "tools/__init__.py": "", "tools/backup.py": src, "app/tools/x.py": src, "setup.py": src })).toEqual([])
+  })
+})

@@ -126,7 +126,17 @@ const RULES: Record<Kind, { id: string; title: string; detail: string; severity:
 }
 
 const PY_FILE = /\.py$/i
-const SKIP_PATH = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations|scripts|tools)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|setup|noxfile|fabfile)\.py$/i
+const SKIP_PATH = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|noxfile|fabfile)\.py$/i
+/** Development scripts at the top of a repo, but an app's own modules inside a package (`pgadmin/tools/backup`, an agent's `tools/`). */
+const SCRIPT_DIR = /(?:^|\/)(?:scripts|tools)(?=\/)|(?:^|\/)setup\.py$/gi
+function devScript(file: string, all: ReadonlySet<string>): boolean {
+  for (const m of file.matchAll(SCRIPT_DIR)) {
+    const end = m.index + m[0].length, up = file.slice(0, m.index)
+    const inPackage = !!up && all.has(`${up}/__init__.py`) && (/\.py$/i.test(m[0]) || all.has(`${file.slice(0, end)}/__init__.py`))
+    if (!inPackage) return true
+  }
+  return false
+}
 const WEAK_REDIRECT_RULE = {
   id: "py-taint-open-redirect-weak-check",
   title: "Redirect check lets another site through",
@@ -1410,10 +1420,11 @@ export const pyTaintScanner: Scanner = {
   category: "security",
   async run(ctx: ScanContext): Promise<Issue[]> {
     const project = new Project()
+    const names = new Set(ctx.files.map((f) => f.replace(/\\/g, "/")))
     const files: { file: string; content: string; body: Stmt[] }[] = []
     for (const file of ctx.files) {
       const norm = file.replace(/\\/g, "/")
-      if (!PY_FILE.test(norm) || SKIP_PATH.test(norm)) continue
+      if (!PY_FILE.test(norm) || SKIP_PATH.test(norm) || devScript(norm, names)) continue
       if (files.length >= MAX_FILES) break
       const size = await ctx.fileSize?.(file)
       if (size != null && size > MAX_BYTES) continue
