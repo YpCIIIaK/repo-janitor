@@ -1,3 +1,4 @@
+import { pathHelpers } from "../path-helpers"
 import { weakPrefixCheck } from "../path-prefix"
 import { weakRedirectCheck } from "../redirect-check"
 import type { Scanner, ScanContext } from "../../scanner"
@@ -152,6 +153,9 @@ const STRING_METHODS = new Set([
 const PASS_FUNCS = new Set([
   "str", "repr", "bytes", "bytearray", "list", "tuple", "dict", "set", "frozenset", "sorted", "reversed", "next", "iter", "enumerate", "zip",
   "os.path.join", "os.path.normpath", "os.path.expanduser", "os.path.expandvars", "os.path.dirname", "os.path.splitext", "os.path.abspath",
+  "os.path.realpath", "os.path.normcase", "os.path.relpath", "os.path.split", "os.fspath", "os.fsdecode", "os.fsencode", "posixpath.normpath",
+  "asyncio.run", "asyncio.wait_for", "asyncio.shield", "asyncio.gather", "anyio.run", "typing.cast", "t.cast", "cast", "force_str", "smart_str", "force_text", "smart_text", "to_unicode", "to_native", "to_text", "urlunsplit", "urllib.parse.urlunsplit",
+  "parse_qsl", "urllib.parse.parse_qsl", "AnyioPath", "anyio.Path", "UPath",
   "posixpath.join", "ntpath.join", "Path", "PurePath", "pathlib.Path", "PurePosixPath", "unquote", "unquote_plus", "urllib.parse.unquote",
   "urllib.parse.unquote_plus", "parse.unquote", "base64.b64decode", "base64.urlsafe_b64decode", "b64decode", "binascii.unhexlify",
   "bytes.fromhex", "json.loads", "json.load", "loads", "ujson.loads", "orjson.loads", "simplejson.loads", "urljoin", "urllib.parse.urljoin",
@@ -252,6 +256,36 @@ class Project {
     return --this.budget > 0 && this.work <= MAX_WORK
   }
 
+  private helpers: RegExp | null | undefined
+  /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
+  confines(content: string, file: string, line: number, steps: Step[]): boolean {
+    if (this.helpers === undefined) this.helpers = pathHelpers(this.contents.values(), "py")
+    if (!this.helpers) return false
+    const lines = content.split("\n"), own = steps.filter((x) => x.file === file && x.line > 0)
+    const first = Math.min(line, ...own.map((x) => x.line)), last = Math.max(line, ...own.map((x) => x.line))
+    if (own.length && this.helpers.test(lines.slice(Math.max(0, Math.max(line - 60, Math.min(first, line)) - 1), line).join("\n"))) return true
+    const names = own.map((x) => /^[\w$]+$/.exec(x.text)?.[0]).filter((x): x is string => !!x && x.length > 1)
+    if (!names.length) return false
+    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names)].join("|").replace(/\$/g, "\\$")})\\b`)
+    return lines.slice(Math.max(0, first - 1), last).some((l) => passed.test(l))
+  }
+  private patterns = new Map<string, string | undefined>()
+  /** The URL pattern a Tornado handler class is mounted on: the string with a group just before `, FileHandler`. */
+  tornadoPattern(cls: string): string | undefined {
+    if (!this.patterns.has(cls)) {
+      const at = new RegExp(`,\\s*(?:\\w+\\.)*${cls}\\s*[,)]`)
+      let found: string | undefined
+      for (const text of this.contents.values()) {
+        const m = text.includes(cls) ? at.exec(text) : null
+        if (!m) continue
+        found = [...text.slice(Math.max(0, m.index - 200), m.index).matchAll(/r?(["'])((?:(?!\1)[^\\\n]|\\.)*)\1/g)].map((x) => x[2]!).filter((x) => x.includes("(")).pop()
+        if (found) break
+      }
+      this.patterns.set(cls, found)
+    }
+    return this.patterns.get(cls)
+  }
+
   define(def: FnDef) {
     // Class.method is specific enough even for generic names (Student.create, self.get).
     if (def.cls && def.name) {
@@ -347,9 +381,23 @@ class Ctx {
   libParams = false
   /** Local names holding an object of one of the project's classes. */
   types = new Map<string, string>()
+  /** `f = lambda a: …`: local functions without a name of their own. */
+  private lambdas = new Map<string, Expr>()
   /** What `self` holds after the body ran (constructors). */
   self: Value = []
   constructor(private project: Project, private file: string, private content: string, private depth: number, private callStack: Set<object>, private route = false) {}
+
+  /** Tornado: `(r"/files/(.*)", FileHandler)` hands each group of the URL pattern to `get(self, path)`. */
+  private tornadoParam(node: Stmt, p: PyNode, at: number): Value {
+    if (!this.cls || at < 0 || !/^(?:get|post|put|patch|delete|head)$/.test(String(node.name)) || !/Handler\b/.test(this.clsBases) || !/\btornado\b/.test(this.content)) return []
+    const name = String(p.name)
+    const pattern = this.project.tornadoPattern(this.cls)
+    if (pattern === undefined) return []
+    const groups = pattern.match(/\((?!\?[:=!])(?:[^()\\]|\\.|\((?:[^()\\]|\\.)*\))*\)/g) ?? []
+    const g = groups.find((x) => x.startsWith(`(?P<${name}>`)) ?? groups[at]
+    if (!g || /^\((?:\?P<\w+>)?(?:\\[dw]|\[[\w\\-]+\])(?:[+*?]|\{[\d,]+\})*\)$/.test(g)) return []
+    return [{ ...this.fact(p, `url parameter ${name}`), segment: !/\.[*+]/.test(g) }]
+  }
 
   private step(n: PyNode | undefined, t: string): Step {
     return { line: n?.line ?? 0, text: t.length > 80 ? `${t.slice(0, 77)}…` : t, file: this.file }
@@ -378,6 +426,7 @@ class Ctx {
       else if (p.kind === "varargs") v = merge(...args.slice(pos))
       else if (p.kind === "kwargs") v = merge(...kwargs.values())
       if (!v.length && route && this.depth === 0) v = this.routeParam(node, p, route.path)
+      if (!v.length && this.depth === 0 && p.kind === "pos") v = this.tornadoParam(node, p, names.indexOf(name) - 1)
       if (!v.length && this.depth === 0 && this.cls !== undefined && p.kind === "pos" && this.viewParam(node, name, p)) v = [{ ...this.fact(p, `url parameter ${name}`), segment: true }]
       if (!v.length && this.depth === 0 && !this.cls && names[0] === "request" && name !== "request" && p.kind === "pos" && !p.default && /(?:^|\/)views?(?:\/|[^/]*\.py$)/.test(this.file) && /\bdjango\b/.test(this.content) && !NON_TEXT_TYPE.test(annText(p.annotation as Expr)) && !/(?:^|_)(?:id|pk)$/.test(name))
         v = [{ ...this.fact(p, `url parameter ${name}`), segment: true }]
@@ -482,6 +531,7 @@ class Ctx {
         const made = this.project.modules.classOf(s.value as Expr, this.file)
         for (const t of (s.targets as Expr[]) ?? []) {
           this.bind(t, v, env)
+          if (t.type === "Name") { if ((s.value as Expr)?.type === "Lambda") this.lambdas.set(String(t.id), s.value as Expr); else this.lambdas.delete(String(t.id)) }
           if (t.type === "Name") { if (made) this.types.set(String(t.id), made); else this.types.delete(String(t.id)) }
         }
         return
@@ -503,9 +553,19 @@ class Ctx {
         return
       }
       case "Try": {
-        this.block((s.body as Stmt[]) ?? [], env)
-        for (const h of (s.handlers as PyNode[]) ?? []) this.block((h.body as Stmt[]) ?? [], env)
-        this.block((s.orelse as Stmt[]) ?? [], env)
+        // A handler starts from anywhere in the body, and its own assignments do not undo those of the body that went through.
+        const before = env.fork()
+        const body = [...((s.body as Stmt[]) ?? []), ...((s.orelse as Stmt[]) ?? [])]
+        const through = env.fork()
+        this.block(body, through)
+        const outs: Env[] = leaves(body) ? [] : [through]
+        const at = EnvMap.join([before, through], merge)
+        for (const h of (s.handlers as PyNode[]) ?? []) {
+          const e = at.fork()
+          this.block((h.body as Stmt[]) ?? [], e)
+          if (!leaves((h.body as Stmt[]) ?? [])) outs.push(e)
+        }
+        env.adopt(outs.length ? EnvMap.join(outs, merge) : at)
         this.block((s.final as Stmt[]) ?? [], env)
         return
       }
@@ -552,6 +612,7 @@ class Ctx {
     const root = (routeOf(fn) || cls || isTool(fn) || this.callStack.size === 0) && !args.length
     const c = new Ctx(this.project, this.file, this.content, root ? 0 : this.depth + 1, stack, root ? false : this.route)
     c.types = new Map(this.types)
+    c.lambdas = new Map(this.lambdas)
     c.cls = cls ?? this.cls
     c.clsBases = bases ?? this.clsBases
     c.lib = this.lib
@@ -712,7 +773,36 @@ class Ctx {
     return ret
   }
 
+  /** `parts = []`, `opts = {}`, `q = dict(…)` in this file: a plain container, not an object with a method of that name. */
+  private isContainer(name: string): boolean {
+    return new RegExp(`\\b${name}\\s*(?::[^=\\n]+)?=\\s*(?:\\[|\\{|(?:dict|list|set|deque|defaultdict|OrderedDict|Queue)\\()`).test(this.content)
+  }
+
+  /** The call a wrapper makes for us: `asyncio.to_thread(f, x)`, `pool.submit(f, x)`, `partial(f, x)`, `Thread(target=f, args=(x,))`, `task.delay(x)`. */
+  private wrapped(n: Expr): Expr | undefined {
+    const func = n.func as Expr
+    const nodes = (n.args as PyNode[]) ?? []
+    const name = func?.type === "Attribute" ? String(func.attr) : text(func)
+    const at = /^(?:to_thread|run_in_threadpool|run_sync|partial|submit|add_task|sync_to_async|call_soon|call_soon_threadsafe)$/.test(name) ? 0 : name === "run_in_executor" ? 1 : -1
+    const isFn = (e: Expr | undefined) => e?.type === "Name" || e?.type === "Attribute"
+    if (at >= 0) {
+      const f = nodes[at]
+      if (!f || f.name || f.star || nodes.length < at + 2 || !isFn(f.value as Expr)) return undefined
+      return { type: "Call", line: n.line, func: f.value as Expr, args: nodes.slice(at + 1) }
+    }
+    if (/^(?:Thread|Process|Timer)$/.test(name)) {
+      const f = nodes.find((a) => a.name === "target")?.value as Expr | undefined
+      const list = nodes.find((a) => a.name === "args")?.value as Expr | undefined
+      if (!isFn(f) || !list || !/^(?:Tuple|List)$/.test(list.type)) return undefined
+      return { type: "Call", line: n.line, func: f, args: ((list.elts as Expr[]) ?? []).map((value) => ({ type: "Arg", line: n.line, value })) }
+    }
+    if (name === "delay" && nodes.length && isFn(func.value as Expr)) return { type: "Call", line: n.line, func: func.value as Expr, args: nodes }
+    return undefined
+  }
+
   private call(n: Expr, env: Env): Value {
+    const inner = this.wrapped(n)
+    if (inner) return this.call(inner, env)
     const func = n.func as Expr
     const argNodes = ((n.args as PyNode[]) ?? [])
     const pos = argNodes.filter((a) => !a.name && !a.star).map((a) => a.value as Expr)
@@ -722,6 +812,8 @@ class Ctx {
     const kwVals = new Map<string, Value>()
     for (const [k, v] of kw) kwVals.set(k, this.expr(v, env))
     const starVals = argNodes.filter((a) => a.star).map((a) => this.expr(a.value as Expr, env))
+    // `f(**{"name": x})`: the keys are the argument names.
+    for (const a of argNodes) if (a.star === 2) for (const f of this.expr(a.value as Expr, env)) if (f.field && !kw.has(f.field)) kwVals.set(f.field, merge(kwVals.get(f.field) ?? [], [{ ...f, field: undefined }]))
     const written = text(func)
     // A library member goes by its library's name, whatever the file imported it as.
     const ct = this.project.modules.canonical(written, this.file)
@@ -733,6 +825,20 @@ class Ctx {
     const allArgs = merge(...args, ...kwVals.values(), ...starVals)
 
     this.sinks(n, ct, method, recv, args, pos, kw, kwVals, env)
+
+    // The container now carries what was put into it.
+    if (recvNode && allArgs.length && /^(?:append|appendleft|extend|insert|add|update|setdefault|put|put_nowait)$/.test(method)) {
+      const root = recvNode.type === "Name" ? String(recvNode.id) : ""
+      if (root && /^[a-z_]\w*$/.test(root) && !env.get(root)?.some((f) => f.upload) && this.isContainer(root)) {
+        const key = method === "setdefault" && pos[0]?.type === "Str" ? String(pos[0].value) : undefined
+        const put = method === "update" ? merge(...args, ...starVals, ...[...kwVals].map(([k, v]) => v.map((f) => ({ ...f, field: k }))))
+          : pick(allArgs, undefined).map((f) => ({ ...f, field: key }))
+        env.set(root, merge(env.get(root) ?? [], withStep(put, this.step(n, `${root}.${method}()`))))
+        if (method === "setdefault") return withStep(allArgs, line)
+      }
+    }
+    const lam = func?.type === "Name" ? this.lambdas.get(String(func.id)) : undefined
+    if (lam && allArgs.length) return withStep(this.closure(lam as Stmt, env, args), line)
 
     // Lambdas passed as callbacks: analysed with the receiver's elements.
     for (const a of pos) if (a.type === "Lambda") this.closure(a as Stmt, env, [recvVal])
@@ -771,10 +877,11 @@ class Ctx {
       }
       return withStep(merge(pick(recvVal, undefined), pasted), line)
     }
-    if (!recvVal.length && method === "format" && recvNode?.type === "Str") {
+    if (!recvVal.length && (method === "format" || method === "format_map") && recvNode?.type === "Str") {
       const lead = String(recvNode.value).split("{")[0]
       return pasted(withStep(pick(lead && !SCHEME_ONLY.test(lead) ? makeSafe(allArgs, ["ssrf", "redirect"]) : allArgs, undefined), line), String(recvNode.value))
     }
+    if (!recvVal.length && method === "join" && recv === "os.sep") return withStep(pick(allArgs, undefined), line)
     if (!recvVal.length && method === "join" && recvNode?.type === "Str") return pasted(withStep(pick(allArgs, undefined), line), String(recvNode.value))
     // Flask/Werkzeug FileStorage.save(dst): the destination path.
     if (method === "save" && recvVal.some((f) => f.upload) && args[0]?.length) this.sink("file", args[0], n, `${recv.length > 20 ? "file" : recv}.save()`)
@@ -990,7 +1097,8 @@ class Ctx {
       this.project.report({
         kind, file: this.file, line, sink: label,
         fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] },
-        guarded: guardedNear(this.content, line, f.src, kind, f.steps.find((x) => x.file === this.file && x.line > 0)?.line, f.steps.filter((x) => x.file === this.file).map((x) => x.text)) ||
+        guarded: (kind === "file" && this.project.confines(this.content, this.file, line, f.steps)) ||
+          guardedNear(this.content, line, f.src, kind, f.steps.find((x) => x.file === this.file && x.line > 0)?.line, f.steps.filter((x) => x.file === this.file).map((x) => x.text)) ||
           // A check inside a helper on the way (another file): the 30 lines above each step there.
           // A check inside a helper on the way (another file): around each step there, the early-return
           // guard often sits just below the parameter (`if not SAFE.match(x): return None`).

@@ -1,3 +1,4 @@
+import { pathHelpers } from "../path-helpers"
 import type { Scanner, ScanContext } from "../../scanner"
 import { weakPrefixCheck } from "../path-prefix"
 import { weakRedirectCheck } from "../redirect-check"
@@ -144,12 +145,14 @@ const CLIENT_SOURCE = /^(?:window\.|document\.)?location\.(?:search|hash|href)$|
 const STRING_METHODS = new Set([
   "trim", "trimStart", "trimEnd", "toLowerCase", "toUpperCase", "toLocaleLowerCase", "toLocaleUpperCase", "split", "join",
   "slice", "substring", "substr", "replace", "replaceAll", "concat", "toString", "padStart", "padEnd", "at", "normalize",
-  "repeat", "valueOf", "flat", "map", "filter", "reduce", "find", "pop", "shift", "get", "getAll", "values", "entries", "keys",
+  "repeat", "valueOf", "flat", "map", "filter", "reduce", "find", "findLast", "sort", "toSorted", "reverse", "toReversed", "splice", "pop", "shift", "get", "getAll", "values", "entries", "keys",
 ])
 const PASS_FUNCS = new Set([
   "String", "decodeURIComponent", "decodeURI", "unescape", "JSON.parse", "JSON.stringify", "Buffer.from", "path.join",
   "path.resolve", "path.normalize", "util.format", "Object.values", "Object.keys", "Object.entries", "Array.from", "Object.assign",
-  "atob", "Buffer.concat", "querystring.parse", "qs.parse", "URLSearchParams", "URL", "url.parse", "format",
+  "atob", "Buffer.concat", "querystring.parse", "qs.parse",
+  "Promise.resolve", "Promise.all", "Promise.race", "Promise.any", "Promise.allSettled", "structuredClone", "Object.fromEntries", "Object.freeze", "Array.of",
+  "path.posix.join", "path.posix.resolve", "path.posix.normalize", "path.win32.join", "path.dirname", "path.relative", "path.format", "path.parse", "url.resolve", "fileURLToPath", "url.fileURLToPath", "URLSearchParams", "URL", "url.parse", "format",
 ])
 const CLEAN_FUNCS = /^(?:parseInt|parseFloat|Number|Boolean|isNaN|Math\.\w+|Date\.\w+|crypto\.\w+|bcrypt\.\w+|uuid\w*|validator\.is\w+|Number\.\w+|\w+\.length)$/
 const SANITIZE: [RegExp, Kind[]][] = [
@@ -234,7 +237,10 @@ function merge(...vals: Value[]): Value {
 
 /** Reading `.prop` of a value: facts held in other fields of an object literal stay behind. */
 const pick = (v: Value, prop: string | undefined): Value =>
-  v.filter((f) => f.field === undefined || prop === undefined || f.field === prop).map((f) => (f.field === undefined ? f : { ...f, field: undefined }))
+  v.filter((f) => f.field === undefined || prop === undefined || f.field === prop || f.field.startsWith(`${prop}.`))
+    .map((f) => (f.field === undefined ? f : { ...f, field: f.field.includes(".") ? f.field.slice(f.field.indexOf(".") + 1) : undefined }))
+/** The value put under `.key` of an object: `{ data: { path: x } }` keeps x under `data.path`, three levels deep. */
+const under = (v: Value, key: string): Value => v.map((f) => ({ ...f, field: f.field === undefined ? key : [key, ...f.field.split(".")].slice(0, 3).join(".") }))
 
 const withStep = (v: Value, s: Step): Value => v.map((f) => ({ ...f, steps: f.steps.length > 12 ? [...f.steps.slice(0, 4), ...f.steps.slice(-7), s] : [...f.steps, s] }))
 const makeSafe = (v: Value, kinds: Kind[]): Value => v.map((f) => ({ ...f, safe: new Set([...f.safe, ...kinds]) }))
@@ -264,6 +270,23 @@ class Project {
   work = 0
   /** (function, arguments) already analysed → what it returned: a helper called from fifty places is read once per distinct input. */
   readonly memo = new Map<Node, Map<string, Value>>()
+  private helpers: RegExp | null | undefined
+  /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
+  confines(content: string, file: string, line: number, steps: Step[]): boolean {
+    if (this.helpers === undefined) this.helpers = pathHelpers(this.contents.values(), "js")
+    if (!this.helpers) return false
+    const lines = content.split("\n"), own = steps.filter((x) => x.file === file && x.line > 0)
+    const first = Math.min(line, ...own.map((x) => x.line)), last = Math.max(line, ...own.map((x) => x.line))
+    if (own.length && this.helpers.test(lines.slice(Math.max(0, Math.max(line - 60, Math.min(first, line)) - 1), line).join("\n"))) return true
+    const names = own.map((x) => /^[\w$]+$/.exec(x.text)?.[0]).filter((x): x is string => !!x && x.length > 1)
+    if (!names.length) return false
+    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names)].join("|").replace(/\$/g, "\\$")})\\b`)
+    return lines.slice(Math.max(0, first - 1), last).some((l) => passed.test(l))
+  }
+  /** The same, for what the call left in the object it was made on (`this.x = …`). */
+  readonly memoSelf = new Map<Node, Map<string, Value>>()
+  /** `new Promise((resolve) => …)`: what was handed to each `resolve` in scope. */
+  readonly resolvers = new Map<string, Value>()
   /** Function nodes analysed at least once (in context or as a root). */
   readonly analysed = new WeakSet<object>()
 
@@ -316,6 +339,10 @@ const PASTED = /^(?:TemplateLiteral|BinaryExpression)$/
 
 class Ctx {
   private returns: Value = []
+  /** What `this` holds after the body ran, by field. */
+  self: Value = []
+  /** Names this function declares itself: assignments to the others reach the enclosing function. */
+  private locals = new Set<string>()
   /** What local names stand for (functions, instances, package members); null hides an outer name. */
   private scope: Scope
   private reqNames: Set<string>
@@ -370,6 +397,11 @@ class Ctx {
     if (!body) return []
     if (body.type === "BlockStatement") this.block(body.body as Node[], env)
     else this.returns = merge(this.returns, this.expr(body, env))
+    // `let data = ""; req.on("data", (c) => { data += c })`: a callback writes to the function around it.
+    if (this.nest > 1) for (const [k, v] of env.delta(closure) ?? []) {
+      if (v?.length && !this.locals.has(k) && closure.has(k)) closure.set(k, merge(closure.get(k) ?? [], v))
+    }
+    if (this.cls && this.nest === 1) for (const [k, v] of env) if (v.length && /^this\.\w+$/.test(k)) this.self = merge(this.self, under(v, k.slice(5)))
     return this.returns
   }
 
@@ -405,7 +437,7 @@ class Ctx {
   private bind(pattern: Node | undefined, v: Value, env: Env, at: Node) {
     if (!pattern) return
     switch (pattern.type) {
-      case "Identifier": env.set(String(pattern.name), v.length ? withStep(v, this.step(pattern, String(pattern.name))) : []); return
+      case "Identifier": this.locals.add(String(pattern.name)); env.set(String(pattern.name), v.length ? withStep(v, this.step(pattern, String(pattern.name))) : []); return
       case "AssignmentPattern": this.bind(pattern.left as Node, merge(v, this.expr(pattern.right as Node, env)), env, at); return
       case "ObjectPattern":
         for (const p of (pattern.properties as Node[]) ?? []) {
@@ -486,8 +518,40 @@ class Ctx {
       }
       case "WhileStatement":
       case "DoWhileStatement": this.expr(s.test as Node, env); this.stmt(s.body as Node, env); return
-      case "TryStatement": this.stmt(s.block as Node, env); if (s.handler) this.stmt((s.handler as Node).body as Node, env); if (s.finalizer) this.stmt(s.finalizer as Node, env); return
-      case "SwitchStatement": this.expr(s.discriminant as Node, env); for (const c of (s.cases as Node[]) ?? []) this.block(c.consequent as Node[], env); return
+      case "TryStatement": {
+        // The handler starts from anywhere in the block, and its own assignments do not undo those of the block that went through.
+        const before = env.fork(), through = env.fork()
+        this.stmt(s.block as Node, through)
+        const handler = (s.handler as Node | undefined)?.body as Node | undefined
+        if (!handler) env.adopt(through)
+        else {
+          const caught = EnvMap.join([before, through], merge).fork()
+          this.stmt(handler, caught)
+          const outs = [...(leaves(s.block as Node) ? [] : [through]), ...(leaves(handler) ? [] : [caught])]
+          if (outs.length) env.adopt(EnvMap.join(outs, merge))
+        }
+        if (s.finalizer) this.stmt(s.finalizer as Node, env)
+        return
+      }
+      case "SwitchStatement": {
+        this.expr(s.discriminant as Node, env)
+        const outs: Env[] = []
+        let through: Env | undefined
+        for (const c of (s.cases as Node[]) ?? []) {
+          const e: Env = through ? EnvMap.join([env.fork(), through], merge).fork() : env.fork()
+          const body = (c.consequent as Node[]) ?? []
+          this.block(body, e)
+          let last = body.at(-1)
+          if (last?.type === "BlockStatement") last = (last.body as Node[]).at(-1)
+          through = undefined
+          if (last?.type === "BreakStatement") outs.push(e)
+          else if (!leaves(last)) through = e
+        }
+        if (through) outs.push(through)
+        if (!((s.cases as Node[]) ?? []).some((c) => !c.test)) outs.push(env.fork())
+        if (outs.length) env.adopt(EnvMap.join(outs, merge))
+        return
+      }
       case "LabeledStatement": this.stmt(s.body as Node, env); return
       case "ThrowStatement": this.expr(s.argument as Node, env); return
       case "FunctionDeclaration": this.closure(s, env); return
@@ -515,22 +579,32 @@ class Ctx {
   }
 
   /** One of the project's functions, with these arguments. The same input is analysed once. */
-  private invoke(def: ModuleFn, args: Value[], ents: (Entity | undefined)[], line: Step): Value {
+  private invoke(def: ModuleFn, args: Value[], ents: (Entity | undefined)[], line: Step, on?: { value: Value }): Value {
     const node = def.node
     if (this.calls >= MAX_DEPTH || this.callStack.has(node)) return []
     const content = this.project.contents.get(def.file)
     if (content === undefined) return []
-    const key = args.map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.str ? "s" : ""}`).join(",")).join("|") +
+    const key = [...args, on?.value ?? []].map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.str ? "s" : ""}`).join(",")).join("|") +
       // The same helper with another callback is another analysis.
       ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : "")).join("")
     const known = this.project.memo.get(node) ?? new Map<string, Value>()
     this.project.memo.set(node, known)
     const hit = known.get(key)
-    if (hit) return withStep(hit, line)
+    const selves = this.project.memoSelf.get(node) ?? new Map<string, Value>()
+    this.project.memoSelf.set(node, selves)
+    if (hit) { if (on) on.value = selves.get(key) ?? []; return withStep(hit, line) }
     known.set(key, [])
     const stack = new Set(this.callStack).add(node)
-    const ret = new Ctx(this.project, def.file, content, this.calls + 1, 1, stack, def.cls).fn(node, args.map((a) => withStep(a, line)), new EnvMap(), ents)
+    const c = new Ctx(this.project, def.file, content, this.calls + 1, 1, stack, def.cls)
+    const fields: Env = new EnvMap()
+    for (const f of on?.value ?? []) if (f.field) {
+      const k = f.field.split(".")[0]
+      fields.set(`this.${k}`, merge(fields.get(`this.${k}`) ?? [], pick([f], k)))
+    }
+    const ret = c.fn(node, args.map((a) => withStep(a, line)), fields, ents)
     known.set(key, ret)
+    selves.set(key, c.self)
+    if (on) on.value = c.self
     return withStep(ret, line)
   }
 
@@ -601,7 +675,12 @@ class Ctx {
       // obj.field = tainted: the object (by its root name) now carries it.
       if (root.type === "Identifier" && v.length) {
         const k = String(root.name)
-        env.set(k, merge(env.get(k) ?? [], withStep(v, this.step(left, lt))))
+        let kept = v
+        for (let m: Node = left; m.type === "MemberExpression"; m = m.object as Node) {
+          const key = !m.computed && (m.property as Node)?.type === "Identifier" ? String((m.property as Node).name) : (m.property as Node)?.type === "StringLiteral" ? String((m.property as Node).value) : ""
+          kept = key && !key.includes(".") ? under(kept, key) : pick(kept, undefined)
+        }
+        env.set(k, merge(env.get(k) ?? [], withStep(kept, this.step(left, lt))))
       }
     }
   }
@@ -683,6 +762,7 @@ class Ctx {
       }
       case "LogicalExpression": return merge(this.expr(n.left as Node, env), this.expr(n.right as Node, env))
       case "ConditionalExpression": this.expr(n.test as Node, env); return merge(this.expr(n.consequent as Node, env), this.expr(n.alternate as Node, env))
+      case "YieldExpression": { const v = this.expr(n.argument as Node, env); this.returns = merge(this.returns, v); return v }
       case "AwaitExpression":
       case "TSAsExpression":
       case "TSNonNullExpression":
@@ -691,7 +771,6 @@ class Ctx {
       case "ParenthesizedExpression":
       case "TypeCastExpression":
       case "SpreadElement":
-      case "YieldExpression":
       case "UnaryExpression": {
         const inner = this.expr((n.argument ?? n.expression) as Node, env)
         return n.type === "UnaryExpression" && n.operator !== "void" ? [] : inner
@@ -710,9 +789,9 @@ class Ctx {
           if (p.type === "ObjectProperty") {
             const v = this.expr(p.value as Node, env)
             const key = (p.key as Node)?.type === "Identifier" ? String((p.key as Node).name) : (p.key as Node)?.type === "StringLiteral" ? String((p.key as Node).value) : undefined
-            vals.push(key && !p.computed ? v.map((f) => ({ ...f, field: key })) : v)
+            vals.push(key && !p.computed && !key.includes(".") ? under(v, key) : v)
             if ((p.key as Node)?.type === "Identifier" && (p.key as Node).name === "__html") this.sink("xss", v, p, "dangerouslySetInnerHTML")
-            if (((p.key as Node)?.name === "$where" || (p.key as Node)?.value === "$where")) this.sink("nosql", v, p, "$where")
+            if (((p.key as Node)?.name === "$where" || (p.key as Node)?.value === "$where") && !((n.properties as Node[]) ?? []).some((q) => /^\$(?:order|limit|select|offset|group)$/.test(String((q.key as Node)?.name ?? (q.key as Node)?.value)))) this.sink("nosql", v, p, "$where")
           } else if (p.type === "SpreadElement") vals.push(this.expr(p.argument as Node, env))
           else if (p.type === "ObjectMethod") this.closure(p, env)
         }
@@ -778,6 +857,32 @@ class Ctx {
   private call(n: Node, env: Env, isNew: boolean): Value {
     const callee = n.callee as Node
     const argNodes = (n.arguments as Node[]) ?? []
+    // f.call(self, x), f.apply(self, [x]): the same call without the detour.
+    if (callee?.type === "MemberExpression" && !callee.computed && argNodes.length > 1 && /^(?:call|apply)$/.test(String((callee.property as Node)?.name))) {
+      const f = callee.object as Node
+      if (/^(?:Array\.prototype|\[\])\./.test(text(f)) || (f.type === "MemberExpression" && (f.object as Node)?.type === "ArrayExpression")) return this.expr(argNodes[0], env)
+      if (!/\.prototype\./.test(text(f)) && /^(?:Identifier|MemberExpression)$/.test(String(f.type))) {
+        const rest = (callee.property as Node).name === "call" ? argNodes.slice(1)
+          : argNodes[1].type === "ArrayExpression" ? ((argNodes[1].elements as Node[]) ?? []).filter(Boolean) : [{ ...argNodes[1], type: "SpreadElement", argument: argNodes[1] } as Node]
+        return this.call({ ...n, callee: f, arguments: rest } as Node, env, false)
+      }
+    }
+    // resolve(x) inside `new Promise((resolve) => …)`.
+    if (callee?.type === "Identifier" && this.project.resolvers.has(String(callee.name))) {
+      const k = String(callee.name)
+      this.project.resolvers.set(k, merge(this.project.resolvers.get(k) ?? [], argNodes[0] ? this.expr(argNodes[0], env) : []))
+      return []
+    }
+    if (isNew && text(callee) === "Promise" && /Function|Arrow/.test(String(argNodes[0]?.type))) {
+      const name = String(((argNodes[0].params as Node[]) ?? [])[0]?.name ?? "")
+      if (!name) return []
+      const outer = this.project.resolvers.get(name)
+      this.project.resolvers.set(name, [])
+      this.closure(argNodes[0], env)
+      const got = this.project.resolvers.get(name) ?? []
+      if (outer) this.project.resolvers.set(name, outer); else this.project.resolvers.delete(name)
+      return withStep(got, this.step(n, "new Promise()"))
+    }
     const fnArgs = argNodes.map((a) => (/Function|Arrow/.test(String(a.type)) ? null : a))
     const args = fnArgs.map((a) => (a ? this.expr(a, env) : []))
     const written = text(callee)
@@ -804,7 +909,7 @@ class Ctx {
     // Callbacks: route handlers, promise chains, array callbacks. Element callbacks get the receiver's facts.
     for (const [i, a] of argNodes.entries()) {
       if (fnArgs[i]) continue
-      const elementCb = /^(?:map|forEach|filter|find|some|every|flatMap|then)$/.test(method)
+      const elementCb = /^(?:map|forEach|filter|find|findLast|some|every|flatMap|then|replace|replaceAll|each)$/.test(method)
       const cb = this.callbackArgs(method, recv, argNodes, a)
       const ret = this.closure(a, env, cb ?? (method === "reduce" ? [recvVal, recvVal] : elementCb ? [recvVal, []] : []))
       if (/^(?:map|flatMap|then|reduce)$/.test(method) && ret.length) return withStep(ret, line)
@@ -840,7 +945,7 @@ class Ctx {
     // new URL('/login', request.url): the base only supplies our own origin.
     if (isNew && ct === "URL") return withStep(argNodes[0]?.type === "StringLiteral" || argNodes[0]?.type === "TemplateLiteral" && literalLead(argNodes[0]).startsWith("/") ? [] : args[0] ?? [], line)
       .concat(withStep((args[1] ?? []).filter((f) => !WHOLE_URL.test(f.src) && !/headers|\.host$|origin/i.test(f.src)), line))
-    if (isNew && /^(?:URLSearchParams|String|Buffer)$/.test(ct)) return withStep(merge(...args), line)
+    if (isNew && /^(?:URLSearchParams|String|Buffer|Set|Map|Array|Object)$/.test(ct)) return withStep(merge(...args), line)
     if (PASS_FUNCS.has(ct) || PASS_FUNCS.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep(merge(...args), line)
 
     // An argument checked against an allowlist just before the call (`if (CLIENT_FILES.has(f)) serve(f)`).
@@ -857,9 +962,23 @@ class Ctx {
     // doProxy(req, res, function (url) { … }): the helper reads the request and hands the value to our callback.
     if (ent?.t === "fn" && !args.some((a) => a.length) && argNodes.some(isFn) && argNodes.some((a) => a?.type === "Identifier" && (REQ_NAME.test(String(a.name)) || this.reqNames.has(String(a.name)))))
       return this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line)
-    if (args.some((a) => a.length)) {
-      if (ent?.t === "fn") return this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line)
-      if (isNew && ent?.t === "class") return []
+    if (isNew && ent?.t === "class") {
+      // An object of ours holds what its constructor stored.
+      const ctor = ent.cls.ctor
+      if (!ctor || !args.some((a) => a.length)) return []
+      const on = { value: [] as Value }
+      this.invoke({ node: ctor, file: ent.cls.file, cls: ent.cls }, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on)
+      return withStep(on.value, line)
+    }
+    const held = ent?.t === "fn" && ent.def.cls && recvNode && recvNode.type !== "ThisExpression" ? recvVal.filter((f) => f.field) : []
+    if (args.some((a) => a.length) || held.length) {
+      if (ent?.t === "fn") {
+        const on = ent.def.cls && recvNode?.type === "Identifier" ? { value: held } : undefined
+        const ret = this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on ?? (held.length ? { value: held } : undefined))
+        // `job.setName(x); job.run()`: the object keeps it.
+        if (on?.value.length && env.has(String(recvNode!.name))) env.set(String(recvNode!.name), merge(env.get(String(recvNode!.name)) ?? [], withStep(on.value, line)))
+        return ret
+      }
       const def = !ent && !isNew && !recvVal.length ? this.project.lookup(method) : undefined
       if (def) return this.invoke({ node: def.node, file: def.file, cls: def.cls }, args, [], line)
     } else if (ent?.t === "fn" && !argNodes.length) {
@@ -893,6 +1012,7 @@ class Ctx {
         return withStep(from, line)
       }
     }
+    if (!recvVal.length && method === "concat" && recvNode) return this.pasted(withStep(merge(...args), line), recvNode)
     // Methods on a tainted value that hand its text on.
     if (recvVal.length && (STRING_METHODS.has(method) || /^(?:then)$/.test(method))) return withStep(merge(recvVal, method === "concat" || method === "replace" || method === "join" ? merge(...args) : []), line)
     // `['ping', host].join(' ')`, parts.push(x)
@@ -1089,7 +1209,7 @@ class Ctx {
       // Except a redirect that starts with the raw path: `//evil.com/` is a path here and another site to the browser.
       if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL.test(f.src) && !f.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text) || (kind === "ssrf" && /\.(?:match|matchAll|exec|substring|substr|slice|split)\(\)$/.test(s.text))) &&
         !(kind === "redirect" && !f.client && !f.mid && RAW_PATH.test(f.src) && !f.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue
-      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)), ...((kind === "file" && this.weakPrefix(line, f)) || (kind === "redirect" && !/^(?:.*\.)?(?:push|replace)\(\)$/.test(label) && this.weakRedirect(line, f)) ? { prefix: true } : {}) })
+      this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: (kind === "file" && this.project.confines(this.content, this.file, line, f.steps)) || guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)), ...((kind === "file" && this.weakPrefix(line, f)) || (kind === "redirect" && !/^(?:.*\.)?(?:push|replace)\(\)$/.test(label) && this.weakRedirect(line, f)) ? { prefix: true } : {}) })
     }
   }
 }

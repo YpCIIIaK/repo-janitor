@@ -17,7 +17,7 @@ import type { Node } from "../../ast"
  */
 
 export interface FnDef { node: Node; file: string; cls?: ClassDef }
-export interface ClassDef { name: string; node: Node; file: string; methods: Map<string, Node>; statics: Map<string, Node>; fields: Map<string, { type?: string; init?: Node }>; superName?: string; superNode?: Node }
+export interface ClassDef { name: string; node: Node; file: string; methods: Map<string, Node>; statics: Map<string, Node>; fields: Map<string, { type?: string; init?: Node }>; superName?: string; superNode?: Node; ctor?: Node }
 export type Entity =
   | { t: "fn"; def: FnDef }
   | { t: "class"; cls: ClassDef }
@@ -182,6 +182,7 @@ export class Modules {
       if (m.type === "ClassMethod" || m.type === "ClassPrivateMethod") {
         if (m.static) cls.statics.set(key, m)
         else if (m.kind !== "constructor") cls.methods.set(key, m)
+        else cls.ctor = m
         if (m.kind === "constructor") {
           for (const p of (m.params as Node[]) ?? []) {
             const inner = (p.type === "TSParameterProperty" ? p.parameter : p) as Node

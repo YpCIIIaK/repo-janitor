@@ -48,3 +48,17 @@ describe("redirect checks that let another site through", () => {
     expect(await rules(dl(String.raw`/^\/b\/(\w*\.\.\w*)$/`))).toEqual(["js-taint-path-traversal@a.js:5"])
   })
 })
+
+describe("py-taint — Tornado URL groups", () => {
+  const app = (pattern: string, imp = "") => ({
+    "srv/h.py": `import os\nimport tornado.web\nclass FileHandler(tornado.web.RequestHandler):\n  def get(self, path):\n    with open(os.path.join("/data", path)) as f:\n      self.write(f.read())\n`,
+    "srv/app.py": `import tornado.web\nfrom .h import FileHandler\n${imp}app = tornado.web.Application([(r"${pattern}", FileHandler)])\n`,
+  })
+  it("an open group reaches any file; one segment or word characters do not", async () => {
+    expect(await rules(app("/files/(.*)"))).toEqual(["py-taint-path-traversal@srv/h.py:5"])
+    expect(await rules(app("/files/(?P<path>.+)"))).toEqual(["py-taint-path-traversal@srv/h.py:5"])
+    expect(await rules(app("/files/([^/]+)"))).toEqual([])
+    expect(await rules(app("/files/([\\w-]+)"))).toEqual([])
+    expect(await rules({ "srv/h.py": app("x")["srv/h.py"] })).toEqual([])
+  })
+})

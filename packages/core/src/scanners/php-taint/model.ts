@@ -220,7 +220,7 @@ export const ESCAPES: Record<string, "esc:html" | "esc:tags"> = {
 export const PASSTHROUGH = new Set([
   "trim", "ltrim", "rtrim", "chop", "strtolower", "strtoupper", "mb_strtolower", "mb_strtoupper", "ucfirst",
   "lcfirst", "ucwords", "substr", "mb_substr", "str_replace", "str_ireplace", "preg_replace", "sprintf",
-  "vsprintf", "implode", "join", "explode", "str_split", "array_values", "array_keys", "array_merge",
+  "vsprintf", "preg_split", "strtok", "strtr", "array_splice", "array_replace", "array_intersect_key", "array_diff_key", "array_flip", "array_chunk", "iterator_to_array", "str_word_count", "mb_str_split", "mb_strstr", "urldecode", "convert_uudecode", "gzdecode", "implode", "join", "explode", "str_split", "array_values", "array_keys", "array_merge",
   "array_map", "array_filter", "array_slice", "array_reverse", "array_unique", "array_pop", "array_shift",
   "end", "reset", "current", "next", "urldecode", "rawurldecode", "base64_decode", "stripslashes",
   "stripcslashes", "json_decode", "html_entity_decode", "htmlspecialchars_decode", "nl2br", "str_pad",

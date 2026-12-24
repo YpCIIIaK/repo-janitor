@@ -65,6 +65,12 @@ interface Fact {
   steps: Step[]
   /** Evidence is weaker than a direct request→sink flow (escaping used outside quotes, heuristics). */
   weak: boolean
+  /** The array element it sits in (`['a' => ['b' => x]]` keeps x under a, b): reading another element does not get it. */
+  at?: string
+  /** For a parameter: which element of it was read (`$opts['title']`). */
+  sel?: string
+  /** For a parameter: some element, not known which. */
+  loose?: boolean
 }
 
 type Value = Fact[]
@@ -105,9 +111,12 @@ interface SinkUse {
   steps: Step[]
   safe: Set<SafeKind>
   weak: boolean
+  sel?: string
 }
 
 interface Summary {
+  /** What parameters taken by reference hold when the function ends. */
+  refs?: Map<number, Value>
   /** Facts the function returns: request data, or `param` facts for pass-through. */
   returns: Value
   /** Parameters that reach a sink inside the function. */
@@ -135,6 +144,8 @@ const OPEN_START = /^(?:https?(?::\/{0,2})?|\/{1,2}|\.\/)$/i
 /** Functions that open a file or, given an address, make a request. */
 const URL_READERS = new Set(["file_get_contents", "fopen", "readfile", "file", "copy", "simplexml_load_file", "getimagesize"])
 /** A name that says the value is an address: $imageUrl, image_url, $remoteUri, webhook. */
+/** Array functions whose result has the elements where they were. */
+const KEEPS_KEYS = new Set(["array_filter", "array_replace", "array_intersect_key", "array_diff_key", "array_unique", "wp_unslash", "stripslashes_deep", "urlencode_deep", "unserialize", "json_decode", "array_reverse"])
 const URL_WORD = /(?:^|[^a-z])(?:url|uri|href|webhook|endpoint)s?(?:$|[^a-z])|[a-z](?:Url|URL|Uri|URI|Href|Webhook|Endpoint)s?(?![a-z])/
 
 const MAX_FACTS = 6
@@ -167,6 +178,7 @@ function nameOf(n: Node): string {
 function merge(...vals: Value[]): Value {
   const out: Value = []
   const seen = new Set<string>()
+  const slots = new Map<string, number>()
   for (const v of vals) {
     for (const f of v) {
       // Safe for every sink: carries nothing, and would only take a slot from a live fact
@@ -176,15 +188,48 @@ function merge(...vals: Value[]): Value {
       // low.php and in high.php are two places to fix, not one (bounded by MAX_FACTS).
       // Steps inside the current file carry no file name, so the first steps themselves identify the start.
       const from = f.steps.slice(0, 2).map((x) => `${x.file ?? ""}:${x.line}:${x.text}`).join(">")
-      const key = `${f.src ?? ""}|${f.param ?? ""}|${[...f.safe].sort().join(",")}|${f.weak}|${from}`
+      const key = `${f.src ?? ""}|${f.param ?? ""}|${f.at ?? ""}|${f.sel ?? ""}|${f.loose ? 1 : 0}|${[...f.safe].sort().join(",")}|${f.weak}|${from}`
       if (seen.has(key)) continue
+      // The limit is per element: `['a' => …, 'b' => …]` keeps both.
+      const slot = `${f.at ?? ""}|${f.sel ?? ""}`
+      const n = slots.get(slot) ?? 0
+      if (n >= MAX_FACTS) continue
+      slots.set(slot, n + 1)
       seen.add(key)
       out.push(f)
-      if (out.length >= MAX_FACTS) return out
+      if (out.length >= MAX_FACTS * 4) return out
     }
   }
   return out
 }
+
+const SEP = "\t"
+/** Put a value into element `key` of an array; three levels are remembered. */
+const put = (v: Value, key: string | null): Value => key === null ? flat(v) : v.map((f) => ({ ...f, at: [key.toLowerCase(), ...(f.at === undefined ? [] : f.at.split(SEP))].slice(0, 3).join(SEP) }))
+/** Read element `key` (null: one we cannot name). */
+function take(v: Value, key: string | null): Value {
+  const k = key?.toLowerCase()
+  const out: Value = []
+  for (const f of v) {
+    if (f.at !== undefined) {
+      const [head, ...rest] = f.at.split(SEP)
+      if (k === undefined || head === k) out.push({ ...f, at: rest.length ? rest.join(SEP) : undefined })
+    } else if (f.param === undefined || f.loose) out.push(f)
+    else if (k === undefined || (f.sel?.split(SEP).length ?? 0) >= 3) out.push({ ...f, loose: true })
+    else out.push({ ...f, sel: f.sel === undefined ? k : f.sel + SEP + k })
+  }
+  return out
+}
+/** The value as text or as a list whose elements moved: where it sat no longer matters. */
+const flat = (v: Value): Value => v.some((f) => f.at !== undefined || f.param !== undefined && !f.loose) ? v.map((f) => ({ ...f, at: undefined, loose: f.param !== undefined ? true : undefined })) : v
+/** The part of an argument that a parameter fact of the callee stands for. */
+function chosen(arg: Value, use: { sel?: string; loose?: boolean }): Value {
+  let v = arg
+  for (const k of use.sel?.split(SEP) ?? []) v = take(v, k)
+  return use.loose ? flat(v) : v
+}
+/** A literal array key, or null. */
+const litKey = (n: Node): string | null => (n?.kind === "string" || n?.kind === "number" ? String(n.value) : null)
 
 function withStep(v: Value, step: Step): Value {
   return v.map((f) => (f.steps.length >= MAX_STEPS || f.steps.at(-1)?.text === step.text && f.steps.at(-1)?.line === step.line ? f : { ...f, steps: [...f.steps, step] }))
@@ -256,7 +301,7 @@ function sameFacts(a: Value, b: Value): boolean {
   if (a.length !== b.length) return false
   return a.every((f, i) => {
     const g = b[i]
-    return f === g || (f.src === g.src && f.param === g.param && f.weak === g.weak && f.safe.size === g.safe.size && [...f.safe].every((k) => g.safe.has(k)))
+    return f === g || (f.src === g.src && f.param === g.param && f.at === g.at && f.sel === g.sel && f.loose === g.loose && f.weak === g.weak && f.safe.size === g.safe.size && [...f.safe].every((k) => g.safe.has(k)))
   })
 }
 
@@ -267,7 +312,7 @@ interface ClassInfo { name: string; parent: string; uses: string[]; implements: 
 /** The request data an env holds, as text: equal texts mean an included file sees the same input. */
 function taintOf(env: Env): string {
   const out: string[] = []
-  for (const [k, v] of env) if (v.length) out.push(`${k}=${v.map((f) => `${f.src ?? f.param}/${f.weak ? 1 : 0}/${[...f.safe].sort().join("+")}/${f.steps.map((x) => `${x.file}:${x.line}`).join(">")}`).join(",")}`)
+  for (const [k, v] of env) if (v.length) out.push(`${k}=${v.map((f) => `${f.src ?? f.param}/${f.at ?? ""}/${f.sel ?? ""}/${f.weak ? 1 : 0}/${[...f.safe].sort().join("+")}/${f.steps.map((x) => `${x.file}:${x.line}`).join(">")}`).join(",")}`)
   return out.sort().join(";")
 }
 
@@ -275,7 +320,7 @@ function taintOf(env: Env): string {
 function distinctUses(uses: SinkUse[]): SinkUse[] {
   const seen = new Map<string, Set<string>>()
   return uses.filter((u) => {
-    const key = `${u.param}|${u.kind}|${u.file}|${u.line}|${u.weak ? 1 : 0}|${[...u.safe].sort().join("+")}`
+    const key = `${u.param}|${u.sel ?? ""}|${u.kind}|${u.file}|${u.line}|${u.weak ? 1 : 0}|${[...u.safe].sort().join("+")}`
     const paths = seen.get(key) ?? new Set<string>()
     const path = u.steps.map((x) => `${x.file}:${x.line}`).join(">")
     if (paths.has(path) || paths.size > MAX_ALT) return false
@@ -369,6 +414,8 @@ export class Project {
   readonly storedWrites = new Map<string, Fact[]>()
   /** Seeded for pass 2: reading these tables yields what pass 1 saw written into them. */
   storedSources?: Map<string, Fact[]>
+  /** Closures being analysed right now: one that calls itself is not entered twice. */
+  readonly running = new Set<object>()
   private fns = new Map<string, FnDef[]>()
   private methods = new Map<string, FnDef[]>()
   readonly findings: Finding[] = []
@@ -781,6 +828,7 @@ export class Project {
       // A scalar type declaration (int $id, ?float $x, bool $f) converts or rejects anything else.
       const typed = def.node.arguments?.[i]?.type
       const scalar = /^(?:int|float|bool|false|true)$/i.test(String(typed?.name ?? typed?.raw ?? ""))
+      if (def.node.arguments?.[i]?.byref) ctx.refs.set(p, i)
       const param: Fact = { param: i, safe: new Set(scalar ? ALL_SAFE : []), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }
       const author: Fact[] = def.shortcode && i < 2 ? [{ src: `shortcode ${i ? "content" : "attributes"} ($${p})`, safe: new Set(), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: true }]
         : def.rest && i === 0 ? [{ src: `REST request ($${p})`, safe: new Set(), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }] : []
@@ -789,8 +837,8 @@ export class Project {
       const routed: Fact[] = url ? [{ src: `route {${url.name}}`, safe: new Set<SafeKind>(url.path ? [] : ["file", "include"]), steps: [{ line: lineOf(def.node), text: `$${p}`, file: def.file }], weak: false }] : []
       env.set(p, [param, ...author, ...routed])
     })
-    ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env)
-    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks) }
+    ctx.saveEnd(ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env))
+    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks), refs: ctx.summary!.refs }
     def.busy = false
     return def.summary
   }
@@ -899,8 +947,9 @@ class Ctx {
         const src = this.expr(n.source, env)
         const cur = cloneEnv(env)
         const line = lineOf(n)
-        if (n.key) this.assignTo(n.key, withStep(src, { line, text: `foreach key`, file: this.file }), cur)
-        if (n.value) this.assignTo(n.value, withStep(src, { line, text: `foreach value`, file: this.file }), cur)
+        // The keys of an array written here are ours; of a request array they are the client's.
+        if (n.key) this.assignTo(n.key, withStep(flat(src.filter((f) => f.at === undefined)), { line, text: `foreach key`, file: this.file }), cur)
+        if (n.value) this.assignTo(n.value, withStep(take(src, null), { line, text: `foreach value`, file: this.file }), cur)
         return this.loop(n.body, cur)
       }
       case "try": {
@@ -916,6 +965,7 @@ class Ctx {
       }
       case "return": {
         const v = n.expr ? this.expr(n.expr, env) : []
+        this.saveRefs(env)
         if (this.summary && v.length) this.summary.returns = merge(this.summary.returns, withStep(v, { line: lineOf(n), text: "return", file: this.file }))
         return null
       }
@@ -1199,6 +1249,52 @@ class Ctx {
     return { line: lineOf(n), text, file: this.file }
   }
 
+  /** `$f = function ($x) { … }` by variable: called later, it is analysed with the arguments of that call. */
+  private closures = new Map<string, Node>()
+  /** Parameters taken by reference: what they hold at the end goes back to the caller. */
+  refs = new Map<string, number>()
+  private saveRefs(env: Env | null) {
+    if (!env || !this.summary || !this.refs.size) return
+    this.summary.refs ??= new Map()
+    for (const [name, i] of this.refs) this.summary.refs.set(i, merge(this.summary.refs.get(i) ?? [], env.get(name) ?? []))
+  }
+
+  saveEnd(env: Env | null) { this.saveRefs(env) }
+
+  private runClosure(fn: Node, args: Value[], env: Env, uses: Env = env): Value {
+    if (this.project.running.has(fn) || this.project.running.size > 12) return []
+    this.project.running.add(fn)
+    const inner: Env = new EnvMap()
+    if (fn.kind === "arrowfunc") for (const [k, v] of uses) inner.set(k, v)
+    for (const u of fn.uses ?? []) if (typeof u.name === "string") inner.set(u.name.toLowerCase(), uses.get(u.name.toLowerCase()) ?? [])
+    const params: Node[] = fn.arguments ?? []
+    params.forEach((p, i) => {
+      const name = lower(nameOf(p) || String(p?.name?.name ?? p?.name ?? ""))
+      if (name) inner.set(name, args[i] ?? [])
+    })
+    const ctx = new Ctx(this.project, this.file, this.content, { returns: [], sinks: this.summary?.sinks ?? [] })
+    ctx.cls = this.cls
+    ctx.guarded = this.guarded
+    let out: Value
+    if (fn.kind === "arrowfunc") out = ctx.expr(fn.body, inner)
+    else { ctx.block(fn.body?.children ?? [], inner); out = ctx.summary!.returns }
+    this.project.running.delete(fn)
+    return out
+  }
+
+  /** Call `cb` (a closure, a variable holding one, or a function by name) with these values. */
+  private callBack(cb: Node, args: Value[], env: Env, at: Node): Value | null {
+    if (cb?.kind === "closure" || cb?.kind === "arrowfunc") return this.runClosure(cb, args, env)
+    const key = cb ? keyOf(cb) : null
+    const held = key ? this.closures.get(key) : undefined
+    if (held) return this.runClosure(held, args, env)
+    if (cb?.kind === "string" && /^\w+$/.test(String(cb.value))) {
+      const def = this.project.lookup(lower(String(cb.value)), false)
+      if (def) return this.applyCallee(def, args, at, `${cb.value}()`)
+    }
+    return null
+  }
+
   private assignTo(target: Node, v: Value, env: Env, append = false) {
     if (!target) return
     if (target.kind === "variable" && typeof target.name === "string") {
@@ -1217,12 +1313,18 @@ class Ctx {
       while (base?.kind === "offsetlookup") base = base.what
       if (base?.kind === "variable" && typeof base.name === "string") {
         const key = base.name.toLowerCase()
-        env.set(key, merge(env.get(key) ?? [], withStep(v, this.step(target, `$${base.name}[]`))))
-      } else if (base) this.assignTo(base, v, env, true)
+        let kept = v
+        for (let t = target; t?.kind === "offsetlookup"; t = t.what) kept = put(kept, litKey(t.offset))
+        env.set(key, merge(env.get(key) ?? [], withStep(kept, this.step(target, `$${base.name}[]`))))
+      } else if (base) {
+        let kept = v
+        for (let t = target; t?.kind === "offsetlookup"; t = t.what) kept = put(kept, litKey(t.offset))
+        this.assignTo(base, kept, env, true)
+      }
     } else if (target.kind === "propertylookup" || target.kind === "nullsafepropertylookup" || target.kind === "staticlookup") {
       const owner = this.fieldOwner(target)
       const src = v.find((f) => f.src)
-      if (owner && src) this.project.taintField(owner.cls, owner.prop, { ...src, steps: [...src.steps, this.step(target, exprText(target))].slice(-MAX_STEPS) })
+      if (owner && src) this.project.taintField(owner.cls, owner.prop, { ...src, at: undefined, steps: [...src.steps, this.step(target, exprText(target))].slice(-MAX_STEPS) })
       // Another object's property: a model field ($post->title = $_POST['t']; $user->name = …).
       if (!owner && target.kind !== "staticlookup" && !(target.what?.kind === "variable" && target.what.name === "this") && typeof target.offset?.name === "string")
         this.recordFieldWrite(target.offset.name, v, target, exprText(target.what))
@@ -1230,7 +1332,11 @@ class Ctx {
       const val = withStep(v, this.step(target, exprText(target)))
       env.set(key, append ? merge(env.get(key) ?? [], val) : val)
     } else if (target.kind === "list" || target.kind === "array") {
-      for (const item of target.items ?? []) this.assignTo(item?.kind === "entry" ? item.value : item, v, env)
+      let i = 0
+      for (const item of target.items ?? []) {
+        const key = item?.kind === "entry" && item.key ? litKey(item.key) : String(i++)
+        if (item) this.assignTo(item.kind === "entry" ? item.value : item, take(v, key), env)
+      }
     }
   }
 
@@ -1243,7 +1349,7 @@ class Ctx {
         const name = n.name.toLowerCase()
         if (SUPERGLOBALS.has(name)) return [{ src: `$${n.name}`, safe: new Set(), steps: [this.step(n, `$${n.name}`)], weak: false }]
         if (name === "_server") return [{ src: "$_SERVER", safe: new Set(), steps: [this.step(n, "$_SERVER")], weak: true }]
-        return env.get(name) ?? []
+        return env.get(name) ?? (env.has("#=extract") ? take(env.get("#=extract")!, name) : [])
       }
       case "offsetlookup": {
         const base = n.what
@@ -1272,7 +1378,7 @@ class Ctx {
           const label = `$${base.name}['${n.offset.value}']`
           return v.map((f) => ({ ...f, src: label, steps: [this.step(n, label)] }))
         }
-        return v
+        return take(v, litKey(n.offset))
       }
       case "propertylookup":
       case "nullsafepropertylookup":
@@ -1292,7 +1398,8 @@ class Ctx {
         // `$obj->a` of a tainted object (`$data = (object) $_POST; $data->name`).
         if (n.kind !== "staticlookup" && n.what?.kind !== "variable" || (n.what?.kind === "variable" && n.what.name !== "this")) {
           const inner = this.expr(n.what, env)
-          if (inner.length) return withStep(inner, this.step(n, exprText(n)))
+          const own = take(inner, typeof n.offset?.name === "string" ? n.offset.name : null)
+          if (own.length) return withStep(own, this.step(n, exprText(n)))
         }
         // `$request->name` on a Laravel/Symfony request is input too.
         if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && !/^(?:query|request|attributes|cookies|headers|files|server)$/i.test(nameOf(n.offset))) {
@@ -1331,7 +1438,7 @@ class Ctx {
         this.expr(n.what, env)
         return []
       case "cast":
-        return ["string", "array", "object"].includes(n.type) ? this.expr(n.expr ?? n.what, env) : (this.expr(n.expr ?? n.what, env), [])
+        return n.type === "string" ? flat(this.expr(n.expr ?? n.what, env)) : ["array", "object"].includes(n.type) ? this.expr(n.expr ?? n.what, env) : (this.expr(n.expr ?? n.what, env), [])
       case "silent":
       case "parenthesis":
         return this.expr(n.expr ?? n.inner, env)
@@ -1375,21 +1482,28 @@ class Ctx {
         }
         else if (n.operator === ".=") {
           this.assignTo(n.left, this.concat([n.left, n.right], env, n), env)
-        } else this.assignTo(n.left, [], env)
+        } else if (n.operator !== "=" && n.operator !== "??=") this.assignTo(n.left, [], env)
+        if (n.operator === "=" && target) {
+          const fn = n.right?.kind === "closure" || n.right?.kind === "arrowfunc" ? n.right : null
+          if (fn) this.closures.set(target, fn)
+          else if (this.closures.size) this.closures.delete(target)
+        }
         return v
       }
       case "assignref":
         return this.expr({ kind: "assign", left: n.left, right: n.right, operator: "=" }, env)
       case "array": {
-        let out: Value = []
+        const out: Value[] = []
+        let i = 0, sure = true
         for (const item of n.items ?? []) {
           if (!item) continue
-          if (item.kind === "entry") {
+          if (item.kind === "variadic" || item.unpack) { out.push(flat(this.expr(item.kind === "variadic" ? item.what : item.value ?? item, env))); sure = false }
+          else if (item.kind === "entry" && item.key) {
             this.expr(item.key, env)
-            out = merge(out, this.expr(item.value, env))
-          } else out = merge(out, this.expr(item, env))
+            out.push(put(this.expr(item.value, env), litKey(item.key)))
+          } else out.push(put(this.expr(item.kind === "entry" ? item.value : item, env), sure ? String(i++) : null))
         }
-        return out
+        return merge(...out)
       }
       case "include": {
         const v = this.expr(n.target, env)
@@ -1509,7 +1623,7 @@ class Ctx {
       markup += literalText(p) || "0"
       sqlSoFar += literalText(p) || "0"
     }
-    return withStep(out, this.step(at, "string"))
+    return withStep(flat(out), this.step(at, "string"))
   }
 
   /** `$this->p` → (current class, p); `self::$p` / `Cls::$p` → (class, p). */
@@ -1740,6 +1854,8 @@ class Ctx {
 
     // Variable function: $f(...)
     if (what?.kind === "variable" || what?.kind === "offsetlookup" || what?.kind === "encapsed" || what?.kind === "bin") {
+      const own = this.callBack(what.kind === "variable" || what.kind === "offsetlookup" ? what : null, args, env, n)
+      if (own) return own
       if (!this.prefixed(what, env)) this.sink("code", this.expr(what, env), what, n, "$function()")
       return []
     }
@@ -1776,6 +1892,51 @@ class Ctx {
       const src = args[1]?.find((f) => f.src)
       if (src) this.project.taintConstant(String(argNodes[0].value), { ...src, steps: [...src.steps, { line, text: `define('${argNodes[0].value}')`, file: this.file }].slice(-MAX_STEPS) })
       return []
+    }
+    const here: Step = { line, text: label, file: this.file }
+    // Functions that write into an argument.
+    if (/^preg_match(?:_all)?$/.test(fn) && argNodes[2]) {
+      const groups = literalText(argNodes[0]).match(/\((?!\?[:=!>])(?:\?P?<\w+>)?(?:[^()\\]|\\.)*\)/g) ?? []
+      const text = flat(args[1] ?? [])
+      const narrow = (g: string) => /^\((?:\?P?<\w+>)?(?:\\[dw]|\[(?:[\w-]|\\[wd-])+\]|[\w|-])(?:[+*?]|\{[\d,]+\})*(?:[\w|-]|\\[dw](?:[+*?]|\{[\d,]+\})*)*\)$/.test(g)
+      // Each group by its number and name; one that takes only digits or word characters carries nothing.
+      const all = fn === "preg_match_all" || !groups.length || /\([^()]*\((?!\?:)/.test(literalText(argNodes[0]))
+      const got = all ? (groups.length && groups.every(narrow) ? [] : text) : merge(put(text, "0"), ...groups.flatMap((g, x) => {
+        if (narrow(g)) return []
+        const name = /^\(\?P?<(\w+)>/.exec(g)?.[1]
+        return [put(text, String(x + 1)), ...(name ? [put(text, name)] : [])]
+      }))
+      this.assignTo(argNodes[2], withStep(got, here), env)
+      return []
+    }
+    if (fn === "parse_str" && argNodes[1]) { this.assignTo(argNodes[1], withStep(args[0] ?? [], here), env); return [] }
+    if (/^array_(?:push|unshift)$/.test(fn) && argNodes[0]) { this.assignTo(argNodes[0], withStep(merge(...args.slice(1)), here), env, true); return [] }
+    if (fn === "compact") {
+      const names = argNodes.map((a) => (a?.kind === "string" ? String(a.value).toLowerCase() : "")).filter(Boolean)
+      return withStep(merge(...names.map((x) => put(env.get(x) ?? [], x))), here)
+    }
+    if (fn === "extract" && args[0]?.length) {
+      // Known keys become variables; those of a parameter are looked up when read (`render($file, $vars)`).
+      const known = args[0].filter((f) => f.at !== undefined)
+      for (const k of new Set(known.map((f) => f.at!.split(SEP)[0]))) env.set(k, withStep(take(known, k), here))
+      const later = args[0].filter((f) => f.at === undefined && f.param !== undefined)
+      if (later.length) env.set("#=extract", withStep(later, here))
+    }
+    if (fn === "curl_setopt_array") {
+      for (const it of argNodes[1]?.kind === "array" ? argNodes[1].items ?? [] : []) if (it?.kind === "entry" && /CURLOPT_URL$/i.test(nameOf(it.key) || exprText(it.key))) this.sink("ssrf", this.expr(it.value, env), it.value, n, "curl_setopt_array(CURLOPT_URL)")
+      return []
+    }
+    // Callbacks: what they do with the values, and what they return.
+    if (/^(?:call_user_func|call_user_func_array|array_map|array_filter|array_walk|array_reduce|usort|uasort|iterator_apply|preg_replace_callback)$/.test(fn)) {
+      const at = /^(?:array_filter|array_walk|array_reduce|usort|uasort|preg_replace_callback)$/.test(fn) ? 1 : 0
+      const cb = argNodes[at]
+      if (cb && !(cb.kind === "string" && (CLEAN_FUNCTIONS.has(lower(String(cb.value))) || lower(String(cb.value)) in SANITIZERS))) {
+        const list = argNodes[1]?.kind === "array" ? (argNodes[1].items ?? []).map((it: Node) => this.expr(it?.kind === "entry" ? it.value : it, env)) : Array.from({ length: 6 }, (_, i) => take(args[1] ?? [], String(i)))
+        const given = fn === "call_user_func" ? args.slice(1) : fn === "call_user_func_array" ? list : fn === "array_map" ? args.slice(1).map((a) => take(a, null)) : fn === "array_reduce" ? [args[2] ?? [], take(args[0] ?? [], null)] : fn === "preg_replace_callback" ? [args[2] ?? []] : [take(args[0] ?? [], null), fn === "array_filter" || fn === "array_walk" ? [] : take(args[0] ?? [], null)]
+        const ret = given.some((v: Value) => v.length) ? this.callBack(cb, given, env, n) : null
+        if (ret && /^(?:call_user_func|call_user_func_array|array_map|array_reduce)$/.test(fn)) return withStep(fn === "array_map" || fn === "array_reduce" ? flat(ret) : ret, here)
+        if (fn === "preg_replace_callback") return withStep(args[2] ?? [], here)
+      }
     }
     // extract($_GET) / parse_str($x) overwrite arbitrary variables.
     if (fn === "extract" || (fn === "parse_str" && argNodes.length === 1)) {
@@ -1824,9 +1985,15 @@ class Ctx {
       }
       return []
     }
-    if (fn === "curl_setopt" || fn === "curl_setopt_array") {
-      if (fn === "curl_setopt" && /CURLOPT_URL/i.test(nameOf(argNodes[1]) || exprText(argNodes[1]))) this.sink("ssrf", args[2] ?? [], argNodes[2], n, "curl_setopt(CURLOPT_URL)")
+    if (fn === "curl_setopt") {
+      if (/CURLOPT_URL/i.test(nameOf(argNodes[1]) || exprText(argNodes[1]))) this.sink("ssrf", args[2] ?? [], argNodes[2], n, "curl_setopt(CURLOPT_URL)")
       return []
+    }
+    // A hand-made HTML encoder: `<` becomes `&lt;` here, written inline or in the table just above.
+    if (/^(?:str_i?replace|preg_replace|strtr)$/.test(fn)) {
+      const table = argNodes[fn === "strtr" ? 1 : 0], inline = table?.kind !== "variable" && argNodes[1]?.kind !== "variable"
+      const text = inline ? this.content.slice(n.loc?.start?.offset ?? 0, n.loc?.end?.offset ?? 0) : this.content.split("\n").slice(Math.max(0, line - 7), line).join("\n")
+      if (/["']&lt;["']/.test(text)) return withStep(makeSafe(flat(args[fn === "strtr" ? 0 : 2] ?? []), ["xss"]), here)
     }
     if (fn === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", args[1] ?? [], argNodes[1], n, "preg_replace /e")
     // preg_replace('/[^a-zA-Z0-9]/', '', $x): a character allowlist leaves nothing dangerous (raspap, freescout).
@@ -1875,7 +2042,7 @@ class Ctx {
       }
       return withStep(merge(...args.map((a, i) => (i > 0 && numeric.has(i) && !text.has(i) ? [] : a))), { line, text: label, file: this.file })
     }
-    if (PASSTHROUGH.has(fn)) return withStep(merge(...args), { line, text: label, file: this.file })
+    if (PASSTHROUGH.has(fn)) return withStep(KEEPS_KEYS.has(fn) ? merge(...args) : fn === "array_merge" ? merge(...args.map((a) => a.map((f) => (/^\d/.test(f.at ?? "") ? { ...f, at: undefined } : f)))) : flat(merge(...args)), { line, text: label, file: this.file })
     return []
   }
 
@@ -1906,14 +2073,14 @@ class Ctx {
     // Parameters that reach sinks inside the callee.
     for (const use of s.sinks) {
       if ((use.kind === "account" || use.kind === "privesc") && this.guarded) continue
-      const arg = args[use.param]
-      if (!arg?.length) continue
+      const arg = chosen(args[use.param] ?? [], use)
+      if (!arg.length) continue
       for (const f of arg) {
         if (f.safe.has(use.kind) || use.safe.has(use.kind)) continue
         if (use.kind === "sql" && use.safe.has("sqlq") && !use.weak) continue
         const fact: Fact = { ...f, safe: new Set([...f.safe, ...use.safe]), steps: [...f.steps, callStep, ...use.steps].slice(-MAX_STEPS), weak: f.weak || use.weak }
         if (f.param !== undefined) {
-          this.summary?.sinks.push({ param: f.param, kind: use.kind, line: use.line, file: use.file, sink: use.sink, steps: fact.steps, safe: fact.safe, weak: fact.weak })
+          this.summary?.sinks.push({ param: f.param, kind: use.kind, line: use.line, file: use.file, sink: use.sink, steps: fact.steps, safe: fact.safe, weak: fact.weak, sel: f.sel })
         } else if (f.src) {
           // Report where request data enters the project function; the sink inside it is in the trace.
           const inner: Step = { line: use.line, text: use.sink, file: use.file }
@@ -1922,14 +2089,23 @@ class Ctx {
       }
     }
     // Return value: request data the callee reads itself, plus parameters it passes through.
-    let out: Value = []
-    for (const r of s.returns) {
-      if (r.src) out = merge(out, [{ ...r, steps: [...r.steps, callStep].slice(-MAX_STEPS) }])
-      else if (r.param !== undefined && args[r.param]?.length) {
-        out = merge(out, args[r.param].map((f) => ({ ...f, safe: new Set([...f.safe, ...r.safe]), steps: [...f.steps, callStep].slice(-MAX_STEPS), weak: f.weak || r.weak })))
+    const resolve = (v: Value): Value => {
+      let out: Value = []
+      for (const r of v) {
+        if (r.src) out = merge(out, [{ ...r, steps: [...r.steps, callStep].slice(-MAX_STEPS) }])
+        else if (r.param !== undefined && args[r.param]?.length) {
+          const part = chosen(args[r.param], r)
+          out = merge(out, (r.at === undefined ? part : r.at.split(SEP).reduceRight((v, k) => put(v, k), part)).map((f) => ({ ...f, safe: new Set([...f.safe, ...r.safe]), steps: [...f.steps, callStep].slice(-MAX_STEPS), weak: f.weak || r.weak })))
+        }
       }
+      return out
     }
-    return out
+    const env = this.currentEnv
+    if (env) for (const [i, v] of s.refs ?? []) {
+      const target = call.arguments?.[i]
+      if (target && v.length && /^(?:variable|offsetlookup|propertylookup)$/.test(target.kind)) this.assignTo(target, resolve(v), env)
+    }
+    return resolve(s.returns)
   }
 
   /** Reach a sink: report request data, or record a parameter use for the summary. */
@@ -1965,7 +2141,7 @@ class Ctx {
       // Escaped for a quoted literal and used between quotes: fine.
       if (kind === "sql" && f.safe.has("sqlq")) continue
       if (f.param !== undefined) {
-        this.summary?.sinks.push({ param: f.param, kind, line: lineOf(at), file: this.file, sink, steps: f.steps, safe: f.safe, weak: f.weak })
+        this.summary?.sinks.push({ param: f.param, kind, line: lineOf(at), file: this.file, sink, steps: f.steps, safe: f.safe, weak: f.weak, sel: f.sel })
         continue
       }
       this.emit(kind, f, this.file, lineOf(at), sink)
