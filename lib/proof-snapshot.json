@@ -1,11 +1,11 @@
 {
-  "updatedAt": "2026-11-06T13:40:49.921Z",
+  "updatedAt": "2026-12-25T11:37:58.993Z",
   "repos": [
     {
       "owner": "expressjs",
       "name": "express",
       "grade": "C",
-      "score": 62
+      "score": 61
     },
     {
       "owner": "colinhacks",
@@ -17,7 +17,7 @@
       "owner": "tj",
       "name": "commander.js",
       "grade": "A",
-      "score": 97
+      "score": 99
     },
     {
       "owner": "sindresorhus",
@@ -29,7 +29,7 @@
       "owner": "vercel",
       "name": "ms",
       "grade": "C",
-      "score": 73
+      "score": 70
     },
     {
       "owner": "debug-js",
@@ -47,7 +47,7 @@
       "owner": "lukeed",
       "name": "clsx",
       "grade": "A",
-      "score": 93
+      "score": 92
     }
   ]
 }
