@@ -8,8 +8,9 @@
  * is tried with the endings a stock Apache runs as PHP (`.+\.ph(ar|p|tml)$`).
  */
 import type { Issue } from "../schema"
+import { uncheckedUploads } from "./upload-unchecked"
 
-export interface UploadHole { line: number; kind: "denylist" | "client-type"; what: string; weak: boolean }
+export interface UploadHole { line: number; kind: "denylist" | "client-type" | "unchecked"; what: string; weak: boolean; hidden?: boolean }
 
 const TEXT = { denylist: {
   title: "Upload check forbids some extensions and lets others through",
@@ -17,6 +18,9 @@ const TEXT = { denylist: {
 }, "client-type": {
   title: "Uploaded file keeps the client's extension; only its claimed type is checked",
   detail: "The stored file's extension comes from the name the client sent, and nothing checks it: the MIME type compared here is a header of the same request, so an .html or .svg file can be sent as image/png. Served from the application's own address it runs as script there. Take the extension from an allowlist.",
+}, unchecked: {
+  title: "Uploaded file is stored under the client's name with no look at what it is",
+  detail: "The name or the extension the client sent becomes the name of the stored file, and the code that stores it never looks at the extension or the content. Where the folder is served, an .html or .svg file runs as script in the visitor's browser and, on a PHP server, a .php file runs on the server. Accept only the extensions the feature needs.",
 } }
 
 /** Something in the text says files arrive here. */
@@ -149,21 +153,25 @@ export function uploadHoles(file: string, content: string, served = new Set<stri
   if (content.length > 600_000 || !UPLOADS.test(content)) return []
   const php = /\.(?:php\d?|phtml|inc)$/i.test(file)
   const out = [...denylists(content, php), ...clientType(content, /\.[cm]?[jt]sx?$/i.test(file), served)]
+  const lang = php ? "php" : /\.py$/i.test(file) ? "py" : /\.[cm]?[jt]sx?$/i.test(file) ? "js" : undefined
+  if (lang) for (const u of uncheckedUploads(content, lang)) out.push({ line: lineAt(content, u.at), kind: u.claimed ? "client-type" : "unchecked", what: u.what, weak: true, hidden: u.hidden })
   const seen = new Set<number>()
   return out.sort((a, b) => a.line - b.line).filter((h) => !seen.has(h.line) && !!seen.add(h.line))
 }
 
-/** The findings of one engine's files. */
-export async function uploadIssues(engine: string, contents: Map<string, string>, age: (file: string, line: number) => Promise<number>): Promise<Issue[]> {
+/** The findings of one engine's files; `told` is what the data flow said already, one place is reported once. */
+export async function uploadIssues(engine: string, contents: Map<string, string>, age: (file: string, line: number) => Promise<number>, told: Issue[] = []): Promise<Issue[]> {
+  const known = new Set(told.filter((i) => /upload/.test(i.rule ?? i.id)).map((i) => i.location))
   const out: Issue[] = [], served = servedFolders(contents.values())
   for (const [file, content] of contents) for (const h of uploadHoles(file, content, served)) {
-    const rule = h.kind === "denylist" ? `${engine}-upload-denylist` : `${engine}-upload-client-type`
+    if (h.kind !== "denylist" && known.has(`${file}:${h.line}`)) continue
+    const rule = `${engine}-upload-${h.kind}`
     let ageDays = 0
     try { ageDays = await age(file, h.line) } catch { /* blame unavailable */ }
     const line = content.split(/\r?\n/)[h.line - 1]?.trim().slice(0, 200)
     out.push({
       id: `${rule}-${file}:${h.line}`, category: "security", severity: "warning", title: TEXT[h.kind].title, location: `${file}:${h.line}`, ageDays,
-      detail: `${TEXT[h.kind].detail} Here: ${h.what}.`, ...(line ? { evidence: line } : {}), rule, confidence: h.weak ? "medium" : "high",
+      detail: `${TEXT[h.kind].detail} Here: ${h.what}.`, ...(line ? { evidence: line } : {}), rule, confidence: h.hidden ? "low" : h.weak ? "medium" : "high",
     } as Issue)
   }
   return out

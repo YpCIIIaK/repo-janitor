@@ -49,3 +49,47 @@ describe("multer keeps the client's extension", () => {
     expect((await run("js-taint", app(dest, filter))).filter((r) => r === "js-taint-upload-client-type").length).toBe(want)
   })
 })
+
+describe("uploads nobody looks at", () => {
+  const kinds = (file: string, code: string) => uploadHoles(file, code).map((h) => `${h.kind}${h.hidden ? "?" : ""}:${h.line}`)
+  const laravel = (check: string) => `<?php
+class FilesController {
+  public function store(Request $request) {
+    ${check}
+    $file = $request->file('file');
+    $name = Str::random(8) . '.' . $file->getClientOriginalExtension();
+    return $file->storeAs('public/files', $name);
+  }
+}`
+  it("Laravel: the client's extension kept, no rule for the file", () => {
+    expect(kinds("a.php", laravel(""))).toEqual(["unchecked:7"])
+    expect(kinds("a.php", laravel("$this->verifyCsrfToken($request);"))).toEqual(["unchecked:7"])
+    expect(kinds("a.php", laravel("$request->validate(['file' => 'required|mimes:jpg,png']);"))).toEqual([])
+    expect(kinds("a.php", laravel("").replace("Request $request", "StoreFileRequest $request"))).toEqual([])
+  })
+  it("plain PHP: the name goes through variables; a check after it was built counts too", () => {
+    const code = (check: string) => `<?php\n$name = basename($_FILES['doc']['name']);\n$to = 'uploads/' . time() . $name;\n${check}\nmove_uploaded_file($_FILES['doc']['tmp_name'], $to);`
+    expect(kinds("a.php", code(""))).toEqual(["unchecked:5"])
+    expect(kinds("a.php", code("// check the extension here one day"))).toEqual(["unchecked:5"])
+    expect(kinds("a.php", code("if (!in_array(pathinfo($name, PATHINFO_EXTENSION), $ok)) exit;"))).toEqual([])
+    expect(kinds("a.php", code("$to = 'uploads/' . uniqid() . '.jpg';").replace("time() . $name", "time()"))).toEqual([])
+  })
+  it("PHP: only the type the client claims is compared", () => {
+    const code = (check: string) => `<?php\n$types = ['image/png', 'image/jpeg'];\n${check}\n$to = 'uploads/' . $_FILES['pic']['name'];\nmove_uploaded_file($_FILES['pic']['tmp_name'], $to);`
+    expect(kinds("a.php", code("if (!in_array($_FILES['pic']['type'], $types)) exit;"))).toEqual(["client-type:5"])
+    expect(kinds("a.php", code("if ($_FILES['pic']['type'] !== 'image/png') exit;"))).toEqual(["client-type:5"])
+    expect(kinds("a.php", code("if (!in_array(mime_content_type($_FILES['pic']['tmp_name']), $types)) exit;"))).toEqual([])
+    expect(kinds("a.php", code("if (!in_array($_FILES['pic']['type'], $types) || !getimagesize($_FILES['pic']['tmp_name'])) exit;"))).toEqual([])
+  })
+  it("Express: written into a served folder under its own name", () => {
+    const code = (check: string) => `router.post('/up', common.checkAccess, upload.single('f'), (req, res) => {\n  const file = req.file\n  common.checkDirectorySync(dir)\n  ${check}\n  const dest = fs.createWriteStream(path.join('public/uploads', file.originalname))\n})`
+    expect(kinds("a.js", code(""))).toEqual(["unchecked:5"])
+    expect(kinds("a.js", code("if (!allowed.includes(path.extname(file.originalname))) return res.sendStatus(400)"))).toEqual([])
+  })
+  it("Python: hidden unless the folder is served", () => {
+    const code = (dir: string, check = "") => `def up():\n    f = request.files['f']\n${check}    f.save(os.path.join(${dir}, f.filename))\n    return 'ok'\n`
+    expect(kinds("a.py", code("'static/img'"))).toEqual(["unchecked:3"])
+    expect(kinds("a.py", code("DATA"))).toEqual(["unchecked?:3"])
+    expect(kinds("a.py", code("'static/img'", "    if not allowed_file(f.filename): abort(400)\n"))).toEqual([])
+  })
+})

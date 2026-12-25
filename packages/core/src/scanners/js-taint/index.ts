@@ -1817,7 +1817,7 @@ export const jsTaintScanner: Scanner = {
     }
     if (issues.length >= MAX_FINDINGS) ctx.log(`[js-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
     mergeSamePath(issues, shared)
-    issues.push(...(await uploadIssues("js-taint", project.contents, (f, l) => ctx.git.blameAgeDays(f, l))))
+    issues.push(...(await uploadIssues("js-taint", project.contents, (f, l) => ctx.git.blameAgeDays(f, l), issues)))
     issues.push(...(await accessIssues("js-taint", project.contents, (f, l) => ctx.git.blameAgeDays(f, l))))
     return issues
   },

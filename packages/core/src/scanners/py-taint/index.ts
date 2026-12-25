@@ -1780,7 +1780,7 @@ export const pyTaintScanner: Scanner = {
     }
     if (issues.length >= MAX_FINDINGS) ctx.log(`[py-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
     mergeSamePath(issues, shared)
-    issues.push(...(await uploadIssues("py-taint", project.contents, (f, l) => ctx.git.blameAgeDays(f, l))))
+    issues.push(...(await uploadIssues("py-taint", project.contents, (f, l) => ctx.git.blameAgeDays(f, l), issues)))
     issues.push(...(await accessIssues("py-taint", project.contents, (f, l) => ctx.git.blameAgeDays(f, l))))
     return issues
   },

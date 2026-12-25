@@ -207,7 +207,7 @@ export const phpTaintScanner: Scanner = {
       })
     }
     if (issues.length >= MAX_FINDINGS) ctx.log(`[php-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
-    issues.push(...(await uploadIssues("php-taint", contents, (f, l) => ctx.git.blameAgeDays(f, l))))
+    issues.push(...(await uploadIssues("php-taint", contents, (f, l) => ctx.git.blameAgeDays(f, l), issues)))
     const security: [string, string][] = []
     for (const f of ctx.files) if (/(?:^|\/)security\.ya?ml$/.test(f)) { const t = await ctx.readFile(f); if (t) security.push([f, t]) }
     issues.push(...(await accessIssues("php-taint", contents, (f, l) => ctx.git.blameAgeDays(f, l), security)))
