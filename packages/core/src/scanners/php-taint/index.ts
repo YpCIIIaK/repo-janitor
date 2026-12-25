@@ -37,9 +37,12 @@ export const phpTaintScanner: Scanner = {
     let project = new Project()
     const contents = new Map<string, string>()
     let files = 0
+    // A framework copied into the app next to its own code: CodeIgniter's system/, ThinkPHP/. Not theirs to fix.
+    const copied = ctx.files.flatMap((f) => /^(.*(?:^|\/)(?:system|ThinkPHP)\/)(?:core\/CodeIgniter|ThinkPHP)\.php$/.exec(f.replace(/\\/g, "/"))?.[1] ?? [])
+      .filter((dir) => !ctx.files.some((f) => f.startsWith("user_guide_src/")) && ctx.files.some((f) => !f.startsWith(dir) && PHP_FILE.test(f)))
     for (const file of ctx.files) {
       const norm = file.replace(/\\/g, "/")
-      if (!PHP_FILE.test(norm) || SKIP_PATH.test(norm)) continue
+      if (!PHP_FILE.test(norm) || SKIP_PATH.test(norm) || copied.some((d) => norm.startsWith(d))) continue
       if (files >= MAX_FILES) break
       const size = await ctx.fileSize?.(file)
       if (size != null && size > MAX_BYTES) continue
@@ -108,6 +111,8 @@ export const phpTaintScanner: Scanner = {
       // The Host header / the whole $_SERVER array: web servers usually accept only configured hosts.
       // Still worth a look for SQL and shell; for paths, includes, redirects and output, listed with --all.
       if (/HTTP_HOST|^\$_SERVER$/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = confidence === "high" ? "medium" : "low"
+      // http or https, as a proxy says: it picks no host.
+      if (f.kind === "ssrf" && /HTTP_X_FORWARDED_(?:PROTO|SSL|PORT)/.test(f.source)) confidence = "low"
       // Sending the browser back where it came from: an attacker's page would only get its own visitor back.
       if (f.kind === "redirect" && /HTTP_REFERER/.test(f.source)) confidence = "low"
       // The request path ($_SERVER['REQUEST_URI'], PHP_SELF, PATH_INFO) arrives URL-encoded and
@@ -115,6 +120,7 @@ export const phpTaintScanner: Scanner = {
       if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = "low"
       // A guard on the same value just above the sink: an allowlist, a pattern check, a same-host check.
       if (guardedNearby(contents.get(f.file) ?? "", f.line, f.source, f.kind)) confidence = "low"
+      if (f.vetted && !hops) confidence = "low"
       if (checked) confidence = hops && confidence !== "low" ? "medium" : "low"
       // Stored data an administrator wrote (settings screens): they would be attacking themselves.
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"

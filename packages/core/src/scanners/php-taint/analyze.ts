@@ -97,6 +97,8 @@ export interface Finding {
   line: number
   sink: string
   source: string
+  /** A check of the project's own said yes to the value on the way. */
+  vetted?: boolean
   steps: Step[]
   weak: boolean
   /** Other paths into the same sink, each from a different origin (at most MAX_ALT). */
@@ -140,6 +142,8 @@ interface Summary {
   sets?: Map<string, Value>
   /** It returns `$this`. */
   fluent?: boolean
+  /** Every path ends the script or throws. */
+  never?: boolean
   /** Facts the function returns: request data, or `param` facts for pass-through. */
   returns: Value
   /** Parameters that reach a sink inside the function. */
@@ -555,6 +559,17 @@ function literalText(n: Node): string {
 }
 
 /** Literal text a string expression starts with. */
+/** A check of the project's own on one value, by its name. */
+const VETS = /^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/
+
+/** `'pages/' . $x`, `LANG_DIR . '/lang_' . $x`: the name begins in a folder of ours. */
+function startsInFolder(n: Node): boolean {
+  if (leadingLiteral(n).includes("/")) return true
+  let first = n
+  while (first?.kind === "bin" && first.type === ".") first = first.left
+  return first !== n && (first?.kind === "name" || first?.kind === "magic" || first?.kind === "staticlookup" && first.offset?.kind === "identifier")
+}
+
 function leadingLiteral(n: Node): string {
   if (!n) return ""
   if (n.kind === "string") return String(n.value)
@@ -1070,7 +1085,7 @@ export class Project {
     if (at !== undefined) {
       const kept = this.findings[at]
       // Keep the strongest evidence for a place: a direct request flow beats a header/cookie one.
-      if (kept.weak && !f.weak) { this.findings[at] = { ...f, alt: kept.alt }; return }
+      if (kept.vetted && !f.vetted || kept.weak && !f.weak && !f.vetted) { this.findings[at] = { ...f, alt: kept.alt }; return }
       // Other origins into the same sink are separate places to fix (DVWA's low/medium/high.php).
       if ((kept.alt?.length ?? 0) >= MAX_ALT) return
       const seen = [kept, ...(kept.alt ?? [])].map(originOf)
@@ -1185,8 +1200,9 @@ export class Project {
       // __construct(private string $name)
       if (def.node.arguments?.[i]?.flags > 0) env.set(`$this->${p}`, [param])
     })
-    ctx.saveEnd(ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env))
-    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks), refs: ctx.summary!.refs, sets: ctx.summary!.sets, fluent: ctx.summary!.fluent, throws: ctx.thrown }
+    const end = ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env)
+    ctx.saveEnd(end)
+    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks), refs: ctx.summary!.refs, sets: ctx.summary!.sets, fluent: ctx.summary!.fluent, throws: ctx.thrown, never: !end && !ctx.returned }
     def.busy = false
     return def.summary
   }
@@ -1201,6 +1217,8 @@ class Ctx {
   cls = ""
   /** `$real = realpath($path)`: validating $real validates $path (canonical form of the same value). */
   private aliases = new Map<string, string>()
+  /** `$p = parse_url($url)`: whose parts `$p` holds. */
+  private urlParts = new Map<string, string>()
   /** Local variables holding an object of a known class. */
   varTypes = new Map<string, string>()
   /** Variables last assigned a string with a literal prefix. */
@@ -1261,7 +1279,7 @@ class Ctx {
     switch (n.kind) {
       case "expressionstatement":
         this.expr(n.expression, env)
-        return this.exits(n.expression) ? null : env
+        return this.exits(n.expression) || this.neverReturns(n.expression) ? null : env
       case "echo":
       case "print":
         for (const e of n.expressions ?? (n.expression ? [n.expression] : [])) this.sink("xss", placed(this.expr(e, env), this.markupBefore(n)), e, n, "echo")
@@ -1276,6 +1294,8 @@ class Ctx {
         this.expr(n.test, env)
         const arms: (Env | null)[] = []
         let fall: Env | null = null
+        const left: Env[] = []
+        this.jumps.push(left)
         for (const c of n.body?.children ?? []) {
           let start: Env = fall ? mergeEnvs([fall, env]) : cloneEnv(env)
           // case 'a': the value is that one, unless `default:` falls into it.
@@ -1285,6 +1305,8 @@ class Ctx {
           fall = this.body(c.body, start)
           arms.push(fall)
         }
+        this.jumps.pop()
+        arms.push(...left)
         const hasDefault = (n.body?.children ?? []).some((c: Node) => c.test == null)
         const out = arms.filter((e): e is Env => !!e)
         if (!hasDefault) out.push(env)
@@ -1334,6 +1356,7 @@ class Ctx {
       case "return": {
         const v = n.expr ? this.expr(n.expr, env) : []
         this.saveRefs(env)
+        this.returned = true
         if (this.summary && n.expr?.kind === "variable" && n.expr.name === "this") this.summary.fluent = true
         if (this.summary && v.length) this.summary.returns = merge(this.summary.returns, withStep(v, { line: lineOf(n), text: "return", file: this.file }))
         return null
@@ -1371,7 +1394,12 @@ class Ctx {
       case "label":
       case "goto":
       case "break":
-      case "continue":
+      case "continue": {
+        const to = this.jumps[this.jumps.length - Number(n.level?.value ?? 1)]
+        if (!to) return env
+        to.push(env)
+        return null
+      }
       case "noop":
       case "usegroup":
       case "constantstatement":
@@ -1392,14 +1420,31 @@ class Ctx {
   private loop(body: Node, start: Env): Env {
     let cur = start
     for (let i = 0; i < 2; i++) {
+      const left: Env[] = []
+      this.jumps.push(left)
       const after = this.body(body, cloneEnv(cur))
-      if (!after) return cur
-      const joined = mergeEnvs([cur, after])
+      this.jumps.pop()
+      if (after) left.push(after)
+      if (!left.length) return cur
+      const joined = mergeEnvs([cur, ...left])
       if (!joined.differs(cur, sameFacts)) return cur
       cur = joined
     }
     return cur
   }
+
+  /** `apiFail('…');`: a project function in which every path ends the script or throws. */
+  private neverReturns(e: Node): boolean {
+    if (e?.kind !== "call") return false
+    const w = e.what
+    const def = w?.kind === "name" ? this.project.lookup(lower(nameOf(w)).split("\\").pop()!, false)
+      : w?.kind === "staticlookup" || w?.kind === "propertylookup" && w.what?.kind === "variable" && w.what.name === "this" ? this.project.methodOf(this.classOf(w.what), lower(nameOf(w.offset))) : null
+    return !!def && !!this.project.summary(def)?.never
+  }
+
+  /** What holds where `break` and `continue` leave each open loop or `switch`, innermost last. */
+  private jumps: Env[][] = []
+  returned = false
 
   private exits(e: Node): boolean {
     return e?.kind === "exit" || e?.kind === "throw" || (e?.kind === "call" && ["die", "exit", "wp_die", "abort", "trigger_error"].includes(lower(nameOf(e.what))) && lower(nameOf(e.what)) !== "trigger_error")
@@ -1445,7 +1490,8 @@ class Ctx {
       const pinned = isLit(test.left) ? keyOf(this.unwrap(test.right)) : isLit(test.right) ? keyOf(this.unwrap(test.left)) : null
       const pinnedLit = isLit(test.left) ? test.left : test.right
       if (pinned && !(pinnedLit?.kind === "boolean" || pinnedLit?.kind === "nullkeyword" || (pinnedLit?.kind === "string" && pinnedLit.value === ""))) {
-        return negated ? { whenTrue: [], whenFalse: [pinned] } : { whenTrue: [pinned], whenFalse: [] }
+        const known = [pinned, ...this.siteOf(pinned)]
+        return negated ? { whenTrue: [], whenFalse: known } : { whenTrue: known, whenFalse: [] }
       }
       // Path containment: strpos(realpath($p), $base) === 0 keeps $p inside $base.
       if (call?.kind === "call" && /^(?:strpos|stripos|mb_strpos)$/.test(lower(nameOf(call.what))) && other?.kind === "number" && Number(other.value) === 0) {
@@ -1456,6 +1502,11 @@ class Ctx {
       if (call?.kind === "call" && lower(nameOf(call.what)) === "parse_url" && /HOST/.test(nameOf(call.arguments?.[1]) + exprText(call.arguments?.[1])) && other && !["boolean", "nullkeyword"].includes(other.kind) && literalText(other) !== "") {
         const k = keyOf(this.unwrap(call.arguments?.[0]))
         if (k) return negated ? { whenTrue: [], whenFalse: [`site:${k}`] } : { whenTrue: [`site:${k}`], whenFalse: [] }
+      }
+      // `$d->format('Y-m-d') === $x`: a date, written back the way it came.
+      if (call?.kind === "call" && lower(nameOf(call.what?.offset)) === "format" && /^[\w :\-/.,]+$/.test(literalText(call.arguments?.[0]))) {
+        const k = keyOf(this.unwrap(other))
+        if (k) return negated ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
       }
       if (call?.kind === "call") {
         const g = this.guards(call)
@@ -1481,7 +1532,19 @@ class Ctx {
       const at = test.variables[0]
       const k = at.offset?.kind === "variable" ? keyOf(at.offset) : null
       const base = exprText(at.what)
-      return k && !/^\$_|\[/.test(base) && (at.what?.kind === "staticlookup" || KNOWN_MAP.test(base) || new RegExp(`${base.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\[|array\\()\\s*['"]`).test(this.content)) ? { whenTrue: [k], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
+      return k && !/^\$_|\[/.test(base) && (at.what?.kind === "staticlookup" || at.what?.kind === "name" || at.what?.kind === "call" && at.what.what?.kind === "name" && !!this.project.lookup(lower(nameOf(at.what.what)), false) || KNOWN_MAP.test(base) || new RegExp(`${base.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\[|array\\()\\s*['"]`).test(this.content)) ? { whenTrue: [k], whenFalse: [] }
+        // $manifest = $this->getManifest(); isset($manifest[$tag]): a list of theirs or of ours, a doubt.
+        : k && /^\$[\w>-]+$/.test(base) && !/^\$_|^\$(?:GLOBALS|request|req|input|post|get|params?|args|data)\b/i.test(base) ? { whenTrue: [`vet:${k}`], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
+    }
+    // Language::isSupported($lang), $this->isAllowedModule($m): one of a known set; as a file name it stays put.
+    if (test.kind === "call" && test.arguments?.length && /^(?:is|has)_?(?:a_?)?(?:supported|allowed|valid|known|whitelisted|permitted|available|existing)_?(?:\w*_?(?:lang\w*|locale|theme|template|module|page|action|type|format|extension|name|key|code))?$/i.test(nameOf(test.what?.offset ?? test.what))) {
+      const k = keyOf(this.unwrap(test.arguments[0]))
+      if (k) return { whenTrue: [`path:${k}`, `vet:${k}`], whenFalse: [] }
+    }
+    // if (!$this->isValidFilename($name)) return: how good the check is, we do not know; that there is one, we do.
+    if (test.kind === "call" && VETS.test(nameOf(test.what?.offset ?? test.what)) && !VALIDATORS.has(lower(nameOf(test.what)))) {
+      const k = (test.arguments ?? []).map((a: Node) => keyOf(this.unwrap(a))).find((x: string | null) => x)
+      if (k) return { whenTrue: [`vet:${k}`], whenFalse: [] }
     }
     if (test.kind === "call") {
       const fn = lower(nameOf(test.what))
@@ -1512,9 +1575,15 @@ class Ctx {
       }
       if (fn === "filter_var" && !/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP)/i.test(exprText(test.arguments?.[1]) + nameOf(test.arguments?.[1]))) return { whenTrue: [], whenFalse: [] }
       const name = keyOf(this.unwrap(arg))
-      return name ? { whenTrue: [name], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
+      return name ? { whenTrue: [name, ...this.siteOf(name)], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
     }
     return { whenTrue: [], whenFalse: [] }
+  }
+
+  /** `$p = parse_url($url)` and `$p['host']` is pinned: so is the site `$url` leads to. */
+  private siteOf(key: string): string[] {
+    const whole = /^(.*)\[host\]$/.exec(key), url = whole && this.urlParts.get(whole[1])
+    return url ? [`site:${url}`] : []
   }
 
   /** The text of a constant written in this file: `const NAME_RE = '/…/'`, `self::NAME_RE`, `define('NAME_RE', '/…/')`. */
@@ -1526,12 +1595,12 @@ class Ctx {
 
   private validate(env: Env, names: string[]): Env {
     // A check on the canonical form ($real = realpath($path)) covers the original too.
-    const all = names.filter((n) => !/^(?:path|site):/.test(n))
+    const all = names.filter((n) => !/^(?:path|site|vet):/.test(n))
     for (const n of names) {
-      const part = /^(path|site):(.*)$/.exec(n)
+      const part = /^(path|site|vet):(.*)$/.exec(n)
       const v = part && env.get(part[2])
       // Without a directory in front, a name with no dots can still be an absolute path.
-      if (v) env.set(part[2], part[1] === "site" ? makeSafe(v, ["ssrf", "redirect", "file"]) : v.map((f) => ({ ...f, noClimb: true })))
+      if (v) env.set(part[2], part[1] === "vet" ? makeSafe(v, ["vetted"]) : part[1] === "site" ? makeSafe(v, ["ssrf", "redirect", "file"]) : v.map((f) => ({ ...f, noClimb: true })))
     }
     for (const n of names) {
       let a = this.aliases.get(n)
@@ -1542,6 +1611,8 @@ class Ctx {
       const base = n.replace(/\[[^\]]*\]$|->[^>]*$/, "")
       const v = env.get(n) ?? (base !== n ? env.get(base) : undefined)
       if (v) env.set(n, makeSafe(v, ALL_SAFE))
+      // `in_array($_GET['a'], ['x', 'y'])`: read again, it is one of those.
+      else if (/^_(?:get|post|request|cookie)\[/.test(n)) env.set(n, [])
       // Values derived only from the validated variable are covered too ($name = $ext . '.jpg').
       for (const [k, val] of env.withMark(`$${n}`, onlyFrom)) if (k !== n) env.set(k, makeSafe(val, ALL_SAFE))
     }
@@ -1553,6 +1624,8 @@ class Ctx {
     while (n) {
       if (n.kind === "call" && PASSTHROUGH.has(lower(nameOf(n.what))) && n.arguments?.length === 1) n = n.arguments[0]
       else if (n.kind === "cast" || n.kind === "parenthesis") n = n.expr ?? n.what ?? n.inner
+      // `$x ?? ''`: the value, or something of ours.
+      else if (n.kind === "bin" && n.type === "??" && /^(?:string|number|boolean|nullkeyword)$/.test(n.right?.kind)) n = n.left
       else break
     }
     return n
@@ -1930,6 +2003,9 @@ class Ctx {
         if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string") {
           const r = n.right?.kind === "call" && /^(?:realpath|wp_normalize_path|trim|rtrim|untrailingslashit|trailingslashit|str_replace|wp_unslash|stripslashes|urldecode|rawurldecode)$/.test(lower(nameOf(n.right.what))) ? n.right.arguments?.[n.right.what && lower(nameOf(n.right.what)) === "str_replace" ? 2 : 0] : null
           const src = r?.kind === "variable" && typeof r.name === "string" ? r.name.toLowerCase() : null
+          const whole = n.right?.kind === "call" && lower(nameOf(n.right.what)) === "parse_url" && n.right.arguments?.length === 1 ? keyOf(this.unwrap(n.right.arguments[0])) : null
+          if (whole) this.urlParts.set(n.left.name.toLowerCase(), whole)
+          else this.urlParts.delete(n.left.name.toLowerCase())
           if (src) this.aliases.set(n.left.name.toLowerCase(), src)
           else this.aliases.delete(n.left.name.toLowerCase())
         }
@@ -1962,7 +2038,11 @@ class Ctx {
         let i = 0, sure = true
         for (const item of n.items ?? []) {
           if (!item) continue
-          if (item.kind === "variadic" || item.unpack) { out.push(flat(this.expr(item.kind === "variadic" ? item.what : item.value ?? item, env))); sure = false }
+          if (item.kind === "variadic" || item.unpack) {
+            // [...$this->head(), 'k' => 1]: words stay the keys they were, numbers are given out anew.
+            out.push(this.expr(item.kind === "variadic" ? item.what : item.value ?? item, env).map((f) => (/^\d/.test(f.at ?? "") ? { ...f, at: undefined } : f)))
+            sure = false
+          }
           else if (item.kind === "entry" && item.key) {
             this.expr(item.key, env)
             out.push(put(this.expr(item.value, env), litKey(item.key)))
@@ -2092,7 +2172,9 @@ class Ctx {
         if (siteFixed(before)) v = makeSafe(v, /^https?:/i.test(before) ? ["redirect", "ssrf"] : ["redirect"])
         else if (/^(?:\s*location\s*:\s*)?\/$/i.test(before)) v = v.map((f) => (f.noSlash ? { ...f, safe: new Set<SafeKind>([...f.safe, "redirect"]) } : f))
         const quoted = open(sqlSoFar, "'") || open(sqlSoFar, '"')
-        if (!quoted) v = v.map((f) => (f.safe.has("sqlq") && !f.safe.has("sql") ? { ...f, safe: new Set([...f.safe].filter((k) => k !== "sqlq")), weak: true } : f))
+        // Escaped and between quotes: done, however the piece is glued into the query later.
+        if (quoted) v = v.map((f) => (f.safe.has("sqlq") && !f.safe.has("sql") ? { ...f, safe: new Set<SafeKind>([...f.safe, "sql"]) } : f.param !== undefined && !f.safe.has("sql") ? { ...f, safe: new Set<SafeKind>([...f.safe, "inq"]) } : f))
+        else v = v.map((f) => (f.safe.has("sqlq") && !f.safe.has("sql") ? { ...f, safe: new Set([...f.safe].filter((k) => k !== "sqlq")), weak: true } : f))
         if (markup) v = placed(v, markup).map((f) => (f.safe.has("mid") ? f : { ...f, safe: new Set<SafeKind>([...f.safe, "mid"]) }))
         out = merge(out, v)
       }
@@ -2230,7 +2312,9 @@ class Ctx {
       const recv = exprText(what.what)
       const recvAll = this.expr(what.what, env)
       if (!method) {
-        if (!this.prefixed(what.offset, env)) this.sink("code", this.expr(what.offset, env), what.offset, n, "$obj->$method()")
+        // if (method_exists($this, $mode)) $this->$mode(): one of the controller's own actions.
+        const own = recv === "$this" && /method_exists\s*\(\s*\$this\b/.test(this.content.slice(Math.max(0, (n.loc?.start?.offset ?? 0) - 400), n.loc?.start?.offset ?? 0))
+        if (!own && !this.prefixed(what.offset, env)) this.sink("code", this.expr(what.offset, env), what.offset, n, "$obj->$method()")
         return []
       }
       if (method === "getmessage" && recvAll.length) return withStep(take(recvAll, "message"), { line, text: `${recv}->getMessage()`, file: this.file })
@@ -2324,6 +2408,8 @@ class Ctx {
       if (SQL_METHODS.has(method) && argNodes[0]?.kind === "array") return []
       if (SQL_METHODS.has(method)) {
         const sqlLike = SQL_TEXT.test(literalText(argNodes[0]))
+        // $socialLink->update($request->validated()): columns of a model, not a query.
+        if (method === "update" && argNodes[0]?.kind === "call" && /^(?:validated|safe|only|except|all)$/i.test(nameOf(argNodes[0].what?.offset))) return []
         const dbLike = DB_RECEIVER.test(recv) || what.what?.kind === "offsetlookup" && DB_RECEIVER.test(literalText(what.what.offset)) || /^(?:DB|\\?Illuminate\\Support\\Facades\\DB)$/i.test(recv)
         // whereRaw(), orderByRaw()…: the name says that what follows is SQL.
         if ((sqlLike || dbLike || method.endsWith("raw") && method !== "raw") && (!SQL_METHOD_NEEDS_DB.has(method) || dbLike || sqlLike) && (!SQL_METHOD_NEEDS_TEXT.has(method) || sqlLike || built(args[0] ?? []))) {
@@ -2408,7 +2494,8 @@ class Ctx {
       }
       if (method === "fromshellcommandline") this.sink("cmd", args[0] ?? [], argNodes[0], n, "Process::fromShellCommandline()")
       if (method === "load" && args[0]?.length && (/^domdocument$/i.test(shortName(this.classOf(what.what) ?? "")) || new RegExp(`${recv.replace(/\W/g, "\\$&")}\\s*=\\s*new\\s+\\\\?DOMDocument\\b`, "i").test(this.content))) this.readSink(args[0], argNodes[0], n, `${recv}->load()`)
-      if (/^(?:redirect|redirectto|to|away)$/.test(method) && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`)
+      // Yii: redirect(['update', 'id' => $id]) names a route of the application.
+      if (/^(?:redirect|redirectto|to|away)$/.test(method) && argNodes[0]?.kind !== "array" && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`)
       if (method === "loadxml" || method === "load") return []
       // Project method with a unique name
       // The project's own checked versions of a value: Kernel::safeReturn($url), $this->validateRedirectUrl($url).
@@ -2418,7 +2505,13 @@ class Ctx {
       if (/(?:Path|File|Dir\w*|Fs)(?:Guard|Validator|Sanitizer|Jail|Sandbox)$|^(?:Safe|Secure)(?:Path|File)\w*$/.test(shortName(this.classOf(what.what) ?? "") ?? recv.replace(/^.*\\/, "")) || /(?:Path|File|Dir\w*)(?:Guard|Validator|Sanitizer|Jail|Sandbox)$/.test(recv.replace(/^.*\\/, "")))
         if (args.some((a) => a.length)) return withStep(makeSafe(merge(...args), ["file", "include"]), { line, text: `${recv}->${nameOf(what.offset)}()`, file: this.file })
       const cls = this.classOf(what.what)
-      const def = (cls && this.project.methodOf(cls, method)) || this.project.lookup(method, true)
+      // CakePHP's $this->Number->format($x), a NumberFormatter: digits.
+      if (method === "format" && /number(?:formatter)?$/i.test(recv)) return []
+      const only = this.project.lookup(method, true)
+      // `Yii::log()` is not the one `log()` this project wrote in some other class; `Cart::add()` may stand for CartService.
+      const named = what.kind === "staticlookup" && what.what?.kind === "name" ? shortName(what.what.name) : ""
+      const foreign = named && only?.cls && !this.project.classInfo(named) && !only.cls.includes(named) && !named.includes(only.cls)
+      const def = (cls && this.project.methodOf(cls, method)) || (foreign ? null : only)
       if (def) return this.applyCallee(def, args, n, `${recv}->${nameOf(what.offset)}()`, recvAll)
       return []
     }
@@ -2459,6 +2552,9 @@ class Ctx {
       const target = keyOf(argNodes[0])
       const roleNode = argNodes[0].kind === "array" ? argNodes[0].items?.find((i: Node) => i?.kind === "entry" && i.key?.kind === "string" && /^(?:role|user_level|wp_capabilities)$/.test(i.key.value))?.value : null
       const role = roleNode ? this.expr(roleNode, env) : target ? env.get(`${target}[role]`) ?? [] : []
+      // ['ID' => $own, 'display_name' => $name]: a name changes, not who gets into the account.
+      if (fn === "wp_update_user" && argNodes[0].kind === "array" && argNodes[0].items?.length && argNodes[0].items.every((i: Node) => i?.kind === "entry" && i.key?.kind === "string") &&
+        !argNodes[0].items.some((i: Node) => /^(?:ID|user_login|user_pass|user_email|role|user_activation_key)$/.test(i.key.value) && this.expr(i.value, env).length)) return []
       if (role.length && fn.includes("user")) this.sink("privesc", role, roleNode ?? argNodes[0], n, `${label} role`)
     }
     if (fn === "define" && argNodes[0]?.kind === "string") {
@@ -2634,13 +2730,18 @@ class Ctx {
         const i = m[1] ? Number(m[1]) : next++
         ;(/[bcdeEfFgGouxX]/.test(m[2]) ? numeric : text).add(i)
       }
-      return withStep(merge(...args.map((a, i) => (i > 0 && numeric.has(i) && !text.has(i) ? [] : a))), { line, text: label, file: this.file })
+      // sprintf('%s/page/%s', $baseUrl, $x), sprintf('https://ours/%s', $x): the site is chosen before $x comes.
+      const lead = shape.slice(0, (/%[^%]/.exec(shape) ?? { index: shape.length }).index)
+      const ours = siteFixed(lead) || /^(?:\s*location\s*:\s*)?%s[\w/]/i.test(shape) && !!argNodes[1] && argNodes[1].kind !== "string" && !args[1]?.length
+      return withStep(merge(...args.map((a, i) => (i > 0 && numeric.has(i) && !text.has(i) ? [] : ours && i > 0 ? makeSafe(a, ["redirect", "ssrf"]) : a))), { line, text: label, file: this.file })
     }
     // Lists numbered by PHP: nobody else named their elements.
     if (/^(?:explode|preg_split|str_split|mb_str_split|array_values)$/.test(fn)) return withStep(put(fn === "array_values" ? take(args[0] ?? [], null) : flat(args[1] && fn !== "str_split" && fn !== "mb_str_split" ? args[1] : args[0] ?? []), OUR_KEY), { line, text: label, file: this.file })
     if (fn === "array_keys") return withStep(namesIn(args[0] ?? []), { line, text: label, file: this.file })
     // ltrim($x, '/'): no leading slash is left.
     if (/^l?trim$/.test(fn) && literalText(argNodes[1]).includes("/")) return withStep(flat(args[0] ?? []), { line: lineOf(n), text: `${fn}()` }).map((f) => ({ ...f, noSlash: true }))
+    // array_intersect_key($input, FIELDS): only the names written down are left.
+    if (fn === "array_intersect_key" && args[0]?.length && argNodes[1] && !args[1]?.some((f) => f.src)) return withStep(args[0].map((f) => (f.at === undefined ? { ...f, at: OUR_KEY } : f)), { line, text: label, file: this.file })
     if (PASSTHROUGH.has(fn)) return withStep(KEEPS_KEYS.has(fn) ? merge(...args) : fn === "array_merge" ? merge(...args.map((a) => a.map((f) => (/^\d/.test(f.at ?? "") ? { ...f, at: undefined } : f)))) : flat(merge(...args)), { line, text: label, file: this.file })
     return []
   }
@@ -2703,6 +2804,7 @@ class Ctx {
       for (const f of arg) {
         if (f.safe.has(use.kind) || use.safe.has(use.kind)) continue
         if (use.kind === "sql" && use.safe.has("sqlq") && !use.weak) continue
+        if (use.kind === "sql" && use.safe.has("inq") && f.safe.has("sqlq")) continue
         const fact: Fact = { ...f, safe: new Set([...f.safe, ...use.safe]), steps: keepSteps([...f.steps, callStep, ...use.steps]), weak: f.weak || use.weak }
         if (f.param !== undefined) {
           this.summary?.sinks.push({ param: f.param, kind: use.kind, line: use.line, file: use.file, sink: use.sink, steps: fact.steps, safe: fact.safe, weak: fact.weak, sel: f.sel, keys: f.keys })
@@ -2720,7 +2822,7 @@ class Ctx {
         if (r.src) out = merge(out, [{ ...r, steps: keepSteps([...r.steps, callStep]) }])
         else if (r.param !== undefined && argOf(r.param).length) {
           const part = chosen(argOf(r.param), r)
-          out = merge(out, (r.at === undefined ? part : r.at.split(SEP).reduceRight((v, k) => put(v, k), part)).map((f) => ({ ...f, safe: new Set([...f.safe, ...r.safe]), steps: keepSteps([...f.steps, callStep]), weak: f.weak || r.weak })))
+          out = merge(out, (r.at === undefined ? part : r.at.split(SEP).reduceRight((v, k) => put(v, k), part)).map((f) => ({ ...f, safe: new Set<SafeKind>([...f.safe, ...r.safe, ...(f.safe.has("sqlq") && r.safe.has("inq") ? ["sql" as const] : [])]), steps: keepSteps([...f.steps, callStep]), weak: f.weak || r.weak })))
         }
       }
       return out
@@ -2773,7 +2875,9 @@ class Ctx {
 
   private sink(kind: SinkKind, v: Value, argNode: Node, at: Node, sink: string) {
     v = v.filter((f) => !f.at?.startsWith("->"))
-    if (kind === "file" || kind === "include") v = v.filter((f) => !(f.noClimb && leadingLiteral(argNode).includes("/")))
+    if (kind === "file" || kind === "include") v = v.filter((f) => !(f.noClimb && startsInFolder(argNode)))
+    // redirect(['action' => 'view', '?' => $query]): an array is a route of the framework.
+    if (kind === "redirect") v = v.filter((f) => f.at === undefined)
     if (!v.length) return
     // redirect('invoices/view/' . $id): a path of our own comes first.
     if (kind === "redirect" && /^(?!https?$|\/|\\)[\w-]+\/|^\/[\w-]+/i.test(leadingLiteral(argNode))) return
@@ -2826,9 +2930,11 @@ class Ctx {
   }
 
   private emit(kind: SinkKind, f: Fact, file: string, line: number, sink: string) {
+    // $zip->open($request->file('archive')): the uploaded file itself, not a name of theirs.
+    if (kind === "file" && (/->open\(\)$/.test(sink) || /->open\(\)$/.test(f.steps.at(-1)?.text ?? "")) && /->file(?:\(|$)/.test(f.src ?? "") && !f.steps.some((x) => /^string$|getclientoriginal|sprintf/i.test(x.text))) return
     // Headers and cookies are set by the attacker in their own request: reflected
     // XSS or a redirect from them needs another bug (cache, header injection) to hit a victim.
     const selfOnly = (kind === "xss" || kind === "redirect") && /^\$_COOKIE|^\$_SERVER\['HTTP_|->(?:cookie|header)\(/i.test(f.src ?? "")
-    this.project.report({ kind, file, line, sink, source: f.src ?? "request", steps: f.steps, weak: f.weak || selfOnly })
+    this.project.report({ kind, file, line, sink, source: f.src ?? "request", steps: f.steps, weak: f.weak || selfOnly, ...(f.safe.has("vetted") ? { vetted: true } : {}) })
   }
 }

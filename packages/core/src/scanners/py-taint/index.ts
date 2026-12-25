@@ -50,6 +50,7 @@ interface Fact {
   safe: Set<Kind>
   steps: Step[]
   /** Set while the value sits under a key of a dict literal: reading another key does not get it. */
+  /** `*`: under some key of a dict whose keys are all known ones. */
   field?: string
   /** One URL path segment (`<name>`, `{name}`): it cannot hold a `/`, so it climbs one level at most. */
   segment?: boolean
@@ -296,7 +297,7 @@ function merge(...vals: Value[]): Value {
 /** Read `key` of a value: facts under other dict keys stay behind. Tuple positions (`#0`) only
  * count for a positional read; a key or attribute read of a tuple-built container sees all of it. */
 const pick = (v: Value, key: string | undefined): Value =>
-  v.filter((f) => f.field === undefined || key === undefined || f.field === key || (f.field.startsWith("#") && !key.startsWith("#")))
+  v.filter((f) => f.field === undefined || key === undefined || f.field === key || (f.field === "*" && !key.startsWith("#")) || (f.field.startsWith("#") && !key.startsWith("#")))
     .map((f) => (f.field === undefined ? f : { ...f, field: undefined }))
 const withStep = (v: Value, s: Step): Value => v.map((f) => ({ ...f, steps: f.steps.length > 24 ? [...f.steps.slice(0, 6), ...f.steps.slice(-15), s] : [...f.steps, s] }))
 const makeSafe = (v: Value, kinds: Kind[]): Value => v.map((f) => ({ ...f, safe: new Set([...f.safe, ...kinds]) }))
@@ -642,6 +643,8 @@ class Ctx {
   /** Members of a request (`body.kind`) a condition around or above has pinned. */
   private pinned = new Set<string>()
   private narrow(env: Env, names: string[]) {
+    for (const n of names) if (n.startsWith("path:")) { const v = env.get(n.slice(5)); if (v?.length) env.set(n.slice(5), makeSafe(v, ["file"])) }
+    names = names.filter((n) => !n.startsWith("path:"))
     if (names.length) narrow(env, names, this.pinned, (v) => makeSafe(v, ["ssrf", "redirect"]))
   }
 
@@ -704,7 +707,13 @@ class Ctx {
         // `async for message in websocket:`
         const it = s.iter && (s.iter as Expr).type === "Name" && /^(?:ws|websocket|conn|connection|client|socket|sock)$/.test(String((s.iter as Expr).id)) && /^(?:from|import)\s+websockets\b/m.test(this.content) && /\bserve\(/.test(this.content)
           ? [this.fact(s, `message from ${String((s.iter as Expr).id)}`)] : elements(this.expr(s.iter as Expr, env), s.iter as Expr)
-        this.bind(s.target as Expr, it, env)
+        // `for name, val in zip(NAMES, values)`: each variable walks its own list.
+        const over = s.iter as Expr | undefined, target = s.target as Expr | undefined
+        const lists = over?.type === "Call" && /^(?:itertools\.)?zip(?:_longest)?$/.test(text(over.func as Expr)) ? ((over.args as PyNode[]) ?? []).filter((a) => !a.name) : []
+        const names = /^(?:Tuple|List)$/.test(target?.type ?? "") ? (target!.elts as Expr[]) ?? [] : []
+        if (lists.length > 1 && lists.length === names.length && !lists.some((a) => a.star) && !names.some((e) => e.type === "Starred"))
+          names.forEach((e, i) => this.bind(e, elements(this.expr(lists[i]!.value as Expr, env), lists[i]!.value as Expr), env))
+        else this.bind(target, it, env)
         this.block((s.body as Stmt[]) ?? [], env)
         this.block((s.orelse as Stmt[]) ?? [], env)
         return
@@ -831,7 +840,9 @@ class Ctx {
       const m = memberSource(recv, attr, this.content, this.clsBases)
       if (m) return this.framed(n, m)
       // http.server handlers: the request line, headers and body.
-      if (recv === "self" && /^(?:path|headers|rfile|requestline)$/.test(attr) && /HTTPRequestHandler|RequestHandler\b|Handler$/.test(this.clsBases)) return [this.fact(n, t)]
+      if (recv === "self" && /^(?:path|headers|rfile|requestline)$/.test(attr) && /HTTPRequestHandler|RequestHandler\b|Handler$/.test(this.clsBases) &&
+        // class FileSessionHandler(SessionHandler): self.path = conf['path'] — its own field.
+        (/RequestHandler\b/.test(this.clsBases) || !new RegExp(`\\bself\\.${attr}\\s*=(?!=)`).test(this.content))) return [this.fact(n, t)]
     }
     return []
   }
@@ -972,12 +983,18 @@ class Ctx {
         return merge(...out)
       }
       case "ListComp": case "SetComp": case "GeneratorExp": case "DictComp": {
-        const inner: Env = env.fork()
+        const inner: Env = env.fork(), before = this.pinned
+        this.pinned = new Set(before)
         for (const g of (n.gens as PyNode[]) ?? []) {
-          this.bind(g.target as Expr, pick(elements(this.expr(g.iter as Expr, inner), g.iter as Expr), undefined), inner)
-          for (const c of (g.ifs as Expr[]) ?? []) this.expr(c, inner)
+          const each = elements(this.expr(g.iter as Expr, inner), g.iter as Expr)
+          this.bind(g.target as Expr, /^(?:Tuple|List)$/.test((g.target as Expr).type) ? each : pick(each, undefined), inner)
+          // {k: v for k, v in body.items() if k in ALLOWED}: what is kept passed the condition.
+          for (const c of (g.ifs as Expr[]) ?? []) { this.expr(c, inner); this.narrow(inner, pinsOf(c, text, this.content).yes) }
         }
-        return merge(this.expr(n.elt as Expr, inner), n.value ? this.expr(n.value as Expr, inner) : [])
+        const elt = this.expr(n.elt as Expr, inner), val = n.value ? this.expr(n.value as Expr, inner) : []
+        this.pinned = before
+        // Keys that carry nothing: the values sit under keys of ours.
+        return n.type === "DictComp" && !elt.length ? val.map((f) => ({ ...f, field: "*" })) : merge(elt, val)
       }
       case "Lambda": return []
       case "Call": return this.call(n, env)
@@ -1068,6 +1085,11 @@ class Ctx {
     return undefined
   }
 
+  /** `@app.task(bind=True) def job(self, url)`: Celery passes `self`, the caller starts at `url`. */
+  private taskBound(def: { node: Stmt }): boolean {
+    return ((def.node.decorators as Expr[]) ?? []).some((d) => d.type === "Call" && ((d.args as PyNode[]) ?? []).some((a) => a.name === "bind" && annText(a.value as Expr) === "True"))
+  }
+
   private call(n: Expr, env: Env): Value {
     const inner = this.wrapped(n)
     if (inner) return this.call(inner, env)
@@ -1084,7 +1106,7 @@ class Ctx {
     for (const [k, v] of kw) kwVals.set(k, this.expr(v, env))
     const starVals = argNodes.filter((a) => a.star).map((a) => this.expr(a.value as Expr, env))
     // `f(**{"name": x})`: the keys are the argument names.
-    for (const a of argNodes) if (a.star === 2) for (const f of this.expr(a.value as Expr, env)) if (f.field && !kw.has(f.field)) kwVals.set(f.field, merge(kwVals.get(f.field) ?? [], [{ ...f, field: undefined }]))
+    for (const a of argNodes) if (a.star === 2) for (const f of this.expr(a.value as Expr, env)) if (f.field && f.field !== "*" && !kw.has(f.field)) kwVals.set(f.field, merge(kwVals.get(f.field) ?? [], [{ ...f, field: undefined }]))
     const written = text(func)
     // A library member goes by its library's name, whatever the file imported it as.
     const ct = this.project.modules.canonical(written, this.file)
@@ -1165,6 +1187,8 @@ class Ctx {
         return withStep(merge(pick(recvVal, key), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`))
       }
       if (method === "items") return withStep(merge(recvVal.filter((f) => f.field === undefined).map((f) => ({ ...f, field: "#0" })), pick(recvVal, undefined).map((f) => ({ ...f, field: "#1" }))), line)
+      // body.model_dump(): the keys are the fields the model declares.
+      if ((method === "model_dump" || method === "dict") && recvVal.some((f) => f.model && f.field === undefined)) return withStep(recvVal.map((f) => (f.model && f.field === undefined ? { ...f, field: "*" } : f)), line)
       if (method === "keys") return withStep(recvVal.filter((f) => f.field === undefined), line)
       const bare = /^l?strip$/.test(method) && pos[0]?.type === "Str" && String(pos[0].value).includes("/")
       // name.replace("/", "_"): one name without folders, like a segment of the address.
@@ -1231,7 +1255,7 @@ class Ctx {
       known = mods.resolve({ type: "Attribute", line: n.line, value: func, attr: "__call__" }, this.file, this.cls, this.types)
     // f(*parts), f(**request.json)
     const spread = argNodes.filter((a) => a.star)
-    const loose = merge(...spread.map((a, i) => (a.star === 2 ? (starVals[i] ?? []).filter((f) => f.field === undefined) : [])))
+    const loose = merge(...spread.map((a, i) => (a.star === 2 ? (starVals[i] ?? []).filter((f) => f.field === undefined || f.field === "*").map((f) => (f.field === undefined ? f : { ...f, field: undefined })) : [])))
     const given = loose.length ? new Map([...kwVals, ["**", loose]]) : kwVals
     const listed = merge(...spread.map((a, i) => (a.star === 2 ? [] : starVals[i] ?? [])))
     const filled = (params: number): Value[] => (listed.length ? [...args, ...Array.from({ length: Math.max(0, params - args.length) }, (_, i) => pick(listed, `#${i}`))] : args)
@@ -1255,7 +1279,7 @@ class Ctx {
     const held = recv === "self" || above ? env.get("self") ?? [] : ofOurs ? recvVal : []
     if (def && (allArgs.length || def === known?.fn && (held.length || mods.readsRequest(def)))) {
       const first = String((def.node.params as PyNode[])?.[0]?.name ?? "")
-      const bound = !!def.cls && (first === "self" || first === "cls") && !((def.node.decorators as Expr[]) ?? []).some((d) => text(d) === "staticmethod")
+      const bound = (!!def.cls || first === "self" && this.taskBound(def)) && (first === "self" || first === "cls") && !((def.node.decorators as Expr[]) ?? []).some((d) => text(d) === "staticmethod")
       const obj = { self: [] as Value }
       const room = ((def.node.params as PyNode[]) ?? []).length - (bound ? 1 : 0)
       const ret = withStep(this.invoke(def, bound ? [held, ...filled(room)] : filled(room), given, line, known?.fn ? known.on : undefined, obj), line)
@@ -1270,7 +1294,11 @@ class Ctx {
     if (/^(?:SimpleNamespace|types\.SimpleNamespace|dict|OrderedDict|collections\.OrderedDict)$/.test(ct) && allArgs.length) return withStep(merge(...args, loose, ...[...kwVals].map(([k, v]) => v.map((f) => ({ ...f, field: k })))), line)
     if (method === "partial" && args.length > 1) return withStep(merge(...args.slice(1)), line)
     // Value wrappers whose instance is still the text it was built from.
-    if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) return withStep(allArgs, line)
+    if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) {
+      // urllib.request.Request(url, data=…, headers=…): fetched is the address.
+      if (/^urllib\.request\.Request$/.test(ct)) return withStep(args[0]?.length ? args[0] : kwVals.get("url") ?? [], line)
+      return withStep(allArgs, line)
+    }
     return []
   }
 
@@ -1311,7 +1339,9 @@ class Ctx {
     if (!any) return
 
     // SQL text
-    if (/^(?:execute|executemany|executescript|exec_driver_sql|query_raw|execute_raw|query_first|query_raw_unsafe|execute_raw_unsafe|mogrify|raw|read_sql|read_sql_query|fetch|fetchrow|fetchval|fetchone|fetchall|query|scalar|scalars|sql|run|command|execute_query|execute_query_dict|fetch_all|fetch_one|fetch_val|iterate)$/.test(method) && a0.length && (method !== "sql" || /^(?:duckdb|spark|con|conn|self\.(?:spark|con|conn))$/.test(recv))) {
+    // http = AsyncHTTPClient(); http.fetch(url)
+    const web = method === "fetch" && !!recv && this.madeBy(recv, "(?:Async)?HTTPClient")
+    if (!web && /^(?:execute|executemany|executescript|exec_driver_sql|query_raw|execute_raw|query_first|query_raw_unsafe|execute_raw_unsafe|mogrify|raw|read_sql|read_sql_query|fetch|fetchrow|fetchval|fetchone|fetchall|query|scalar|scalars|sql|run|command|execute_query|execute_query_dict|fetch_all|fetch_one|fetch_val|iterate)$/.test(method) && a0.length && (method !== "sql" || /^(?:duckdb|spark|con|conn|self\.(?:spark|con|conn))$/.test(recv))) {
       const generic = /^(?:execute|query|fetch|fetchrow|fetchval|fetchone|fetchall|scalar|scalars|raw|run|command|execute_query|execute_query_dict|fetch_all|fetch_one|fetch_val|iterate)$/.test(method)
       const lit = literalAll(node0)
       const sqlLike = SQL_TEXT.test(lit)
@@ -1362,7 +1392,9 @@ class Ctx {
     if (/^os\.(?:exec[lv]p?e?|spawn[lv]p?e?)$/.test(ct) && any) this.sink("cmd", ct.startsWith("os.spawn") ? args[1] ?? [] : a0, n, `${ct}()`)
 
     // Code
-    if (/^(?:eval|exec|compile|builtins\.eval|builtins\.exec|__import__|importlib\.import_module|import_module)$/.test(ct) && a0.length) this.sink("code", a0, n, `${ct}()`)
+    if (/^(?:eval|exec|compile|builtins\.eval|builtins\.exec|__import__|importlib\.import_module|import_module)$/.test(ct) && a0.length &&
+      // compile(source, path, "exec") on a line of its own: a syntax check, nothing runs.
+      !(/^(?:builtins\.)?compile$/.test(ct) && /^\s*compile\(/.test(this.content.split(/\r?\n/)[n.line - 1] ?? ""))) this.sink("code", a0, n, `${ct}()`)
     if (/^(?:render_template_string|flask\.render_template_string|Template|jinja2\.Template|Environment\(\)\.from_string|from_string|mako\.template\.Template|Engine\(\)\.from_string)$/.test(ct) && a0.length) {
       if (ct === "Template" && !/\bjinja2\b|\bmako\b|from\s+django\.template\s+import|from\s+string\s+import\s+Template/.test(this.content)) { /* unknown Template class */ }
       else if (ct === "Template" && /from\s+string\s+import\s+Template/.test(this.content) && !/\bjinja2\b|\bmako\b/.test(this.content)) { /* string.Template does not run code */ }
@@ -1382,7 +1414,9 @@ class Ctx {
 
     // Files
     if (/^(?:open|io\.open|codecs\.open|os\.open|builtins\.open|aiofiles\.open|send_file|flask\.send_file|FileResponse|(?:web|responses|fastapi\.responses|starlette\.responses)\.FileResponse|static_file|os\.remove|os\.unlink|os\.rmdir|os\.removedirs|os\.listdir|os\.scandir|os\.makedirs|os\.mkdir|os\.rename|os\.replace|os\.chmod|os\.stat|shutil\.rmtree|shutil\.copy|shutil\.copyfile|shutil\.copy2|shutil\.move|shutil\.copytree|tarfile\.open|zipfile\.ZipFile|np\.load|numpy\.load|pd\.read_csv|pandas\.read_csv|Image\.open|PIL\.Image\.open)$/.test(ct) && a0.length) {
-      if (!(ct === "static_file" && kw.has("root"))) this.sink("file", a0, n, `${ct}()`)
+      // form.cleaned_data["image"] handed over as it is: the uploaded file itself, not a name.
+      const opened = /^(?:tarfile\.open|zipfile\.ZipFile|(?:pd|pandas)\.read_csv|(?:PIL\.)?Image\.open)$/.test(ct) ? a0.filter((f) => f.str || f.steps.some((x) => /join|Path/.test(x.text)) || !/\bcleaned_data\b/.test(f.src)) : a0
+      if (!(ct === "static_file" && kw.has("root"))) this.sink("file", opened, n, `${ct}()`)
     }
     // A driven browser writes and reads files of the machine it runs on: a saved download, a screenshot, a file put into a form.
     if (method === "save_as" && /download/i.test(recv) && a0.length) this.sink("file", a0, n, `${recv}.save_as()`)

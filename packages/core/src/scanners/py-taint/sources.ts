@@ -44,7 +44,6 @@ export class UrlTable {
 }
 
 const EVENT = /^(?:\w*(?:sio|socketio|socket_io)\w*\.(?:on|event)|\w+\.on_message)$/i
-const CHAT = /^\w+(?:\.\w+)*\.(?:message_handler|on_message|message|edited_message|channel_post|callback_query|inline_handler|callback_query_handler)$/
 
 /** `@sio.on(...)`, `@frappe.whitelist()`, `@app.callback(...)`: a function the framework calls with outside data. */
 export function isFramed(decorators: string[], content: string): boolean {

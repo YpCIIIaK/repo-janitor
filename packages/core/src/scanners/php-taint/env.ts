@@ -17,6 +17,9 @@ const MAX_DEPTH = 24
 /** Stands for "nothing written yet": most branches never write, and a map for each was a large share of the garbage. Never written to. */
 const NOTHING = new Map<string, never>()
 
+/** Elements that hold request data without anyone writing them. */
+const REQUEST_KEY = /^_(?:get|post|request|cookie|files)\[/
+
 export class Env<V> {
   private own: Map<string, V | typeof DEL> = NOTHING
   private parent: Env<V> | null
@@ -99,6 +102,7 @@ export class Env<V> {
   /** Live keys that extend `key`: `$a[x]`, `$a->p` for `a`. */
   keysUnder(key: string): string[] {
     const seen = new Set<string>()
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- a walk up the layers
     for (let e: Env<V> | null = this; e; e = e.parent) for (const k of e.kids?.get(key) ?? []) seen.add(k)
     return seen.size ? [...seen].filter((k) => this.get(k) !== undefined) : []
   }
@@ -113,6 +117,7 @@ export class Env<V> {
    */
   withMark(mark: string, marksOf: (v: V) => string[]): [string, V][] {
     const out: [string, V][] = []
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- a walk up the layers
     for (let e: Env<V> | null = this; e; e = e.parent) {
       if (!e.own.size) continue
       let keys: string[] | undefined
@@ -214,6 +219,8 @@ export class Env<V> {
     for (const e of envs) e.writtenAbove(base, keys)
     const out = new Env<V>(base)
     for (const k of keys) {
+      // What one branch learned about `$_GET['a']` does not hold after the join: unwritten, it is the request's.
+      if (REQUEST_KEY.test(k) && envs.some((e) => e.get(k) === undefined)) { out.put(k, DEL); continue }
       let joined: V | undefined
       let present = false
       for (const e of envs) {

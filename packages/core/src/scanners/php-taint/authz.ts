@@ -131,6 +131,9 @@ function requestVars(src: string): Set<string> {
   return vars
 }
 
+/** Steps of a plugin's own installation and upgrade. */
+const SETS_UP = /(?:^|[_:>\\])(?:maybe_|do_|run_|check_|plugin_)*(?:(?:un)?install(?:er|ation)?|upgrades?|migrat\w+|activat(?:e|ion|or)|db_?version|version|create_tables?)(?:_\w+)?(?:\(\))?$/i
+
 export function auditAccessControl(project: Project): AuthzFinding[] {
   const findings: AuthzFinding[] = []
   const seen = new Set<string>()
@@ -164,6 +167,16 @@ export function auditAccessControl(project: Project): AuthzFinding[] {
   return findings
 
   function audit(h: { node: Node; file: string; content: string; label: string }, hook: string, exposure: Exposure) {
+    const from = findings.length
+    auditHook(h, hook, exposure)
+    // `init → check_version → install()`: the plugin sets itself up, whoever happens to load the page.
+    // While a visitor signs in or registers there is nobody yet whose rights could be checked.
+    if (/^(?:authenticate|determine_current_user|wp_login|user_register)$/.test(hook)) findings.splice(from, Infinity, ...findings.slice(from).filter((f) => f.kind !== "missing-authz" || f.settings))
+    if (/^(?:init|admin_init|plugins_loaded|wp_loaded|after_setup_theme|user_register)$/.test(hook))
+      findings.splice(from, Infinity, ...findings.slice(from).filter((f) => f.kind !== "missing-authz" || !f.chain.some((c) => SETS_UP.test(c))))
+  }
+
+  function auditHook(h: { node: Node; file: string; content: string; label: string }, hook: string, exposure: Exposure) {
     const state = { guarded: false, nonce: false }
     visitFn(h.node, h.file, h.content, [h.label], 0, state, new Set())
 

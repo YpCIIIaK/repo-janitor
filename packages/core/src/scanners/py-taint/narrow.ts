@@ -69,6 +69,8 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
   }
   if (n.type !== "Call") return NOTHING
   const func = strip(n.func as Expr), args = positional(n), ct = text(func)
+  // path_is_child_of(p, base), is_within(p, root): `path:p` — nothing climbs out by it.
+  if (args.length === 2 && /(?:^|[._])(?:path_)?(?:is_)?(?:child_of|sub_?path(?:_of)?|sub_?dir(?:ectory)?(?:_of)?|inside|within(?:_\w+)?|under|contained(?:_in)?|relative_to)$/.test(ct) && /is_|path/.test(ct)) return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).map((k) => `path:${k}`), no: [] }
   if (func?.type === "Attribute" && !args.length && /^(?:isdigit|isnumeric|isdecimal|isalnum|isalpha|isidentifier)$/.test(String(func.attr))) return { yes: subject(func.value as Expr), no: [] }
   const m = /^(?:(\w+)\.)?(match|fullmatch|search)$/.exec(ct)
   if (m) {

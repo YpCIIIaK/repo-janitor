@@ -330,3 +330,71 @@ def x():
     expect(await at({ "tools/__init__.py": "", "tools/backup.py": src, "app/tools/x.py": src, "setup.py": src })).toEqual([])
   })
 })
+
+describe("py-taint — what 120 unseen apps got wrong (2026-12)", () => {
+  const req = "from flask import request, make_response, redirect\n"
+  const view = (body: string, top = "") => ({ "a.py": `${req}${top}@app.route("/x")\ndef x():\n${body.split("\n").map((l) => "    " + l).join("\n")}\n` })
+  const only = async (f: Record<string, string>) => (await rules(f)).map((r) => r.replace("py-taint-", ""))
+
+  it("zip() hands each loop variable its own list", async () => {
+    expect(await only(view(`import os\nfor name, val in zip(NAMES, [request.args["a"]]):\n    os.system("ls " + name)`))).toEqual([])
+    expect(await only(view(`import os\nfor name, val in zip(NAMES, [request.args["a"]]):\n    os.system("ls " + val)`))).toEqual(["cmdi@a.py:6"])
+  })
+
+  it("self.path of a class that sets it is not the request line", async () => {
+    const cls = (base: string, init: string) => ({ "a.py": `import os\nclass H(${base}):\n    def __init__(self):\n        ${init}\n    def run(self):\n        os.remove(os.path.join("d", self.path))\n` })
+    expect(await only(cls("SessionHandler", "self.path = CONF"))).toEqual([])
+    expect(await only(cls("BaseHTTPRequestHandler", "pass"))).toEqual(["path-traversal@a.py:6"])
+  })
+
+  it("compile() for the syntax check alone runs nothing", async () => {
+    expect(await only(view(`compile(request.args["s"], "x", "exec")`))).toEqual([])
+    expect(await only(view(`code = compile(request.args["s"], "x", "exec")\nexec(code)`))).toContain("code-injection@a.py:4")
+  })
+
+  it("an uploaded file opened as an object is no path; a cleaned name pasted into one is", async () => {
+    const form = (use: string) => ({ "a.py": `import os, zipfile\nfrom django import forms\nclass F(forms.Form):\n    def save(self):\n        f = self.cleaned_data["file"]\n        ${use}\n` })
+    expect(await only(form("zipfile.ZipFile(f)"))).toEqual([])
+    expect(await only(form(`zipfile.ZipFile(os.path.join("d", f))`))).toEqual(["path-traversal@a.py:6"])
+  })
+
+  it("the body of urllib's Request is not its address", async () => {
+    const top = "import urllib.request\n"
+    expect(await only(view(`r = urllib.request.Request(URL, data=request.args["d"])\nurllib.request.urlopen(r)`, top))).toEqual([])
+    expect((await only(view(`r = urllib.request.Request(request.args["d"], data=b"")\nurllib.request.urlopen(r)`, top))).some((r) => r.startsWith("ssrf"))).toBe(true)
+  })
+
+  it("a bound Celery task gets its arguments after self", async () => {
+    const task = (dec: string, params: string) => ({ "a.py": `${req}import requests\n@app.task${dec}\ndef job(${params}):\n    requests.get(url)\n@app.route("/x")\ndef x():\n    job.delay(URL, request.args["again"])\n` })
+    expect(await only(task("(bind=True)", "self, url, again"))).toEqual([])
+    expect(await only(task("", "again, url"))).toEqual(["ssrf@a.py:5"])
+  })
+
+  it("fetch() of an HTTP client is a request, not a query", async () => {
+    const f = { "a.py": `from tornado import httpclient, web\nclass H(web.RequestHandler):\n    async def get(self):\n        client = httpclient.AsyncHTTPClient()\n        await client.fetch(self.get_query_argument("u"))\n` }
+    expect(await only(f)).toEqual(["ssrf@a.py:5"])
+  })
+
+  it("a helper that says the path is inside the folder counts, a refusal by it too", async () => {
+    const top = "import os\n"
+    expect(await only(view(`p = os.path.join("d", request.args["p"])\nif not path_is_child_of(p, "d"):\n    raise PermissionError()\nlog(p)\nreturn open(p).read()`, top))).toEqual([])
+    expect(await only(view(`p = os.path.join("d", request.args["p"])\nif not is_ready(p, "d"):\n    raise PermissionError()\nlog(p)\nreturn open(p).read()`, top))).toEqual(["path-traversal@a.py:9"])
+  })
+
+  it("a dict cut down to known keys has columns of ours; its values are still theirs", async () => {
+    const upd = (cond: string, use = "conn.execute(cols)") => view(`allowed = {"a", "b"}\nd = {k: v for k, v in request.json.items()${cond}}\ncols = "UPDATE t SET " + ", ".join(f"{k} = ?" for k in d)\n${use}`)
+    expect(await only(upd(" if k in allowed"))).toEqual([])
+    expect((await only(upd(""))).length).toBe(1)
+    expect((await only(upd(" if v"))).length).toBe(1)
+    expect((await only(upd(" if k in allowed", `conn.execute("SELECT * FROM t WHERE a = '" + d["a"] + "'")`))).length).toBe(1)
+    const pairs = (cond: string) => view(`allowed = ("a", "b")\ns = [(k, v) for k, v in request.json.items()${cond}]\nconn.execute("UPDATE t SET %s" % ", ".join("%s=?" % k for k, _ in s))`)
+    expect(await only(pairs(" if k in allowed"))).toEqual([])
+    expect((await only(pairs(""))).length).toBe(1)
+  })
+
+  it("the keys of a model's dump are the model's fields", async () => {
+    const f = (type: string, d: string) => ({ "a.py": `from fastapi import FastAPI\nfrom pydantic import BaseModel\napp = FastAPI()\nclass P(BaseModel):\n    name: str\n@app.post("/x")\nasync def x(body: ${type}):\n    d = ${d}\n    cols = ", ".join(f"{k} = ?" for k in d)\n    conn.execute(f"UPDATE t SET {cols}")\n    conn.execute("SELECT * FROM t WHERE a = '" + d["name"] + "'")\n` })
+    expect(await only(f("P", "body.model_dump()"))).toEqual(["sqli@a.py:11"])
+    expect((await only(f("dict", "body"))).sort()).toEqual(["sqli@a.py:10", "sqli@a.py:11"])
+  })
+})

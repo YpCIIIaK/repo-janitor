@@ -141,7 +141,9 @@ export function auditLogic(project: Project): LogicFinding[] {
         const name = calleeName(n.expression)
         const args = n.expression.arguments ?? []
         const softAjax = (name === "check_ajax_referer" || name === "check_admin_referer") && args[2]?.kind === "boolean" && !args[2].value
-        if (CHECKS.has(name) && name !== "is_user_logged_in" || softAjax) push({ kind: "ignored-check", file, line, what: `${name}()`, weak: name === "hash_equals" })
+        // `wp_check_password($password, self::absentHash())`: run only to take as long as a real check.
+        const forTime = /password/.test(name) && /dummy|fake|absent|missing|placeholder|decoy|timing|['"]\$(?:P|2y|argon2)/i.test(args.map((a: Node) => text(content, a)).join(" "))
+        if (CHECKS.has(name) && name !== "is_user_logged_in" && !forTime || softAjax) push({ kind: "ignored-check", file, line, what: `${name}()`, weak: name === "hash_equals" })
       }
       // 2. Failed check that only redirects.
       if (n.kind === "if") {
