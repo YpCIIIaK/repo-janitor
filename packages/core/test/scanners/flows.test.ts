@@ -107,3 +107,16 @@ $db->run('a :x', array(':x' => ${value}));`)
     expect(await app("$data", "explode('/', $_GET['x'])")).toBe(false)
   })
 })
+
+describe("a check above the sink", () => {
+  const T: [string, string, string, string][] = [
+ ["py-taint", "high", "inside the failed check", "from django.http import HttpResponseBadRequest\nKEYS = load()\ndef a(request):\n    lexer = request.POST.get('lexer')\n    if lexer and lexer not in KEYS:\n        return HttpResponseBadRequest(\n            'Invalid \"%s\"' % lexer\n        )\n"],
+ ["py-taint", "", "after the check", "from django.http import HttpResponse\nKEYS = load()\ndef a(request):\n    lexer = request.POST.get('lexer')\n    if lexer not in KEYS:\n        return None\n    return HttpResponse('<b>%s</b>' % lexer)\n"],
+ ["js-taint", "high", "inside the failed check", "app.get('/a', (req, res) => {\n  const type = req.query.type\n  if (!TYPES.includes(type)) {\n    return res.send('<b>unknown ' + type + '</b>')\n  }\n  res.end()\n})\n"],
+ ["js-taint", "", "after the check", "app.get('/a', (req, res) => {\n  const type = req.query.type\n  if (!TYPES.includes(type)) {\n    return res.end()\n  }\n  res.send('<b>' + type + '</b>')\n})\n"],
+  ]
+  it.each(T)("%s: %s confidence %s", async (id, want, _name, src) => {
+    const got = await run(id, { [id === "js-taint" ? "a.js" : "a.py"]: src })
+    expect(got.map((i) => i.confidence).filter((c) => c !== "low").join()).toBe(want)
+  })
+})

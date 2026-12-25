@@ -14,6 +14,8 @@
  *
  * Calls to unknown functions and methods return clean values: precision first.
  */
+import { knownText } from "../known-text"
+import { Views } from "../views"
 import { siteFixed } from "../redirect-check"
 import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, TYPED_RULE } from "./sources"
 import { isNarrow } from "../narrow"
@@ -45,7 +47,7 @@ const posix = {
 }
 import {
   ALL_SAFE, CLEAN_FUNCTIONS, CLEAN_REQUEST_METHODS, DB_RECEIVER, ESCAPES, FUNCTION_SINKS, PASSTHROUGH, REQUEST_RECEIVER, SANITIZERS, SOURCE_FUNCTIONS,
-  SOURCE_METHODS, SQL_METHOD_NEEDS_DB, SQL_METHODS, SQL_TEXT, SUPERGLOBALS, TAINTED_SERVER, VALIDATORS,
+  SOURCE_METHODS, SQL_METHOD_NEEDS_DB, SQL_METHOD_NEEDS_TEXT, SQL_METHODS, SQL_TEXT, SUPERGLOBALS, TAINTED_SERVER, VALIDATORS,
   type SafeKind, type SinkKind,
 } from "./model"
 import { escapeHolds, htmlPlace, PLACE_TEXT } from "./place"
@@ -62,6 +64,8 @@ export interface Step {
 }
 
 interface Fact {
+  /** The class of the exception it travels in. */
+  exc?: string
   /** No `..` in it: behind a directory of ours it stays there. */
   noClimb?: boolean
   /** Its leading slashes were cut off: after a `/` of ours it stays on the site. */
@@ -127,6 +131,8 @@ interface SinkUse {
 }
 
 interface Summary {
+  /** The text of exceptions that leave it. */
+  throws?: Value
   /** What parameters taken by reference hold when the function ends. */
   refs?: Map<number, Value>
   /** What the method stored in its object (`$this->title = $title`), by property. */
@@ -561,6 +567,21 @@ const PERSIST_ARRAY = /^(?:update|create|insert|save|updateorcreate|firstorcreat
 const KEYED_GET = /^(?:get|getvalue|getattribute|getfield|getdata|getparam|getmeta|getoption|getsetting)$/
 
 export class Project {
+  views = new Views()
+  /** A view that is a PHP file itself: `$this->render('index', […])` in Yii, `$this->load->view('a/b', $data)`. */
+  phpView(name: string, from: string): { file: string; content: string; ast: Node } | undefined {
+    const plain = name.replace(/^.*::/, "").replace(/^[/.]+/, "").replace(/\.(?:php|phtml|ctp)$/, "")
+    if (!/^[\w./-]{2,}$/.test(plain)) return undefined
+    const base = posix.basename(plain), dotted = plain.replace(/\./g, "/")
+    const ends = [plain, dotted].map((p) => p.toLowerCase())
+    const fits = ["php", "phtml", "ctp", "html.php", "tpl.php"].flatMap((e) => this.byBase(`${base}.${e}`).concat(dotted === plain ? [] : this.byBase(`${posix.basename(dotted)}.${e}`)))
+      .filter((f) => /(?:^|\/)(?:views?|templates?|themes?|tpl)\//i.test(f.file) && f.file !== from && ends.some((p) => `/${f.file.toLowerCase()}`.replace(/(?:\.html|\.tpl)?\.\w+$/, "").endsWith(`/${p}`)))
+    if (plain.includes("/") || dotted !== plain) return fits.length === 1 ? fits[0] : undefined
+    // A bare name is a file in the folder of the controller that asks for it: PostController → views/post/index.php.
+    const own = posix.basename(from).replace(/(?:Controller)?\.php$/i, "").replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()
+    const near = fits.filter((f) => posix.basename(posix.dirname(f.file)).toLowerCase().replace(/_/g, "-") === own || posix.basename(posix.dirname(f.file)).toLowerCase() === own.replace(/-/g, ""))
+    return near.length === 1 ? near[0] : undefined
+  }
   /** Request data written to a table: table → the facts that reached the INSERT/UPDATE (pass 1). */
   readonly storedWrites = new Map<string, Fact[]>()
   /** Seeded for pass 2: reading these tables yields what pass 1 saw written into them. */
@@ -862,7 +883,7 @@ export class Project {
   /** Route::get('/a/{x}', function ($x) …), $app->get('/a/{x}', function ($request, $response, $args) …), $worker->onMessage = function ($connection, $data) …. */
   private markClosures() {
     for (const { file, content, ast } of this.files) {
-      if (!/Route::|\$(?:app|router|r|group|route)->|onMessage/.test(content)) continue
+      if (!/Route::|\$(?:app|router|r|group|route|f3|fw)->|onMessage|Flight::route/.test(content)) continue
       const stack: Node[] = [ast]
       while (stack.length) {
         const n = stack.pop()
@@ -884,6 +905,11 @@ export class Project {
               return /^(?:request|serverrequestinterface)$/.test(type) && !/^(?:request|req)$/.test(name) ? fact(p, `request ($${name})`) : []
             }))
           }
+        }
+        // Fat-Free: $f3->route('GET /a/@s', function ($f3, $params) …). Flight::route('/a/@s', function ($s) …).
+        if (n.kind === "call" && /^(?:staticlookup|propertylookup)$/.test(n.what?.kind) && lower(nameOf(n.what.offset)) === "route" && /^(?:\\?Flight|\$(?:f3|fw))$/.test(exprText(n.what.what))) {
+          const cb = (n.arguments ?? []).find(isFn), uri = literalText(n.arguments?.[0])
+          if (cb && uri.includes("@")) this.routeClosures.set(cb, (cb.arguments ?? []).map((p: Node, i: number): Value => (/Flight$/.test(exprText(n.what.what)) ? !new RegExp(`@${named(p)}:(?:\\\\d|\\[0-9)`, "i").test(uri) : i === 1) ? fact(p, "route arguments", true) : []))
         }
         if (n.kind === "assign" && /^onMessage$/.test(nameOf(n.left?.offset)) && isFn(n.right)) this.routeClosures.set(n.right, [[], fact(n.right, "message")])
         for (const k of Object.keys(n)) if (k !== "loc" && n[k] && typeof n[k] === "object") stack.push(n[k])
@@ -1140,7 +1166,7 @@ export class Project {
       if (def.node.arguments?.[i]?.flags > 0) env.set(`$this->${p}`, [param])
     })
     ctx.saveEnd(ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env))
-    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks), refs: ctx.summary!.refs, sets: ctx.summary!.sets, fluent: ctx.summary!.fluent }
+    def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks), refs: ctx.summary!.refs, sets: ctx.summary!.sets, fluent: ctx.summary!.fluent, throws: ctx.thrown }
     def.busy = false
     return def.summary
   }
@@ -1264,12 +1290,23 @@ class Ctx {
         return this.loop(n.body, cur)
       }
       case "try": {
+        const outer = this.thrown
+        this.thrown = []
         const after = this.body(n.body, cloneEnv(env))
+        let inside = this.thrown
+        this.thrown = outer
         const arms: Env[] = after ? [after] : []
         for (const c of n.catches ?? []) {
-          const e = this.body(c.body, mergeEnvs([env, after ?? env]))
+          const start = mergeEnvs([env, after ?? env])
+          const types: string[] = (c.what ?? []).map((t: Node) => lower(shortName(nameOf(t)) ?? ""))
+          const fits = (f: Fact) => !f.exc || types.some((t) => t === f.exc || /^(?:exception|throwable|error)$/.test(t))
+          const got = inside.filter(fits)
+          inside = inside.filter((f) => !fits(f))
+          if (typeof c.variable?.name === "string") start.set(c.variable.name.toLowerCase(), got.map((f) => ({ ...f, exc: undefined })))
+          const e = this.body(c.body, start)
           if (e) arms.push(e)
         }
+        if (inside.length) this.thrown = merge(this.thrown, inside)
         let out: Env | null = arms.length ? mergeEnvs(arms) : null
         if (n.always) out = this.body(n.always, out ?? cloneEnv(env))
         return out
@@ -1282,7 +1319,12 @@ class Ctx {
         return null
       }
       case "throw":
-        this.expr(n.what, env)
+        {
+          let v = this.expr(n.what, env).filter((f) => f.at?.startsWith("->message"))
+          if (!v.length && n.what?.kind === "new" && n.what.arguments?.length) v = put(this.expr(n.what.arguments[0], env), "->message")
+          const exc = n.what?.kind === "new" ? lower(shortName(nameOf(n.what.what)) ?? "") : undefined
+          if (v.length) this.thrown = merge(this.thrown, withStep(v, { line: lineOf(n), text: "throw", file: this.file }).map((f) => ({ ...f, exc })))
+        }
         return null
       case "global":
       case "static":
@@ -2124,6 +2166,9 @@ class Ctx {
     return (n.arguments ?? []).map((a: Node) => this.expr(a?.kind === "variadic" ? a.what : a, env))
   }
 
+  /** The text of exceptions that leave the code being read. */
+  thrown: Value = []
+
   private newExpr(n: Node, env: Env): Value {
     const cls = lower(nameOf(n.what))
     const args = this.args(n, env)
@@ -2137,7 +2182,9 @@ class Ctx {
     if (/(?:^|\\)imagick$/.test(cls)) this.readSink(args[0] ?? [], n.arguments?.[0], n, "new Imagick()")
     if (/(?:^|\\)pdo$/.test(cls)) return []
     const ctor = args.some((a) => a.length) ? this.project.methodOf(shortName(cls), "__construct") : null
-    return ctor ? this.applyCallee(ctor, args, n, `new ${nameOf(n.what)}()`) : []
+    const made = ctor ? this.applyCallee(ctor, args, n, `new ${nameOf(n.what)}()`) : []
+    // new Exception("no such page: $page"): getMessage() gives the text back.
+    return /(?:exception|error)$/.test(cls) && !made.some((f) => f.at?.startsWith("->message")) ? merge(made, put(args[0] ?? [], "->message")) : made
   }
 
   /**
@@ -2171,6 +2218,7 @@ class Ctx {
         if (!this.prefixed(what.offset, env)) this.sink("code", this.expr(what.offset, env), what.offset, n, "$obj->$method()")
         return []
       }
+      if (method === "getmessage" && recvAll.length) return withStep(take(recvAll, "message"), { line, text: `${recv}->getMessage()`, file: this.file })
       if (CLEAN_REQUEST_METHODS.has(method) && REQUEST_RECEIVER.test(recv)) return []
       // Laravel: $request->validate(['a' => 'required|string']) and validated() of a form request give the checked fields.
       if (/^(?:validate|validated|safe)$/.test(method) && (REQUEST_RECEIVER.test(recv) || recv === "$this" && method === "validate" && /^\$request$/.test(exprText(argNodes[0])))) {
@@ -2187,13 +2235,21 @@ class Ctx {
       const fw = frameworkCall(recv, method, argNodes[0]?.kind === "string" ? String(argNodes[0].value) : "", this.content)
       if (fw) {
         const label = `${recv}->${nameOf(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`
-        return [{ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: fw.weak }]
+        // phpBB: a number by default gives a number back.
+        if (method === "variable" && argNodes[1]?.kind === "number") return []
+        // NukeViet: get_string('x', 'session') reads what the site itself has stored.
+        if (method.startsWith("get_") && argNodes[1]?.kind === "string" && argNodes[1].value === "session") return []
+        return [{ src: label, safe: new Set<SafeKind>(/^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line, text: label, file: this.file }], weak: fw.weak }]
       }
       // Request input
       // `$this->files->get($path)` is Laravel's filesystem, not the request's uploads.
       if (SOURCE_METHODS.has(method) && REQUEST_RECEIVER.test(recv) && !(/->files$/i.test(recv) && !/req/i.test(recv))) {
         const label = `${recv}->${nameOf(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`
-        return [{ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: false }]
+        // phpBB: a number by default gives a number back.
+        if (method === "variable" && argNodes[1]?.kind === "number") return []
+        // NukeViet: get_string('x', 'session') reads what the site itself has stored.
+        if (method.startsWith("get_") && argNodes[1]?.kind === "string" && argNodes[1].value === "session") return []
+        return [{ src: label, safe: new Set<SafeKind>(/^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line, text: label, file: this.file }], weak: false }]
       }
       if (SOURCE_METHODS.has(method) && /->(?:query|request|attributes|cookies|headers)$/i.test(recv) && /request/i.test(recv)) {
         const label = `${recv}->${nameOf(what.offset)}()`
@@ -2226,9 +2282,26 @@ class Ctx {
         return escaped(merge(...args), method, SANITIZERS[method] ?? ["sqlq"])
       }
       // Query builders given one raw SQL fragment: $query->where("id = " . $x) (Joomla, Doctrine DBAL, CI).
-      if (/^(?:where|orwhere|andwhere|having|orhaving|order|orderby|group|groupby|set|join|innerjoin|leftjoin|rightjoin|outerjoin|select|from)$/.test(method) &&
-        argNodes.length === 1 && (argNodes[0]?.kind === "bin" || argNodes[0]?.kind === "encapsed") && /query|qb|builder|db/i.test(recv)) {
+      const built = (v: Value) => v.some((f) => f.steps.some((x) => /^string$|^(?:sprintf|vsprintf|implode|join|str_replace|strtr)\(\)$/.test(x.text)))
+      if (/^(?:where|orwhere|andwhere|having|orhaving|order|orderby|addorderby|group|groupby|set|join|innerjoin|leftjoin|rightjoin|outerjoin|select|from)$/.test(method) &&
+        (argNodes.length === 1 || /orderby$/.test(method) && argNodes.length === 2) && (argNodes[0]?.kind === "bin" || argNodes[0]?.kind === "encapsed") &&
+        (/query|qb|builder|db|::find\(\)/i.test(recv) || /^\$q\d?(?:->|$)/.test(recv) && /getQuery\(|createQueryBuilder\(/.test(this.content))) {
         this.sink("sql", args[0] ?? [], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`)
+        return []
+      }
+      // Pimcore listings: a condition is SQL, its values come after it.
+      if (/^(?:setcondition|addconditionparam)$/.test(method) && built(args[0] ?? [])) {
+        this.sink("sql", args[0], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`)
+        return []
+      }
+      // TYPO3: every part of the query is SQL.
+      if (/^exec_(?:select|update|delete)\w*query\w*$/.test(method)) {
+        for (const [i, a] of argNodes.entries()) if (args[i]?.length && a?.kind !== "array") this.sink("sql", args[i], a, n, `${recv}->${nameOf(what.offset)}()`)
+        return []
+      }
+      // $conn->Execute($sql) of ADOdb, not $statement->execute($values).
+      if (method === "execute" && args[0]?.length && argNodes[0]?.kind !== "array" && DB_RECEIVER.test(recv) && !/st(?:mt|h|atement)?\b|prepare/i.test(recv) && (SQL_TEXT.test(literalText(argNodes[0])) || built(args[0]))) {
+        this.sink("sql", args[0], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`)
         return []
       }
       // SQL
@@ -2236,9 +2309,9 @@ class Ctx {
       if (SQL_METHODS.has(method) && argNodes[0]?.kind === "array") return []
       if (SQL_METHODS.has(method)) {
         const sqlLike = SQL_TEXT.test(literalText(argNodes[0]))
-        const dbLike = DB_RECEIVER.test(recv) || /^(?:DB|\\?Illuminate\\Support\\Facades\\DB)$/i.test(recv)
+        const dbLike = DB_RECEIVER.test(recv) || what.what?.kind === "offsetlookup" && DB_RECEIVER.test(literalText(what.what.offset)) || /^(?:DB|\\?Illuminate\\Support\\Facades\\DB)$/i.test(recv)
         // whereRaw(), orderByRaw()…: the name says that what follows is SQL.
-        if ((sqlLike || dbLike || method.endsWith("raw") && method !== "raw") && (!SQL_METHOD_NEEDS_DB.has(method) || dbLike || sqlLike)) {
+        if ((sqlLike || dbLike || method.endsWith("raw") && method !== "raw") && (!SQL_METHOD_NEEDS_DB.has(method) || dbLike || sqlLike) && (!SQL_METHOD_NEEDS_TEXT.has(method) || sqlLike || built(args[0] ?? []))) {
           this.sink("sql", args[0] ?? [], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`)
           return this.storedRead(argNodes[0], n)
         }
@@ -2260,6 +2333,16 @@ class Ctx {
       if (/^(?:open|extractto)$/.test(method) && args[0]?.length && (/^ziparchive$/i.test(shortName(this.classOf(what.what) ?? "")) || /zip/i.test(recv) && /\bZipArchive\b/.test(this.content))) {
         this.sink("file", args[0], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`)
         return []
+      }
+      // View::make('post', ['body' => $x]), $twig->render('post.twig', […]), $this->load->view('post', $data)
+      if (/^(?:render|renderpartial|renderajax|renderview|renderform|make|view|display|fetch|first)$/.test(method) && argNodes[0]?.kind === "string" && args[1]?.length && (method !== "make" && method !== "first" || /view/i.test(recv)))
+        this.view(String(argNodes[0].value), args[1], argNodes[1], n, `${recv}->${nameOf(what.offset)}('${argNodes[0].value}')`)
+      // view('post')->with('body', $x)
+      if (method === "with" && args.some((a) => a.length)) {
+        let on = what.what
+        while (on?.kind === "call" && on.what?.kind === "propertylookup") on = on.what.what
+        const key = argNodes[0]?.kind === "string" ? String(argNodes[0].value) : null
+        if (on?.kind === "call" && lower(nameOf(on.what)) === "view" && on.arguments?.[0]?.kind === "string") this.view(String(on.arguments[0].value), key ? put(args[1] ?? [], key) : args[0]!, argNodes[1] ?? argNodes[0], n, `view('${on.arguments[0].value}')`)
       }
       // A template made of what the visitor sent runs it.
       if ((method === "createtemplate" && /twig|environment|\$this$/i.test(recv)) || (method === "render" && /^\\?(?:Illuminate\\Support\\Facades\\)?Blade$/.test(recv)) || (/^(?:fetch|display)$/.test(method) && /^(?:string|eval):/.test(leadingLiteral(argNodes[0])))) {
@@ -2388,6 +2471,7 @@ class Ctx {
     }
     if (fn === "parse_str" && argNodes[1]) { this.assignTo(argNodes[1], withStep(args[0] ?? [], here), env); return [] }
     if (/^array_(?:push|unshift)$/.test(fn) && argNodes[0]) { this.assignTo(argNodes[0], withStep(merge(...args.slice(1)), here), env, true); return [] }
+    if (/^(?:view|render_template|render)$/.test(fn) && argNodes[0]?.kind === "string" && args[1]?.length) this.view(String(argNodes[0].value), args[1], argNodes[1], n, `${fn}('${argNodes[0].value}')`)
     if (fn === "compact") {
       const names = argNodes.map((a) => (a?.kind === "string" ? String(a.value).toLowerCase() : "")).filter(Boolean)
       return withStep(merge(...names.map((x) => put(env.get(x) ?? [], x))), here)
@@ -2525,10 +2609,12 @@ class Ctx {
     if (/^html(?:_entity|specialchars)_decode$/.test(fn)) return withStep(flat(args[0] ?? []).map((x) => ([...x.safe].some((k) => k.startsWith("esc:")) ? { ...x, safe: new Set([...x.safe].filter((k) => k !== "xss" && !k.startsWith("esc:"))) } : x)), { line, text: label, file: this.file })
     if (fn in SANITIZERS) return withStep(escaped(merge(...args), fn, SANITIZERS[fn]), { line, text: label, file: this.file })
     // sprintf: only arguments that land in a text conversion (%s) carry text; %d, %u, %f, %x… print a number.
-    if (fn === "sprintf" && argNodes[0]?.kind === "string") {
+    const shape = fn !== "sprintf" ? undefined : argNodes[0]?.kind === "string" ? String(argNodes[0].value)
+      : argNodes[0]?.kind === "variable" && typeof argNodes[0].name === "string" ? knownText(this.content, `$${argNodes[0].name}`, lineOf(n)) : undefined
+    if (shape !== undefined) {
       const numeric = new Set<number>(), text = new Set<number>()
       let next = 1
-      for (const m of String(argNodes[0].value).matchAll(/%(?:(\d+)\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?([bcdeEfFgGosuxX%])/g)) {
+      for (const m of shape.matchAll(/%(?:(\d+)\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?([bcdeEfFgGosuxX%])/g)) {
         if (m[2] === "%") continue
         const i = m[1] ? Number(m[1]) : next++
         ;(/[bcdeEfFgGouxX]/.test(m[2]) ? numeric : text).add(i)
@@ -2624,6 +2710,7 @@ class Ctx {
       }
       return out
     }
+    if (s.throws?.length) this.thrown = merge(this.thrown, resolve(s.throws).map((f) => ({ ...f, exc: s.throws!.find((x) => x.exc)?.exc })))
     const made: Value[] = []
     for (const [prop, v] of s.sets ?? []) {
       const got = resolve(v)
@@ -2647,6 +2734,28 @@ class Ctx {
   }
 
   /** Reach a sink: report request data, or record a parameter use for the summary. */
+  /** What a template prints without escaping, of the values it is given. */
+  private view(name: string, given: Value, argNode: Node, at: Node, label: string) {
+    if (!given.length) return
+    const holes = this.project.views.raw(name, this.file)
+    for (const h of holes) {
+      const v = h.path.reduce<Value>((cur, k) => take(cur, k), given)
+        .filter((f) => h.where !== "link" || !f.safe.has("redirect"))
+        // `var id = {{ $postId }}`, an id from the address: the record it names has been found by now.
+        .filter((f) => !(h.where && /^route \{|route\(/.test(f.src ?? "") && /(?:id|slug)$/i.test(h.path[0] ?? "")))
+      if (v.length) this.sink("xss", withStep(v, { line: h.line, text: h.text, file: h.file }), argNode, at, label)
+    }
+    if (holes.length || this.includeDepth >= 3 || this.project.views.find(name, this.file)) return
+    // The view is PHP: run it with the values as its variables.
+    const h = this.project.phpView(name, this.file)
+    if (!h || this.including.has(h.file)) return
+    const env: Env = new EnvMap(), step = { line: lineOf(at), text: label, file: this.file }
+    for (const k of new Set(given.filter((f) => f.at !== undefined).map((f) => f.at!.split(SEP)[0]!))) if (/^\w+$/.test(k)) env.set(k, withStep(take(given, k), step))
+    const later = given.filter((f) => f.at === undefined && f.param !== undefined)
+    if (later.length) env.set("#=extract", withStep(later, step))
+    new Ctx(this.project, h.file, h.content, this.summary, this.includeDepth + 1, new Set([...this.including, this.file, h.file])).block(h.ast.children ?? [], env)
+  }
+
   private sink(kind: SinkKind, v: Value, argNode: Node, at: Node, sink: string) {
     v = v.filter((f) => !f.at?.startsWith("->"))
     if (kind === "file" || kind === "include") v = v.filter((f) => !(f.noClimb && leadingLiteral(argNode).includes("/")))

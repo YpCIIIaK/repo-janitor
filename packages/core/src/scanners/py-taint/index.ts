@@ -1,3 +1,6 @@
+import { MAX_BYTES, worthReading } from "../big-files"
+import { above } from "../failed-check"
+import { readViews, Views } from "../views"
 import { pathHelpers } from "../path-helpers"
 import { builtAt, mergeSamePath } from "../merge-paths"
 import { weakPrefixCheck } from "../path-prefix"
@@ -39,6 +42,8 @@ const SCHEME_ONLY = /^(?:[a-z][\w+.-]*:)?\/\/$|^:\/\/$|^[a-z][\w+.-]*:\/\/$/i
 
 interface Step { line: number; text: string; file: string }
 interface Fact {
+  /** The class of the exception it travels in. */
+  exc?: string
   src: string
   safe: Set<Kind>
   steps: Step[]
@@ -150,7 +155,6 @@ const PREFIX_RULE = {
   severity: "warning" as const,
 }
 const MAX_FILES = 4000
-const MAX_BYTES = 300_000
 const MAX_DEPTH = 6
 const MAX_FACTS = 6
 /** A safety net, not a sample: an application is reported in full (AVideo has ~500 findings). */
@@ -170,14 +174,14 @@ const REQ_CALL = /^(?:get_json|get_data|json|form|body|text|post|read|content|ge
 /** Tornado handler methods that read the request. */
 const TORNADO_GET = /^(?:get_argument|get_arguments|get_query_argument|get_query_arguments|get_body_argument|get_body_arguments|get_cookie|get_secure_cookie)$/
 
-const STRING_METHODS = new Set([
+const STRING_METHODS = new Set(["geturl", "_replace", "to_text", "normalize", "human_repr", 
   "strip", "lstrip", "rstrip", "lower", "upper", "title", "capitalize", "casefold", "swapcase", "split", "rsplit", "splitlines",
   "partition", "rpartition", "join", "replace", "encode", "decode", "removeprefix", "removesuffix", "ljust", "rjust", "center",
   "zfill", "expandtabs", "translate", "format", "format_map", "get", "getlist", "getall", "getone", "to_dict", "dict", "items",
   "values", "keys", "copy", "pop", "popitem", "setdefault", "read", "readline", "readlines", "decode", "get_json", "json",
   "lists", "urlencode", "getvalue", "getfirst", "get_all", "group", "groups", "groupdict", "__getitem__", "model_dump", "dict", "data", "cleaned_data",
 ])
-const PASS_FUNCS = new Set([
+const PASS_FUNCS = new Set(["URL", "yarl.URL", "httpx.URL", "furl", "furl.furl", "URL.from_text", "hyperlink.URL.from_text", "hyperlink.parse", 
   "str", "repr", "bytes", "bytearray", "list", "tuple", "dict", "set", "frozenset", "sorted", "reversed", "next", "iter", "enumerate", "zip",
   "os.path.join", "os.path.normpath", "os.path.expanduser", "os.path.expandvars", "os.path.dirname", "os.path.splitext", "os.path.abspath",
   "os.path.realpath", "os.path.normcase", "os.path.relpath", "os.path.split", "os.fspath", "os.fsdecode", "os.fsencode", "posixpath.normpath",
@@ -201,7 +205,8 @@ const SANITIZE: [RegExp, Kind[]][] = [
 ]
 
 const DB_RECV = /(?:^|\.|_)(?:cursor|cur|curs|c|conn|connection|con|db|database|session|engine|sess|tx|txn|transaction|client|pool|sqlite|sqlite3|mysql|pg|psycopg2?|duckdb|dbapi|connection\.cursor\(\)|cursor\(\)|db\.session|self\.db|self\.conn|self\.cursor|self\.cur|self\.session|db_session)$/i
-const SQL_TEXT = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select|create\s+table|drop\s+table|alter\s+table|pragma\s|describe\s+\S|truncate\s+(?:table\s+)?\S)\b/i
+// Cypher too: MATCH (u:User {name: '…'})
+const SQL_TEXT = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select|create\s+table|drop\s+table|alter\s+table|pragma\s|describe\s+\S|truncate\s+(?:table\s+)?\S|(?:match|merge)\s*\(\s*\w*\s*:\s*\w+)\b/i
 
 // ---- helpers
 
@@ -287,13 +292,21 @@ const makeSafe = (v: Value, kinds: Kind[]): Value => v.map((f) => ({ ...f, safe:
 const GENERIC = new Set(["get", "set", "run", "main", "init", "handler", "handle", "render", "load", "save", "find", "create", "update", "delete", "remove", "add", "call", "apply", "exec", "execute", "query", "send", "fetch", "request", "start", "stop", "close", "open", "write", "read", "parse", "post", "put", "patch", "dispatch", "process", "validate", "clean", "__init__", "__call__", "setup", "list", "retrieve", "destroy", "perform_create", "get_queryset", "get_object", "form_valid", "get_context_data", "to_representation", "to_internal_value", "items", "keys", "values", "format", "join", "split", "strip", "replace", "lower", "upper", "encode", "decode", "copy", "pop", "append", "extend"])
 
 class Project {
+  views = new Views()
+  private bare: boolean | undefined
+  /** The project makes its own Jinja environment and leaves escaping off, as Jinja does by default. */
+  get bareJinja(): boolean {
+    return (this.bare ??= [...this.contents.values()].some((c) => /\bjinja2\b/.test(c) && /\bEnvironment\(/.test(c)) && ![...this.contents.values()].some((c) => /\bautoescape\b(?!\s*(?::\s*\w+\s*)?=\s*(?:False|autoescape)\b)/.test(c.replace(/["#].*autoescape.*/g, ""))))
+  }
   readonly fns = new Map<string, FnDef[]>()
   readonly findings: Finding[] = []
   /** Request data kept on `g` or `request.state`, by attribute. */
   readonly left = new Map<string, Value>()
   readonly contents = new Map<string, string>()
   readonly modules = new Modules()
-  readonly memo = new Map<Stmt, Map<string, { ret: Value; self: Value }>>()
+  readonly memo = new Map<Stmt, Map<string, { ret: Value; self: Value; thrown?: Value }>>()
+  /** What left a view as an exception, for the app's `@app.errorhandler`. */
+  thrown: Value = []
   private readonly methods = new Map<string, FnDef[]>()
   private reported = new Set<string>()
   work = 0
@@ -683,14 +696,24 @@ class Ctx {
         const before = env.fork()
         const body = [...((s.body as Stmt[]) ?? []), ...((s.orelse as Stmt[]) ?? [])]
         const through = env.fork()
+        const outer = this.thrown
+        this.thrown = []
         this.block(body, through)
+        let inside = this.thrown
+        this.thrown = outer
         const outs: Env[] = leaves(body) ? [] : [through]
         const at = EnvMap.join([before, through], merge)
         for (const h of (s.handlers as PyNode[]) ?? []) {
           const e = at.fork()
+          const types = h.etype ? text(h.etype as Expr).replace(/[()\s]/g, "").split(",").map((t) => t.split(".").pop()!) : []
+          const fits = (f: Fact) => !types.length || !f.exc || types.some((t) => t === f.exc || /^(?:Base)?Exception$/.test(t))
+          const got = inside.filter(fits)
+          inside = inside.filter((f) => !fits(f))
+          if (h.name) e.set(String(h.name), got.map((f) => ({ ...f, exc: undefined })))
           this.block((h.body as Stmt[]) ?? [], e)
           if (!leaves((h.body as Stmt[]) ?? [])) outs.push(e)
         }
+        if (inside.length) this.thrown = merge(this.thrown, inside)
         env.adopt(outs.length ? EnvMap.join(outs, merge) : at)
         this.block((s.final as Stmt[]) ?? [], env)
         return
@@ -714,7 +737,20 @@ class Ctx {
           else if (m.type !== "ClassDef") this.stmt(m, env)
         }
         return
-      case "Raise": if (s.exc) this.expr(s.exc as Expr, env); return
+      case "Raise": {
+        const e = s.exc as Expr | undefined
+        if (!e) { return }
+        let v = this.expr(e, env)
+        if (e.type === "Call") {
+          const type = text(e.func as Expr).split(".").pop()!
+          // HTTP errors of the frameworks answer in JSON or escape their text.
+          if (/^(?:HTTPException|APIException|Http404|HTTPError|ValidationError|abort)$/.test(type)) return
+          if (!v.length) v = merge(...((e.args as PyNode[]) ?? []).map((a) => this.expr((a.value ?? a) as Expr, env)))
+          v = v.map((f) => ({ ...f, exc: type }))
+        }
+        if (v.length) this.thrown = merge(this.thrown, withStep(v.map((f) => ({ ...f, field: undefined })), this.step(s, "raise")))
+        return
+      }
       case "Assert": this.expr(s.test as Expr, env); this.narrow(env, pinsOf(s.test as Expr, text, this.content).yes); return
     }
   }
@@ -727,7 +763,7 @@ class Ctx {
     if (this.route && this.depth === 0 && v.length) {
       if (/<[a-zA-Z!/][^>]*>/.test(literalAll(e))) this.sink("xss", v, e, "return html")
       // Flask and Bottle send a returned string as text/html.
-      else if (/\b(?:flask|bottle)\b/i.test(this.content) && !/mimetype|content_type|jsonify\(/.test(this.content.split(/\r?\n/).slice(Math.max(0, e.line - 6), e.line + 2).join("\n")))
+      else if (/\b(?:flask|bottle)\b/i.test(this.content) && !/mimetype|content[_-]type|jsonify\(/i.test(this.content.split(/\r?\n/).slice(Math.max(0, e.line - 6), e.line + 2).join("\n")))
         this.sink("xss", v.filter((f) => (f.html || f.str) && (f.field === undefined || f.field === "#0")), e, "return text")
     }
     return v
@@ -745,8 +781,16 @@ class Ctx {
     c.clsBases = bases ?? this.clsBases
     c.lib = this.lib
     c.libParams = this.lib && defined && !args.length && isPublic(String(fn.name)) && (!cls || isPublic(cls))
-    return c.fn(fn, args, env)
+    // @app.errorhandler(…) def broken(e): what the views raised.
+    const handles = !args.length && this.project.thrown.length > 0 && ((fn.decorators as Expr[]) ?? []).some((d) => /\b(?:app_)?errorhandler\(|\bexception_handler\(/.test(text(d)))
+    if (handles) c.route = true
+    const out = c.fn(fn, handles ? (((fn.params as unknown[]) ?? []).length > 1 ? [[], this.project.thrown] : [this.project.thrown]) : args, env)
+    if (c.thrown.length && this.project.thrown.length < 40) this.project.thrown = merge(this.project.thrown, c.thrown)
+    return out
   }
+
+  /** The text of exceptions that leave the code being read. */
+  thrown: Value = []
 
   private source(n: Expr): Value {
     const t = text(n)
@@ -754,7 +798,7 @@ class Ctx {
     if (n.type === "Attribute") {
       const recv = text(n.value as Expr)
       const attr = String(n.attr)
-      if (REQ_NAME.test(recv) && REQ_MEMBER.test(attr) && this.looksLikeRequest(recv)) {
+      if (REQ_NAME.test(recv) && REQ_MEMBER.test(attr) && (this.looksLikeRequest(recv) || recv === "request" && REQ_ONLY.test(attr) && /\bdef\s+\w+\s*\([^)]*\brequest\b/.test(this.content))) {
         // `r.` and `req.` are short names: need the attribute to be a request-only one.
         if (/^(?:r)$/.test(recv) && !/^(?:args|form|GET|POST|FILES|COOKIES|META|query_params|match_info)$/.test(attr)) return []
         // The request's own URL: sending the user back to it, or fetching it, stays on our site.
@@ -863,14 +907,16 @@ class Ctx {
           return pasted(merge(l, after(leftFixed ? makeSafe(r, ["ssrf"]) : r, shape(n.left as Expr), leftFixed)), `${leftLead} ${literalAll(n.right as Expr)}`)
         }
         if (n.op === "%") {
+          const known = l.length ? n.left as Expr : this.known(n.left as Expr, n.line)
+          if (known !== n.left) n = { ...n, left: known }
           // Markup('<b>%s</b>') % x escapes x.
           if (/(?:^|\.)Markup\(\)$/.test(text(n.left as Expr))) return merge(l, makeSafe(pick(r, undefined), ["xss"]))
           // "… %s …" % x pastes x; a number format (%d) does not carry text.
           const lit = literalAll(n.left as Expr)
           if (lit && !/%(?:\([^)]*\))?[-#0 +]*\d*(?:\.\d+)?[sr]/.test(lit)) return []
           const rt = n.right as Expr
-          const whole = (n.left as Expr).type === "Str" && !((n.left as Expr).parts as Expr[])?.length && !/^(?:Name|Attribute|Call|Starred)$/.test(String(rt.type)) || !r.some((f) => f.field?.startsWith("#")) && rt.type === "Name" && (lit.match(/%[^%]/g) ?? []).length === 1
-          if (whole && !l.length) return pasted(withStep(this.fill(lit, /%%|%(?:\((\w+)\))?[-#0 +]*[\d.*]*[a-zA-Z]/g, (name, i) => pick(rt.type === "Tuple" || rt.type === "Dict" ? r.filter((f) => f.field === undefined || f.field === (name || `#${i}`)) : r, undefined)), this.step(n, "% format")), lit)
+          const whole = (n.left as Expr).type === "Str" && !((n.left as Expr).parts as Expr[])?.length && (!/^(?:Name|Attribute|Call|Starred)$/.test(String(rt.type)) || /^(?:locals|vars)\(\)$/.test(text(rt))) || !r.some((f) => f.field?.startsWith("#")) && rt.type === "Name" && (lit.match(/%[^%]/g) ?? []).length === 1
+          if (whole && !l.length) return pasted(withStep(this.fill(lit, /%%|%(?:\((\w+)\))?[-#0 +]*[\d.*]*[a-zA-Z]/g, (name, i) => pick(rt.type === "Tuple" || rt.type === "Dict" || rt.type === "Call" ? r.filter((f) => f.field === undefined || f.field === (name || `#${i}`)) : r, undefined)), this.step(n, "% format")), lit)
           return pasted(withStep(pick(merge(l, r), undefined), this.step(n, "% format")), lit)
         }
         if (n.op === "/" && l.length) return l // Path(a) / b
@@ -932,17 +978,22 @@ class Ctx {
     if (this.depth >= MAX_DEPTH || this.callStack.has(def.node)) return []
     const sig = (a: Value) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.str ? 1 : 0}${f.html ? 1 : 0}${f.upload ? 1 : 0}${f.doubt ? "?" : ""}`).join(",")
     const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k, v]) => `${k}=${sig(v)}`).join("|")}~${on ?? ""}`
-    const seen = this.project.memo.get(def.node) ?? new Map<string, { ret: Value; self: Value }>()
+    const seen = this.project.memo.get(def.node) ?? new Map<string, { ret: Value; self: Value; thrown?: Value }>()
     this.project.memo.set(def.node, seen)
     const hit = seen.get(key)
-    if (hit) { if (obj) obj.self = hit.self; return hit.ret }
+    if (hit) {
+      if (obj) obj.self = hit.self
+      if (hit.thrown?.length) this.thrown = merge(this.thrown, withStep(hit.thrown, line))
+      return hit.ret
+    }
     seen.set(key, { ret: [], self: [] })
     const c = new Ctx(this.project, def.file, def.content, this.depth + 1, new Set(this.callStack).add(def.node))
     // A method inherited by the object's class: `self.other()` starts from that class.
     c.cls = on ?? def.cls
     c.own = def.cls
     const ret = c.fn(def.node, args.map((a) => withStep(a, line)), new EnvMap(), new Map([...kwVals].map(([k, v]) => [k, withStep(v, line)])))
-    seen.set(key, { ret, self: c.self })
+    seen.set(key, { ret, self: c.self, thrown: c.thrown })
+    if (c.thrown.length) this.thrown = merge(this.thrown, withStep(c.thrown, line))
     if (obj) obj.self = c.self
     return ret
   }
@@ -1008,6 +1059,9 @@ class Ctx {
     const kw = new Map<string, Expr>()
     for (const a of argNodes) if (a.name) kw.set(String(a.name), a.value as Expr)
     const args = pos.map((a) => (a.type === "Lambda" ? [] : this.expr(a, env)))
+    // locals(): every variable of the function, by name.
+    if (func.type === "Name" && /^(?:locals|vars)$/.test(String(func.id)) && !argNodes.length)
+      return [...env].filter(([k]) => /^\w+$/.test(k)).flatMap(([k, v]) => v.filter((f) => f.field === undefined).map((f) => ({ ...f, field: k })))
     const kwVals = new Map<string, Value>()
     for (const [k, v] of kw) kwVals.set(k, this.expr(v, env))
     const starVals = argNodes.filter((a) => a.star).map((a) => this.expr(a.value as Expr, env))
@@ -1017,7 +1071,7 @@ class Ctx {
     // A library member goes by its library's name, whatever the file imported it as.
     const ct = this.project.modules.canonical(written, this.file)
     const method = ct !== written ? ct.split(".").pop() ?? ct : func?.type === "Attribute" ? String(func.attr) : ct
-    const recvNode = func?.type === "Attribute" ? (func.value as Expr) : undefined
+    const recvNode = func?.type === "Attribute" ? (/^(?:format|format_map|join|replace)$/.test(String(func.attr)) ? this.known(func.value as Expr, n.line) : (func.value as Expr)) : undefined
     const recv = ct !== written ? ct.split(".").slice(0, -1).join(".") : recvNode ? text(recvNode) : ""
     const recvVal = recvNode ? this.expr(recvNode, env) : []
     const line = this.step(n, `${ct.length > 50 ? method : ct}()`)
@@ -1069,7 +1123,9 @@ class Ctx {
       const own = allArgs.length ? this.project.modules.resolve(func, this.file, this.cls, this.types)?.fn : undefined
       if (!own) return withStep(makeSafe(merge(...args, recvVal), ALL_KINDS), line)
       // Ours to read: where an address may go is tried out at the end, the rest is taken on trust.
-      const asked = (v: Value): Value => makeSafe(v, ALL_KINDS.filter((k) => k !== "redirect" && k !== "ssrf")).map((f) => ({ ...f, doubt: true }))
+      // get_safe_url(x) looks at where a link goes, not at what it does to a page.
+      const forSite = /url|redirect|next|target/i.test(method || ct) && !/escape|html|quote/i.test(ct)
+      const asked = (v: Value): Value => makeSafe(v, ALL_KINDS.filter((k) => k !== "redirect" && k !== "ssrf" && !(k === "xss" && forSite))).map((f) => ({ ...f, doubt: true }))
       const first = String((own.node.params as PyNode[])?.[0]?.name ?? "")
       return withStep(asked(this.invoke(own, own.cls && (first === "self" || first === "cls") ? [[], ...args.map(asked)] : args.map(asked), new Map([...kwVals].map(([k, v]) => [k, asked(v)])), line)), line)
     }
@@ -1085,6 +1141,9 @@ class Ctx {
       const pasted = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : []
       if (method === "get" || method === "getlist" || method === "pop" || method === "setdefault") {
         const key = pos[0]?.type === "Str" ? String(pos[0].value) : undefined
+        // Werkzeug: request.args.get("page", 1, type=int)
+        const type = kw.get("type") ?? (/^get(?:list)?$/.test(method) ? pos[method === "get" ? 2 : 1] : undefined)
+        if (type?.type === "Name" && /^(?:int|float|bool|UUID)$/.test(String(type.id))) return []
         return withStep(merge(pick(recvVal, key), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`))
       }
       if (method === "items") return withStep(merge(recvVal.filter((f) => f.field === undefined).map((f) => ({ ...f, field: "#0" })), pick(recvVal, undefined).map((f) => ({ ...f, field: "#1" }))), line)
@@ -1093,11 +1152,23 @@ class Ctx {
       return withStep(merge(pick(recvVal, undefined), pasted), line).map((f) => (bare ? { ...f, noSlash: true } : f))
     }
     if (!recvVal.length && (method === "format" || method === "format_map") && recvNode?.type === "Str") {
-      const filled = !(recvNode.parts as Expr[])?.length && !argNodes.some((a) => a.star) ? this.fill(String(recvNode.value), /\{\{|\}\}|\{(\w*)[^{}]*\}/g, (name, i) => (method === "format_map" ? pick(args[0] ?? [], name) : name && !/^\d/.test(name) ? kwVals.get(name) ?? [] : args[name ? Number(name) : i] ?? [])) : undefined
+      const filled = !(recvNode.parts as Expr[])?.length && !argNodes.some((a) => a.star && !(a.star === 2 && /^(?:locals|vars)\(\)$/.test(text(a.value as Expr)))) ? this.fill(String(recvNode.value), /\{\{|\}\}|\{(\w*)[^{}]*\}/g, (name, i) => (method === "format_map" ? pick(args[0] ?? [], name) : name && !/^\d/.test(name) ? kwVals.get(name) ?? [] : args[name ? Number(name) : i] ?? [])) : undefined
       if (filled) return pasted(withStep(filled, line), String(recvNode.value))
       const lead = String(recvNode.value).split("{")[0]
       return pasted(withStep(pick(lead && !SCHEME_ONLY.test(lead) ? after(makeSafe(allArgs, ["ssrf"]), lead, true) : allArgs, undefined), line), String(recvNode.value))
     }
+    // html.replace("{{name}}", x), Template("… $x").substitute(x=x): x is pasted into a text of ours.
+    if (!recvVal.length && method === "replace" && args[1]?.length) {
+      const v = withStep(makeSafe(pick(args[1], undefined), ["ssrf", "redirect"]), line)
+      return recvNode?.type === "Str" ? pasted(v, String(recvNode.value)) : /html|page|markup/i.test(recv) ? pasted(v, "<p></p>") : v
+    }
+    if (!recvVal.length && /^(?:safe_)?substitute$/.test(method) && allArgs.length) {
+      const made = recvNode?.type === "Call" ? recvNode : undefined
+      const lit = made ? literalAll(((made.args as PyNode[]) ?? [])[0]?.value as Expr | undefined) : recvNode?.type === "Name" ? new RegExp(`\\b${text(recvNode)}\\s*=\\s*(?:string\\.)?Template\\(([\\s\\S]{0,4000}?)\\)\\s*\\n`).exec(this.content)?.[1] ?? "" : ""
+      return pasted(withStep(makeSafe(pick(allArgs, undefined), ["ssrf", "redirect"]), line), lit)
+    }
+    // SQL_BY_NAME.format(name): a template from another file. What comes before the value is not seen.
+    if (!recvVal.length && (method === "format" || method === "format_map") && allArgs.length && /(?:^|\.)[A-Z][A-Z0-9_]{2,}(?:\[[^\]]*\])?$|(?:sql|query|stmt|tpl|templ(?:ate)?|fmt|html|cmd|command|pattern)(?:\[\])?$/i.test(recv)) return withStep(makeSafe(pick(allArgs, undefined), ["ssrf", "redirect"]), line)
     if (!recvVal.length && method === "join" && recv === "os.sep") return withStep(pick(allArgs, undefined), line)
     if (!recvVal.length && method === "join" && recvNode?.type === "Str") {
       const list = pos[0]?.type === "List" || pos[0]?.type === "Tuple" ? (pos[0].elts as Expr[]) : undefined
@@ -1220,20 +1291,27 @@ class Ctx {
     if (!any) return
 
     // SQL text
-    if (/^(?:execute|executemany|executescript|exec_driver_sql|mogrify|raw|read_sql|read_sql_query|fetch|fetchrow|fetchval|fetchone|fetchall|query|scalar|scalars|sql)$/.test(method) && a0.length && (method !== "sql" || /^(?:duckdb|spark|con|conn|self\.(?:spark|con|conn))$/.test(recv))) {
-      const generic = /^(?:execute|query|fetch|fetchrow|fetchval|fetchone|fetchall|scalar|scalars|raw)$/.test(method)
+    if (/^(?:execute|executemany|executescript|exec_driver_sql|query_raw|execute_raw|query_first|query_raw_unsafe|execute_raw_unsafe|mogrify|raw|read_sql|read_sql_query|fetch|fetchrow|fetchval|fetchone|fetchall|query|scalar|scalars|sql|run|command|execute_query|execute_query_dict|fetch_all|fetch_one|fetch_val|iterate)$/.test(method) && a0.length && (method !== "sql" || /^(?:duckdb|spark|con|conn|self\.(?:spark|con|conn))$/.test(recv))) {
+      const generic = /^(?:execute|query|fetch|fetchrow|fetchval|fetchone|fetchall|scalar|scalars|raw|run|command|execute_query|execute_query_dict|fetch_all|fetch_one|fetch_val|iterate)$/.test(method)
       const lit = literalAll(node0)
       const sqlLike = SQL_TEXT.test(lit)
       // LlamaIndex: query_engine.query(prompt) asks a language model.
       if (/(?:query|chat)_?engine$|(?:^|\.|_)(?:index|retriever|llm|rag)$/i.test(recv) && !sqlLike) return
       const dbLike = DB_RECV.test(recv) || /^(?:pd|pandas)$/.test(recv) || /\.objects$/.test(recv)
-      const builtSql = sqlLike || (node0?.type === "Name" && new RegExp(`\\b${String(node0.id)}\\s*\\+?=\\s*[fFrRbBuU]{0,2}(?:'''|"""|'|")[^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM)\\b`, "i").test(this.content))
+      const builtSql = sqlLike || (node0?.type === "Name" && new RegExp(`\\b${String(node0.id)}\\s*\\+?=\\s*[fFrRbBuU]{0,2}(?:'''\\s*|"""\\s*|'|")[^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM)\\b`, "i").test(this.content))
       // A query string passed whole (cursor.execute(q)) is SQL only if it was built by pasting: its facts saw an f-string, % or +.
-      const pasted = a0.some((f) => f.steps.some((s) => /f"…\{\}"|% format|\.format\(\)|\.join\(\)|\+/.test(s.text))) || sqlLike || node0?.type === "BinOp" || node0?.type === "Str" && Array.isArray(node0.parts)
-      if ((dbLike || builtSql) && (!generic || builtSql || dbLike && pasted) && node0 && !/^(?:Dict|List|Tuple)$/.test(node0.type))
+      const pasted = a0.some((f) => f.steps.some((s) => /f"…\{\}"|% format|\.format\(\)|\.(?:join|replace|substitute|safe_substitute)\(\)|\+/.test(s.text))) || sqlLike || node0?.type === "BinOp" || node0?.type === "Str" && Array.isArray(node0.parts)
+      if ((dbLike && !/^(?:run|command|iterate)$/.test(method) || builtSql) && (!generic || builtSql || dbLike && pasted) && node0 && !/^(?:Dict|List|Tuple)$/.test(node0.type))
         this.sink("sql", a0, n, `${recv ? `${recv.length > 30 ? "…" : recv}.` : ""}${method}()`)
     }
-    if (/^(?:text|sqlalchemy\.text|sa\.text|RawSQL|literal_column|sql\.SQL)$/.test(ct) && a0.length && /sqlalchemy|RawSQL|psycopg/.test(this.content)) this.sink("sql", a0, n, `${ct}()`)
+    if (/^(?:text|sqlalchemy\.text|sa\.text|RawSQL|literal_column|sql\.SQL|SQL|peewee\.SQL)$/.test(ct) && a0.length && /sqlalchemy|RawSQL|psycopg|peewee/.test(this.content)) this.sink("sql", a0, n, `${ct}()`)
+    // df.query(x), df.eval(x): an expression that reaches into Python (`@pd.…`).
+    if (/^(?:query|eval)$/.test(method) && /(?:^|[._])(?:df|dataframe|frame)\d?$|DataFrame\(\)$/i.test(recv) && /\bpandas\b/.test(this.content) && a0.length) this.sink("code", a0, n, `${recv}.${method}()`)
+    // MongoDB runs the text of $where as JavaScript.
+    if (/^(?:find|find_one|count_documents|delete_many|delete_one|update_one|update_many)$/.test(method) && node0?.type === "Dict") {
+      const at = ((node0.keys as (Expr | undefined)[]) ?? []).findIndex((k) => k?.type === "Str" && k.value === "$where")
+      if (at >= 0 && a0.some((f) => f.field === "$where" || f.field === undefined)) this.sink("code", a0.filter((f) => f.field === "$where" || f.field === undefined), n, `${method}({ $where })`)
+    }
     if (method === "extra" && /objects|queryset|qs/i.test(recv)) for (const k of ["where", "select", "tables"]) if (kwVals.get(k)?.length) this.sink("sql", kwVals.get(k)!, n, `.extra(${k}=)`)
 
     // Shell
@@ -1330,17 +1408,30 @@ class Ctx {
     }
 
     // HTML
+    // render_template("post.html", body=x), render(request, "post.html", {"body": x}), TemplateResponse(...)
+    if (/^(?:render_template|render|render_to_string|render_to_response|TemplateResponse|render_async|template)$/.test(method || ct)) {
+      const name = pos.slice(0, 2).find((p) => p?.type === "Str") ?? kw.get("name") ?? kw.get("template_name")
+      const loaded = !name && /^render(?:_async)?$/.test(method) ? this.loadedTemplate((n.func as Expr).value as Expr | undefined, n.line) : undefined
+      const file = name?.type === "Str" ? String(name.value) : loaded
+      if (file) {
+        const at = name ? pos.indexOf(name) : -1
+        const named = [...kwVals].filter(([k]) => !/^(?:context|request|name|template_name|status|status_code|content_type|\*\*)$/.test(k)).flatMap(([k, v]) => v.map((f) => ({ ...f, field: k })))
+        this.view(file, merge(...args.slice(at + 1), kwVals.get("context") ?? [], kwVals.get("**") ?? [], named), n, `${ct}("${file}")`, !!loaded && this.project.bareJinja)
+      }
+    }
     // format_html() escapes what it fills in, not the template it is given.
     if (/(?:^|\.)format_html$/.test(ct) && a0.length && node0?.type !== "Name") this.sink("xss", a0, n, `${ct}(template)`)
     if (/^(?:Markup|markupsafe\.Markup|mark_safe|SafeString|django\.utils\.safestring\.mark_safe)$/.test(ct) && a0.length) this.sink("xss", a0, n, `${ct}()`)
     if (/^(?:HTMLResponse|responses\.HTMLResponse)$/.test(ct) && (a0.length || kwVals.get("content")?.length)) this.sink("xss", a0.length ? a0 : kwVals.get("content")!, n, `${ct}()`)
-    if (/^(?:HttpResponse|make_response|Response|web\.Response|flask\.Response)$/.test(ct) && a0.length) {
+    if (/^(?:HttpResponse(?:BadRequest|NotFound|Forbidden|ServerError|Gone|NotAllowed)?|make_response|Response|web\.Response|flask\.Response)$/.test(ct) && !/NotAllowed$/.test(ct) && a0.length) {
       const ctype = literalAll(kw.get("content_type") ?? kw.get("mimetype") ?? kw.get("media_type"))
       const html = /<[a-zA-Z!/][^>]*>/.test(literalAll(node0)) || a0.some((f) => f.html && !f.safe.has("xss"))
       if (html && (!ctype || /html/.test(ctype))) this.sink("xss", a0, n, `${ct}(html)`)
       // Django's HttpResponse(user text) is text/html by default.
-      else if (ct === "HttpResponse" && !ctype && a0.some((f) => f.str || f.steps.length <= 3)) this.sink("xss", a0, n, `${ct}(input)`)
+      else if (ct.startsWith("HttpResponse") && !ctype && a0.some((f) => f.str || f.steps.length <= 3)) this.sink("xss", a0, n, `${ct}(input)`)
     }
+    // request.write(html), self.response.out.write(html), self.wfile.write(html): the response itself.
+    if (method === "write" && /^(?:self\.)?(?:request|req|response|resp|res|response\.out|wfile)$/.test(recv) && a0.length && (/<[a-zA-Z!/]/.test(literalAll(node0)) || a0.some((f) => f.html))) this.sink("xss", a0, n, `${recv}.write(html)`)
     if (method === "write" && recv === "self" && /tornado/.test(this.content) && a0.length && (/<[a-zA-Z!/]/.test(literalAll(node0)) || a0.some((f) => f.html))) this.sink("xss", a0, n, "self.write(html)")
   }
 
@@ -1405,6 +1496,56 @@ class Ctx {
     return weakPrefixCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"), this.content)
   }
 
+  private texts = new Map<string, { line: number; value: string }[]>()
+  /** The text a name was given last above this line: `sql = "… {id}"`, then `sql.format(id=x)`. */
+  private known(of: Expr, line: number): Expr {
+    if (of?.type !== "Name" && !(of?.type === "Attribute" && /^(?:self|cls)$/.test(text(of.value as Expr)))) return of
+    const name = text(of)
+    let all = this.texts.get(name)
+    if (!all) {
+      all = []
+      const at = new RegExp(`^[ \\t]*${name.replace(/\W/g, "\\$&")}[ \\t]*(?::[^=\\n]+)?=(?!=)[ \\t]*`, "gm")
+      const start = of.type === "Attribute" ? new RegExp(`^[ \\t]*(?:self\\.|cls\\.)?${name.replace(/^\w+\./, "")}[ \\t]*(?::[^=\\n]+)?=(?!=)[ \\t]*`, "gm") : at
+      for (const m of this.content.matchAll(start)) {
+        const rest = this.content.slice(m.index + m[0].length, m.index + m[0].length + 20_000)
+        // One string, or several in brackets written one after another. f"…" is pasted where it stands.
+        const piece = /^(?:\s|\\\n|\()*[rRbBuU]{0,2}(?:"""([\s\S]*?)"""|'''([\s\S]*?)'''|"((?:[^"\\\n]|\\[\s\S])*)"|'((?:[^'\\\n]|\\[\s\S])*)')/
+        let value = "", left = rest, found = false
+        for (let p = piece.exec(left); p; p = /^\s*\(/.test(rest) ? piece.exec(left) : null) { found = true; value += p[1] ?? p[2] ?? p[3] ?? p[4] ?? ""; left = left.slice(p[0].length) }
+        // Anything else given to the name hides the text above it.
+        all.push({ line: this.content.slice(0, m.index).split("\n").length, value: found && /^\s*(?:\)|#|$)/m.test(left.slice(0, 200).split("\n").slice(0, 2).join("\n")) ? value : "\0" })
+      }
+      this.texts.set(name, all)
+    }
+    const last = all.filter((x) => x.line < line).pop() ?? (of.type === "Attribute" ? all[all.length - 1] : undefined)
+    return last && last.value !== "\0" ? { type: "Str", value: last.value, line: of.line } as unknown as Expr : of
+  }
+
+  /** `env.get_template("a.html").render(…)`, or the variable it was put in. */
+  private loadedTemplate(of: Expr | undefined, line: number): string | undefined {
+    if (of?.type === "Call" && /get_template$/.test(text(of.func as Expr))) {
+      const a = ((of.args as PyNode[]) ?? [])[0], v = (a?.value ?? a) as Expr | undefined
+      return v?.type === "Str" ? String(v.value) : undefined
+    }
+    if (of?.type !== "Name" && of?.type !== "Attribute") return undefined
+    const made = new RegExp(`(?<![\\w.])${text(of).replace(/\W/g, "\\$&")}\\s*=\\s*[\\w.]*get_template\\(\\s*['"]([^'"]+)['"]`)
+    const lines = this.content.split(/\r?\n/)
+    for (let i = Math.min(line, lines.length) - 1; i >= 0; i--) { const m = made.exec(lines[i]!); if (m) return m[1] }
+    return undefined
+  }
+
+  /** What a template prints without escaping, of the values it is given. */
+  private view(name: string, given: Value, at: PyNode, label: string, unescaped = false) {
+    if (!given.length) return
+    for (const h of this.project.views.raw(name, this.file, unescaped)) {
+      // A Django form in a template prints its labels and widgets, which it escapes itself.
+      const v = h.path.reduce<Value>((cur, k) => pick(cur, k), given).filter((f) => !f.steps.some((x) => /Form(?:Set)?\(\)$/.test(x.text)))
+        // A link of ours, or to a site that was checked.
+        .filter((f) => h.where !== "link" || !f.safe.has("redirect") && !guardedNear(this.content, at.line, f.src, "redirect", f.steps.find((x) => x.file === this.file && x.line > 0)?.line, f.steps.filter((x) => x.file === this.file).map((x) => x.text)))
+      if (v.length) this.sink("xss", withStep(v, { line: h.line, text: h.text, file: h.file }), at, label)
+    }
+  }
+
   sink(kind: Kind, v: Value, at: PyNode, label: string) {
     const line = at.line
     for (const f of v) {
@@ -1419,7 +1560,7 @@ class Ctx {
           // A check inside a helper on the way (another file): the 30 lines above each step there.
           // A check inside a helper on the way (another file): around each step there, the early-return
           // guard often sits just below the parameter (`if not SAFE.match(x): return None`).
-          f.steps.some((st) => st.line > 0 && guardedNear(this.project.contents.get(st.file) ?? "", st.line + 12, f.src, kind, Math.max(1, st.line - 30), f.steps.filter((x) => x.file === st.file).map((x) => x.text))),
+          f.steps.some((st) => st.line > 0 && guardedNear(this.project.contents.get(st.file) ?? "", st.file === this.file ? Math.min(st.line + 12, Math.max(line, st.line)) : st.line + 12, f.src, kind, Math.max(1, st.line - 30), f.steps.filter((x) => x.file === st.file).map((x) => x.text))),
         ...((kind === "file" && this.weakPrefix(line, f)) || (kind === "redirect" && this.weakRedirect(line, f)) ? { prefix: true } : {}),
       })
     }
@@ -1429,7 +1570,7 @@ class Ctx {
 /** A check above the sink on the same value: allowlist, regex, path containment, host check. */
 export function guardedNear(content: string, line: number, src: string, kind: Kind, from?: number, names: string[] = []): boolean {
   const start = from && from <= line && line - from <= 600 ? from - 1 : Math.max(0, line - 41)
-  const window = content.split(/\r?\n/).slice(start, line).join("\n")
+  const window = above(content, start, line)
   const srcKey = /\['([^']+)'\]|\("([^"]+)"\)|\('([^']+)'\)|\["([^"]+)"\]/.exec(src)?.slice(1).find(Boolean) ?? src.split(".").pop()?.replace(/\(.*$/, "") ?? ""
   const keys = [...new Set([srcKey, ...names.filter((n) => /^[A-Za-z_]\w{2,}$/.test(n))])]
   return keys.some((key) => guardedBy(window, key, kind, content))
@@ -1443,6 +1584,8 @@ function guardedBy(window: string, key: string, kind: Kind, content = window): b
   if (kind === "ssrf" && /\.netloc\b|\.hostname\b|ALLOWED_\w*HOSTS|allowed_\w*hosts|ipaddress\.|is_private/.test(window)) return true
   if (!k || k.length < 3) return false
   // A validating call on the value (`_validate_filename(filename, …)`, `check_name(name)`).
+  // _validate_redirect_uri(session, client_id, redirect_uri): the name says which argument it is about.
+  if (kind === "redirect" && new RegExp(`\\b\\w*(?:validate|check|verify|is_(?:safe|allowed|valid|registered))\\w*(?:redirect|return|next|ur[il])\\w*\\([^()\\n]*\\b${k}\\b`).test(window)) return true
   if (new RegExp(`\\b_*(?:validate|check|verify|ensure|assert|sanitize|is_(?:safe|allowed|valid|local|relative|internal|same))\\w*\\(\\s*${k}\\b`).test(window)) return true
   // `if x not in ALLOWED:` / `if x in (…)` / `assert x in …`
   if (new RegExp(`(?:\\b(?:if|elif|assert|and|or|not|while)\\s+|\\(\\s*)[\\w.]*\\b${k}\\b\\s+(?:not\\s+)?in\\s+[\\w.\\[({]`).test(window)) return true
@@ -1504,6 +1647,9 @@ const isTool = (fn: Stmt): boolean => ((fn.decorators as Expr[]) ?? []).some((d)
 
 const ROOT = /@(?:\w+\.)?(?:function_)?tool\b|parse_args|\b(?:request|req)\b|RequestHandler|\binfo\b|@\w+\.(?:route|get|post|put|patch|delete)\b|get_argument|get_query_argument|self\.request|\b(?:streamlit|gradio|whitelist|FieldStorage|websockets|falcon|cherrypy|socketio|telebot|telegram|aiogram|discord|strawberry|dash)\b|def \w*handler\(event|\.accept\(\)|\.receive_(?:text|json|bytes)\(|cleaned_data/
 
+/** Members only an HTTP request has, whatever framework the function handed `request` belongs to. */
+const REQ_ONLY = /^(?:GET|POST|FILES|COOKIES|META|values|form)$/
+
 export const pyTaintScanner: Scanner = {
   id: "py-taint",
   category: "security",
@@ -1518,7 +1664,7 @@ export const pyTaintScanner: Scanner = {
       const size = await ctx.fileSize?.(file)
       if (size != null && size > MAX_BYTES) continue
       const content = await ctx.readFile(file)
-      if (!content || content.length > MAX_BYTES) continue
+      if (!content || !worthReading(norm, content)) continue
       const body = parsePython(content)
       if (!body) continue
       index(project, body, norm, content)
@@ -1526,6 +1672,7 @@ export const pyTaintScanner: Scanner = {
       project.contents.set(norm, content)
       files.push({ file: norm, content, body })
     }
+    project.views = await readViews(ctx, project.contents.values(), /\b(?:render\w*|TemplateResponse|template)\(/)
     // What is left on `g` before the request is read by the views after it.
     const first = files.filter((f) => /\b(?:g|request\.state)\.\w+\s*=[^=]/.test(f.content))
     for (const f of first.length ? [...first, ...files.filter((x) => !first.includes(x))] : files) {
@@ -1538,6 +1685,13 @@ export const pyTaintScanner: Scanner = {
 
     let oldFlask = false
     for (const file of ctx.files) if (/^(?:[^/]+\/)?(?:requirements[\w.-]*\.(?:txt|in)|pyproject\.toml|setup\.(?:py|cfg)|Pipfile)$/.test(file.replace(/\\/g, "/")) && !oldFlask) oldFlask = OLD_FLASK.test((await ctx.readFile(file)) ?? "")
+    // Error handlers once more, now that it is known what the views raise.
+    if (project.thrown.length) for (const f of files) {
+      if (project.work > MAX_WORK) break
+      if (!/errorhandler\(|exception_handler\(/.test(f.content)) continue
+      project.budget = ROOT_WORK
+      new Ctx(project, f.file, f.content, 0, new Set()).fn({ type: "FunctionDef", line: 0, name: "<module>", params: [], body: f.body, decorators: [] }, [], new EnvMap())
+    }
     const world = pyWorld(project.modules, new Map(files.map((x) => [x.file, x.body])))
     /** The check that made a finding doubtful, tried with values that weak checks let through. */
     const tried = (f: Finding): Hole | undefined => {
@@ -1561,7 +1715,7 @@ export const pyTaintScanner: Scanner = {
     const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
       const hole = f.guarded && (f.kind === "redirect" || f.kind === "ssrf") ? tried(f) : undefined
-      if (f.fact.doubt && !hole) continue
+      if (f.fact.doubt && !hole && f.kind !== "xss") continue
       const hops = !hole && f.kind === "ssrf" && f.guarded && redirectsFollowed("py-taint", project.contents, f.fact.steps, f)
       const rule = hops ? redirectRule("py-taint") : f.kind === "redirect" && hole?.blocked ? { ...RULES[f.kind], ...WEAK_REDIRECT_RULE } : f.prefix && f.guarded && !hole ? { ...RULES[f.kind], ...(f.kind === "redirect" ? WEAK_REDIRECT_RULE : PREFIX_RULE) } : RULES[f.kind]
       const id = `${rule.id}-${f.file}:${f.line}`

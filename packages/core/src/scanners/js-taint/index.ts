@@ -1,3 +1,7 @@
+import { knownText } from "../known-text"
+import { MAX_BYTES, worthReading } from "../big-files"
+import { above } from "../failed-check"
+import { readViews, Views } from "../views"
 import { pathHelpers } from "../path-helpers"
 import { builtAt, mergeSamePath } from "../merge-paths"
 import type { Scanner, ScanContext } from "../../scanner"
@@ -47,6 +51,8 @@ interface Fact {
   doubt?: boolean
   /** Text pasted into HTML markup on the way: sending it as a response makes it a page. */
   html?: boolean
+  /** Pasted into the text of a query. */
+  sql?: boolean
   /** Built by pasting: certainly a string, no longer an object the client shaped. */
   str?: boolean
   /** The value no longer leads the string: a fixed prefix comes first. */
@@ -134,7 +140,6 @@ const PREFIX_RULE = {
   severity: "warning" as const,
 }
 const MAX_FILES = 4000
-const MAX_BYTES = 300_000
 /** Calls into project functions, one inside another. */
 const MAX_DEPTH = 6
 /** Functions nested in the source, one inside another (module → handler → callback → …). */
@@ -183,7 +188,8 @@ const SANITIZE: [RegExp, Kind[]][] = [
 ]
 
 const DB_WORDS = /(?:^|\.)(?:db|database|conn|connection|pool|client|knex|sequelize|prisma|sql|sqlite|mysql|pg|tx|trx|query|models\.sequelize|this\.db|dataSource|manager|repository|em)$/i
-const SQL_TEXT = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select)\b/i
+// Cypher too: MATCH (u:User {name: '…'})
+const SQL_TEXT = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|where\s|order\s+by|union\s+select|(?:match|merge)\s*\(\s*\w*\s*:\s*\w+)\b/i
 
 /**
  * The shared parseFile() has no decorator support, and Angular / NestJS sources
@@ -302,6 +308,7 @@ function leaves(n: Node | undefined): boolean {
 const GENERIC = new Set(["get", "set", "run", "main", "init", "handler", "handle", "render", "load", "save", "find", "create", "update", "delete", "remove", "add", "call", "apply", "bind", "exec", "query", "send", "fetch", "request", "start", "stop", "next", "then", "catch", "default", "index", "constructor", "toString", "map", "filter", "use", "listen", "close", "open", "write", "read", "parse"])
 
 class Project {
+  views = new Views()
   private schemas: Map<string, string[]> | null = null
   private made: boolean | undefined
   /** Uploads go through multer, and no file of the project looks at the name the client gave. */
@@ -329,6 +336,9 @@ class Project {
   readonly findings: Finding[] = []
   /** Request data a middleware put on the request, by property. */
   readonly left = new Map<string, Value>()
+  /** What left a request handler as an error: `throw new Error("bad " + req.query.x)`, for the app's error handler. */
+  thrown: Value = []
+  readonly memoThrown = new Map<Node, Map<string, Value>>()
   readonly modules = new Modules()
   /** Functions a framework calls, with what it puts in each parameter. */
   readonly given = new Map<object, Map<number, Given>>()
@@ -440,6 +450,16 @@ class Ctx {
   }
 
   /** Analyse a function body with `args` bound to its parameters; returns what it returns. */
+  /** The text of errors that leave the code being read. */
+  thrown: Value = []
+
+  /** `new Error(text)`, `createError(400, text)`: an object with the text as its message. */
+  private errorOf(n: Node | undefined, env: Env): Value {
+    const v = this.expr(n, env)
+    if (v.length || !n || !/^(?:New|Call)Expression$/.test(String(n.type)) || !/Error|Exception|Boom/.test(text(n.callee as Node))) return v
+    return under(merge(...((n.arguments as Node[]) ?? []).filter((a) => !/Object|Function|Arrow/.test(String(a.type))).map((a) => this.expr(a, env))), "message")
+  }
+
   fn(node: Node, args: Value[], closure: Env, ents: (Entity | undefined)[] = [], reqs: number[] = []): Value {
     this.project.analysed.add(node)
     const env: Env = closure.fork()
@@ -458,6 +478,8 @@ class Ctx {
       }
       let v = args[i] ?? []
       const given = v.length ? undefined : this.project.given.get(node)?.get(i)
+      // (err, req, res, next) => … and app.on("error", (err, ctx) => …) get what the handlers threw.
+      if (!v.length && i === 0 && this.project.thrown.length && /^(?:e|ex|err|error|exception)$/.test(name) && (params.length === 4 && resNext(1) || params.length === 2 && /^(?:ctx|context)$/.test(String((params[1] as Node)?.name ?? "")))) v = this.project.thrown
       if (given?.as === "request" || (!v.length && reqs.includes(i))) {
         if (id?.type === "ObjectPattern") { this.bindRequest(id, env); return }
         if (name) this.reqNames.add(name)
@@ -651,11 +673,17 @@ class Ctx {
       case "TryStatement": {
         // The handler starts from anywhere in the block, and its own assignments do not undo those of the block that went through.
         const before = env.fork(), through = env.fork()
+        const outer = this.thrown
+        this.thrown = []
         this.stmt(s.block as Node, through)
+        const inside = merge(this.thrown, /\bawait\s+next\(\s*\)/.test(this.content.slice(Number(s.start), Number(s.end))) ? this.project.thrown : [])
+        this.thrown = s.handler ? outer : merge(outer, inside)
         const handler = (s.handler as Node | undefined)?.body as Node | undefined
         if (!handler) env.adopt(through)
         else {
           const caught = EnvMap.join([before, through], merge).fork()
+          const param = (s.handler as Node).param as Node | undefined
+          if (param && inside.length) this.bind(param, inside, caught, param)
           this.stmt(handler, caught)
           const outs = [...(leaves(s.block as Node) ? [] : [through]), ...(leaves(handler) ? [] : [caught])]
           if (outs.length) env.adopt(EnvMap.join(outs, merge))
@@ -690,7 +718,11 @@ class Ctx {
         return
       }
       case "LabeledStatement": this.stmt(s.body as Node, env); return
-      case "ThrowStatement": this.expr(s.argument as Node, env); return
+      case "ThrowStatement": {
+        const v = this.errorOf(s.argument as Node, env)
+        if (v.length) this.thrown = merge(this.thrown, withStep(v, this.step(s, "throw")))
+        return
+      }
       case "FunctionDeclaration": this.closure(s, env); return
       case "ExportNamedDeclaration":
       case "ExportDefaultDeclaration": {
@@ -720,7 +752,9 @@ class Ctx {
     const inner = new Ctx(this.project, this.file, this.content, this.calls, this.nest + 1, stack, cls, this.scope, this.reqNames)
     inner.pairs = this.pairs
     inner.begun = new Map(this.begun)
-    return inner.fn(fn, args, env)
+    const out = inner.fn(fn, args, env)
+    if (inner.thrown.length) this.thrown = merge(this.thrown, inner.thrown)
+    return out
   }
 
   /** One of the project's functions, with these arguments. The same input is analysed once. */
@@ -729,7 +763,7 @@ class Ctx {
     if (this.calls >= MAX_DEPTH || this.callStack.has(node)) return []
     const content = this.project.contents.get(def.file)
     if (content === undefined) return []
-    const key = [...args, on?.value ?? []].map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.str ? "s" : ""}${f.doubt ? "?" : ""}`).join(",")).join("|") +
+    const key = [...args, on?.value ?? []].map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.sql ? "q" : ""}${f.str ? "s" : ""}${f.doubt ? "?" : ""}`).join(",")).join("|") +
       // The same helper with another callback is another analysis.
       ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : "")).join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "")
     const known = this.project.memo.get(node) ?? new Map<string, Value>()
@@ -737,7 +771,13 @@ class Ctx {
     const hit = known.get(key)
     const selves = this.project.memoSelf.get(node) ?? new Map<string, Value>()
     this.project.memoSelf.set(node, selves)
-    if (hit) { if (on) on.value = selves.get(key) ?? []; return withStep(hit, line) }
+    const threw = this.project.memoThrown.get(node) ?? new Map<string, Value>()
+    this.project.memoThrown.set(node, threw)
+    if (hit) {
+      if (on) on.value = selves.get(key) ?? []
+      if (threw.get(key)?.length) this.thrown = merge(this.thrown, withStep(threw.get(key)!, line))
+      return withStep(hit, line)
+    }
     known.set(key, [])
     const stack = new Set(this.callStack).add(node)
     const c = new Ctx(this.project, def.file, content, this.calls + 1, 1, stack, def.cls)
@@ -750,6 +790,7 @@ class Ctx {
     const ret = c.fn(node, args.map((a) => withStep(a, line)), fields, ents, reqs)
     known.set(key, ret)
     selves.set(key, c.self)
+    if (c.thrown.length) { threw.set(key, c.thrown); this.thrown = merge(this.thrown, withStep(c.thrown, line)) }
     if (on) on.value = c.self
     return withStep(ret, line)
   }
@@ -1020,13 +1061,20 @@ class Ctx {
   }
 
   /** The value of a string built by pasting: a string for certain, and HTML when the literal text around it is markup. */
+  /** The text itself in place of the variable it was put in. */
+  private known(of: Node, at: Node): Node {
+    const value = of.type === "Identifier" ? knownText(this.content, String(of.name), lineOf(at)) : of.type === "StringLiteral" ? String(of.value) : undefined
+    return value === undefined ? of : { ...of, type: "TemplateLiteral", quasis: [{ type: "TemplateElement", value: { cooked: value } }], expressions: [] } as unknown as Node
+  }
+
   private pasted(v: Value, n: Node): Value {
     if (!v.length || !PASTED.test(String(n.type))) return v
     const html = HTML_TEXT.test(literalAll(n))
     const lead = literalLead(n).trim()
     // '/profile/' + id, `https://api.example.com/${id}`: the prefix has decided the site.
     const fixedSite = /^(?:https?:)?\/\/[^/$]+\//i.test(lead) || (/^\/(?!\/|\\|$)|^[?#]/.test(lead))
-    return v.map((f) => (f.str && (f.html || !html) && !lead ? f : { ...f, str: true, html: f.html || html, mid: f.mid || !!lead, ...(fixedSite ? { safe: new Set<Kind>([...f.safe, "redirect", "ssrf"]) } : {}) }))
+    const sql = SQL_TEXT.test(literalAll(n))
+    return v.map((f) => (f.str && (f.html || !html) && (f.sql || !sql) && !lead ? f : { ...f, str: true, html: f.html || html, sql: f.sql || sql, mid: f.mid || !!lead, ...(fixedSite ? { safe: new Set<Kind>([...f.safe, "redirect", "ssrf"]) } : {}) }))
   }
 
   private jsx(n: Node, env: Env) {
@@ -1065,6 +1113,12 @@ class Ctx {
           : argNodes[1].type === "ArrayExpression" ? ((argNodes[1].elements as Node[]) ?? []).filter(Boolean) : [{ ...argNodes[1], type: "SpreadElement", argument: argNodes[1] } as Node]
         return this.call({ ...n, callee: f, arguments: rest } as Node, env, false)
       }
+    }
+    // next(new Error(x)) goes to the error handler, like a throw.
+    if (callee?.type === "Identifier" && callee.name === "next" && argNodes.length === 1) {
+      const v = this.errorOf(argNodes[0], env)
+      if (v.length) this.thrown = merge(this.thrown, withStep(v, this.step(n, "next(error)")))
+      return []
     }
     // resolve(x) inside `new Promise((resolve) => …)`.
     if (callee?.type === "Identifier" && this.project.resolvers.has(String(callee.name))) {
@@ -1116,6 +1170,7 @@ class Ctx {
     }
 
     this.sinks(n, ct, method, recv, args, argNodes, isNew, ent)
+    if (/^(?:node:)?util\.format$/.test(ct) && argNodes[0]) return this.pasted(withStep(merge(...args), line), this.known(argNodes[0], n))
 
     // Meteor.methods({ rename(id, name) { … } }): the arguments come from the client.
     if (/(?:^|\.)Meteor\.(?:methods|publish)$|^meteor\/meteor\.(?:methods|publish)$/.test(ct) || /^Meteor\.(?:methods|publish)$/.test(written)) for (const a of argNodes) for (const p of (a.properties as Node[]) ?? []) {
@@ -1267,7 +1322,12 @@ class Ctx {
         return withStep(from, line)
       }
     }
-    if (!recvVal.length && method === "concat" && recvNode) return this.pasted(withStep(merge(...args), line), recvNode)
+    if (!recvVal.length && method === "concat" && recvNode) return this.pasted(withStep(merge(...args), line), this.known(recvNode, n))
+    // page.replace('{{name}}', x): x is pasted into a text of ours.
+    if (!recvVal.length && /^replace(?:All)?$/.test(method) && args[1]?.length && recvNode) {
+      const v = this.pasted(withStep(makeSafe(pick(args[1], undefined), ["ssrf", "redirect"]), line), this.known(recvNode, n))
+      return /html|page|markup/i.test(recv) ? v.map((f) => ({ ...f, html: true })) : v
+    }
     // Methods on a tainted value that hand its text on.
     // x.replace(/^\/+/, ''): no leading slash is left.
     if (recvVal.length && /^replace(?:All)?$/.test(method) && argNodes[0]?.type === "RegExpLiteral" && /^\^[^a-z]*\/[^a-z]*[+*]\)?$|^\(?\[?\\\/\]?\)?\+?$/.test(String(argNodes[0].pattern)) && (String(argNodes[0].pattern).startsWith("^") || String(argNodes[0].flags ?? "").includes("g")) && literalAll(argNodes[1]) === "")
@@ -1301,6 +1361,16 @@ class Ctx {
   }
 
   /** A response body: HTML when markup was pasted around the value, or when a pasted string is sent with the framework's default type. */
+  /** What a template prints without escaping, of the values it is given. */
+  private view(name: string, given: Value, n: Node, label: string) {
+    if (!given.length) return
+    for (const h of this.project.views.raw(name, this.file)) {
+      const v = h.path.reduce<Value>((cur, k) => pick(cur, k), given)
+        .filter((f) => h.where !== "link" || !f.safe.has("redirect") && !f.mid && !guardedNear(this.content, lineOf(n), f.src, "redirect", f.steps.find((x) => x.file === this.file && x.line > 0)?.line, f.steps.map((x) => x.text)))
+      if (v.length) this.sink("xss", withStep(v, { line: h.line, text: h.text, file: h.file }), n, label)
+    }
+  }
+
   private html(v: Value, n: Node, label: string, defaultsToHtml = false) {
     const near = this.content.split(/\r?\n/).slice(Math.max(0, lineOf(n) - 12), lineOf(n) + 2).join("\n")
     if (/text\/(?:plain|css|csv|javascript|event-stream)|application\/(?:json|xml|javascript|octet-stream|rss|x-ndjson)|image\/|\.type\(\s*['"](?:txt|text|json|js|css|xml)/.test(near)) return
@@ -1317,17 +1387,21 @@ class Ctx {
     const ours = ent?.t === "fn"
 
     // SQL text
-    if (!ours && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
-      const generic = /^(?:exec|run|all|get|prepare|each|execute|query|raw)$/.test(method)
+    if (!ours && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
+      const generic = /^(?:exec|run|all|get|prepare|each|execute|query|raw|executeQuery|runAnd\w+|streamAnd\w+)$/.test(method)
       const sqlLike = SQL_TEXT.test(literalAll(node0))
       // A generic name (execute, query, run) on a DB-looking receiver still needs SQL in sight: a worker
       // pool's execute(key) is not a query. The text is the literal, or the literal the variable was built from.
-      const builtSql = sqlLike || (node0?.type === "Identifier" && new RegExp(`\\b${String(node0.name).replace(/[^\w$]/g, "")}\\s*\\+?=\\s*[\`'"][^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE)\\b`, "i").test(this.content))
+      const builtSql = sqlLike || (node0?.type === "Identifier" && new RegExp(`\\b${String(node0.name).replace(/[^\w$]/g, "")}\\s*\\+?=\\s*[\`'"][^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE)\\b`, "i").test(this.content)) || a0.some((f) => f.sql)
       if ((!generic || builtSql) && node0 && node0.type !== "ObjectExpression" && node0.type !== "ArrayExpression") {
         // A plain variable is SQL text only if it was built by pasting: the facts saw a template or a +.
         this.sink("sql", a0, n, `${recv ? `${recv}.` : ""}${method}()`)
       }
     }
+    // Prisma.raw(x), sql.raw(x) inside a tagged query: the one part of it that is not bound.
+    if (method === "raw" && a0.length && !a0.some((f) => f.sql) && /^(?:Prisma|sql)$/.test(text(((n.callee as Node)?.object ?? n) as Node)) && /['"](?:@prisma\/client|drizzle-orm|kysely)['"/]/.test(this.content)) this.sink("sql", a0, n, `${recv}.raw()`)
+    // Supabase: .or('a.eq.' + x) is a filter language of its own.
+    if (method === "or" && /\.from\(|supabase/.test(recv) && /supabase|postgrest/i.test(this.content) && a0.some((f) => f.str)) this.sink("nosql", a0.filter((f) => f.str), n, ".or(filter)")
     // pool.query({ text: "… " + x }), query builders given a pasted condition.
     if (!ours && method === "query" && node0?.type === "ObjectExpression") {
       const t = ((node0.properties as Node[]) ?? []).find((p) => /^(?:text|sql|query)$/.test(String((p.key as Node)?.name ?? "")))
@@ -1377,6 +1451,9 @@ class Ctx {
     if (method === "unserialize" && a0.length && /['"](?:node-serialize|serialize-to-js|funcster)['"]/.test(this.content)) this.sink("code", a0, n, "unserialize()")
     if (/^(?:ejs\.render|ejs\.compile|pug\.render|pug\.compile|jade\.render|jade\.compile|[Hh]andlebars\.compile|_\.template|lodash\.template|nunjucks\.renderString|doT\.template|Mustache\.render|mustache\.render|vm2\.run|safeEval|staticEval)$/.test(ct) && a0.length)
       this.sink("code", a0, n, ct)
+
+    // res.render('post', { body }), reply.view('post', { body })
+    if (/^(?:render|view|renderFile)$/.test(method) && node0?.type === "StringLiteral" && !ours) this.view(String(node0.value), args[1] ?? [], n, `${ct}('${String(node0.value)}')`)
 
     // Files
     // `const fs = teamSpace(actor)`: a store of the project's own under a familiar name.
@@ -1533,7 +1610,7 @@ export function guardedNear(content: string, line: number, src: string, kind: Ki
   // Up to 40 lines: handlers validate first and use the value further down (thelounge's name regex).
   // From where the value was read (same file, up to 200 lines), else the 40 lines above.
   const start = from && from <= line && line - from <= 200 ? from - 1 : Math.max(0, line - 41)
-  const window = content.split(/\r?\n/).slice(start, line).join("\n")
+  const window = above(content, start, line)
   const srcKey = src.split(".").pop()?.replace(/\(.*$/, "") ?? ""
   // The value's names along the way in this file (remixId, name), not only the request key.
   const keys = [...new Set([srcKey, ...names.filter((n) => /^[A-Za-z_$][\w$]{2,}$/.test(n))])]
@@ -1593,7 +1670,7 @@ export const jsTaintScanner: Scanner = {
       const size = await ctx.fileSize?.(file)
       if (size != null && size > MAX_BYTES) continue
       const content = await ctx.readFile(file)
-      if (!content || content.length > MAX_BYTES) continue
+      if (!content || !worthReading(norm, content)) continue
       // Only files that can see a request, a URL or a message are roots; the rest are indexed for calls.
       const ast = parseSource(content, norm)
       if (!ast) continue
@@ -1610,6 +1687,7 @@ export const jsTaintScanner: Scanner = {
       project.contents.set(norm, content)
       files.push({ file: norm, content, ast })
     }
+    project.views = await readViews(ctx, project.contents.values(), /\.(?:render|view|renderFile)\(\s*['"`]/)
     const ROOT = /\b(?:_?req|request|ctx|event|c)\b|@(?:Query|Body|Param|Headers|Args)\b|\b(?:registerTool|addTool|bodyParams|urlParams|Meteor\.methods|searchParams|publicProcedure|protectedProcedure)\b|\.input\(|\.tool\s*\(|\b(?:socket|ws|client|conn|connection)\.on\s*\(|\}\s*(?::\s*\w+)?\s*,\s*(?:res|reply|response)\b|\.on\s*\(\s*['"](?:message|data)|location\.|document\.(?:URL|referrer|write)|searchParams|useSearchParams|addEventListener\s*\(\s*['"]message|innerHTML|dangerouslySetInnerHTML|\.snapshot\.|bypassSecurityTrust/
     // Middleware that leaves something on the request runs before the handlers that read it.
     const LEAVES = /\b(?:(?:_?req|request)|(?:res|response)\.locals|(?:ctx|context)\.state)\.[\w$]+\s*=[^=]/
@@ -1623,13 +1701,26 @@ export const jsTaintScanner: Scanner = {
       const program = f.ast.program as Node
       project.budget = ROOT_WORK
       const root = () => new Ctx(project, f.file, f.content, 0, 0, new Set())
-      if (serves) root().fn({ type: "Program", params: [], body: { type: "BlockStatement", body: program?.body ?? [] } } as Node, [], new EnvMap())
+      if (serves) {
+        const c = root()
+        c.fn({ type: "Program", params: [], body: { type: "BlockStatement", body: program?.body ?? [] } } as Node, [], new EnvMap())
+        if (c.thrown.length && project.thrown.length < 40) project.thrown = merge(project.thrown, c.thrown)
+      }
       // Library use: what an exported function pastes into a shell, eval or SQL text.
       if (risky) root().library(program)
       } catch (e) {
         // One file with a shape we did not expect must not take the other files' findings with it.
         ctx.log(`[js-taint] ${f.file}: ${e instanceof Error ? e.message : String(e)}`)
       }
+    }
+
+    // Error handlers once more, now that it is known what the app throws.
+    if (project.thrown.length) for (const f of files) {
+      if (project.work > MAX_WORK) break
+      if (!/\(\s*(?:e|ex|err|error)\b[^()]*,[^()]*\b_?(?:res|response|reply)\b[^()]*,|\bawait\s+next\(\s*\)|\.on\(\s*['"]error['"]\s*,\s*(?:async\s*)?\(\s*\w+\s*,\s*(?:ctx|context)\b/.test(f.content)) continue
+      project.budget = ROOT_WORK
+      try { new Ctx(project, f.file, f.content, 0, 0, new Set()).fn({ type: "Program", params: [], body: { type: "BlockStatement", body: (f.ast.program as Node)?.body ?? [] } } as Node, [], new EnvMap()) }
+      catch (e) { ctx.log(`[js-taint] ${f.file}: ${e instanceof Error ? e.message : String(e)}`) }
     }
 
     const world = jsWorld(project.modules, new Map(files.map((x) => [x.file, x.ast.program as Node])))

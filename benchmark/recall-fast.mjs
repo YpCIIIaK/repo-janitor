@@ -110,7 +110,7 @@ if (!isMainThread) {
     try {
       const { base, gone } = unpack(c)
       const meta = readMeta(c.id)
-      const files = meta.langChanged
+      const files = [...meta.langChanged, ...(meta.templatesChanged ?? [])]
       const scanner = addonScanners.find((s) => s.id === ENGINE[c.language])
       const vuln = slim(await scanner.run(dirContext(join(base, "v"))))
       let r = judge(c, vuln, [], files), visible = false

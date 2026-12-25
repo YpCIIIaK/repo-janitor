@@ -1,3 +1,4 @@
+import { readViews } from "../views"
 import { redirectRule, redirectsFollowed } from "../ssrf-redirect"
 import { mayGuard } from "../narrow"
 import { mergeSamePath } from "../merge-paths"
@@ -50,6 +51,7 @@ export const phpTaintScanner: Scanner = {
       }
     }
     if (!files) return []
+    project.views = await readViews(ctx, contents.values(), /\bview\s*\(|View::make|(?:->|::)render\w*\s*\(/i)
     project.run()
     // Stored XSS: pass 1 saw request data written into tables; pass 2 reads them back as sources.
     if (project.storedWrites.size) {
@@ -58,6 +60,7 @@ export const phpTaintScanner: Scanner = {
       if (readsBack) {
         const second = new Project()
         second.storedSources = project.storedWrites
+        second.views = project.views
         for (const f of project.allFiles()) second.add(f.file, f.content, f.ast)
         second.startFrom(project)
         // The first run's summaries are no longer needed: on a large app they are half the memory.

@@ -132,14 +132,16 @@ export const SOURCE_METHODS = new Set([
   "get_param", "get_params", "get_json_params", "get_body_params", "get_query_params", "get_file_params", "get_body",
   "get_url_params", "get_header",
   // Joomla-style input (JRequest, JInput, $app->input and ports like VikRequest)
+  // NukeViet ($nv_Request->get_string('x', 'post')), phpBB ($request->variable('x', ''))
+  "get_string", "get_title", "get_textarea", "get_editor", "get_array", "get_typed_array", "get_page", "variable", "raw_variable", "untrimmed_variable",
   "getstring", "getvar", "getraw", "getcmd", "getword", "gethtml", "getarray", "getpath", "getusername", "getemail", "getbase64",
 ])
 
 /** Typed getters of the same request objects: numbers and booleans carry no injection. */
-export const CLEAN_REQUEST_METHODS = new Set(["getint", "getuint", "getfloat", "getdouble", "getbool", "getboolean", "absint", "getalnum"])
+export const CLEAN_REQUEST_METHODS = new Set(["getint", "getuint", "getfloat", "getdouble", "getbool", "getboolean", "absint", "getalnum", "get_int", "get_float", "get_bool", "get_absint"])
 
 /** A receiver that is the HTTP request (Laravel, Symfony, PSR-7, CodeIgniter, Yii, Slim, CakePHP). */
-export const REQUEST_RECEIVER = /(?:^(?:\\?\w+\\)*\w*(?:Request|Input)$|->input$|^\$input$|^\$(?:request|req|httprequest|serverrequest|wp_rest_request|rest_request)$|^\$this->(?:request|input)$|->(?:request|query|attributes|cookies|headers|files)$|^request\(\)$|^(?:\\?\w+\\)*(?:Input|Request)$|^\$this->(?:request|input)->(?:query|request|attributes|cookies|headers|files)$|getRequest\(\)$|^Yii::\$app->request$)/i
+export const REQUEST_RECEIVER = /(?:^(?:\\?\w+\\)*\w*(?:Request|Input)$|^\$\w+_request$|->input$|^\$input$|^\$(?:request|req|httprequest|serverrequest|wp_rest_request|rest_request)$|^\$this->(?:request|input)$|->(?:request|query|attributes|cookies|headers|files)$|^request\(\)$|^(?:\\?\w+\\)*(?:Input|Request)$|^\$this->(?:request|input)->(?:query|request|attributes|cookies|headers|files)$|getRequest\(\)$|^Yii::\$app->request$)/i
 
 /** Validators that make a value safe for every sink when they hold. */
 export const VALIDATORS = new Set([
@@ -247,6 +249,7 @@ export const FUNCTION_SINKS: Record<string, { arg: number | "last"; kind: SinkKi
   mysqli_multi_query: [{ arg: 1, kind: "sql" }],
   mysqli_prepare: [{ arg: 1, kind: "sql" }],
   pg_query: [{ arg: "last", kind: "sql" }],
+  pg_exec: [{ arg: "last", kind: "sql" }],
   pg_send_query: [{ arg: 1, kind: "sql" }],
   pg_prepare: [{ arg: 2, kind: "sql" }],
   sqlite_query: [{ arg: 0, kind: "sql" }, { arg: 1, kind: "sql" }],
@@ -327,7 +330,12 @@ export const SQL_METHODS = new Set([
   "orwhereraw", "havingraw", "orhavingraw", "orderbyraw", "selectraw", "groupbyraw", "fromraw", "executequery",
   "executestatement", "executeupdate", "fetchall", "fetchassociative", "fetchallassociative", "fetchone",
   "fetchcolumn", "createquery", "createnativequery", "sql", "setquery", "loadresult", "loadassoclist", "loadobjectlist",
+  // phpBB, IP.Board, vBulletin; ADOdb
+  "sql_query", "sql_query_limit", "query_first", "query_read", "query_write", "getone", "getrow", "getall", "getcol", "getassoc", "selectlimit", "cacheexecute",
 ])
+
+/** ADOdb's names, common elsewhere: `$conn->Execute("…" . $x)` with a text that was put together. */
+export const SQL_METHOD_NEEDS_TEXT = new Set(["getone", "getrow", "getall", "getcol", "getassoc", "selectlimit", "cacheexecute"])
 
 /** Methods that need a DB-looking receiver (they are common words elsewhere). */
 export const SQL_METHOD_NEEDS_DB = new Set(["query", "exec", "prepare", "select", "insert", "update", "delete", "raw", "statement", "sql", "fetchall", "fetchone", "fetchcolumn"])

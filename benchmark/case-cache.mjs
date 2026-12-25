@@ -35,6 +35,8 @@ const LANG_FILE = {
   javascript: /\.(?:[cm]?jsx?|tsx?)$/i,
   php: /\.(?:php|phtml|inc)$/i,
 }
+/** Pages the code hands its values to: a hole can be half in the controller, half in here. */
+const TEMPLATE = /\.(?:twig|tpl|latte|volt|ctp|ejs|hbs|handlebars|mustache|pug|jade|njk|jinja2?|j2|html?)$/i
 const SKIP_DIR = /(?:^|\/)(?:node_modules|vendor|third[-_]?party|site-packages|\.venv|venv|dist|build|bower_components)\//
 const TEST_FILE = /(?:^|\/)(?:tests?|__tests__|spec|testing|fixtures?)\/|(?:^|\/)(?:test_[^/]*|[^/]*_test|[^/]*\.(?:test|spec))\.[a-z]+$/i
 const MAX_FILE = 1 << 20
@@ -87,12 +89,13 @@ export function buildSnapshot(c) {
       const m = /^\d+ blob \w+\s+(\d+|-)\t(.*)$/.exec(l)
       return m ? { size: Number(m[1]) || 0, path: m[2] } : null
     }).filter(Boolean)
-    // Only what the scanners judge: sources of the case's language and the manifests next to them.
-    const keep = listed.filter((f) => f.size <= MAX_FILE && !SKIP_DIR.test(f.path) && (langRe?.test(f.path) || MANIFEST.test(f.path))).map((f) => f.path)
+    // Only what the scanners judge: sources of the case's language, templates, and the manifests next to them.
+    const keep = listed.filter((f) => f.size <= MAX_FILE && !SKIP_DIR.test(f.path) && (langRe?.test(f.path) || TEMPLATE.test(f.path) || MANIFEST.test(f.path))).map((f) => f.path)
     const changed = git(d, ["diff", "--name-only", "HEAD", "FETCH_HEAD"]).split("\n").filter(Boolean)
     const langChanged = changed.filter((f) => langRe?.test(f) && !TEST_FILE.test(f) && !SKIP_DIR.test(f))
+    const templatesChanged = changed.filter((f) => TEMPLATE.test(f) && !langRe?.test(f) && !TEST_FILE.test(f) && !SKIP_DIR.test(f) && !/(?:^|\/)docs?\//.test(f))
     const keepSet = new Set(keep)
-    const patch = git(d, ["diff", "--binary", "HEAD", "FETCH_HEAD", "--", ...changed.filter((f) => keepSet.has(f) || (!listed.some((x) => x.path === f) && (langRe?.test(f) || MANIFEST.test(f))))])
+    const patch = git(d, ["diff", "--binary", "HEAD", "FETCH_HEAD", "--", ...changed.filter((f) => keepSet.has(f) || (!listed.some((x) => x.path === f) && (langRe?.test(f) || TEMPLATE.test(f) || MANIFEST.test(f))))])
     const list = join(d, ".rj-files")
     writeFileSync(list, keep.join("\n") + "\n")
     const t = spawnSync("tar", ["-czf", paths.tar, "-C", d, "--no-recursion", "-T", list], { maxBuffer: 1 << 26 })
@@ -103,9 +106,9 @@ export function buildSnapshot(c) {
     const app = langChanged.some((f) => { try { return serves?.test(readFileSync(join(d, f), "utf8")) } catch { return false } })
     const meta = {
       id: c.id, language: c.language, class: c.class, url: c.source.url, fixed: c.source.fixed,
-      files: keep.length, bytes: statSync(paths.tar).size, changed, langChanged, removed,
+      files: keep.length, bytes: statSync(paths.tar).size, changed, langChanged, templatesChanged, removed,
       kind: app ? "app" : "lib",
-      skip: langChanged.length ? null : "fix touches no source files of the case's language",
+      skip: langChanged.length || templatesChanged.length ? null : "fix touches no source files of the case's language and no templates",
       at: new Date().toISOString(),
     }
     writeFileSync(paths.meta, JSON.stringify(meta) + "\n")
