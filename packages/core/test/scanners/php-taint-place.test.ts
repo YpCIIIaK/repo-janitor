@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { phpTaintScanner } from "../../src/scanners/php-taint/index"
 import { htmlPlace } from "../../src/scanners/php-taint/place"
-import type { ScanContext } from "../../src/types"
+import type { ScanContext } from "../../src/scanner"
 
 async function rules(files: Record<string, string>): Promise<string[]> {
   const ctx = {

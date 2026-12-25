@@ -18,6 +18,12 @@ const here = dirname(fileURLToPath(import.meta.url))
 const resultsDir = join(here, ".results")
 const corpus = JSON.parse(readFileSync(join(here, "corpus.json"), "utf8"))
 
+/** What the corpus draw knew (private, optional): how a repo was chosen, its stars, the day it was pinned. */
+const drawPath = join(here, "extension.json")
+const draw = existsSync(drawPath) ? JSON.parse(readFileSync(drawPath, "utf8")) : { picked: [] }
+const drawn = new Map(draw.picked.map((p) => [p.url.toLowerCase(), p]))
+const drawOf = new Map(corpus.map((r) => [r.name, drawn.get(r.url.toLowerCase())]))
+
 const repos = []
 for (const r of corpus) {
   const p = join(resultsDir, `${r.name}.report.json`)
@@ -91,7 +97,8 @@ out.push(
 const identityPath = join(here, "identities.json")
 if (existsSync(identityPath)) {
   const identities = JSON.parse(readFileSync(identityPath, "utf8")).repositories ?? {}
-  const ids = repos.map((r) => identities[r.name]?.id).filter((id) => id != null)
+  // Repositories added after the audit came from GitHub search, which gives today's address: that is their identity.
+  const ids = repos.map((r) => (identities[r.name]?.canonical ?? (drawOf.get(r.name) ? urlOf(r.name) : undefined))?.toLowerCase()).filter((id) => id != null)
   if (ids.length === n) {
     json.uniqueRepositories = new Set(ids).size
     json.aliasRecords = n - json.uniqueRepositories
@@ -354,10 +361,14 @@ for (const r of repos) for (const i of r.issues) if (i.severity in json.severity
 // Pulse: how many projects have gone quiet, and what they keep shipping.
 {
   const last = (r) => (r.activity?.lastCommitAt ? Date.parse(r.activity.lastCommitAt) : null)
-  const ref = Math.max(...repos.map(last).filter(Boolean))
+  // The random layer and the drawn applications were chosen among projects pushed in the last year, so
+  // they cannot say how many go quiet; the hand-picked ones were pinned by this day. A commit dated in
+  // the future (clocks go wrong: one says 2031) counts as made on it.
+  const ref = Date.parse("2026-11-15T23:59:59Z")
+  const layerOf = new Map(corpus.map((c) => [c.name, c.layer]))
   const year = 365 * 24 * 3600 * 1000
-  const quietFor = (r) => (last(r) ? (ref - last(r)) / year : null)
-  const known = repos.filter((r) => quietFor(r) !== null)
+  const quietFor = (r) => (last(r) ? Math.max(0, ref - last(r)) / year : null)
+  const known = repos.filter((r) => quietFor(r) !== null && layerOf.get(r.name) !== "random" && !drawOf.get(r.name))
   const dormant = known.filter((r) => quietFor(r) >= 1)
   const eol = (r) => r.issues.some((i) => /^eol-/.test(i.rule ?? ""))
   json.pulse = {
@@ -387,7 +398,9 @@ for (const r of repos) for (const i of r.issues) if (i.severity in json.severity
 {
   const metaPath = join(here, "meta.json")
   const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, "utf8")) : {}
-  const withMeta = repos.map((r) => ({ r, m: meta[r.name] })).filter((x) => x.m && x.m.stars != null)
+  // deps.dev knows about half of the corpus; the draw wrote down the stars of the rest.
+  const starsOf = (r) => meta[r.name]?.stars ?? drawOf.get(r.name)?.stars
+  const withMeta = repos.map((r) => ({ r, m: { ...meta[r.name], stars: starsOf(r) } })).filter((x) => x.m.stars != null)
   const starBands = [[0, 100, "under 100"], [100, 1e3, "100–1k"], [1e3, 1e4, "1k–10k"], [1e4, 5e4, "10k–50k"], [5e4, Infinity, "50k+"]]
   json.popularity = {
     repos: withMeta.length,
@@ -603,11 +616,12 @@ for (const r of repos) for (const i of r.issues) if (i.severity in json.severity
     return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : null
   }
   const layer = new Map(corpus.map((c) => [c.name, c.layer]))
-  const picked = repos.filter((r) => layer.get(r.name) !== "random")
+  const web = repos.filter((r) => layer.get(r.name) !== "random" && drawOf.get(r.name))
+  const picked = repos.filter((r) => layer.get(r.name) !== "random" && !drawOf.get(r.name))
   const randomRepos = repos.filter((r) => layer.get(r.name) === "random")
   const rlPath = join(here, "random-layer.json")
   const rl = existsSync(rlPath) ? JSON.parse(readFileSync(rlPath, "utf8")) : { picked: [] }
-  const rStars = rl.picked.map((p) => p.stars).filter((v) => typeof v === "number").sort((a, b) => a - b)
+  const rStars = [...rl.picked, ...draw.picked.filter((p) => p.layer === "random")].map((p) => p.stars).filter((v) => typeof v === "number").sort((a, b) => a - b)
   // Bias figures describe the hand-picked part; the random layer is reported on its own.
   const stars = picked.map((r) => meta[r.name]?.stars).filter((v) => typeof v === "number").sort((a, b) => a - b)
   const hs = repos.map((r) => hist.get(r.name)).filter(Boolean)
@@ -618,10 +632,11 @@ for (const r of repos) for (const i of r.issues) if (i.severity in json.severity
     commits: hs.reduce((a, h) => a + Object.values(h.commitsByYear ?? {}).reduce((x, y) => x + y, 0), 0),
     contributorsSummed: hs.reduce((a, h) => a + (h.authorsTotal ?? 0), 0),
     handPicked: picked.length,
+    webLayer: web.length,
     randomLayer: randomRepos.length,
     randomMedianStars: rStars.length ? rStars[rStars.length >> 1] : null,
     randomPopulation: rl.population ?? null,
-    stars: stars.reduce((a, b) => a + b, 0) + rStars.reduce((a, b) => a + b, 0),
+    stars: stars.reduce((a, b) => a + b, 0) + rStars.reduce((a, b) => a + b, 0) + web.reduce((a, r) => a + (drawOf.get(r.name)?.stars ?? 0), 0),
     medianStars: stars.length ? stars[stars.length >> 1] : null,
     under1kStars: stars.length ? Number((stars.filter((v) => v < 1000).length / stars.length).toFixed(3)) : null,
     activeLastYear: Number((picked.filter((r) => (r.activity?.commitsLastYear ?? 0) > 0).length / picked.length).toFixed(3)),

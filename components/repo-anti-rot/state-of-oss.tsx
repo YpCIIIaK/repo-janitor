@@ -50,7 +50,7 @@ const T = {
     fact: {
       todo: "years: the age of the oldest TODO still in the code",
       solo: "of projects: one person wrote 80%+ of the commits",
-      quiet: "have had no commit for a year or more",
+      quiet: "of hand-picked projects: no commit for a year or more",
       pin: "pin a GitHub Action to a tag that can be moved",
     },
     people: "People and time",
@@ -63,7 +63,7 @@ const T = {
     contributors: "contributors",
     pulse: "Pulse",
     pulseL: { month: "committed in the last month", year: "quiet for a year or more", three: "quiet for three years or more" },
-    pulseEol: (q: string, a: string) => `Quiet projects ship end-of-life runtimes less often than active ones: ${q} against ${a}. Many quiet projects are finished libraries with few runtime pins.`,
+    pulseEol: (q: string, a: string) => `Quiet projects ship end-of-life runtimes less often than active ones: ${q} against ${a}. Many quiet projects are finished libraries with few runtime pins. Measured on the hand-picked repositories only, on the day they were pinned: the others were chosen because they are active.`,
     tests: "Tests and CI by language",
     testsNote: "Languages with at least 30 projects. A test file anywhere counts; this says nothing about coverage.",
     testsL: "tests",
@@ -109,10 +109,11 @@ const T = {
     dockDigest: "pin every base image by digest",
     totals: { loc: "lines of code", files: "files", commits: "commits read", stars: "GitHub stars between them" },
     chosen: "How the corpus was chosen",
-    chosenBody: (c: { repos: number; languages: number; vulnerableApps: number; medianStars: number | null; under1kStars: number | null; activeLastYear: number; labelled: number; handPicked?: number; randomLayer?: number; randomMedianStars?: number | null }) => [
+    chosenBody: (c: { repos: number; languages: number; vulnerableApps: number; medianStars: number | null; under1kStars: number | null; activeLastYear: number; labelled: number; handPicked?: number; webLayer?: number; randomLayer?: number; randomMedianStars?: number | null }) => [
       `${(c.handPicked ?? c.repos).toLocaleString("en-US")} public GitHub repositories, picked by hand in batches to cover libraries, applications, infrastructure and IaC, mobile, games, embedded, data and developer tools across ${c.languages} main languages — plus ${c.vulnerableApps} deliberately vulnerable apps, used to check that real holes are still found.`,
       "Each is pinned to one commit and scanned offline with the same build; repos whose clone exceeds 2 GB are left out.",
       `It is not a random sample. It leans towards well-known projects (median ${c.medianStars?.toLocaleString("en-US") ?? "—"} stars; ${pct(c.under1kStars ?? 0)} under 1,000) and active ones (${pct(c.activeLastYear)} had a commit in the last year), and JavaScript, TypeScript and Python are the largest groups. Read the numbers as "popular open source", not "all code".`,
+      ...(c.webLayer ? [`Another ${c.webLayer.toLocaleString("en-US")} are web applications found on GitHub by framework topic, at least 10 stars, pushed in the last year. They count in the figures on this page and make them younger and more web-heavy than the hand-picked part.`] : []),
       ...(c.randomLayer ? [`On top of that, a random layer of ${c.randomLayer.toLocaleString("en-US")} repositories drawn uniformly from active public GitHub projects (not forks, not archived, at least 10 stars, pushed in the last year — about 840,000 repositories by GitHub search; median ${c.randomMedianStars ?? "—"} stars). It is kept apart as its own track, so it can say what typical code looks like without the hand-picked bias.`] : []),
       `Precision is measured on ${c.labelled.toLocaleString("en-US")} findings checked by hand; only high and medium confidence findings are counted.`,
     ],
@@ -123,7 +124,7 @@ const T = {
     trackName: { general: "General", random: "Random layer", security: "Security", infra: "Infrastructure", mobile: "Mobile", webBackends: "Web backends" } as Record<string, string>,
     trackPlanned: "being assembled",
     trackText: {
-      general: ["Every hand-picked repository.", "Coverage and the cuts on this page."],
+      general: ["Hand-picked repositories and web applications found by topic.", "Coverage and the cuts on this page."],
       random: ["Random active public repositories.", "Corpus-wide percentages without selection bias."],
       security: ["Deliberately vulnerable apps and labs.", "Recall: known holes are still found."],
       infra: ["≥ 3 Terraform files, a Helm chart or a kustomization.", "IaC and CI rules, per format."],
@@ -208,7 +209,7 @@ const T = {
     fact: {
       todo: "лет — возраст самого старого TODO в коде",
       solo: "проектов: один человек сделал 80%+ коммитов",
-      quiet: "без единого коммита год и больше",
+      quiet: "отобранных вручную проектов: ни одного коммита год и больше",
       pin: "держат GitHub Action на теге, который можно перевесить",
     },
     people: "Люди и время",
@@ -221,7 +222,7 @@ const T = {
     contributors: "участников",
     pulse: "Пульс",
     pulseL: { month: "был коммит за последний месяц", year: "тишина год и больше", three: "тишина три года и больше" },
-    pulseEol: (q: string, a: string) => `Затихшие проекты реже тянут устаревшие рантаймы, чем активные: ${q} против ${a}. Многие из них — законченные библиотеки, которым почти нечего закреплять.`,
+    pulseEol: (q: string, a: string) => `Затихшие проекты реже тянут устаревшие рантаймы, чем активные: ${q} против ${a}. Многие из них — законченные библиотеки, которым почти нечего закреплять. Посчитано только по отобранным вручную, на день фиксации коммита: остальные мы и выбирали среди активных.`,
     tests: "Тесты и CI по языкам",
     testsNote: "Языки, где хотя бы 30 проектов. Считается любой тестовый файл; о покрытии это ничего не говорит.",
     testsL: "тесты",
@@ -267,10 +268,11 @@ const T = {
     dockDigest: "закрепляют все базовые образы по digest",
     totals: { loc: "строк кода", files: "файлов", commits: "коммитов прочитано", stars: "звёзд на GitHub у них вместе" },
     chosen: "Как отбирался корпус",
-    chosenBody: (c: { repos: number; languages: number; vulnerableApps: number; medianStars: number | null; under1kStars: number | null; activeLastYear: number; labelled: number; handPicked?: number; randomLayer?: number; randomMedianStars?: number | null }) => [
+    chosenBody: (c: { repos: number; languages: number; vulnerableApps: number; medianStars: number | null; under1kStars: number | null; activeLastYear: number; labelled: number; handPicked?: number; webLayer?: number; randomLayer?: number; randomMedianStars?: number | null }) => [
       `${(c.handPicked ?? c.repos).toLocaleString("ru-RU")} публичных репозиториев GitHub, отобранных вручную пачками так, чтобы покрыть библиотеки, приложения, инфраструктуру и IaC, мобильные проекты, игры, embedded, данные и инструменты разработчика на ${c.languages} основных языках, — плюс ${c.vulnerableApps} учебных уязвимых приложений, на которых проверяем, что настоящие дыры по-прежнему находятся.`,
       "Каждый закреплён на одном коммите и просканирован без сети одной и той же сборкой; репозитории, чей клон больше 2 ГБ, исключены.",
       `Это не случайная выборка. Она смещена к известным проектам (медиана ${c.medianStars?.toLocaleString("ru-RU") ?? "—"} звёзд; меньше 1000 звёзд у ${pct(c.under1kStars ?? 0)}) и к активным (у ${pct(c.activeLastYear)} был коммит за последний год), а крупнее всего группы JavaScript, TypeScript и Python. Читайте цифры как «популярный open source», а не «весь код».`,
+      ...(c.webLayer ? [`Ещё ${c.webLayer.toLocaleString("ru-RU")} — веб-приложения, найденные на GitHub по темам фреймворков: от 10 звёзд, с коммитом за последний год. Они входят в цифры на этой странице, поэтому данные моложе и сильнее смещены к вебу, чем ручной отбор.`] : []),
       ...(c.randomLayer ? [`Сверх этого — случайный слой из ${c.randomLayer.toLocaleString("ru-RU")} репозиториев, равномерно выбранных среди активных публичных проектов GitHub (не форки, не архивные, от 10 звёзд, с коммитом за последний год — по поиску GitHub около 840 тыс. репозиториев; медиана ${c.randomMedianStars ?? "—"} звёзд). Он считается отдельным направлением и показывает, как выглядит типичный код, без смещения ручного отбора.`] : []),
       `Точность измерена на ${c.labelled.toLocaleString("ru-RU")} находках, проверенных вручную; учитываются только находки с высокой и средней уверенностью.`,
     ],
@@ -281,7 +283,7 @@ const T = {
     trackName: { general: "Общее", random: "Случайный слой", security: "Безопасность", infra: "Инфраструктура", mobile: "Мобильные", webBackends: "Веб-бэкенды" } as Record<string, string>,
     trackPlanned: "собирается",
     trackText: {
-      general: ["Все отобранные вручную репозитории.", "Охват и разрезы на этой странице."],
+      general: ["Отобранные вручную репозитории и веб-приложения, найденные по темам.", "Охват и разрезы на этой странице."],
       random: ["Случайные активные публичные репозитории.", "Общие проценты без перекоса отбора."],
       security: ["Учебные уязвимые приложения и лаборатории.", "Полнота: известные дыры находятся."],
       infra: ["≥ 3 файлов Terraform, Helm-чарт или kustomization.", "IaC- и CI-правила по форматам."],

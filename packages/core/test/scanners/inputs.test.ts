@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { addonScanners } from "../../src/index.js"
-import type { ScanContext } from "../../src/types.js"
+import type { ScanContext } from "../../src/scanner"
 
 /**
  * Every way a popular framework hands an app what a visitor sent, each with the same shell sink.

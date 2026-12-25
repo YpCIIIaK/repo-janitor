@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { addonScanners } from "../../src/index.js"
-import type { ScanContext } from "../../src/types.js"
+import type { ScanContext } from "../../src/scanner"
 import safe from "../fixtures/taint-safe.json"
 import sinks from "../fixtures/taint-sinks.json"
 import ways from "../fixtures/taint-ways.json"

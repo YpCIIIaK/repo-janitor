@@ -1,262 +1,287 @@
 {
-  "repos": 10007,
-  "generatedAt": "2026-11-22T10:46:33.079Z",
+  "repos": 19964,
+  "generatedAt": "2026-12-25T11:34:43.443Z",
   "dataCoverage": {
-    "records": 10007,
-    "inventories": 10007,
-    "metadataSnapshots": 10007,
-    "auditedMetadataSnapshots": 1714,
+    "records": 20006,
+    "inventories": 19964,
+    "metadataSnapshots": 20003,
+    "auditedMetadataSnapshots": 11710,
     "legacyMetadataSnapshots": 8293,
-    "policyLimitedMetadataSnapshots": 339,
+    "policyLimitedMetadataSnapshots": 2676,
     "metadataOldestDay": "2026-11-09",
-    "metadataNewestDay": "2026-11-15",
+    "metadataNewestDay": "2026-12-25",
     "formats": [
       {
         "name": "JavaScript",
-        "records": 4030,
-        "files": 354611
+        "records": 9653,
+        "files": 1007921
       },
       {
         "name": "Python",
-        "records": 3117,
-        "files": 359017
+        "records": 6872,
+        "files": 968375
       },
       {
         "name": "TypeScript",
-        "records": 2255,
-        "files": 613029
-      },
-      {
-        "name": "C / C++",
-        "records": 1861,
-        "files": 335724
-      },
-      {
-        "name": "Java",
-        "records": 1213,
-        "files": 414905
-      },
-      {
-        "name": "Go",
-        "records": 1187,
-        "files": 362442
-      },
-      {
-        "name": "Kotlin",
-        "records": 904,
-        "files": 177466
-      },
-      {
-        "name": "Rust",
-        "records": 880,
-        "files": 139221
-      },
-      {
-        "name": "Swift",
-        "records": 874,
-        "files": 81363
+        "records": 5129,
+        "files": 1654411
       },
       {
         "name": "PHP",
-        "records": 751,
-        "files": 222972
+        "records": 2657,
+        "files": 1485136
+      },
+      {
+        "name": "C / C++",
+        "records": 2650,
+        "files": 582653
+      },
+      {
+        "name": "Java",
+        "records": 1873,
+        "files": 614577
+      },
+      {
+        "name": "Go",
+        "records": 1809,
+        "files": 550641
+      },
+      {
+        "name": "Rust",
+        "records": 1342,
+        "files": 192798
+      },
+      {
+        "name": "Kotlin",
+        "records": 1191,
+        "files": 213514
+      },
+      {
+        "name": "Swift",
+        "records": 1134,
+        "files": 98628
       },
       {
         "name": "Ruby",
-        "records": 684,
-        "files": 115212
+        "records": 1097,
+        "files": 218043
       },
       {
         "name": "C#",
-        "records": 653,
-        "files": 296001
+        "records": 1090,
+        "files": 506500
       },
       {
         "name": "Vue",
-        "records": 368,
-        "files": 30497
+        "records": 818,
+        "files": 79790
       },
       {
         "name": "Dart",
-        "records": 359,
-        "files": 80194
+        "records": 413,
+        "files": 90229
       },
       {
         "name": "Terraform",
-        "records": 291,
-        "files": 39504
+        "records": 375,
+        "files": 43246
       },
       {
         "name": "Scala",
-        "records": 237,
-        "files": 57901
-      },
-      {
-        "name": "Elixir",
-        "records": 152,
-        "files": 15305
+        "records": 262,
+        "files": 61716
       },
       {
         "name": "Svelte",
-        "records": 109,
-        "files": 14123
+        "records": 235,
+        "files": 28144
+      },
+      {
+        "name": "Elixir",
+        "records": 174,
+        "files": 16254
       },
       {
         "name": "Erlang",
-        "records": 90,
-        "files": 4628
+        "records": 101,
+        "files": 5215
       },
       {
         "name": "Solidity",
-        "records": 37,
-        "files": 2037
+        "records": 57,
+        "files": 3478
       }
     ]
   },
-  "uniqueRepositories": 10000,
-  "aliasRecords": 7,
+  "uniqueRepositories": 19951,
+  "aliasRecords": 13,
   "grades": {
-    "A": 3428,
-    "B": 2577,
-    "C": 2618,
-    "D": 1175,
-    "F": 209
+    "A": 7677,
+    "B": 5437,
+    "C": 4601,
+    "D": 1798,
+    "F": 451
   },
   "languages": {
     "Python": {
-      "repos": 1423,
-      "medianScore": 84,
-      "findingsPer1k": 2.27
-    },
-    "TypeScript": {
-      "repos": 1175,
-      "medianScore": 81,
-      "findingsPer1k": 2.07
+      "repos": 3845,
+      "medianScore": 86,
+      "findingsPer1k": 2.02
     },
     "JavaScript": {
-      "repos": 1022,
-      "medianScore": 85,
-      "findingsPer1k": 2.28
+      "repos": 2608,
+      "medianScore": 87,
+      "findingsPer1k": 1.9
+    },
+    "TypeScript": {
+      "repos": 2503,
+      "medianScore": 84,
+      "findingsPer1k": 1.85
+    },
+    "PHP": {
+      "repos": 2332,
+      "medianScore": 82,
+      "findingsPer1k": 1.46
     },
     "Go": {
-      "repos": 941,
-      "medianScore": 82,
-      "findingsPer1k": 1.64
+      "repos": 1368,
+      "medianScore": 83,
+      "findingsPer1k": 1.65
     },
     "other": {
-      "repos": 696,
-      "medianScore": 94,
+      "repos": 1349,
+      "medianScore": 97,
       "findingsPer1k": 0
     },
     "Java": {
-      "repos": 647,
-      "medianScore": 79,
-      "findingsPer1k": 2.41
+      "repos": 1076,
+      "medianScore": 83,
+      "findingsPer1k": 2.36
     },
     "Rust": {
-      "repos": 631,
-      "medianScore": 68,
-      "findingsPer1k": 1.99
-    },
-    "PHP": {
-      "repos": 608,
-      "medianScore": 83,
-      "findingsPer1k": 2.22
-    },
-    "C++": {
-      "repos": 503,
-      "medianScore": 67,
-      "findingsPer1k": 2.06
+      "repos": 834,
+      "medianScore": 70,
+      "findingsPer1k": 1.97
     },
     "C#": {
-      "repos": 497,
-      "medianScore": 79,
-      "findingsPer1k": 2.09
-    },
-    "Swift": {
-      "repos": 474,
-      "medianScore": 88,
-      "findingsPer1k": 2.17
-    },
-    "Kotlin": {
-      "repos": 454,
-      "medianScore": 79,
-      "findingsPer1k": 2.28
+      "repos": 782,
+      "medianScore": 83,
+      "findingsPer1k": 1.96
     },
     "Ruby": {
-      "repos": 423,
-      "medianScore": 84,
-      "findingsPer1k": 2.56
+      "repos": 691,
+      "medianScore": 83,
+      "findingsPer1k": 2.78
+    },
+    "C++": {
+      "repos": 674,
+      "medianScore": 70,
+      "findingsPer1k": 1.98
+    },
+    "Swift": {
+      "repos": 540,
+      "medianScore": 88,
+      "findingsPer1k": 2.09
     },
     "C": {
-      "repos": 317,
-      "medianScore": 73,
-      "findingsPer1k": 1.32
+      "repos": 530,
+      "medianScore": 79,
+      "findingsPer1k": 1.31
+    },
+    "Kotlin": {
+      "repos": 524,
+      "medianScore": 80,
+      "findingsPer1k": 2.25
     },
     "Scala": {
-      "repos": 196,
+      "repos": 209,
       "medianScore": 66,
       "findingsPer1k": 3.76
+    },
+    "Vue": {
+      "repos": 82,
+      "medianScore": 81,
+      "findingsPer1k": 2.78
+    },
+    "Svelte": {
+      "repos": 17,
+      "medianScore": 92,
+      "findingsPer1k": 6.48
     }
   },
   "ruleShare": {
-    "duplicate": 0.661,
-    "bus-factor": 0.63,
-    "workflow-action-tag-first-party": 0.555,
-    "workflow-no-permissions": 0.468,
-    "todo": 0.464,
-    "workflow-action-tag": 0.449,
-    "hygiene-no-tests": 0.275,
-    "commented-code": 0.267,
-    "hygiene-no-ci": 0.261,
-    "dead-export": 0.18,
-    "doc-link": 0.171,
-    "eol-node": 0.121,
-    "hygiene-no-license": 0.112,
-    "eol-python": 0.074,
-    "skipped-test": 0.056,
-    "config-conflict": 0.052,
-    "lockfile-missing": 0.043,
-    "ci-no-pr-trigger": 0.038,
-    "docker-latest": 0.021,
-    "docs-badge": 0.017,
-    "dead-uikit": 0.015,
-    "insecure-sql-interpolated": 0.011,
-    "hygiene-no-readme": 0.009,
-    "insecure-weak-password-hash": 0.009,
-    "eol-runner": 0.009
+    "duplicate": 0.653,
+    "bus-factor": 0.584,
+    "workflow-action-tag-first-party": 0.539,
+    "workflow-no-permissions": 0.424,
+    "workflow-action-tag": 0.418,
+    "todo": 0.393,
+    "hygiene-no-ci": 0.29,
+    "hygiene-no-tests": 0.286,
+    "commented-code": 0.244,
+    "dead-export": 0.217,
+    "doc-link": 0.165,
+    "hygiene-no-license": 0.137,
+    "eol-node": 0.132,
+    "eol-python": 0.075,
+    "lockfile-missing": 0.065,
+    "skipped-test": 0.06,
+    "config-conflict": 0.047,
+    "ci-no-pr-trigger": 0.04,
+    "dead-uikit": 0.029,
+    "insecure-sql-interpolated": 0.021,
+    "docker-latest": 0.019,
+    "docs-badge": 0.015,
+    "insecure-weak-password-hash": 0.015,
+    "insecure-ssrf": 0.012,
+    "hygiene-no-readme": 0.011
   },
   "ci": {
-    "withActions": 6966,
-    "unpinned": 5873,
-    "thirdPartyUnpinned": 4496,
-    "noPermissions": 4681
+    "withActions": 13614,
+    "unpinned": 11288,
+    "thirdPartyUnpinned": 8343,
+    "noPermissions": 8460
   },
   "eol": {
     "node": {
-      "repos": 2195,
-      "eol": 825
+      "repos": 7652,
+      "eol": 2503
     },
     "python": {
-      "repos": 1423,
-      "eol": 486
+      "repos": 3845,
+      "eol": 1109
     }
   },
   "checklist": {
-    "readme": 0.003,
-    "license": 0.001,
-    "contributing": 0.037,
-    "security": 0.021,
-    "codeOfConduct": 0.019,
-    "changelog": 0.001,
-    "ci": 0.736,
-    "tests": 0.644
+    "readme": 0.985,
+    "license": 0.842,
+    "contributing": 0.332,
+    "security": 0.197,
+    "codeOfConduct": 0.157,
+    "changelog": 0.299,
+    "ci": 0.709,
+    "tests": 0.702
   },
   "todo": {
-    "dated": 179175,
-    "medianDays": 1251,
-    "overFiveYears": 66996,
+    "dated": 310672,
+    "medianDays": 929,
+    "overFiveYears": 94703,
     "oldest": [
+      {
+        "repo": "LineageOS/android_external_openssh",
+        "location": "sshconnect.c:1339",
+        "years": 27.1
+      },
+      {
+        "repo": "raforg/daemon",
+        "location": "libslack/getopt.c:702",
+        "years": 27
+      },
+      {
+        "repo": "LineageOS/android_external_openssh",
+        "location": "channels.c:1129",
+        "years": 26.7
+      },
       {
         "repo": "apache/xerces2-j",
         "location": "src/org/apache/xml/serialize/HTMLSerializer.java:865",
@@ -266,50 +291,35 @@
         "repo": "apache/xerces2-j",
         "location": "src/org/apache/xml/serialize/OutputFormat.java:868",
         "years": 26.7
-      },
-      {
-        "repo": "orocos-toolchain/log4cpp",
-        "location": "src/NDC.cpp:125",
-        "years": 26
-      },
-      {
-        "repo": "apache/xerces2-j",
-        "location": "src/org/apache/xerces/jaxp/DefaultValidationErrorHandler.java:32",
-        "years": 25.8
-      },
-      {
-        "repo": "apache/xerces2-j",
-        "location": "src/org/apache/xerces/jaxp/SAXParserFactoryImpl.java:134",
-        "years": 25.8
       }
     ]
   },
   "activity": {
-    "active": 12,
-    "activeMedian": 94,
-    "quiet": 9995,
-    "quietMedian": 82
+    "active": 8154,
+    "activeMedian": 79,
+    "quiet": 7028,
+    "quietMedian": 88
   },
   "sizeBands": [
     {
       "label": "< 5k lines",
-      "repos": 4172,
-      "medianScore": 91
+      "repos": 8315,
+      "medianScore": 93
     },
     {
       "label": "5k–50k",
-      "repos": 3732,
-      "medianScore": 73
+      "repos": 7217,
+      "medianScore": 78
     },
     {
       "label": "50k–200k",
-      "repos": 1473,
-      "medianScore": 66
+      "repos": 2864,
+      "medianScore": 70
     },
     {
       "label": "> 200k",
-      "repos": 630,
-      "medianScore": 66
+      "repos": 1568,
+      "medianScore": 73
     }
   ],
   "best": [
@@ -366,6 +376,13 @@
   ],
   "worst": [
     {
+      "language": "Java",
+      "size": "very large",
+      "score": 0,
+      "findings": 4972,
+      "top": "todo"
+    },
+    {
       "language": "C++",
       "size": "very large",
       "score": 0,
@@ -373,56 +390,49 @@
       "top": "todo"
     },
     {
-      "language": "Ruby",
-      "size": "very large",
-      "score": 0,
-      "findings": 771,
-      "top": "todo"
-    },
-    {
-      "language": "PHP",
-      "size": "very large",
-      "score": 0,
-      "findings": 628,
-      "top": "todo"
-    },
-    {
-      "language": "C",
-      "size": "very large",
-      "score": 0,
-      "findings": 549,
-      "top": "todo"
-    },
-    {
-      "language": "Python",
-      "size": "very large",
-      "score": 0,
-      "findings": 477,
-      "top": "dead-code"
-    },
-    {
-      "language": "Python",
-      "size": "very large",
-      "score": 0,
-      "findings": 322,
-      "top": "todo"
-    },
-    {
-      "language": "PHP",
+      "language": "JavaScript",
       "size": "large",
       "score": 0,
-      "findings": 321,
+      "findings": 1563,
       "top": "todo"
     },
     {
-      "language": "JavaScript",
+      "language": "PHP",
       "size": "very large",
       "score": 0,
-      "findings": 312,
+      "findings": 1039,
+      "top": "todo"
+    },
+    {
+      "language": "PHP",
+      "size": "very large",
+      "score": 0,
+      "findings": 959,
+      "top": "todo"
+    },
+    {
+      "language": "PHP",
+      "size": "very large",
+      "score": 0,
+      "findings": 860,
+      "top": "todo"
+    },
+    {
+      "language": "PHP",
+      "size": "very large",
+      "score": 0,
+      "findings": 843,
+      "top": "todo"
+    },
+    {
+      "language": "PHP",
+      "size": "very large",
+      "score": 0,
+      "findings": 821,
       "top": "todo"
     }
   ],
-  "medianScore": 82,
+  "medianScore": 85,
   "vulnerableApps": [
     {
       "repo": "ine-labs/AWSGoat",
@@ -433,13 +443,13 @@
     {
       "repo": "zhuifengshaonianhanlu/pikachu",
       "language": "PHP",
-      "high": 44,
+      "high": 45,
       "crossFile": 3
     },
     {
       "repo": "digininja/DVWA",
       "language": "PHP",
-      "high": 38,
+      "high": 42,
       "crossFile": 0
     },
     {
@@ -497,6 +507,12 @@
       "crossFile": 7
     },
     {
+      "repo": "snoopysecurity/dvws",
+      "language": "PHP",
+      "high": 7,
+      "crossFile": 2
+    },
+    {
       "repo": "adeyosemanputra/pygoat",
       "language": "Python",
       "high": 6,
@@ -507,12 +523,6 @@
       "language": "JavaScript",
       "high": 6,
       "crossFile": 0
-    },
-    {
-      "repo": "snoopysecurity/dvws",
-      "language": "PHP",
-      "high": 6,
-      "crossFile": 2
     },
     {
       "repo": "stamparm/DSVW",
@@ -575,6 +585,12 @@
       "crossFile": 0
     },
     {
+      "repo": "OWASP/iGoat-Swift",
+      "language": "C",
+      "high": 2,
+      "crossFile": 0
+    },
+    {
       "repo": "bridgecrewio/cfngoat",
       "language": "other",
       "high": 2,
@@ -633,12 +649,6 @@
       "language": "Java",
       "high": 1,
       "crossFile": 1
-    },
-    {
-      "repo": "OWASP/iGoat-Swift",
-      "language": "C",
-      "high": 1,
-      "crossFile": 0
     },
     {
       "repo": "madhuakula/kubernetes-goat",
@@ -777,831 +787,843 @@
       "language": "PHP",
       "high": 0,
       "crossFile": 0
+    },
+    {
+      "repo": "harekrishnarai/Damn-vulnerable-sca",
+      "language": "Java",
+      "high": 0,
+      "crossFile": 0
     }
   ],
   "practices": [
     {
       "key": "scorecard",
       "label": "OpenSSF Scorecard",
-      "repos": 123,
-      "rawScoreGap": 1,
-      "scoreGap": 6.414634146341464,
-      "densityGap": -1.1134420312834037
-    },
-    {
-      "key": "tsconfig",
-      "label": "TypeScript",
-      "repos": 1077,
-      "rawScoreGap": 0,
-      "scoreGap": 1.765088207985144,
-      "densityGap": 0.05829665508124229
+      "repos": 249,
+      "rawScoreGap": 2,
+      "scoreGap": 8.46987951807229,
+      "densityGap": -1.145848796080609
     },
     {
       "key": "security",
       "label": "SECURITY.md",
-      "repos": 1567,
-      "rawScoreGap": -9,
-      "scoreGap": 0.9700063816209317,
-      "densityGap": -0.4583723123108122
+      "repos": 3812,
+      "rawScoreGap": -5,
+      "scoreGap": 3.6647214854111407,
+      "densityGap": -0.49602478896728014
+    },
+    {
+      "key": "tsconfig",
+      "label": "TypeScript",
+      "repos": 2360,
+      "rawScoreGap": 0,
+      "scoreGap": 2.7177966101694917,
+      "densityGap": 0.3011133725546126
     },
     {
       "key": "eslintFlat",
       "label": "ESLint flat config",
-      "repos": 524,
-      "rawScoreGap": -5,
-      "scoreGap": 0.29389312977099236,
-      "densityGap": -0.47512652179303266
-    },
-    {
-      "key": "prettier",
-      "label": "Prettier",
-      "repos": 584,
-      "rawScoreGap": -7,
-      "scoreGap": -2.7294520547945207,
-      "densityGap": 0.49786910811677376
-    },
-    {
-      "key": "codeql",
-      "label": "CodeQL",
-      "repos": 585,
-      "rawScoreGap": -13,
-      "scoreGap": -2.7846153846153845,
-      "densityGap": -0.021520677807001502
-    },
-    {
-      "key": "renovate",
-      "label": "Renovate",
-      "repos": 468,
-      "rawScoreGap": -4,
-      "scoreGap": -3.2564102564102564,
-      "densityGap": 0.40917763735983115
-    },
-    {
-      "key": "editorconfig",
-      "label": ".editorconfig",
-      "repos": 1760,
-      "rawScoreGap": -9,
-      "scoreGap": -3.4988636363636365,
-      "densityGap": 0.09191489232095078
-    },
-    {
-      "key": "codeowners",
-      "label": "CODEOWNERS",
-      "repos": 967,
-      "rawScoreGap": -12,
-      "scoreGap": -3.717683557394002,
-      "densityGap": 0.13562192678516877
+      "repos": 1333,
+      "rawScoreGap": -1,
+      "scoreGap": 2.579144786196549,
+      "densityGap": -0.4229044758978635
     },
     {
       "key": "contributing",
       "label": "CONTRIBUTING",
-      "repos": 3151,
-      "rawScoreGap": -13,
-      "scoreGap": -4.175050301810865,
-      "densityGap": -0.1191118738000858
-    },
-    {
-      "key": "prTemplate",
-      "label": "PR template",
-      "repos": 1791,
-      "rawScoreGap": -15,
-      "scoreGap": -4.257956448911223,
-      "densityGap": 0.03642752888080234
-    },
-    {
-      "key": "devcontainer",
-      "label": "Dev container",
-      "repos": 383,
-      "rawScoreGap": -15,
-      "scoreGap": -4.942558746736292,
-      "densityGap": -0.03625588275701483
+      "repos": 6218,
+      "rawScoreGap": -9,
+      "scoreGap": -2.2590610976872627,
+      "densityGap": -0.1276065836015593
     },
     {
       "key": "dependabot",
       "label": "Dependabot",
-      "repos": 2174,
-      "rawScoreGap": -12,
-      "scoreGap": -5.0570377184912605,
-      "densityGap": 0.09616131779919805
+      "repos": 4493,
+      "rawScoreGap": -7,
+      "scoreGap": -2.8079234364567105,
+      "densityGap": 0.12626974807512545
     },
     {
-      "key": "changeset",
-      "label": "Changesets",
-      "repos": 107,
-      "rawScoreGap": -16,
-      "scoreGap": -5.654205607476635,
-      "densityGap": 0.17778351835799364
+      "key": "prTemplate",
+      "label": "PR template",
+      "repos": 3596,
+      "rawScoreGap": -10,
+      "scoreGap": -2.9285317018909898,
+      "densityGap": -0.05345877805865798
+    },
+    {
+      "key": "prettier",
+      "label": "Prettier",
+      "repos": 1321,
+      "rawScoreGap": -6,
+      "scoreGap": -3.037093111279334,
+      "densityGap": 0.9265259852279436
+    },
+    {
+      "key": "codeowners",
+      "label": "CODEOWNERS",
+      "repos": 1747,
+      "rawScoreGap": -8,
+      "scoreGap": -3.9708070978820835,
+      "densityGap": 0.07050902564127841
     },
     {
       "key": "issueTemplates",
       "label": "Issue templates",
-      "repos": 2892,
-      "rawScoreGap": -17,
-      "scoreGap": -5.884157343919163,
-      "densityGap": 0.3096853689523996
+      "repos": 5433,
+      "rawScoreGap": -12,
+      "scoreGap": -4.1847930702598655,
+      "densityGap": 0.20711618663607573
+    },
+    {
+      "key": "renovate",
+      "label": "Renovate",
+      "repos": 884,
+      "rawScoreGap": -5,
+      "scoreGap": -4.392533936651584,
+      "densityGap": 0.5869671195992072
+    },
+    {
+      "key": "codeql",
+      "label": "CodeQL",
+      "repos": 1178,
+      "rawScoreGap": -10,
+      "scoreGap": -4.542444821731749,
+      "densityGap": 0.2881120606076318
+    },
+    {
+      "key": "editorconfig",
+      "label": ".editorconfig",
+      "repos": 3509,
+      "rawScoreGap": -9,
+      "scoreGap": -5.030493017953833,
+      "densityGap": 0.3406352091425654
+    },
+    {
+      "key": "devcontainer",
+      "label": "Dev container",
+      "repos": 675,
+      "rawScoreGap": -13,
+      "scoreGap": -6.672592592592593,
+      "densityGap": 0.21579816438022728
     },
     {
       "key": "preCommit",
       "label": "pre-commit",
-      "repos": 492,
-      "rawScoreGap": -14,
-      "scoreGap": -7.128048780487805,
-      "densityGap": -0.08806691340270656
+      "repos": 1138,
+      "rawScoreGap": -12,
+      "scoreGap": -6.891915641476274,
+      "densityGap": 0.1471999680758779
+    },
+    {
+      "key": "changeset",
+      "label": "Changesets",
+      "repos": 189,
+      "rawScoreGap": -16,
+      "scoreGap": -8.603174603174603,
+      "densityGap": 0.8442172755990692
     }
   ],
   "scoreHistogram": [
-    58,
-    24,
-    39,
-    88,
-    277,
-    898,
-    2033,
-    1224,
-    1938,
-    3428
+    153,
+    48,
+    82,
+    168,
+    410,
+    1388,
+    3435,
+    2557,
+    4046,
+    7677
   ],
   "severity": {
-    "critical": 2000,
-    "warning": 220504,
-    "info": 286150
+    "critical": 5358,
+    "warning": 362420,
+    "info": 584239
   },
   "exposure": {
-    "injection": 0.039,
-    "critical": 0.046,
-    "iac": 0.011,
-    "docker": 0.026,
-    "noLockfile": 0.043
+    "injection": 0.061,
+    "critical": 0.059,
+    "iac": 0.012,
+    "docker": 0.025,
+    "noLockfile": 0.065
   },
   "busFactor": {
-    "repos": 10007,
-    "over80": 0.311,
+    "repos": 19964,
+    "over80": 0.38,
     "bands": [
       {
         "label": "under 50%",
-        "share": 0.393
+        "share": 0.318
       },
       {
         "label": "50–80%",
-        "share": 0.296
+        "share": 0.302
       },
       {
         "label": "80–95%",
-        "share": 0.154
+        "share": 0.172
       },
       {
         "label": "95% or more",
-        "share": 0.157
+        "share": 0.208
       }
     ],
-    "medianAuthors": 17,
+    "medianAuthors": 9,
     "bySize": [
       {
         "size": "small",
-        "repos": 4172,
-        "over80": 0.353
+        "repos": 8315,
+        "over80": 0.413
       },
       {
         "size": "mid-size",
-        "repos": 3732,
-        "over80": 0.311
+        "repos": 7217,
+        "over80": 0.377
       },
       {
         "size": "large",
-        "repos": 1473,
-        "over80": 0.258
+        "repos": 2864,
+        "over80": 0.334
       },
       {
         "size": "very large",
-        "repos": 630,
-        "over80": 0.165
+        "repos": 1568,
+        "over80": 0.303
       }
     ]
   },
   "age": [
     {
       "label": "before 2010",
-      "repos": 349,
+      "repos": 492,
       "medianScore": 67,
-      "medianAuthors": 143
+      "medianAuthors": 124
     },
     {
       "label": "2010–2014",
-      "repos": 1605,
-      "medianScore": 80,
-      "medianAuthors": 69
+      "repos": 2390,
+      "medianScore": 79,
+      "medianAuthors": 54
     },
     {
       "label": "2015–2018",
-      "repos": 2477,
-      "medianScore": 80,
-      "medianAuthors": 32
+      "repos": 4013,
+      "medianScore": 82,
+      "medianAuthors": 23
     },
     {
       "label": "2019–2022",
-      "repos": 2511,
-      "medianScore": 77,
-      "medianAuthors": 16
+      "repos": 4745,
+      "medianScore": 81,
+      "medianAuthors": 10
     },
     {
       "label": "2023 or later",
-      "repos": 3065,
-      "medianScore": 87,
-      "medianAuthors": 4
+      "repos": 8324,
+      "medianScore": 88,
+      "medianAuthors": 3
     }
   ],
   "pulse": {
-    "repos": 15,
-    "activeLastMonth": 0.867,
-    "quietOverYear": 0.067,
-    "quietOverThreeYears": 0.067,
-    "dormantWithEol": 0,
-    "activeWithEol": 0
+    "repos": 8309,
+    "activeLastMonth": 0.461,
+    "quietOverYear": 0.143,
+    "quietOverThreeYears": 0.056,
+    "dormantWithEol": 0.18,
+    "activeWithEol": 0.197
   },
   "testsByLanguage": [
     {
+      "language": "Ruby",
+      "repos": 691,
+      "withTests": 0.931,
+      "withCi": 0.906
+    },
+    {
       "language": "Scala",
-      "repos": 196,
-      "withTests": 0.923,
-      "withCi": 0.888
+      "repos": 209,
+      "withTests": 0.919,
+      "withCi": 0.876
     },
     {
       "language": "Go",
-      "repos": 941,
-      "withTests": 0.909,
-      "withCi": 0.884
-    },
-    {
-      "language": "Ruby",
-      "repos": 423,
-      "withTests": 0.908,
-      "withCi": 0.91
+      "repos": 1368,
+      "withTests": 0.904,
+      "withCi": 0.867
     },
     {
       "language": "PHP",
-      "repos": 608,
-      "withTests": 0.794,
-      "withCi": 0.763
-    },
-    {
-      "language": "TypeScript",
-      "repos": 1175,
-      "withTests": 0.773,
-      "withCi": 0.822
+      "repos": 2332,
+      "withTests": 0.831,
+      "withCi": 0.752
     },
     {
       "language": "Java",
-      "repos": 647,
-      "withTests": 0.759,
-      "withCi": 0.652
+      "repos": 1076,
+      "withTests": 0.811,
+      "withCi": 0.683
+    },
+    {
+      "language": "TypeScript",
+      "repos": 2503,
+      "withTests": 0.78,
+      "withCi": 0.795
     },
     {
       "language": "Kotlin",
-      "repos": 454,
-      "withTests": 0.703,
-      "withCi": 0.773
+      "repos": 524,
+      "withTests": 0.746,
+      "withCi": 0.767
     },
     {
       "language": "Rust",
-      "repos": 631,
-      "withTests": 0.696,
-      "withCi": 0.902
+      "repos": 834,
+      "withTests": 0.716,
+      "withCi": 0.888
     },
     {
       "language": "Python",
-      "repos": 1423,
-      "withTests": 0.643,
-      "withCi": 0.635
-    },
-    {
-      "language": "JavaScript",
-      "repos": 1022,
-      "withTests": 0.591,
-      "withCi": 0.675
+      "repos": 3845,
+      "withTests": 0.701,
+      "withCi": 0.67
     },
     {
       "language": "C++",
-      "repos": 503,
-      "withTests": 0.515,
-      "withCi": 0.722
+      "repos": 674,
+      "withTests": 0.662,
+      "withCi": 0.682
+    },
+    {
+      "language": "JavaScript",
+      "repos": 2608,
+      "withTests": 0.62,
+      "withCi": 0.629
     },
     {
       "language": "Swift",
-      "repos": 474,
-      "withTests": 0.515,
-      "withCi": 0.7
+      "repos": 540,
+      "withTests": 0.604,
+      "withCi": 0.687
     },
     {
       "language": "C",
-      "repos": 317,
-      "withTests": 0.495,
-      "withCi": 0.58
+      "repos": 530,
+      "withTests": 0.562,
+      "withCi": 0.54
+    },
+    {
+      "language": "Vue",
+      "repos": 82,
+      "withTests": 0.537,
+      "withCi": 0.671
     },
     {
       "language": "C#",
-      "repos": 497,
-      "withTests": 0.408,
-      "withCi": 0.692
+      "repos": 782,
+      "withTests": 0.52,
+      "withCi": 0.72
     }
   ],
   "popularity": {
-    "repos": 6355,
+    "repos": 16312,
     "bands": [
       {
         "label": "under 100",
-        "repos": 386,
-        "medianScore": 86,
-        "gradeA": 0.409,
-        "density": 2.87
+        "repos": 7074,
+        "medianScore": 89,
+        "gradeA": 0.484,
+        "density": 1.93
       },
       {
         "label": "100–1k",
-        "repos": 2355,
+        "repos": 4648,
         "medianScore": 83,
-        "gradeA": 0.343,
-        "density": 2.77
+        "gradeA": 0.335,
+        "density": 2.15
       },
       {
         "label": "1k–10k",
-        "repos": 2125,
-        "medianScore": 75,
-        "gradeA": 0.262,
-        "density": 2.22
+        "repos": 3021,
+        "medianScore": 76,
+        "gradeA": 0.26,
+        "density": 1.81
       },
       {
         "label": "10k–50k",
-        "repos": 1296,
-        "medianScore": 66,
-        "gradeA": 0.149,
-        "density": 1.34
+        "repos": 1368,
+        "medianScore": 67,
+        "gradeA": 0.148,
+        "density": 1.28
       },
       {
         "label": "50k+",
-        "repos": 193,
-        "medianScore": 69,
-        "gradeA": 0.223,
-        "density": 1.08
+        "repos": 201,
+        "medianScore": 68,
+        "gradeA": 0.219,
+        "density": 1.03
       }
     ]
   },
   "licenses": [
     {
+      "license": "other or none",
+      "share": 0.497
+    },
+    {
       "license": "MIT",
-      "share": 0.443
+      "share": 0.289
     },
     {
       "license": "Apache-2.0",
-      "share": 0.239
-    },
-    {
-      "license": "other or none",
-      "share": 0.188
+      "share": 0.126
     },
     {
       "license": "GPL-3.0",
-      "share": 0.052
+      "share": 0.032
     },
     {
       "license": "BSD-3-Clause",
-      "share": 0.033
+      "share": 0.021
     },
     {
       "license": "AGPL-3.0",
-      "share": 0.024
+      "share": 0.019
     },
     {
       "license": "GPL-2.0",
-      "share": 0.011
+      "share": 0.01
     },
     {
       "license": "others",
-      "share": 0.01
+      "share": 0.006
     }
   ],
   "scorecard": {
-    "repos": 3365,
-    "medianScorecard": 4.3,
-    "spearman": -0.21,
+    "repos": 4686,
+    "medianScorecard": 4.2,
+    "spearman": -0.19,
     "bands": [
       {
         "label": "0–4",
-        "repos": 1441,
-        "medianOurScore": 82
+        "repos": 2046,
+        "medianOurScore": 84
       },
       {
         "label": "4–6",
-        "repos": 1315,
-        "medianOurScore": 69
+        "repos": 1835,
+        "medianOurScore": 72
       },
       {
         "label": "6–8",
-        "repos": 532,
-        "medianOurScore": 66
+        "repos": 687,
+        "medianOurScore": 68
       },
       {
         "label": "8–10",
-        "repos": 77,
-        "medianOurScore": 70
+        "repos": 118,
+        "medianOurScore": 87
       }
     ],
     "pinned": {
-      "repos": 2688,
-      "flaggedWhenScorecardGood": 0.14,
-      "flaggedWhenScorecardBad": 0.919
+      "repos": 3648,
+      "flaggedWhenScorecardGood": 0.116,
+      "flaggedWhenScorecardBad": 0.912
     },
     "tokens": {
-      "repos": 2585,
-      "flaggedWhenScorecardGood": 0.008,
-      "flaggedWhenScorecardBad": 0.866
+      "repos": 3500,
+      "flaggedWhenScorecardGood": 0.007,
+      "flaggedWhenScorecardBad": 0.862
     }
   },
   "dependencyLicenses": {
     "published": false,
-    "npmRepos": 3156,
-    "anyShipped": 0.008,
+    "npmRepos": 7674,
+    "anyShipped": 0.009,
     "network": 0.002,
-    "strong": 0.006,
+    "strong": 0.007,
     "proprietary": 0.001,
-    "devOnly": 0.042
+    "devOnly": 0.055
   },
   "vulnerableDeps": {
-    "repos": 10007,
-    "checkedAt": "2026-11-22",
-    "any": 0.376,
-    "shipped": 0.33,
-    "critical": 0.175,
-    "medianAffected": 11,
+    "repos": 19962,
+    "checkedAt": "2026-12-25",
+    "any": 0.424,
+    "shipped": 0.382,
+    "critical": 0.226,
+    "medianAffected": 12,
     "byEcosystem": [
       {
         "ecosystem": "Go",
-        "repos": 1089,
-        "share": 0.595
+        "repos": 1679,
+        "share": 0.553
       },
       {
         "ecosystem": "Packagist",
-        "repos": 606,
-        "share": 0.533
+        "repos": 2307,
+        "share": 0.517
       },
       {
         "ecosystem": "crates.io",
-        "repos": 847,
-        "share": 0.511
+        "repos": 1293,
+        "share": 0.473
       },
       {
         "ecosystem": "npm",
-        "repos": 3192,
-        "share": 0.395
-      },
-      {
-        "ecosystem": "RubyGems",
-        "repos": 603,
-        "share": 0.358
+        "repos": 7718,
+        "share": 0.432
       },
       {
         "ecosystem": "PyPI",
-        "repos": 1677,
-        "share": 0.321
+        "repos": 4175,
+        "share": 0.383
+      },
+      {
+        "ecosystem": "RubyGems",
+        "repos": 960,
+        "share": 0.366
       }
     ],
     "topPackages": [
       {
-        "name": "golang.org/x/net",
-        "share": 0.043
+        "name": "cross-spawn",
+        "share": 0.063
       },
       {
         "name": "minimatch",
-        "share": 0.041
+        "share": 0.048
       },
       {
-        "name": "golang.org/x/crypto",
-        "share": 0.039
+        "name": "semver",
+        "share": 0.045
       },
       {
         "name": "brace-expansion",
-        "share": 0.034
-      },
-      {
-        "name": "source-map-js",
-        "share": 0.031
+        "share": 0.039
       },
       {
         "name": "qs",
-        "share": 0.03
+        "share": 0.039
       },
       {
-        "name": "form-data",
-        "share": 0.027
+        "name": "source-map-js",
+        "share": 0.036
       },
       {
-        "name": "postcss",
-        "share": 0.027
-      },
-      {
-        "name": "zod",
-        "share": 0.027
+        "name": "ws",
+        "share": 0.033
       },
       {
         "name": "nanoid",
-        "share": 0.027
+        "share": 0.032
+      },
+      {
+        "name": "zod",
+        "share": 0.032
+      },
+      {
+        "name": "postcss",
+        "share": 0.032
       }
     ]
   },
   "toolWars": {
     "jsPackageManagers": {
       "2016": {
-        "repos": 50,
-        "packageLock": 0.02,
-        "yarnLock": 0.98,
+        "repos": 70,
+        "packageLock": 0.014,
+        "yarnLock": 0.986,
         "pnpmLock": 0,
         "bunLock": 0
       },
       "2017": {
-        "repos": 293,
-        "packageLock": 0.706,
-        "yarnLock": 0.457,
+        "repos": 464,
+        "packageLock": 0.677,
+        "yarnLock": 0.468,
         "pnpmLock": 0,
         "bunLock": 0
       },
       "2018": {
-        "repos": 512,
-        "packageLock": 0.678,
-        "yarnLock": 0.451,
+        "repos": 896,
+        "packageLock": 0.702,
+        "yarnLock": 0.421,
         "pnpmLock": 0,
         "bunLock": 0
       },
       "2019": {
-        "repos": 674,
-        "packageLock": 0.675,
-        "yarnLock": 0.433,
+        "repos": 1217,
+        "packageLock": 0.698,
+        "yarnLock": 0.4,
         "pnpmLock": 0.001,
         "bunLock": 0
       },
       "2020": {
-        "repos": 850,
-        "packageLock": 0.656,
-        "yarnLock": 0.432,
+        "repos": 1585,
+        "packageLock": 0.687,
+        "yarnLock": 0.391,
         "pnpmLock": 0.006,
         "bunLock": 0
       },
       "2021": {
-        "repos": 1007,
-        "packageLock": 0.638,
-        "yarnLock": 0.405,
-        "pnpmLock": 0.029,
+        "repos": 1939,
+        "packageLock": 0.67,
+        "yarnLock": 0.379,
+        "pnpmLock": 0.026,
         "bunLock": 0
       },
       "2022": {
-        "repos": 1133,
-        "packageLock": 0.612,
-        "yarnLock": 0.364,
-        "pnpmLock": 0.091,
-        "bunLock": 0.001
+        "repos": 2260,
+        "packageLock": 0.647,
+        "yarnLock": 0.341,
+        "pnpmLock": 0.077,
+        "bunLock": 0
       },
       "2023": {
-        "repos": 1236,
-        "packageLock": 0.584,
-        "yarnLock": 0.324,
-        "pnpmLock": 0.147,
-        "bunLock": 0.003
+        "repos": 2591,
+        "packageLock": 0.626,
+        "yarnLock": 0.297,
+        "pnpmLock": 0.129,
+        "bunLock": 0.006
       },
       "2024": {
-        "repos": 1339,
-        "packageLock": 0.573,
-        "yarnLock": 0.28,
-        "pnpmLock": 0.191,
-        "bunLock": 0.016
+        "repos": 2880,
+        "packageLock": 0.618,
+        "yarnLock": 0.252,
+        "pnpmLock": 0.166,
+        "bunLock": 0.021
       },
       "2025": {
-        "repos": 1504,
-        "packageLock": 0.561,
-        "yarnLock": 0.225,
-        "pnpmLock": 0.232,
-        "bunLock": 0.031
+        "repos": 3384,
+        "packageLock": 0.611,
+        "yarnLock": 0.199,
+        "pnpmLock": 0.203,
+        "bunLock": 0.039
       },
       "2026": {
-        "repos": 1830,
-        "packageLock": 0.563,
-        "yarnLock": 0.153,
-        "pnpmLock": 0.268,
-        "bunLock": 0.046
+        "repos": 4618,
+        "packageLock": 0.617,
+        "yarnLock": 0.121,
+        "pnpmLock": 0.234,
+        "bunLock": 0.058
       }
     },
     "pythonPackaging": {
       "2016": {
-        "repos": 112,
+        "repos": 235,
         "requirements": 1,
         "pipenv": 0,
         "poetryLock": 0,
         "uvLock": 0
       },
       "2017": {
-        "repos": 149,
-        "requirements": 0.993,
-        "pipenv": 0.02,
+        "repos": 309,
+        "requirements": 0.977,
+        "pipenv": 0.042,
         "poetryLock": 0,
         "uvLock": 0
       },
       "2018": {
-        "repos": 182,
-        "requirements": 0.945,
-        "pipenv": 0.099,
-        "poetryLock": 0.011,
+        "repos": 392,
+        "requirements": 0.908,
+        "pipenv": 0.13,
+        "poetryLock": 0.01,
         "uvLock": 0
       },
       "2019": {
-        "repos": 216,
-        "requirements": 0.907,
-        "pipenv": 0.125,
-        "poetryLock": 0.042,
+        "repos": 488,
+        "requirements": 0.875,
+        "pipenv": 0.148,
+        "poetryLock": 0.041,
         "uvLock": 0
       },
       "2020": {
-        "repos": 254,
-        "requirements": 0.894,
-        "pipenv": 0.087,
-        "poetryLock": 0.075,
+        "repos": 591,
+        "requirements": 0.863,
+        "pipenv": 0.096,
+        "poetryLock": 0.098,
         "uvLock": 0
       },
       "2021": {
-        "repos": 301,
-        "requirements": 0.887,
-        "pipenv": 0.076,
-        "poetryLock": 0.093,
+        "repos": 718,
+        "requirements": 0.831,
+        "pipenv": 0.081,
+        "poetryLock": 0.143,
         "uvLock": 0
       },
       "2022": {
-        "repos": 329,
-        "requirements": 0.863,
-        "pipenv": 0.07,
-        "poetryLock": 0.109,
+        "repos": 815,
+        "requirements": 0.815,
+        "pipenv": 0.072,
+        "poetryLock": 0.164,
         "uvLock": 0
       },
       "2023": {
-        "repos": 405,
-        "requirements": 0.84,
-        "pipenv": 0.059,
-        "poetryLock": 0.141,
+        "repos": 999,
+        "requirements": 0.794,
+        "pipenv": 0.06,
+        "poetryLock": 0.194,
         "uvLock": 0
       },
       "2024": {
-        "repos": 463,
-        "requirements": 0.812,
-        "pipenv": 0.045,
-        "poetryLock": 0.151,
-        "uvLock": 0.028
+        "repos": 1164,
+        "requirements": 0.773,
+        "pipenv": 0.048,
+        "poetryLock": 0.178,
+        "uvLock": 0.043
       },
       "2025": {
-        "repos": 573,
-        "requirements": 0.712,
-        "pipenv": 0.031,
-        "poetryLock": 0.091,
-        "uvLock": 0.209
+        "repos": 1533,
+        "requirements": 0.69,
+        "pipenv": 0.033,
+        "poetryLock": 0.112,
+        "uvLock": 0.216
       },
       "2026": {
-        "repos": 721,
-        "requirements": 0.637,
-        "pipenv": 0.024,
+        "repos": 2133,
+        "requirements": 0.622,
+        "pipenv": 0.02,
         "poetryLock": 0.061,
-        "uvLock": 0.311
+        "uvLock": 0.338
       }
     },
     "jsLinters": {
       "2016": {
-        "repos": 185,
+        "repos": 266,
         "eslintLegacy": 1,
         "eslintFlat": 0,
         "biome": 0
       },
       "2017": {
-        "repos": 255,
+        "repos": 394,
         "eslintLegacy": 1,
         "eslintFlat": 0,
         "biome": 0
       },
       "2018": {
-        "repos": 330,
+        "repos": 531,
         "eslintLegacy": 1,
         "eslintFlat": 0,
         "biome": 0
       },
       "2019": {
-        "repos": 411,
+        "repos": 682,
         "eslintLegacy": 1,
         "eslintFlat": 0,
         "biome": 0
       },
       "2020": {
-        "repos": 538,
+        "repos": 909,
         "eslintLegacy": 1,
         "eslintFlat": 0,
         "biome": 0
       },
       "2021": {
-        "repos": 625,
+        "repos": 1106,
         "eslintLegacy": 1,
         "eslintFlat": 0,
         "biome": 0
       },
       "2022": {
-        "repos": 706,
+        "repos": 1294,
         "eslintLegacy": 1,
-        "eslintFlat": 0.001,
+        "eslintFlat": 0.002,
         "biome": 0
       },
       "2023": {
-        "repos": 783,
-        "eslintLegacy": 0.974,
-        "eslintFlat": 0.024,
-        "biome": 0.005
+        "repos": 1502,
+        "eslintLegacy": 0.979,
+        "eslintFlat": 0.015,
+        "biome": 0.008
       },
       "2024": {
-        "repos": 843,
-        "eslintLegacy": 0.73,
-        "eslintFlat": 0.231,
-        "biome": 0.051
+        "repos": 1719,
+        "eslintLegacy": 0.719,
+        "eslintFlat": 0.236,
+        "biome": 0.056
       },
       "2025": {
-        "repos": 957,
-        "eslintLegacy": 0.525,
-        "eslintFlat": 0.409,
-        "biome": 0.092
+        "repos": 2046,
+        "eslintLegacy": 0.502,
+        "eslintFlat": 0.424,
+        "biome": 0.099
       },
       "2026": {
-        "repos": 1017,
-        "eslintLegacy": 0.39,
-        "eslintFlat": 0.518,
-        "biome": 0.117
+        "repos": 2350,
+        "eslintLegacy": 0.326,
+        "eslintFlat": 0.57,
+        "biome": 0.125
       }
     },
     "bundlers": {
       "2016": {
-        "repos": 37,
+        "repos": 51,
         "webpack": 1,
         "vite": 0
       },
       "2017": {
-        "repos": 60,
+        "repos": 93,
         "webpack": 1,
         "vite": 0
       },
       "2018": {
-        "repos": 78,
+        "repos": 144,
         "webpack": 1,
         "vite": 0
       },
       "2019": {
-        "repos": 97,
+        "repos": 190,
         "webpack": 1,
         "vite": 0
       },
       "2020": {
-        "repos": 105,
+        "repos": 220,
         "webpack": 1,
         "vite": 0
       },
       "2021": {
-        "repos": 114,
-        "webpack": 0.921,
-        "vite": 0.079
+        "repos": 262,
+        "webpack": 0.939,
+        "vite": 0.061
       },
       "2022": {
-        "repos": 137,
-        "webpack": 0.708,
-        "vite": 0.299
+        "repos": 355,
+        "webpack": 0.727,
+        "vite": 0.285
       },
       "2023": {
-        "repos": 182,
-        "webpack": 0.516,
-        "vite": 0.495
+        "repos": 476,
+        "webpack": 0.557,
+        "vite": 0.452
       },
       "2024": {
-        "repos": 204,
-        "webpack": 0.451,
-        "vite": 0.549
+        "repos": 566,
+        "webpack": 0.468,
+        "vite": 0.537
       },
       "2025": {
-        "repos": 228,
-        "webpack": 0.368,
-        "vite": 0.632
+        "repos": 708,
+        "webpack": 0.364,
+        "vite": 0.64
       },
       "2026": {
-        "repos": 320,
-        "webpack": 0.228,
-        "vite": 0.772
+        "repos": 1044,
+        "webpack": 0.227,
+        "vite": 0.775
       }
     }
   },
   "ai": {
-    "repos": 10007,
-    "any": 0.185,
+    "repos": 19964,
+    "any": 0.209,
     "byTool": [
       {
         "tool": "aiAgents",
-        "share": 0.123
+        "share": 0.141
       },
       {
         "tool": "aiClaude",
-        "share": 0.112
+        "share": 0.129
       },
       {
         "tool": "aiCopilot",
@@ -1609,7 +1631,7 @@
       },
       {
         "tool": "aiCursor",
-        "share": 0.007
+        "share": 0.011
       },
       {
         "tool": "aiGemini",
@@ -1624,129 +1646,129 @@
   "actionVersions": [
     {
       "name": "actions/checkout",
-      "repos": 6640,
-      "outdated": 0.194,
+      "repos": 12890,
+      "outdated": 0.167,
       "current": 4,
       "majors": [
         {
           "major": 1,
-          "share": 0.016
+          "share": 0.012
         },
         {
           "major": 2,
-          "share": 0.092
+          "share": 0.079
         },
         {
           "major": 3,
-          "share": 0.086
+          "share": 0.076
         },
         {
           "major": 4,
-          "share": 0.333
+          "share": 0.353
         },
         {
           "major": 5,
-          "share": 0.041
+          "share": 0.043
         },
         {
           "major": 6,
-          "share": 0.12
+          "share": 0.102
         },
         {
           "major": 7,
-          "share": 0.312
+          "share": 0.336
         }
       ]
     },
     {
       "name": "actions/setup-node",
-      "repos": 1984,
-      "outdated": 0.114,
+      "repos": 4613,
+      "outdated": 0.097,
       "current": 4,
       "majors": [
         {
           "major": 1,
-          "share": 0.026
+          "share": 0.021
         },
         {
           "major": 2,
-          "share": 0.018
+          "share": 0.016
         },
         {
           "major": 3,
-          "share": 0.071
+          "share": 0.059
         },
         {
           "major": 4,
-          "share": 0.362
+          "share": 0.382
         },
         {
           "major": 5,
-          "share": 0.037
+          "share": 0.038
         },
         {
           "major": 6,
-          "share": 0.155
+          "share": 0.124
         },
         {
           "major": 7,
-          "share": 0.332
+          "share": 0.359
         }
       ]
     },
     {
       "name": "actions/setup-python",
-      "repos": 1158,
-      "outdated": 0.186,
+      "repos": 2733,
+      "outdated": 0.15,
       "current": 5,
       "majors": [
         {
           "major": 1,
-          "share": 0.016
+          "share": 0.01
         },
         {
           "major": 2,
-          "share": 0.054
+          "share": 0.042
         },
         {
           "major": 3,
-          "share": 0.022
+          "share": 0.018
         },
         {
           "major": 4,
-          "share": 0.094
+          "share": 0.079
         },
         {
           "major": 5,
-          "share": 0.335
+          "share": 0.372
         },
         {
           "major": 6,
-          "share": 0.172
+          "share": 0.142
         },
         {
           "major": 7,
-          "share": 0.307
+          "share": 0.336
         }
       ]
     },
     {
       "name": "actions/cache",
-      "repos": 1437,
-      "outdated": 0.138,
+      "repos": 2741,
+      "outdated": 0.116,
       "current": 4,
       "majors": [
         {
           "major": 1,
-          "share": 0.011
+          "share": 0.009
         },
         {
           "major": 2,
-          "share": 0.031
+          "share": 0.027
         },
         {
           "major": 3,
-          "share": 0.095
+          "share": 0.08
         },
         {
           "major": 4,
@@ -1754,116 +1776,117 @@
         },
         {
           "major": 5,
-          "share": 0.12
+          "share": 0.105
         },
         {
           "major": 6,
-          "share": 0.393
+          "share": 0.43
         }
       ]
     },
     {
       "name": "actions/upload-artifact",
-      "repos": 2600,
-      "outdated": 0.028,
+      "repos": 5010,
+      "outdated": 0.023,
       "current": 4,
       "majors": [
         {
           "major": 1,
-          "share": 0.004
+          "share": 0.003
         },
         {
           "major": 2,
-          "share": 0.011
+          "share": 0.009
         },
         {
           "major": 3,
-          "share": 0.013
+          "share": 0.011
         },
         {
           "major": 4,
-          "share": 0.423
+          "share": 0.418
         },
         {
           "major": 5,
-          "share": 0.025
+          "share": 0.017
         },
         {
           "major": 6,
-          "share": 0.042
+          "share": 0.035
         },
         {
           "major": 7,
-          "share": 0.482
+          "share": 0.506
         }
       ]
     }
   ],
   "actionPinning": {
-    "repos": 6802,
-    "usesShaPinned": 0.37,
-    "reposFullyPinned": 0.152
+    "repos": 13240,
+    "usesShaPinned": 0.368,
+    "reposFullyPinned": 0.162
   },
   "dockerBases": {
-    "repos": 1982,
+    "repos": 4725,
     "families": [
       {
         "family": "Alpine",
-        "share": 0.381
+        "share": 0.408
       },
       {
         "family": "Debian",
-        "share": 0.332
+        "share": 0.4
       },
       {
         "family": "other",
-        "share": 0.279
+        "share": 0.247
       },
       {
         "family": "language image (full)",
-        "share": 0.249
+        "share": 0.229
       },
       {
         "family": "Ubuntu",
-        "share": 0.156
+        "share": 0.122
       },
       {
         "family": "scratch / busybox",
-        "share": 0.094
+        "share": 0.06
       },
       {
         "family": "distroless / Wolfi",
-        "share": 0.07
+        "share": 0.047
       },
       {
         "family": "RHEL family",
-        "share": 0.041
+        "share": 0.026
       },
       {
         "family": "service image",
         "share": 0.022
       }
     ],
-    "latestOrUntagged": 0.234,
-    "digestPinned": 0.054
+    "latestOrUntagged": 0.166,
+    "digestPinned": 0.068
   },
   "corpus": {
-    "repos": 10007,
-    "linesOfCode": 594470376,
-    "files": 6988513,
-    "commits": 13485978,
-    "contributorsSummed": 845967,
+    "repos": 19964,
+    "linesOfCode": 1372491147,
+    "files": 15092767,
+    "commits": 23136427,
+    "contributorsSummed": 1092868,
     "handPicked": 8391,
-    "randomLayer": 1616,
-    "randomMedianStars": 28,
+    "webLayer": 5999,
+    "randomLayer": 5574,
+    "randomMedianStars": 26,
     "randomPopulation": "public, not a fork, not archived, stars >= 10, pushed since 2025-11-09, created 2010-01-01..2026-10-10",
-    "stars": 57710802,
+    "stars": 63063062,
     "medianStars": 2991,
     "under1kStars": 0.398,
-    "activeLastYear": 0.002,
-    "languages": 14,
-    "vulnerableApps": 59,
-    "labelled": 1952
+    "activeLastYear": 0.824,
+    "languages": 16,
+    "vulnerableApps": 60,
+    "labelled": 1949
   },
   "recall": {
     "source": "GitHub Security Advisories with one fix commit: the commit before the fix vs the fix",
@@ -2411,14 +2434,14 @@
     {
       "id": "general",
       "label": "General",
-      "population": "Every hand-picked repository in the corpus.",
+      "population": "Hand-picked repositories and web applications found by topic.",
       "purpose": "Coverage and the cuts on /state (language, size, tools).",
       "labelsPerRule": 10,
-      "repos": 8391,
-      "medianScore": 80,
-      "labelled": 1326,
-      "precision": 0.781,
-      "rulesFiring": 71,
+      "repos": 14390,
+      "medianScore": 82,
+      "labelled": 1323,
+      "precision": 0.782,
+      "rulesFiring": 72,
       "rulesAtTarget": 38
     },
     {
@@ -2427,11 +2450,11 @@
       "population": "Repositories drawn at random from active public GitHub projects (see random-layer.mjs).",
       "purpose": "Corpus-wide percentages without selection bias.",
       "labelsPerRule": 5,
-      "repos": 1616,
+      "repos": 5574,
       "medianScore": 90,
       "labelled": 0,
       "precision": null,
-      "rulesFiring": 54,
+      "rulesFiring": 56,
       "rulesAtTarget": 0
     },
     {
@@ -2440,7 +2463,7 @@
       "population": "Deliberately vulnerable applications and labs.",
       "purpose": "Recall: known holes are still found. Every high-confidence finding is labelled.",
       "labelsPerRule": 30,
-      "repos": 63,
+      "repos": 60,
       "medianScore": 52,
       "labelled": 127,
       "precision": 0.654,
@@ -2453,11 +2476,11 @@
       "population": "Repositories with at least 3 Terraform files, a Helm chart or a kustomization.",
       "purpose": "Precision of IaC and CI rules, per format.",
       "labelsPerRule": 30,
-      "repos": 429,
-      "medianScore": 71,
+      "repos": 642,
+      "medianScore": 75,
       "labelled": 114,
       "precision": 0.772,
-      "rulesFiring": 59,
+      "rulesFiring": 62,
       "rulesAtTarget": 0
     },
     {
@@ -2466,11 +2489,11 @@
       "population": "Main language Swift, Kotlin or Dart, or at least 20 Swift or Dart files.",
       "purpose": "Rules for languages that have few labels so far.",
       "labelsPerRule": 30,
-      "repos": 1187,
-      "medianScore": 81,
-      "labelled": 96,
-      "precision": 0.844,
-      "rulesFiring": 45,
+      "repos": 1398,
+      "medianScore": 82,
+      "labelled": 95,
+      "precision": 0.853,
+      "rulesFiring": 50,
       "rulesAtTarget": 0
     },
     {
@@ -2479,24 +2502,24 @@
       "population": "Main language PHP, Ruby, Java, C#, Python or Go, and runs as a service: it ships a docker-compose / compose file.",
       "purpose": "Injection, deserialisation, SSRF and dependency rules.",
       "labelsPerRule": 30,
-      "repos": 675,
-      "medianScore": 74,
+      "repos": 2254,
+      "medianScore": 80,
       "labelled": 138,
       "precision": 0.696,
-      "rulesFiring": 53,
+      "rulesFiring": 61,
       "rulesAtTarget": 1
     }
   ],
-  "lowConfidenceHidden": 81229,
-  "shown": 508654,
+  "lowConfidenceHidden": 268046,
+  "shown": 952017,
   "precision": {
     "high": {
-      "tp": 690,
+      "tp": 697,
       "fp": 102
     },
     "medium": {
-      "tp": 345,
-      "fp": 189
+      "tp": 337,
+      "fp": 187
     },
     "low": {
       "tp": 74,

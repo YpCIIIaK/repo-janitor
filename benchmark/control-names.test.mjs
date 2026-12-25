@@ -24,3 +24,14 @@ test("unrelated names containing goat are not labelled deliberately vulnerable l
     assert.equal(SECURITY_CONTROL_NAME_RE.test(name), false, name)
   }
 })
+
+test("ordinary projects whose names only look alike are never named as vulnerable labs", () => {
+  for (const name of ["scrapingbee-n8n-no-code-web-scraper", "bagusindrayana-scraping-berita", "goofychris-art-template", "sambit003-algoat", "mainakrepositor-whosthegoat", "danmat-restaurant-management-system", "sagarbiswas-multihat-web_vulnerability_scanner-ai"]) {
+    assert.equal(STATS_CONTROL_NAME_RE.test(name), false, name)
+    assert.equal(SECURITY_CONTROL_NAME_RE.test(name), false, name)
+  }
+  for (const name of ["owasp-crapi", "snyk-labs-nodejs-goof", "snyk-labs-java-goof", "theowni-damn-vulnerable-restaurant-api-game", "harekrishnarai-damn-vulnerable-sca"]) {
+    assert.equal(STATS_CONTROL_NAME_RE.test(name), true, name)
+    assert.equal(SECURITY_CONTROL_NAME_RE.test(name) || name.includes("goof"), true, name)
+  }
+})

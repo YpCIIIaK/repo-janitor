@@ -23,7 +23,7 @@ const MOBILE_LANGS = new Set(["Swift", "Kotlin", "Dart"])
 export const TRACKS = {
   general: {
     label: "General",
-    population: "Every hand-picked repository in the corpus.",
+    population: "Hand-picked repositories and web applications found by topic.",
     purpose: "Coverage and the cuts on /state (language, size, tools).",
     labelsPerRule: 10,
     test: (r) => r.layer !== "random",

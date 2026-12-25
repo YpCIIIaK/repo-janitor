@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { addonScanners } from "../../src/index.js"
-import type { ScanContext } from "../../src/types.js"
+import type { ScanContext } from "../../src/scanner"
 
 /** The ways data is handed on inside a program: each engine must follow all of them. */
 async function rules(id: string, files: Record<string, string>): Promise<string[]> {
