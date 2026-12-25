@@ -59,7 +59,7 @@ export const CLASSES = {
   secrets: /^secret-/,
   // No rule targets these yet. They stay in the table so the gap shows as 0%.
   csrf: /csrf/,
-  "access-control": /idor|access-control|missing-auth|capability|privilege-escalation|broken-access/,
+  "access-control": /idor|access-control|missing-auth|missing-access|capability|privilege-escalation|broken-access/,
   "file-upload": /upload/,
   auth: /weak-session|brute|hardcoded-cred|auth-bypass|account-takeover/,
   "input-validation": /input-validation|mass-assign/,
