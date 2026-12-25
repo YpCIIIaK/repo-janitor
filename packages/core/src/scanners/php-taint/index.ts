@@ -1,3 +1,4 @@
+import { uploadIssues } from "../upload-check"
 import { readViews } from "../views"
 import { redirectRule, redirectsFollowed } from "../ssrf-redirect"
 import { mayGuard } from "../narrow"
@@ -205,6 +206,7 @@ export const phpTaintScanner: Scanner = {
       })
     }
     if (issues.length >= MAX_FINDINGS) ctx.log(`[php-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
+    issues.push(...(await uploadIssues("php-taint", contents, (f, l) => ctx.git.blameAgeDays(f, l))))
     return issues
   },
 }

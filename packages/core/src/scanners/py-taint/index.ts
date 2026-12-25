@@ -1,3 +1,4 @@
+import { uploadIssues } from "../upload-check"
 import { MAX_BYTES, worthReading } from "../big-files"
 import { above } from "../failed-check"
 import { readViews, Views } from "../views"
@@ -1778,6 +1779,7 @@ export const pyTaintScanner: Scanner = {
     }
     if (issues.length >= MAX_FINDINGS) ctx.log(`[py-taint] stopped at ${MAX_FINDINGS} findings: the report is incomplete`)
     mergeSamePath(issues, shared)
+    issues.push(...(await uploadIssues("py-taint", project.contents, (f, l) => ctx.git.blameAgeDays(f, l))))
     return issues
   },
 }

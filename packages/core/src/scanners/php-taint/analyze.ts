@@ -14,6 +14,7 @@
  *
  * Calls to unknown functions and methods return clean values: precision first.
  */
+import { forbidden } from "../upload-check"
 import { knownText } from "../known-text"
 import { Views } from "../views"
 import { siteFixed } from "../redirect-check"
@@ -2786,7 +2787,7 @@ class Ctx {
       // Only a check of the stored name's EXTENSION protects: content checks (getimagesize, finfo,
       // mime_content_type) pass an image/PHP polyglot named x.php, and $_FILES[...]['type'] is sent by the client.
       const extVars = new Set([...window.matchAll(/\$(\w+)\s*=\s*[^;]*(?:PATHINFO_EXTENSION|explode\s*\(\s*['"]\.['"]|strrchr\s*\([^)]*['"]\.['"]|strrpos\s*\([^)]*['"]\.['"])/g)].map((m) => m[1]))
-      const inArrayExt = [...window.matchAll(/in_array\s*\(\s*([^,]+),/g)].some((m) => /ext/i.test(m[1]) || [...extVars].some((v) => m[1].includes(`$${v}`)))
+      const inArrayExt = [...window.matchAll(/in_array\s*\(\s*([^,]+),/g)].some((m) => (/ext/i.test(m[1]) || [...extVars].some((v) => m[1].includes(`$${v}`))) && !this.refusesOnly(window.slice(m.index + m[0].length)))
       const nameRegex = /preg_match\s*\(\s*['"][^'"]*\\\.\s*\(?[^'"]*(?:jpe?g|png|gif|pdf|docx?)[^'"]*\$/i.test(window)
       if (inArrayExt || nameRegex || /wp_check_filetype(?:_and_ext)?\s*\(|PATHINFO_EXTENSION[^;]*\)\s*[;,)]?[^;]*(?:===|!==|==|!=)\s*['"]|wp_handle_upload\s*\(|wp_handle_sideload\s*\(|media_handle_upload\s*\(/i.test(window)) return
     }
@@ -2812,6 +2813,16 @@ class Ctx {
       this.emit(kind, f, this.file, lineOf(at), sink)
     }
     void argNode
+  }
+
+  /** in_array($ext, ['php', 'exe']): a list of the forbidden, and .phtml is not on it. */
+  private refusesOnly(rest: string): boolean {
+    const LIST = /^\s*(?:\[([^\]]*)\]|array\s*\(([^)]*)\))/
+    const name = /^\s*(\$(?:this->)?\w+)/.exec(rest)?.[1]?.replace(/^\$(?:this->)?/, "")
+    const at = name ? this.content.search(new RegExp(`\\$${name}\\s*=\\s*(?:\\[|array\\s*\\()`)) : -1
+    const m = LIST.exec(name ? (at < 0 ? "" : this.content.slice(this.content.indexOf("=", at) + 1)) : rest)
+    const list = m && forbidden(m[1] ?? m[2] ?? "")
+    return !!list && !(list.includes("phtml") && list.includes("phar"))
   }
 
   private emit(kind: SinkKind, f: Fact, file: string, line: number, sink: string) {
