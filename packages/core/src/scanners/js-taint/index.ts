@@ -152,6 +152,10 @@ const REQ_TYPE = /^(?:\w*Request|Context|\w*Context|H3Event|APIGatewayProxy\w*Ev
 const RES_NAME = /^(?:_?res|reply|response|resp|_?rep)$/
 /** NestJS / tsoa / type-graphql parameters filled from the request. */
 const PARAM_DECORATOR = /^(?:Query|Body|Param|Params|Headers|Header|Cookies|Cookie|UploadedFile|UploadedFiles|Args|MessageBody|Payload|QueryParam|QueryParams|PathParam|BodyParam|HeaderParam|Arg|FormField)$/
+/** What a middleware leaves on the request for the handlers after it: `req.target = …`, `res.locals.x = …`, `ctx.state.x = …`. */
+const LEFT_ON = /^(?:(?:_?req|request)\.|(?:res|response)\.locals\.|(?:ctx|context)\.state\.)([\w$]+)/
+/** Who is asking, and tools of the app: looked up or checked, not what the visitor typed. */
+const NOT_INPUT = /^(?:\w*user\w*|\w*session\w*|\w*auth\w*|\w*token\w*|\w*account\w*|locals|state|app|res|next|log\w*|db|id|\w*Id|start\w*|method|t|i18n|csrf\w*|nonce)$/i
 const REQ_MEMBER = /^(?:query|body|params|headers|cookies|signedCookies|url|originalUrl|path|files|file|rawBody|search|searchParams|hash|pathParameters|queryStringParameters|multiValueQueryStringParameters|payload)$/
 /** Browser-side sources: whatever the URL or another window says. */
 const CLIENT_SOURCE = /^(?:window\.|document\.)?location\.(?:search|hash|href)$|^document\.(?:URL|documentURI|referrer|baseURI)$|^window\.name$/
@@ -314,6 +318,8 @@ class Project {
 
   readonly fns = new Map<string, FnDef[]>()
   readonly findings: Finding[] = []
+  /** Request data a middleware put on the request, by property. */
+  readonly left = new Map<string, Value>()
   readonly modules = new Modules()
   /** Functions a framework calls, with what it puts in each parameter. */
   readonly given = new Map<object, Map<number, Given>>()
@@ -778,6 +784,8 @@ class Ctx {
       if (lt === "window.location" || lt === "document.location" || lt === "location") this.sink("redirect", v, left, `${lt} =`)
       // Koa: the body of the response.
       if (/^(?:ctx|context|this)\.body$/.test(lt)) this.html(v, left, `${lt} =`)
+      const kept = v.length ? LEFT_ON.exec(lt) : null
+      if (kept && !REQ_MEMBER.test(kept[1]) && !NOT_INPUT.test(kept[1]) && lt === kept[0]) this.project.left.set(lt, merge(this.project.left.get(lt) ?? [], withStep(v, this.step(left, lt))))
       let root: Node = left
       while (root.type === "MemberExpression") root = root.object as Node
       if (root.type === "ThisExpression") { env.set(lt, v); return }
@@ -813,6 +821,8 @@ class Ctx {
       // A bare `c.` or `r.` is too short a name to trust without a request-shaped member after it.
       if (rest.length && REQ_MEMBER.test(rest[0]) && !(/^(?:c|r|e)$/.test(parts[reqIdx]) && !/^(?:req|request)$/.test(parts[reqIdx + 1] ?? "") && !this.reqNames.has(parts[reqIdx]) && !/^(?:query|body|headers|cookies|searchParams)$/.test(rest[0]))) return this.fact(t, n)
     }
+    const left = this.project.left.size ? LEFT_ON.exec(t) : null
+    if (left && this.project.left.has(left[0])) return withStep(this.project.left.get(left[0])!, this.step(n, t))
     // Meteor / Rocket.Chat endpoints: this.bodyParams, this.queryParams, this.urlParams.
     if (/^this\.(?:bodyParams|queryParams|urlParams)(?:\.|$)/.test(t)) return this.fact(t, n)
     if (CLIENT_SOURCE.test(t)) return this.fact(t, n, { client: true })
@@ -1070,6 +1080,10 @@ class Ctx {
       return this.fact(`${recv}.${method}(${argNodes[0]?.type === "StringLiteral" ? `'${argNodes[0].value}'` : ""})`, n)
     // h3 / Nitro: getQuery(event), readBody(event), getRouterParam(event, 'id').
     if (/^(?:getQuery|readBody|readRawBody|getRouterParams?|getCookie|getHeader|getRequestHeader|readFormData|readMultipartFormData|getValidatedQuery|readValidatedBody)$/.test(method) && /^(?:event|e|evt)$/.test(text(argNodes[0]))) return this.fact(`${method}(event)`, n)
+    // express-validator: matchedData(req).
+    if (method === "matchedData" && this.isReq(argNodes[0])) return this.fact(`${method}(${text(argNodes[0])})`, n)
+    // Oak: `await ctx.request.body.json()`, `ctx.request.body({ type: "json" }).value`.
+    if (/^(?:json|text|form|formData|value)$/.test(method) && /^(?:ctx|context)\.request\.body$/.test(recv)) return this.fact(`${recv}.${method}()`, n)
     if (/(?:^|\.)useSearchParams$/.test(ct) || /(?:^|\.)useParams$/.test(ct)) return this.fact(`${method}()`, n, { client: true })
 
     if (CLEAN_FUNCS.test(ct)) return []
@@ -1198,6 +1212,9 @@ class Ctx {
       return [this.fact(`${recv}.on('${event}') message`, cb)]
     // Bare Node: req.on("data", (chunk) => …) is the body.
     if (method === "on" && event === "data" && (/^(?:req|request)$/.test(recv) || this.reqNames.has(recv))) return [this.fact(`${recv}.on('data') body`, cb)]
+    // Form parsers: bb.on("field", (name, value) => …), bb.on("file", (field, stream, info) => …).
+    if (method === "on" && /^(?:field|file)$/.test(event) && /busboy|formidable|multiparty/i.test(this.content))
+      return event === "field" ? [this.fact("form field name", cb), this.fact("form field", cb)] : [[], [], this.fact("uploaded file name", cb)]
     if (/^(?:query|mutation|subscription)$/.test(method) && /[pP]rocedure|\.input\(\)/.test(recv) && argNodes.length === 1)
       return [this.fact("procedure input", cb).map((f) => ({ ...f, field: "input" }))]
     if (/^(?:tool|registerTool)$/.test(method) && /server|mcp/i.test(recv) && argNodes.length >= 2) return [this.fact("tool arguments", cb, { origin: "tool" })]
@@ -1509,7 +1526,10 @@ export const jsTaintScanner: Scanner = {
       files.push({ file: norm, content, ast })
     }
     const ROOT = /\b(?:_?req|request|ctx|event|c)\b|@(?:Query|Body|Param|Headers|Args)\b|\b(?:registerTool|addTool|bodyParams|urlParams|Meteor\.methods|searchParams|publicProcedure|protectedProcedure)\b|\.input\(|\.tool\s*\(|\b(?:socket|ws|client|conn|connection)\.on\s*\(|\}\s*(?::\s*\w+)?\s*,\s*(?:res|reply|response)\b|\.on\s*\(\s*['"](?:message|data)|location\.|document\.(?:URL|referrer|write)|searchParams|useSearchParams|addEventListener\s*\(\s*['"]message|innerHTML|dangerouslySetInnerHTML|\.snapshot\.|bypassSecurityTrust/
-    for (const f of files) {
+    // Middleware that leaves something on the request runs before the handlers that read it.
+    const LEAVES = /\b(?:(?:_?req|request)|(?:res|response)\.locals|(?:ctx|context)\.state)\.[\w$]+\s*=[^=]/
+    const first = files.filter((f) => LEAVES.test(f.content))
+    for (const f of first.length ? [...first, ...files.filter((x) => !first.includes(x))] : files) {
       if (project.work > MAX_WORK) break
       try {
       const serves = handled.has(f.file) || ROOT.test(f.content)

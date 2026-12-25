@@ -12,11 +12,11 @@ export function frameworkCall(recv: string, method: string, arg: string, content
   // Nette presenters, Yii's getRequest(), CodeIgniter's URI class.
   if (recv === "$this" && method === "getparameter" && /\bextends\s+[\w\\]*Presenter\b/.test(content)) return { weak: false }
   if (/^\$this->uri$/.test(recv) && /^(?:segment|rsegment|uri_string)$/.test(method)) return { weak: true }
-  if (/(?:^\$|->|^)(?:request|req)$|[rR]equest\(\)$/.test(recv) && /^(?:getqueryparam|getbodyparam|getbodyparams|getdata|getpayload|toarray|validated|safe|get_post|post_get|getpostget|getgetpost|getparameter|getparams|postvar|getvar|input|getparsedbodyparam|getqueryparamsparam)$/.test(method)) return { weak: false }
+  if (/(?:^\$|->|^)(?:request|req)$|[rR]equest\(\)$/.test(recv) && /^(?:getqueryparam|getbodyparam|getbodyparams|getdata|getpayload|toarray|validated|safe|get_post|post_get|getpostget|getgetpost|getparameter|getparams|postvar|getvar|input|getargument|getarguments|getparsedbodyparam|getqueryparamsparam)$/.test(method)) return { weak: false }
   if (/^\$this->input$/.test(recv) && /^(?:get_post|post_get|input_stream|request_headers|get_request_header)$/.test(method)) return { weak: false }
   // Drupal's form state, Symfony's form fields.
   if (/^\$form_?state$/i.test(recv) && /^(?:getvalue|getvalues|getuserinput)$/.test(method)) return { weak: false }
-  if (method === "getdata" && /^\$\w*[fF]orm(?:->get\(\))$/.test(recv) && /handleRequest\s*\(/.test(content)) return { weak: true }
+  if (method === "getdata" && /^\$\w*[fF]orm(?:->get\(\))?$/.test(recv) && /handleRequest\s*\(/.test(content)) return { weak: true }
   // Fat-Free: $f3->get('GET.a').
   if (method === "get" && /^(?:GET|POST|REQUEST|PARAMS|COOKIE)(?:\.|$)/.test(arg)) return { weak: false }
   return null

@@ -65,6 +65,8 @@ export function frameworkParam(fn: string, p: Param, decorators: string[], conte
   // Controllers called with the query and form fields by name.
   if (has(/(?:^|\.)route$/) && /\b(?:odoo|openerp)\b/.test(content) || has(/(?:^|\.)expose$/) && /\bcherrypy\b/.test(content) || has(/^frappe\.whitelist$|^whitelist$/) && /\bfrappe\b/.test(content))
     return ID_NAME.test(name) ? undefined : { src: `request parameter ${name}` }
+  // Django REST framework: the key of a detail route is whatever stands in the URL, up to the next slash.
+  if (cls && /ViewSet\b/.test(bases) && /^(?:pk|\w+_pk)$/.test(name) && has(/(?:^|\.)action$/)) return { src: `url parameter ${name}`, segment: true, weak: true }
   if (has(EVENT)) return { src: `socket message ${name}` }
   if (has(/(?:^|\.)(?:field|mutation|subscription)$/) && /\bstrawberry\b/.test(content)) return { src: `graphql arg ${name}` }
   if (has(/(?:^|\.)callback$/) && /\bdash\b/.test(content)) return { src: `app input ${name}`, weak: true }
@@ -86,6 +88,8 @@ export function memberSource(recv: string, attr: string, content: string, bases:
   if (attr === "data" && /(?:^|\.)\w*form\.\w+$/i.test(recv) && /\b(?:flask_wtf|wtforms|FlaskForm)\b/.test(content)) return { src: `${recv}.data` }
   if ((attr === "cleaned_data" || attr === "validated_data") && /\b(?:django|rest_framework)\b/.test(content) && /(?:^|_|\.)(?:form|serializer|ser|s|self)$/i.test(recv) && (recv !== "self" || /Form\b/.test(bases))) return { src: `${recv}.${attr}` }
   if (recv === "self" && attr === "kwargs" && /View\b|ViewSet\b|Mixin\b/.test(bases)) return { src: "self.kwargs", segment: true }
+  // yarl: request.rel_url.query, request.url.query.
+  if (attr === "query" && /^request\.(?:rel_)?url$/.test(recv) && /\baiohttp\b/.test(content)) return { src: `${recv}.query` }
   if (attr === "form_dict" && /^(?:frappe|frappe\.local)$/.test(recv)) return { src: `${recv}.form_dict` }
   if (attr === "query_params" && recv === "st" && /\bstreamlit\b/.test(content)) return { src: "st.query_params" }
   if (attr === "text" && /(?:^|\.)(?:message|msg|effective_message)$/.test(recv) && /\b(?:telegram|telebot|aiogram|pyrogram|telethon)\b/.test(content)) return { src: `chat ${recv}.text`, weak: true }
@@ -102,6 +106,8 @@ export function callSource(recv: string, method: string, content: string): Frame
   // Only a listening socket: what a client reads back comes from the server it chose.
   if (/^(?:recv|recvfrom)$/.test(method) && /\bimport\s+socket\b|\bfrom\s+socket\s+import\b/.test(content) && /\.accept\s*\(|\.bind\s*\(/.test(content)) return { src: `socket ${recv}.${method}()`, weak: true }
   if (/^(?:get_param|get_param_as_list|get_media)$/.test(method) && /^(?:req|request)$/.test(recv) && /\bfalcon\b/.test(content)) return { src: `${recv}.${method}()` }
+  if (/^web$/.test(recv) && /^(?:input|data|cookies)$/.test(method) && /^\s*import\s+(?:[\w, ]+,\s*)?web\b/m.test(content)) return { src: `web.${method}()` }
+  if (method === "get_json_body" && recv === "self") return { src: "self.get_json_body()" }
   if (method === "FieldStorage" && /\bcgi\b/.test(content)) return { src: "cgi.FieldStorage()" }
   return undefined
 }

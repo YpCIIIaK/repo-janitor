@@ -1629,6 +1629,11 @@ class Ctx {
 
   private assignTo(target: Node, v: Value, env: Env, append = false) {
     if (!target) return
+    // foreach ($_POST as $k => $v) $$k = $v: whatever the client names becomes a variable, as with extract().
+    if (target.kind === "variable" && target.name?.kind === "variable" && v.length && this.expr(target.name, env).some((f) => f.src)) {
+      env.set("#=extract", withStep(v, this.step(target, `$$${String(target.name.name)}`)))
+      return
+    }
     if (target.kind === "variable" && typeof target.name === "string") {
       const key = target.name.toLowerCase()
       this.prefixedVars.set(key, false)
@@ -2247,6 +2252,7 @@ class Ctx {
     // Sources
     // Moodle's readers: the PARAM_ type decides what comes through. ThinkPHP's I('get.a').
     if (fn === "required_param" || fn === "optional_param") return MOODLE_TEXT.test(argNodes.map(exprText).join(" ")) ? [{ src: `${fn}('${literalText(argNodes[0])}')`, safe: new Set(), steps: [{ line, text: `${fn}()`, file: this.file }], weak: false }] : []
+    if (fn === "i" && argNodes[0]?.kind === "string" && /^\w+$/.test(String(argNodes[0].value)) && /\bThink\\|\bextends\s+\w*(?:Controller|Action)\b/.test(this.content)) return [{ src: `I('${literalText(argNodes[0])}')`, safe: new Set<SafeKind>(["xss"]), steps: [{ line, text: "I()", file: this.file }], weak: false }]
     if (fn === "i" && /^(?:get|post|param|request|cookie|put)\./.test(literalText(argNodes[0]))) return [{ src: `I('${literalText(argNodes[0])}')`, safe: new Set(), steps: [{ line, text: "I()", file: this.file }], weak: false }]
     if ((fn === "file_get_contents" || fn === "fopen") && literalText(argNodes[0]) === "php://input") return [{ src: "php://input", safe: new Set(), steps: [{ line, text: "php://input", file: this.file }], weak: false }]
     if (fn === "filter_input") {

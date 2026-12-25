@@ -162,6 +162,9 @@ const HTML_TEXT = /<\/?[a-zA-Z][^<>]*>|<[a-zA-Z][\w-]*\s[^<>]*=\s*["']?\s*(?:\{\
 
 /** request.<member> that carries client data (Flask, Django, DRF, Starlette, aiohttp, Bottle, Tornado). */
 const REQ_MEMBER = /^(?:args|form|values|vars|get_vars|post_vars|json|data|files|cookies|headers|view_args|stream|GET|POST|FILES|COOKIES|META|body|query_params|path_params|query|match_info|forms|params|query_string|url|uri|full_path|path|raw_post_data|content|text|POST_data|media|matchdict|stream|bounded_stream)$/
+/** What one part of an app leaves for the rest of the request: Flask's `g`, Starlette's `request.state`. */
+const LEFT_ON = /^(?:(?:flask\.)?g|request\.state)$/
+const NOT_INPUT = /^(?:\w*user\w*|\w*session\w*|\w*auth\w*|\w*token\w*|\w*account\w*|db|conn\w*|cursor|id|\w*_id|start\w*|log\w*|lang\w*|locale)$/i
 const REQ_NAME = /^(?:request|req|self\.request|flask\.request|bottle\.request|r)$/
 const REQ_CALL = /^(?:get_json|get_data|json|form|body|text|post|read|content|getlist)$/
 /** Tornado handler methods that read the request. */
@@ -286,6 +289,8 @@ const GENERIC = new Set(["get", "set", "run", "main", "init", "handler", "handle
 class Project {
   readonly fns = new Map<string, FnDef[]>()
   readonly findings: Finding[] = []
+  /** Request data kept on `g` or `request.state`, by attribute. */
+  readonly left = new Map<string, Value>()
   readonly contents = new Map<string, string>()
   readonly modules = new Modules()
   readonly memo = new Map<Stmt, Map<string, Value>>()
@@ -574,6 +579,7 @@ class Ctx {
           this.sink("redirect", v, t, `headers["Location"]`)
         // Django's RedirectView goes to self.url.
         if (t.type === "Attribute" && t.attr === "url" && v.length && text(t.value as Expr) === "self" && /RedirectView/.test(this.clsBases ?? "") && this.leavesSite(this.value)) this.sink("redirect", v, t, "self.url")
+        if (t.type === "Attribute" && v.length && LEFT_ON.test(text(t.value as Expr)) && !NOT_INPUT.test(String(t.attr))) this.project.left.set(text(t), merge(this.project.left.get(text(t)) ?? [], withStep(v, this.step(t, text(t)))))
         // obj.field = x / d['k'] = x: the root object now carries it (under that key for a dict).
         let root: Expr = t
         while (root.type === "Attribute" || root.type === "Subscript") root = root.value as Expr
@@ -655,7 +661,7 @@ class Ctx {
       case "While": this.expr(s.test as Expr, env); this.block((s.body as Stmt[]) ?? [], env); this.block((s.orelse as Stmt[]) ?? [], env); return
       case "For": {
         // `async for message in websocket:`
-        const it = s.iter && (s.iter as Expr).type === "Name" && /^(?:ws|websocket|conn|connection|client|socket)$/.test(String((s.iter as Expr).id)) && /^(?:from|import)\s+websockets\b/m.test(this.content) && /\bserve\(/.test(this.content)
+        const it = s.iter && (s.iter as Expr).type === "Name" && /^(?:ws|websocket|conn|connection|client|socket|sock)$/.test(String((s.iter as Expr).id)) && /^(?:from|import)\s+websockets\b/m.test(this.content) && /\bserve\(/.test(this.content)
           ? [this.fact(s, `message from ${String((s.iter as Expr).id)}`)] : elements(this.expr(s.iter as Expr, env), s.iter as Expr)
         this.bind(s.target as Expr, it, env)
         this.block((s.body as Stmt[]) ?? [], env)
@@ -748,6 +754,7 @@ class Ctx {
         if (attr === "files" || attr === "FILES") return [{ ...this.fact(n, t), upload: true, safe: new Set<Kind>(UPLOAD_SAFE) }]
         return [this.fact(n, t)]
       }
+      if (this.project.left.size && LEFT_ON.test(recv) && this.project.left.has(t)) return withStep(this.project.left.get(t)!, this.step(n, t))
       const m = memberSource(recv, attr, this.content, this.clsBases)
       if (m) return this.framed(n, m)
       // http.server handlers: the request line, headers and body.
@@ -779,7 +786,7 @@ class Ctx {
   private looksLikeRequest(recv: string): boolean {
     if (recv === "self.request") return /\b(?:tornado|django|rest_framework|View|Handler)\b/.test(this.content)
     if (recv === "request" && this.isWeb2py()) return true
-    return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|robyn|blacksheep|cherrypy|ninja|frappe|odoo|web\.Request|HttpRequest)\b/.test(this.content)
+    return /\b(?:flask|werkzeug|django|rest_framework|fastapi|starlette|bottle|aiohttp|sanic|tornado|falcon|quart|pyramid|litestar|gluon|robyn|blacksheep|cherrypy|ninja|frappe|odoo|functions_framework|web\.Request|HttpRequest)\b/.test(this.content)
   }
 
   expr(n: Expr | undefined, env: Env): Value {
@@ -1441,7 +1448,9 @@ export const pyTaintScanner: Scanner = {
       project.contents.set(norm, content)
       files.push({ file: norm, content, body })
     }
-    for (const f of files) {
+    // What is left on `g` before the request is read by the views after it.
+    const first = files.filter((f) => /\b(?:g|request\.state)\.\w+\s*=[^=]/.test(f.content))
+    for (const f of first.length ? [...first, ...files.filter((x) => !first.includes(x))] : files) {
       if (project.work > MAX_WORK) break
       project.budget = ROOT_WORK
       const c = new Ctx(project, f.file, f.content, 0, new Set())
