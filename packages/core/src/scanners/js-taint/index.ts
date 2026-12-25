@@ -16,7 +16,7 @@ import { looksGenerated, type Node } from "../../ast"
 import { Env as EnvMap } from "../php-taint/env"
 import { common, mayGuard, narrow, NOTHING, patternName, type Pins } from "../narrow"
 import { constPattern, pinsOf, schemaFields } from "./narrow"
-import { Modules, typeName, type ClassDef, type Entity, type FnDef as ModuleFn, type Scope } from "./modules"
+import { patternNames, Modules, typeName, type ClassDef, type Entity, type FnDef as ModuleFn, type Scope } from "./modules"
 
 /**
  * Deep JavaScript / TypeScript analysis (js-taint, beta, opt-in like php-taint).
@@ -442,6 +442,8 @@ class Ctx {
   private locals = new Set<string>()
   /** What local names stand for (functions, instances, package members); null hides an outer name. */
   private scope: Map<string, Entity | null>
+  /** The names around a function that was made inside another one, in a file read on its own. */
+  private outer?: Scope
   private reqNames: Set<string>
   constructor(
     private project: Project, private file: string, private content: string,
@@ -490,6 +492,11 @@ class Ctx {
         this.scope.set(name, ents[i] ?? this.project.modules.paramOf(node, name, this.file, this.cls) ?? null)
         if ((type && REQ_TYPE.test(type)) || (resNext(i) && !args[i]?.length && !/^(?:err|error|e)$/.test(name))) this.reqNames.add(name)
         else if (!REQ_NAME.test(name)) this.reqNames.delete(name)
+      }
+      // ({ repo }) => …
+      else if (id?.type === "ObjectPattern") for (const k of patternNames(id)) {
+        const from = ents[i], ent = from ? this.project.modules.member(from, k) : this.project.modules.paramOf(node, k, this.file, this.cls)
+        this.scope.set(k, ent ?? null)
       }
       let v = args[i] ?? []
       const given = v.length ? undefined : this.project.given.get(node)?.get(i)
@@ -757,7 +764,8 @@ class Ctx {
   }
 
   private entity(n: Node | undefined): Entity | undefined {
-    return this.project.modules.entity(n, this.file, this.scope, this.cls)
+    const { scope, outer } = this
+    return this.project.modules.entity(n, this.file, outer ? { has: (k) => scope.has(k) || outer.has(k), get: (k) => (scope.has(k) ? scope.get(k) : outer.get(k)) } : scope, this.cls)
   }
 
   /** A nested function seen during analysis: analysed now, with the enclosing variables in scope. */
@@ -765,6 +773,7 @@ class Ctx {
     if (this.nest >= MAX_NEST || this.callStack.has(fn)) return []
     const stack = new Set(this.callStack).add(fn)
     const inner = new Ctx(this.project, this.file, this.content, this.calls, this.nest + 1, stack, cls, this.scope, this.reqNames)
+    inner.outer = this.outer
     inner.pairs = this.pairs
     inner.begun = new Map(this.begun)
     const out = inner.fn(fn, args, env)
@@ -780,7 +789,7 @@ class Ctx {
     if (content === undefined) return []
     const key = [...args, on?.value ?? []].map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.sql ? "q" : ""}${f.str ? "s" : ""}${f.doubt ? "?" : ""}`).join(",")).join("|") +
       // The same helper with another callback is another analysis.
-      ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : "")).join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "")
+      ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : e?.t === "inst" ? `@${e.cls.file}:${e.cls.name}` : "")).join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "")
     const known = this.project.memo.get(node) ?? new Map<string, Value>()
     this.project.memo.set(node, known)
     const hit = known.get(key)
@@ -797,6 +806,7 @@ class Ctx {
     const stack = new Set(this.callStack).add(node)
     const c = new Ctx(this.project, def.file, content, this.calls + 1, 1, stack, def.cls)
     c.own = def.own ?? def.cls
+    c.outer = def.scope
     const fields: Env = new EnvMap()
     for (const f of on?.value ?? []) if (f.field) {
       const k = f.field.split(".")[0]

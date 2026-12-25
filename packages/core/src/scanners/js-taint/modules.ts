@@ -17,13 +17,14 @@ import type { Node } from "../../ast"
  */
 
 /** `cls` is the class of the object it runs on; `own` the class it is written in, when that is above `cls`. */
-export interface FnDef { node: Node; file: string; cls?: ClassDef; own?: ClassDef }
+/** `scope`: what the names around a function mean, when it was made inside another one. */
+export interface FnDef { node: Node; file: string; cls?: ClassDef; own?: ClassDef; scope?: Scope }
 export interface ClassDef { name: string; node: Node; file: string; methods: Map<string, Node>; statics: Map<string, Node>; fields: Map<string, { type?: string; init?: Node; by?: Node }>; superName?: string; superNode?: Node; ctor?: Node }
 export type Entity =
   | { t: "fn"; def: FnDef }
   | { t: "class"; cls: ClassDef }
   | { t: "inst"; cls: ClassDef }
-  | { t: "obj"; node: Node; file: string }
+  | { t: "obj"; node: Node; file: string; scope?: Scope }
   | { t: "module"; file: string }
   | { t: "lib"; path: string }
 export type Scope = Pick<Map<string, Entity | null>, "has" | "get">
@@ -37,7 +38,8 @@ interface ModuleInfo {
   stars: string[]
 }
 
-const MAX_HOPS = 12
+const MAX_HOPS = 20
+const MAX_DEEP = 120
 const isFn = (n: Node | undefined) => !!n && /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|ObjectMethod|ClassMethod|ClassPrivateMethod)$/.test(String(n.type))
 const keyName = (n: Node | undefined): string | undefined =>
   n?.type === "Identifier" ? String(n.name) : n?.type === "StringLiteral" ? String(n.value) : n?.type === "PrivateName" ? `#${String((n.id as Node)?.name)}` : undefined
@@ -67,6 +69,17 @@ export function libName(spec: string): string {
 
 const EXTS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"]
 
+/** The request, the app, and what they carry for every handler. */
+const CARRIER = /^(?:req|request|ctx|context|c|app|server|fastify|instance|res)(?:\.(?:app|server|locals|state|context|instance))*$/
+const NOBODY = { type: "Nobody" } as unknown as Node
+/** `req.app.locals` as text; "" for anything but names and dots. */
+function pathOf(n: Node | undefined): string {
+  if (n?.type === "Identifier") return String(n.name)
+  if (n?.type !== "MemberExpression" && n?.type !== "OptionalMemberExpression" || n.computed) return ""
+  const l = pathOf(n.object as Node)
+  return l ? `${l}.${keyName(n.property as Node) ?? ""}` : ""
+}
+
 /** Every node of a function's own body, not going into nested functions and classes. */
 function ownNodes(n: unknown, see: (n: Node) => void) {
   if (!n || typeof n !== "object") return
@@ -83,6 +96,7 @@ const SKIP_KEYS = new Set(["loc", "start", "end", "leadingComments", "trailingCo
 class FnScope {
   private locals: Map<string, Node[]> | undefined
   private found = new Map<string, Entity | null>()
+  private epoch = -1
   constructor(private mods: Modules, readonly fn: Node, private file: string, private cls?: ClassDef, private outer?: Scope) {}
 
   private own(): Map<string, Node[]> {
@@ -91,7 +105,8 @@ class FnScope {
     const add = (name: string, n: Node) => l.set(name, [...(l.get(name) ?? []), n])
     for (const p of (this.fn.params as Node[]) ?? []) for (const n of patternNames(((p.type === "TSParameterProperty" ? p.parameter : p) as Node))) l.set(n, [])
     ownNodes(this.fn.body, (n) => {
-      if (n.type === "VariableDeclarator") {
+      if (n.type === "FunctionDeclaration" && n.id && n !== this.fn) add(String((n.id as Node).name), n)
+      else if (n.type === "VariableDeclarator") {
         const id = n.id as Node
         for (const name of patternNames(id)) if (!l.has(name)) l.set(name, [])
         if (id?.type === "Identifier" && n.init) add(String(id.name), n.init as Node)
@@ -106,6 +121,7 @@ class FnScope {
   get(name: string): Entity | null | undefined {
     const inits = this.own().get(name)
     if (!inits) return this.outer?.get(name)
+    if (this.epoch !== this.mods.epoch) { this.found.clear(); this.epoch = this.mods.epoch }
     if (this.found.has(name)) return this.found.get(name)
     // Asked again while being worked out: no answer.
     this.found.set(name, null)
@@ -378,11 +394,29 @@ export class Modules {
     return all.length === 1 ? all[0] : undefined
   }
 
+  private scopes = new Map<Node, Map<ClassDef, FnScope>>()
+  /** The names inside a method: one scope for each, so that a question that comes back to itself is seen. */
+  private within(fn: Node, cls: ClassDef): FnScope {
+    let m = this.scopes.get(fn)
+    if (!m) this.scopes.set(fn, (m = new Map()))
+    let s = m.get(cls)
+    if (!s) m.set(cls, (s = new FnScope(this, fn, cls.file, cls)))
+    return s
+  }
+
+  private deep = 0
   /** What an expression stands for, in `file`, with local names from `scope` and `this` from `cls`. */
   entity(node: Node | undefined, file: string, scope?: Scope, cls?: ClassDef, hops = 0): Entity | undefined {
+    // `hops` starts over in every function a question passes through; this does not.
+    if (this.deep > MAX_DEEP) return undefined
+    this.deep++
+    try { return this.meaning(node, file, scope, cls, hops) } finally { this.deep-- }
+  }
+
+  private meaning(node: Node | undefined, file: string, scope: Scope | undefined, cls: ClassDef | undefined, hops: number): Entity | undefined {
     const n = unwrap(node)
     if (!n || hops > MAX_HOPS) return undefined
-    if (isFn(n)) return { t: "fn", def: { node: n, file, cls } }
+    if (isFn(n)) return { t: "fn", def: { node: n, file, cls, scope } }
     switch (n.type) {
       case "Identifier": {
         const name = String(n.name)
@@ -391,7 +425,7 @@ export class Modules {
       }
       case "ThisExpression": return cls && { t: "inst", cls }
       case "ClassExpression": return { t: "class", cls: this.defineClass(n, file) }
-      case "ObjectExpression": return { t: "obj", node: n, file }
+      case "ObjectExpression": return { t: "obj", node: n, file, scope }
       case "NewExpression": {
         const c = this.entity(n.callee as Node, file, scope, cls, hops + 1)
         return c?.t === "class" ? { t: "inst", cls: c.cls } : undefined
@@ -400,6 +434,7 @@ export class Modules {
       case "OptionalMemberExpression": {
         const key = n.computed ? ((n.property as Node)?.type === "StringLiteral" ? String((n.property as Node).value) : undefined) : keyName(n.property as Node)
         const obj = key ? this.entity(n.object as Node, file, scope, cls, hops + 1) : undefined
+        if (!obj && key && CARRIER.test(pathOf(n.object as Node))) return this.carried(key)
         const got = obj && this.member(obj, key!, hops + 1)
         return got?.t === "fn" && got.def.node.kind === "get" ? this.result(got.def) ?? got : got
       }
@@ -416,6 +451,8 @@ export class Modules {
           if (r.file) return this.exportOf(r.file, "=", hops + 1) ?? { t: "module", file: r.file }
           return spec.startsWith(".") || r.dir !== undefined ? undefined : { t: "lib", path: libName(spec) }
         }
+        // app.get('repo') after app.set('repo', …)
+        if (callee?.type === "MemberExpression" && keyName(callee.property as Node) === "get" && a0?.type === "StringLiteral" && (n.arguments as Node[]).length === 1 && CARRIER.test(pathOf(callee.object as Node))) return this.carried(`set:${String(a0.value)}`)
         const c = this.entity(callee, file, scope, cls, hops + 1)
         // promisify(exec) is still exec; util.promisify, pify, bluebird's promisify alike.
         if (a0 && ((c?.t === "lib" && /(?:^|\.)(?:promisify|pify)$/.test(c.path)) || (callee?.type === "MemberExpression" && keyName(callee.property as Node) === "promisify"))) return this.entity(a0, file, scope, cls, hops + 1)
@@ -438,7 +475,7 @@ export class Modules {
   }
 
   private params = new Map<Node, Map<string, Entity | undefined>>()
-  /** What a parameter gets: its declared class, its default, or for a constructor what the code that builds the object hands in. */
+  /** What a parameter gets: its declared class, its default, or what the code that calls the function hands in. */
   paramOf(fn: Node, name: string, file: string, cls?: ClassDef, outer?: Scope): Entity | undefined {
     let m = this.params.get(fn)
     if (!m) this.params.set(fn, (m = new Map()))
@@ -453,8 +490,8 @@ export class Modules {
       const type = key ? undefined : this.classOfType(typeName(id), file)
       if (type) { e = { t: "inst", cls: type }; break }
       if (!key && p.type === "AssignmentPattern") e = this.entity(p.right as Node, file, outer, cls, 4)
-      if (e || fn.kind !== "constructor") break
-      // Whoever builds it says what it gets; two different answers are none.
+      if (e) break
+      // Whoever calls it says what it gets; two different answers are none.
       const got = new Map<unknown, Entity>()
       for (const s of this.sitesOf(fn)) {
         if (s.args.slice(0, i + 1).some((a) => a?.type === "SpreadElement")) continue
@@ -469,11 +506,18 @@ export class Modules {
     return e
   }
 
+  /** Goes up when more is known: what was worked out before that is asked again. */
+  epoch = 0
   private sites: Map<Node, { args: Node[]; file: string; scope?: Scope; cls?: ClassDef }[]> | undefined
-  /** Every `new X(…)` and `super(…)` of the project, by the constructor it runs. */
-  private sitesOf(ctor: Node) {
-    if (this.sites) return this.sites.get(ctor) ?? []
+  /** `req.repo = …`, `app.locals.repo = …`, `fastify.decorate('repo', …)`, `app.set('repo', …)`: the object every handler finds under that name. */
+  private shared = new Map<string, { node: Node; file: string; scope?: Scope; cls?: ClassDef }[]>()
+
+  /** Every call of one of the project's functions and constructors, by the function it runs. */
+  private sitesOf(fn: Node) {
+    if (this.sites) return this.sites.get(fn) ?? []
     const sites = (this.sites = new Map())
+    const calls: { node: Node; file: string; scope?: Scope; cls?: ClassDef }[] = []
+    const share = (key: string, at: { node: Node; file: string; scope?: Scope; cls?: ClassDef }) => { const l = this.shared.get(key) ?? []; if (l.length < 8) l.push(at); this.shared.set(key, l) }
     const walk = (n: unknown, file: string, scope: Scope | undefined, cls: ClassDef | undefined) => {
       if (!n || typeof n !== "object") return
       if (Array.isArray(n)) { for (const c of n) walk(c, file, scope, cls); return }
@@ -481,19 +525,51 @@ export class Modules {
       if (typeof node.type !== "string") return
       if (/^Class(?:Declaration|Expression)$/.test(node.type)) cls = (this.classesByName.get(String((node.id as Node)?.name ?? "")) ?? []).find((c) => c.node === node)
       else if (isFn(node)) scope = new FnScope(this, node, file, cls, scope)
-      else if ((node.type === "NewExpression" || node.type === "CallExpression" && (node.callee as Node)?.type === "Super") && ((node.arguments as Node[]) ?? []).length) {
-        const c = node.type === "NewExpression" ? this.entity(node.callee as Node, file, scope, cls) : undefined
-        const to = this.ctorOf(node.type === "NewExpression" ? (c?.t === "class" ? c.cls : undefined) : cls && this.above(cls))
-        if (to) {
-          const l = sites.get(to.node) ?? []
-          if (l.length < 20) l.push({ args: node.arguments as Node[], file, scope, cls })
-          sites.set(to.node, l)
-        }
-      }
+      else if (/^(?:New|Call|OptionalCall)Expression$/.test(node.type)) {
+        const args = (node.arguments as Node[]) ?? [], callee = node.callee as Node
+        if (args.some((a) => /^(?:Identifier|NewExpression|ObjectExpression|MemberExpression|CallExpression|ThisExpression|LogicalExpression|AwaitExpression|FunctionExpression|ArrowFunctionExpression)$/.test(String(a?.type)))) calls.push({ node, file, scope, cls })
+        const how = callee?.type === "MemberExpression" ? keyName(callee.property as Node) : undefined
+        if (args.length === 2 && args[0].type === "StringLiteral" && /^(?:decorate|decorateRequest|set)$/.test(how ?? "") && CARRIER.test(pathOf(callee.object as Node)))
+          share(`${how === "set" ? "set:" : ""}${String(args[0].value)}`, { node: args[1], file, scope, cls })
+      } else if (node.type === "AssignmentExpression" && (node.left as Node)?.type === "MemberExpression" && !(node.left as Node).computed && CARRIER.test(pathOf((node.left as Node).object as Node)))
+        share(keyName((node.left as Node).property as Node) ?? "", { node: node.right as Node, file, scope, cls })
       for (const k in node) if (!SKIP_KEYS.has(k)) walk(node[k], file, scope, cls)
     }
     for (const [file, program] of this.programs) walk(program, file, undefined, undefined)
-    return this.sites!.get(ctor) ?? []
+    for (const { node, file, scope, cls } of calls) {
+      const callee = node.callee as Node
+      const c = callee.type === "Super" ? undefined : this.entity(callee, file, scope, cls)
+      const to = node.type === "NewExpression" ? this.ctorOf(c?.t === "class" ? c.cls : undefined) : callee.type === "Super" ? this.ctorOf(cls && this.above(cls)) : c?.t === "fn" ? c.def : undefined
+      if (!to) continue
+      const l = sites.get(to.node) ?? []
+      if (l.length < 20) l.push({ args: node.arguments as Node[], file, scope, cls })
+      sites.set(to.node, l)
+    }
+    // Answers given while this was being put together knew only half of it.
+    this.params.clear()
+    this.results.clear()
+    this.carriedBy.clear()
+    this.epoch++
+    return this.sites!.get(fn) ?? []
+  }
+
+  private carriedBy = new Map<string, Entity | undefined>()
+  /** The one object kept under a name on the request or the app. */
+  private carried(key: string): Entity | undefined {
+    this.sitesOf(NOBODY)
+    if (this.carriedBy.has(key)) return this.carriedBy.get(key)
+    // `req.url = req.url.slice(3)` asks for itself.
+    this.carriedBy.set(key, undefined)
+    const got = new Map<unknown, Entity>()
+    for (const x of this.shared.get(key) ?? []) {
+      const e = this.entity(x.node, x.file, x.scope, x.cls, 2)
+      if (e?.t === "inst") got.set(e.cls, e)
+      else if (e?.t === "obj") got.set(e.node, e)
+      else if (e?.t === "fn") got.set(e.def.node, e)
+    }
+    const only = got.size === 1 ? [...got.values()][0] : undefined
+    this.carriedBy.set(key, only)
+    return only
   }
 
   private results = new Map<Node, Map<ClassDef | undefined, Entity | undefined>>()
@@ -503,13 +579,13 @@ export class Modules {
     if (!m) this.results.set(def.node, (m = new Map()))
     if (m.has(def.cls)) return m.get(def.cls)
     m.set(def.cls, undefined)
-    const inside = new FnScope(this, def.node, def.file, def.cls, scope)
+    const inside = new FnScope(this, def.node, def.file, def.cls, scope ?? def.scope)
     const body = def.node.body as Node
     let e: Entity | undefined
     if (body?.type !== "BlockStatement") e = this.entity(body, def.file, inside, def.cls, 4)
     else ownNodes(body.body, (n) => { if (n.type === "ReturnStatement") e ??= this.entity(n.argument as Node, def.file, inside, def.cls, 4) })
     // Text, a promise of a row, a library's object: only our own objects have methods to follow.
-    if (e?.t !== "inst") e = undefined
+    if (e?.t !== "inst" && e?.t !== "obj" && e?.t !== "fn") e = undefined
     m.set(def.cls, e)
     return e
   }
@@ -532,8 +608,8 @@ export class Modules {
       case "obj":
         for (const p of (ent.node.properties as Node[]) ?? []) {
           if (keyName(p.key as Node) !== prop) continue
-          if (p.type === "ObjectMethod") return { t: "fn", def: { node: p, file: ent.file } }
-          return this.entity(p.value as Node, ent.file, undefined, undefined, hops + 1)
+          if (p.type === "ObjectMethod") return { t: "fn", def: { node: p, file: ent.file, scope: ent.scope } }
+          return this.entity(p.value as Node, ent.file, ent.scope, undefined, hops + 1)
         }
         return undefined
       case "class": {
@@ -548,7 +624,7 @@ export class Modules {
         const f = ent.cls.fields.get(prop)
         if (f) {
           const c = this.classOfType(f.type, ent.cls.file)
-          return c ? { t: "inst", cls: c } : f.init ? this.entity(f.init, ent.cls.file, f.by && new FnScope(this, f.by, ent.cls.file, ent.cls), ent.cls, hops + 1) : undefined
+          return c ? { t: "inst", cls: c } : f.init ? this.entity(f.init, ent.cls.file, f.by && this.within(f.by, ent.cls), ent.cls, hops + 1) : undefined
         }
         const sup = ent.cls.superNode ? this.entity(ent.cls.superNode, ent.cls.file, undefined, undefined, hops + 1) : undefined
         const up = sup?.t === "class" && sup.cls !== ent.cls ? this.member({ t: "inst", cls: sup.cls }, prop, hops + 1) : undefined
@@ -570,7 +646,7 @@ function picked(n: Node): [string, Node][] {
   })
 }
 
-function patternNames(n: Node | undefined): string[] {
+export function patternNames(n: Node | undefined): string[] {
   if (!n) return []
   if (n.type === "Identifier") return [String(n.name)]
   if (n.type === "ObjectPattern") return ((n.properties as Node[]) ?? []).flatMap((p) => patternNames((p.value ?? p.argument) as Node))

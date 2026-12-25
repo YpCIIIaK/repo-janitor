@@ -143,9 +143,51 @@ const forms: Form[] = [
  [1, "nest @Inject field", nest(S("@Inject() private readonly repo: Repo"), "@Inject(Service) private svc: Service")],
  [1, "nest @Inject parameter", nest(S("constructor(@Inject('REPO') private repo: Repo) {}"))],
  [1, "nest interface with one class", { ...nest(S("constructor(private readonly repo: IRepo) {}")+ "interface IRepo { find(q: string): any }\n"), "src/repo.ts": repo.replace("export class Repo", "export class Repo implements IRepo") }],
+ [1, "app.locals", app(plain, "app.locals.svc = new Service(new Repo())", "await req.app.locals.svc.search(q)")],
+ [1, "functions made with dependencies", app("export const make = (repo) => ({ search: (q) => repo.find(q) })\n", "const svc = make(new Repo())")],
 ]
   it.each(forms)("%i %s", async (want, _name, files) => {
     expect((await traces("js-taint", files)).length > 0).toBe(!!want)
+  })
+})
+
+describe("Express: dependencies handed over by functions", () => {
+const repo = `const mysql = require('mysql2')
+const db = mysql.createConnection({})
+class Repo { find(q) { return db.query("SELECT * FROM t WHERE a = '" + q + "'") } }
+class Safe { find(q) { return db.query("SELECT * FROM t WHERE a = ?", [q]) } }
+module.exports = { Repo, Safe }
+`
+const head = "const express = require('express')\nconst { Repo, Safe } = require('./repo')\nconst app = express()\n"
+const w = (index: string, more: Record<string, string>): Record<string, string> => ({ "repo.js": repo, "index.js": head + index, ...more })
+const h = "(req, res) => { res.json(repo.find(req.query.q)) }"
+const forms: Form[] = [
+ [1, "routes(app, repo)", w("require('./routes')(app, new Repo())\n", { "routes.js": `module.exports = (app, repo) => {\n  app.get('/a', ${h})\n}\n` })],
+ [0, "routes(app, repo), the safe one", w("require('./routes')(app, new Safe())\n", { "routes.js": `module.exports = (app, repo) => {\n  app.get('/a', ${h})\n}\n` })],
+ [1, "routes(app, { repo })", w("const repo = new Repo()\nrequire('./routes')(app, { repo })\n", { "routes.js": `module.exports = (app, { repo }) => {\n  app.get('/a', ${h})\n}\n` })],
+ [1, "routes(app, deps)", w("require('./routes')(app, { repo: new Repo() })\n", { "routes.js": `module.exports = function (app, deps) {\n  app.get('/a', (req, res) => { res.json(deps.repo.find(req.query.q)) })\n}\n` })],
+ [1, "router factory", w("app.use('/x', require('./routes')(new Repo()))\n", { "routes.js": `const { Router } = require('express')\nmodule.exports = (repo) => {\n  const r = Router()\n  r.get('/a', ${h})\n  return r\n}\n` })],
+ [1, "router factory, named", w("const { makeRouter } = require('./routes')\nconst repo = new Repo()\napp.use(makeRouter({ repo }))\n", { "routes.js": `const { Router } = require('express')\nfunction makeRouter({ repo }) {\n  const r = Router()\n  r.get('/a', ${h})\n  return r\n}\nmodule.exports = { makeRouter }\n` })],
+ [1, "service factory", w("const svc = require('./svc')(new Repo())\napp.get('/a', (req, res) => { res.json(svc.search(req.query.q)) })\n", { "svc.js": "module.exports = (repo) => ({ search: (q) => repo.find(q) })\n" })],
+ [0, "service factory, the safe one", w("const svc = require('./svc')(new Safe())\napp.get('/a', (req, res) => { res.json(svc.search(req.query.q)) })\n", { "svc.js": "module.exports = (repo) => ({ search: (q) => repo.find(q) })\n" })],
+ [1, "service factory, inner functions", w("const { makeService } = require('./svc')\nconst svc = makeService({ repo: new Repo() })\napp.get('/a', (req, res) => { res.json(svc.search(req.query.q)) })\n", { "svc.js": "function makeService({ repo }) {\n  async function search(q) { return repo.find(q) }\n  return { search }\n}\nmodule.exports = { makeService }\n" })],
+ [1, "handler factory", w("const ctl = require('./ctl')\napp.get('/a', ctl(new Repo()))\n", { "ctl.js": `module.exports = (repo) => ${h}\n` })],
+ [1, "controller factory", w("const ctl = require('./ctl')(new Repo())\napp.get('/a', ctl.list)\n", { "ctl.js": `module.exports = (repo) => ({\n  list(req, res) { res.json(repo.find(req.query.q)) }\n})\n` })],
+ [1, "request carries it", w("const repo = new Repo()\napp.use((req, res, next) => { req.repo = repo; next() })\napp.get('/a', (req, res) => { res.json(req.repo.find(req.query.q)) })\n", {})],
+ [1, "app.locals", w("app.locals.repo = new Repo()\napp.get('/a', (req, res) => { res.json(req.app.locals.repo.find(req.query.q)) })\n", {})],
+ [1, "fastify.decorate", { "repo.js": repo, "index.js": "const fastify = require('fastify')()\nconst { Repo } = require('./repo')\nfastify.decorate('repo', new Repo())\nfastify.get('/a', async function (req, reply) { return fastify.repo.find(req.query.q) })\n" }],
+]
+  it.each(forms)("%i %s", async (want, _name, files) => {
+    expect((await traces("js-taint", files)).length > 0).toBe(!!want)
+  })
+
+  it("a field made from itself does not stop the file", async () => {
+    const files = { "a.js": "const express = require('express')\nconst fs = require('fs')\nclass Job {\n  constructor() { this.next = null }\n  step() { const next = this.next.run(); this.next = next.done(); return next }\n}\nconst job = new Job()\nconst app = express()\napp.get('/a', (req, res) => { job.next.go(req.query.q); fs.createReadStream('/srv' + req.query.q).pipe(res) })\n" }
+    expect((await traces("js-taint", files)).length).toBe(1)
+  })
+
+  it("a request field made from itself does not stop the file", async () => {
+    expect((await traces("js-taint", { "a.js": "const express = require('express')\nconst fs = require('fs')\nconst app = express()\napp.use((req, res, next) => { req.url = req.url.slice(3) || '/'; next() })\napp.get('/a', (req, res) => { fs.createReadStream('/srv' + decodeURIComponent(req.url)).pipe(res) })\n" })).length).toBe(1)
   })
 })
 
