@@ -10,7 +10,7 @@
  * repo. Once the scan is complete, `archive.mjs pack && push` stores it properly and the branch can go.
  */
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -39,6 +39,8 @@ function sh(cmd, args, opts = {}) {
 /** The branch in a directory of its own; a new orphan branch when the remote has none. */
 function checkout() {
   const dir = mkdtempSync(join(tmpdir(), "bench-checkpoint-"))
+  // Half a gigabyte or more each time: left behind, a long scan's saves fill the disk.
+  process.on("exit", () => rmSync(dir, { recursive: true, force: true }))
   const exists = spawnSync("git", ["ls-remote", "--exit-code", "--heads", REMOTE, BRANCH]).status === 0
   if (exists) sh("git", ["clone", "--quiet", "--depth", "1", "--branch", BRANCH, REMOTE, dir])
   else {
