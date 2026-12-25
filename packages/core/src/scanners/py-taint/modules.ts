@@ -9,9 +9,15 @@ import type { Expr, PyNode, Stmt } from "./parse"
  * the engine falls back to its lookup by unique name.
  */
 export interface FnDef { name: string; node: Stmt; file: string; content: string; cls?: string }
-interface ClassDef { name: string; file: string; content: string; bases: string[]; methods: Map<string, FnDef>; attrs: Map<string, string> }
+interface ClassDef { name: string; file: string; content: string; bases: string[]; methods: Map<string, FnDef>; attrs: Map<string, string>; kept: Map<string, Kept[]> }
 interface Import { module: string; name?: string }
-interface FileInfo { imports: Map<string, Import>; fns: Map<string, FnDef>; classes: Map<string, ClassDef> }
+interface FileInfo { imports: Map<string, Import>; fns: Map<string, FnDef>; classes: Map<string, ClassDef>; vars: Map<string, Expr> }
+/** What a class keeps under one attribute: the value or the declared type, and the method that set it. */
+interface Kept { value?: Expr; ann?: Expr; fn?: FnDef }
+/** Where an expression stands: the names it uses mean what they mean there. `types` holds "" for a local that is known not to be the module's. */
+interface Place { file: string; cls?: ClassDef; fn?: FnDef; types?: Map<string, string> }
+/** An object of a class that some call hands to a constructor. */
+interface Site { args: PyNode[]; at: Place }
 
 /** Libraries whose members the engine knows by their full name. */
 const LIBS = /^(?:os|os\.path|posixpath|ntpath|subprocess|shutil|pickle|cPickle|_pickle|dill|cloudpickle|joblib|marshal|shelve|jsonpickle|yaml|importlib|tarfile|zipfile|io|codecs|aiofiles|torch|numpy|pandas|asyncio|shlex|pipes|html|markupsafe|requests|httpx|urllib|urllib\.request|urllib\.parse|urllib2|base64|binascii|json|copy|pathlib|sqlalchemy|commands|builtins|re|textwrap|PIL|PIL\.Image|hashlib|random|uuid|secrets|time|math)$/
@@ -22,15 +28,29 @@ function dotted(n: Expr | undefined): string {
   return ""
 }
 
+/** Every statement of a body, not going into nested functions and classes. */
+function eachStmt(stmts: Stmt[] | undefined, see: (s: Stmt) => void) {
+  for (const s of stmts ?? []) {
+    if (!s) continue
+    see(s)
+    if (s.type === "FunctionDef" || s.type === "ClassDef") continue
+    for (const k of ["body", "orelse", "final"]) if (Array.isArray(s[k])) eachStmt(s[k] as Stmt[], see)
+    for (const h of (s.handlers as Stmt[]) ?? []) eachStmt(h.body as Stmt[], see)
+    for (const c of (s.cases as Stmt[][]) ?? []) eachStmt(c, see)
+  }
+}
+
 export class Modules {
   private files = new Map<string, FileInfo>()
   private classes = new Map<string, ClassDef[]>()
   private bySuffix = new Map<string, string[]>()
   private reads = new Map<Stmt, boolean>()
+  private bodies: [string, Stmt[]][] = []
 
   add(file: string, content: string, body: Stmt[]) {
-    const info: FileInfo = { imports: new Map(), fns: new Map(), classes: new Map() }
+    const info: FileInfo = { imports: new Map(), fns: new Map(), classes: new Map(), vars: new Map() }
     this.files.set(file, info)
+    this.bodies.push([file, body])
     const mod = file.replace(/\.py$/, "").replace(/\/__init__$/, "")
     const parts = mod.split("/")
     for (let i = 0; i < parts.length; i++) {
@@ -55,6 +75,8 @@ export class Modules {
           walk((s.body as Stmt[]) ?? [], false)
         } else if (s.type === "ClassDef") {
           if (top) this.addClass(info, s, file, content)
+        } else if (top && s.type === "Assign") {
+          for (const t of (s.targets as Expr[]) ?? []) if (t.type === "Name") info.vars.set(String(t.id), s.value as Expr)
         } else for (const k of ["body", "orelse", "final"]) if (Array.isArray(s[k])) walk(s[k] as Stmt[], top)
       }
     }
@@ -63,10 +85,18 @@ export class Modules {
 
   private addClass(info: FileInfo, s: Stmt, file: string, content: string) {
     const name = String(s.name)
-    const cls: ClassDef = { name, file, content, bases: ((s.bases as PyNode[]) ?? []).map((b) => dotted(b.value as Expr)).filter(Boolean), methods: new Map(), attrs: new Map() }
+    const cls: ClassDef = { name, file, content, bases: ((s.bases as PyNode[]) ?? []).map((b) => dotted(b.value as Expr)).filter(Boolean), methods: new Map(), attrs: new Map(), kept: new Map() }
+    const keep = (name: string, k: Kept) => cls.kept.set(name, [...cls.kept.get(name) ?? [], k])
     for (const m of (s.body as Stmt[]) ?? []) {
+      if (m.type === "Assign") for (const t of (m.targets as Expr[]) ?? []) if (t.type === "Name") keep(String(t.id), { value: m.value as Expr, ann: m.annotation as Expr })
+      if (m.type === "AnnAssign" && (m.target as Expr)?.type === "Name") keep(String((m.target as Expr).id), { ann: m.annotation as Expr })
       if (m.type !== "FunctionDef") continue
-      cls.methods.set(String(m.name), { name: String(m.name), node: m, file, content, cls: name })
+      const fn: FnDef = { name: String(m.name), node: m, file, content, cls: name }
+      cls.methods.set(fn.name, fn)
+      eachStmt(m.body as Stmt[], (a) => {
+        if (a.type !== "Assign") return
+        for (const t of (a.targets as Expr[]) ?? []) if (t.type === "Attribute" && dotted(t.value as Expr) === "self") keep(String(t.attr), { value: a.value as Expr, ann: a.annotation as Expr, fn })
+      })
       if (m.name !== "__init__") continue
       const types = new Map(((m.params as PyNode[]) ?? []).map((p) => [String(p.name), dotted(p.annotation as Expr)]))
       for (const a of (m.body as Stmt[]) ?? []) {
@@ -130,6 +160,8 @@ export class Modules {
   }
 
   private classNamed(name: string, file: string): ClassDef | undefined {
+    const exact = name.lastIndexOf("#")
+    if (exact >= 0) return this.files.get(name.slice(0, exact))?.classes.get(name.slice(exact + 1))
     const found = this.find(name, file)
     if (found && "methods" in found) return found
     const l = this.classes.get(name.split(".").pop() ?? "")
@@ -159,14 +191,12 @@ export class Modules {
       }
       return undefined
     }
+    const at: Place = { file, cls: cls ? this.files.get(file)?.classes.get(cls) ?? this.classNamed(cls, file) : undefined, types }
     if (!name) {
-      // Service().run(x)
-      if (func?.type === "Attribute" && (func.value as Expr)?.type === "Call") {
-        const made = this.classOf(func.value as Expr, file)
-        const m = made ? this.method(this.classNamed(made, file), String(func.attr)) : undefined
-        return m ? { fn: m, on: made?.split(".").pop() } : undefined
-      }
-      return undefined
+      // Service().run(x), make().run(x)
+      const owner = func?.type === "Attribute" ? this.typeOf(func.value as Expr, at) : undefined
+      const m = owner && this.implemented(owner, String(func!.attr))
+      return m ? { fn: m, on: owner.name } : undefined
     }
     const parts = name.split(".")
     const last = parts.at(-1)!
@@ -181,7 +211,8 @@ export class Modules {
         const direct = t ? undefined : this.member(file, parts[0])
         owner = t ? this.classNamed(t, file) : direct && "methods" in direct ? direct : undefined
       }
-      const m = this.method(owner, last)
+      owner ??= this.typeOf(func!.value as Expr, at)
+      const m = owner && this.implemented(owner, last)
       if (m) return { fn: m, on: owner?.name }
     }
     const found = this.find(name, file)
@@ -201,13 +232,253 @@ export class Modules {
     return undefined
   }
 
-  /** The project class an expression instantiates (`Service(db)`), by name. */
-  classOf(e: Expr | undefined, file: string): string | undefined {
-    const v = e?.type === "Await" || e?.type === "Paren" ? (e.value as Expr) : e
-    if (v?.type !== "Call") return undefined
-    const name = dotted(v.func as Expr)
-    const found = name ? this.find(name, file) : undefined
-    return found && "methods" in found ? name : undefined
+  /** The project class of the object an expression stands for, as a name that means the same in every file. */
+  classOf(e: Expr | undefined, file: string, cls?: string, types?: Map<string, string>): string | undefined {
+    const t = this.typeOf(e, { file, cls: cls ? this.files.get(file)?.classes.get(cls) ?? this.classNamed(cls, file) : undefined, types })
+    return t && `${t.file}#${t.name}`
+  }
+
+  /** The class of what a parameter gets: declared, injected (`= Depends(get_service)`), or handed to the constructor. */
+  classOfParam(fn: Stmt, name: string, file: string, cls?: string): string | undefined {
+    const owner = cls ? this.files.get(file)?.classes.get(cls) : undefined
+    const def: FnDef = owner?.methods.get(String(fn.name)) ?? { name: String(fn.name), node: fn, file, content: "", cls }
+    const t = this.paramType(def.node === fn ? def : { ...def, node: fn }, name, { file, cls: owner }, 0)
+    return t && `${t.file}#${t.name}`
+  }
+
+  /** The method, or where it is only declared (`raise NotImplementedError`), the one class that has it. */
+  private implemented(cls: ClassDef, name: string): FnDef | undefined {
+    const m = this.method(cls, name)
+    const only = ((m?.node.body as Stmt[]) ?? []).filter((s) => !(s.type === "ExprStmt" && /^(?:Str|Const)$/.test((s.value as Expr)?.type)))
+    if (!m || only.length > 1 || only[0] && !/^(?:Pass|Raise)$/.test(only[0].type)) return m
+    const real = [...this.classes.values()].flat().filter((c) => c !== cls && c.methods.has(name) && c.bases.some((b) => this.classNamed(b, c.file)?.name === cls.name))
+    return real.length === 1 ? real[0].methods.get(name) : m
+  }
+
+  /** The class an expression names (not an object of it). */
+  private classRef(e: Expr | undefined, at: Place, depth: number): ClassDef | undefined {
+    if (!e || depth > 8) return undefined
+    if (e.type === "Name" && e.id === "cls") return at.cls
+    const name = dotted(e)
+    if (!name) return undefined
+    const found = this.find(name, at.file)
+    if (found) return "methods" in found ? found : undefined
+    const head = name.split(".")[0]
+    const info = this.files.get(at.file)
+    // `from .services import *`: the name must be the only one in the project.
+    if (head === name && info?.imports.has("*") && !info.imports.has(name) && !info.vars.has(name)) { const l = this.classes.get(name); return l?.length === 1 ? l[0] : undefined }
+    // self.repo_class = Repo
+    if (e.type === "Attribute") {
+      const owner = dotted(e.value as Expr) === "self" ? at.cls : this.typeOf(e.value as Expr, at, depth + 1)
+      for (const [c, k] of owner ? this.keeps(owner, String(e.attr)) : []) { const t = k.value && this.classRef(k.value, { file: c.file, cls: c, fn: k.fn }, depth + 1); if (t) return t }
+    }
+    return undefined
+  }
+
+  /** What a class and its bases keep under an attribute. */
+  private keeps(cls: ClassDef, attr: string, hops = 0): [ClassDef, Kept][] {
+    if (hops > 4) return []
+    const own = (cls.kept.get(attr) ?? []).map((k): [ClassDef, Kept] => [cls, k])
+    return own.length ? own : cls.bases.flatMap((b) => { const c = this.classNamed(b, cls.file); return c && c !== cls ? this.keeps(c, attr, hops + 1) : [] })
+  }
+
+  /** `Repo`, `"Repo"`, `Optional[Repo]`, `Repo | None`, `Annotated[Repo, …]`, `Iterator[Repo]`, or a name given to one of these. */
+  private declared(e: Expr | undefined, file: string, depth = 0): ClassDef | undefined {
+    if (!e || depth > 6) return undefined
+    if (e.type === "Str") { const t = String(e.value ?? "").replace(/^Optional\[(.*)\]$/, "$1").split("|")[0].trim(); return /^[\w.]+$/.test(t) ? this.classNamed(t, file) : undefined }
+    if (e.type === "Paren") return this.declared(e.value as Expr, file, depth + 1)
+    if (e.type === "BinOp") return this.declared(e.left as Expr, file, depth + 1) ?? this.declared(e.right as Expr, file, depth + 1)
+    if (e.type === "Subscript") {
+      if (!/(?:^|\.)(?:Optional|Annotated|Union|Final|ClassVar|(?:Async)?(?:Iterator|Generator|Iterable)|Awaitable|Coroutine|Provide|FromDishka|Injected?)$/.test(dotted(e.value as Expr))) return undefined
+      const i = e.index as Expr
+      return this.declared(i?.type === "Tuple" ? ((i.elts as Expr[]) ?? [])[0] : i, file, depth + 1)
+    }
+    const name = dotted(e)
+    if (!name) return undefined
+    const alias = this.variable(name, file)
+    return alias?.value.type === "Subscript" ? this.declared(alias.value, alias.file, depth + 1) : this.classNamed(name, file)
+  }
+
+  /** A module's variable by the name it has in `file`: its own, or imported. */
+  private variable(name: string, file: string, hops = 0): { value: Expr; file: string } | undefined {
+    const info = this.files.get(file)
+    if (!info || hops > 4) return undefined
+    const [head, ...rest] = name.split(".")
+    if (!rest.length) {
+      const own = info.vars.get(name)
+      if (own) return { value: own, file }
+    }
+    const imp = info.imports.get(head)
+    if (!imp) {
+      const star = rest.length || info.fns.has(name) || info.classes.has(name) ? undefined : info.imports.get("*")
+      const f = star && this.fileOf(star.module, file)
+      return f ? this.variable(name, f, hops + 1) : undefined
+    }
+    if (!rest.length) { const f = imp.name ? this.fileOf(imp.module, file) : undefined; return f ? this.variable(imp.name!, f, hops + 1) : undefined }
+    if (rest.length > 1) return undefined
+    const f = this.fileOf(imp.name ? `${imp.module}${/\.$/.test(imp.module) || !imp.module ? "" : "."}${imp.name}` : imp.module, file)
+    return f ? this.variable(rest[0], f, hops + 1) : undefined
+  }
+
+  private known = new Map<object, Map<string, ClassDef | undefined>>()
+  /** Worked out once; a question that leads back to itself has no answer. */
+  private once(of: object, what: string, find: () => ClassDef | undefined): ClassDef | undefined {
+    let m = this.known.get(of)
+    if (!m) this.known.set(of, (m = new Map()))
+    if (m.has(what)) return m.get(what)
+    m.set(what, undefined)
+    const t = find()
+    m.set(what, t)
+    return t
+  }
+
+  /** What a function gives back: declared, or made in its `return` / `yield`. */
+  private result(fn: FnDef, on: ClassDef | undefined, depth: number): ClassDef | undefined {
+    const inside: Place = { file: fn.file, fn, cls: on ?? (fn.cls ? this.files.get(fn.file)?.classes.get(fn.cls) : undefined) }
+    return this.once(fn.node, `returns ${on?.name ?? ""}`, () => {
+      const said = this.declared(fn.node.returns as Expr, fn.file)
+      if (said) return said
+      let t: ClassDef | undefined
+      eachStmt(fn.node.body as Stmt[], (s) => {
+        const v = s.type === "Return" ? (s.value as Expr) : s.type === "ExprStmt" && (s.value as Expr)?.type === "Yield" ? ((s.value as Expr).value as Expr) : undefined
+        if (v) t ??= this.typeOf(v, inside, depth + 1)
+      })
+      return t
+    })
+  }
+
+  /** The function an expression names. */
+  private fnRef(e: Expr | undefined, at: Place, depth: number): { fn: FnDef; on?: ClassDef } | undefined {
+    if (e?.type === "Attribute") {
+      const owner = dotted(e.value as Expr) === "self" ? at.cls : this.classRef(e.value as Expr, at, depth + 1) ?? this.typeOf(e.value as Expr, at, depth + 1)
+      const m = owner && this.implemented(owner, String(e.attr))
+      if (m) return { fn: m, on: owner }
+    }
+    const name = dotted(e)
+    const f = name ? this.find(name, at.file) : undefined
+    if (f) return "methods" in f ? undefined : { fn: f }
+    const star = e?.type === "Name" && this.files.get(at.file)?.imports.get("*")
+    const from = star && this.fileOf(star.module, at.file)
+    const g = from ? this.member(from, name) : undefined
+    return g && !("methods" in g) ? { fn: g } : undefined
+  }
+
+  private sites: Map<Stmt, Site[]> | undefined
+  /** Every call that builds an object of a class with a constructor, by that constructor. */
+  private sitesOf(init: Stmt): Site[] {
+    if (!this.sites) {
+      const sites = (this.sites = new Map<Stmt, Site[]>())
+      const add = (m: FnDef | undefined, args: PyNode[], at: Place) => {
+        if (!m || !args.length) return
+        const l = sites.get(m.node)
+        if (!l) sites.set(m.node, [{ args, at }])
+        else if (l.length < 20) l.push({ args, at })
+      }
+      const walk = (n: unknown, at: Place) => {
+        if (!n || typeof n !== "object") return
+        if (Array.isArray(n)) { for (const c of n) walk(c, at); return }
+        const node = n as PyNode
+        let here = at
+        if (node.type === "ClassDef" && !at.fn) here = { file: at.file, cls: this.files.get(at.file)?.classes.get(String(node.name)) }
+        else if (node.type === "FunctionDef") here = { ...at, fn: { name: String(node.name), node: node as Stmt, file: at.file, content: "", cls: at.cls?.name } }
+        else if (node.type === "Call") {
+          const f = node.func as Expr
+          // super().__init__(Repo())
+          if (f?.type === "Attribute" && f.attr === "__init__" && (f.value as Expr)?.type === "Call") {
+            for (const b of at.cls?.bases ?? []) { const m = this.method(this.classNamed(b, at.file), "__init__"); if (m) { add(m, node.args as PyNode[], at); break } }
+          } else if (this.classes.has(dotted(f).split(".").pop() ?? "")) add(this.method(this.classRef(f, at, 0), "__init__"), node.args as PyNode[], at)
+        }
+        for (const [k, v] of Object.entries(node)) if (k !== "line" && v && typeof v === "object") walk(v, here)
+      }
+      for (const [file, body] of this.bodies) walk(body, { file })
+    }
+    return this.sites.get(init) ?? []
+  }
+
+  private paramType(fn: FnDef, name: string, at: Place, depth: number): ClassDef | undefined {
+    const params = (fn.node.params as PyNode[]) ?? []
+    const i = params.findIndex((p) => String(p.name) === name)
+    if (i < 0) return undefined
+    return this.once(fn.node, `param ${name}`, () => {
+      const p = params[i]
+      const said = this.declared(p.annotation as Expr, fn.file)
+      if (said) return said
+      const usual = p.default ? this.typeOf(p.default as Expr, { file: at.file, cls: at.cls }, depth + 1) : undefined
+      if (usual || fn.name !== "__init__") return usual
+      // Whoever builds it says what it gets; two answers are none.
+      const got = new Set<ClassDef>()
+      for (const s of this.sitesOf(fn.node)) {
+        const a = s.args.find((x) => x.name === name) ?? (s.args.slice(0, i).some((x) => x.star || x.name) ? undefined : s.args[i - 1])
+        const t = a && !a.star && (!a.name || a.name === name) ? this.typeOf(a.value as Expr, s.at, depth + 1) : undefined
+        if (t) got.add(t)
+      }
+      return got.size === 1 ? [...got][0] : undefined
+    })
+  }
+
+  /** The class of the object an expression stands for. Only what the text says: no guess where two answers fit. */
+  private typeOf(e: Expr | undefined, at: Place, depth = 0): ClassDef | undefined {
+    if (!e || depth > 10) return undefined
+    const next = (x: unknown) => this.typeOf(x as Expr, at, depth + 1)
+    switch (e.type) {
+      case "Await": case "Paren": case "NamedExpr": return next(e.value)
+      case "BoolOp": for (const v of (e.values as Expr[]) ?? []) { const t = next(v); if (t) return t } return undefined
+      case "IfExp": return next(e.body) ?? next(e.orelse)
+      case "Name": {
+        const id = String(e.id)
+        if (id === "self") return at.cls
+        const local = at.types?.get(id)
+        if (local !== undefined) return local ? this.classNamed(local, at.file) : undefined
+        if (at.fn) {
+          const own = this.paramType(at.fn, id, at, depth)
+          if (own) return own
+          let set = ((at.fn.node.params as PyNode[]) ?? []).some((p) => String(p.name) === id)
+          let t: ClassDef | undefined
+          const here = at.fn
+          this.once(here.node, `local ${id}`, () => {
+            eachStmt(here.node.body as Stmt[], (s) => {
+              if (s.type !== "Assign" || !((s.targets as Expr[]) ?? []).some((x) => x.type === "Name" && x.id === id)) return
+              set = true
+              t ??= this.declared(s.annotation as Expr, at.file) ?? next(s.value)
+            })
+            return t
+          })
+          t ??= this.known.get(here.node)?.get(`local ${id}`)
+          if (t || set) return t
+        }
+        const v = this.variable(id, at.file)
+        return v && this.once(v.value, "value", () => this.typeOf(v.value, { file: v.file }, depth + 1))
+      }
+      case "Attribute": {
+        const mod = this.variable(dotted(e), at.file)
+        if (mod) return this.once(mod.value, "value", () => this.typeOf(mod.value, { file: mod.file }, depth + 1))
+        const owner = next(e.value) ?? this.classRef(e.value as Expr, at, depth + 1)
+        if (!owner) return undefined
+        const attr = String(e.attr)
+        return this.once(owner, attr, () => {
+          for (const [c, k] of this.keeps(owner, attr)) {
+            const t = this.declared(k.ann, c.file) ?? (k.value && !this.classRef(k.value, { file: c.file, cls: c }, depth + 1) ? this.typeOf(k.value, { file: c.file, cls: c, fn: k.fn }, depth + 1) : undefined)
+            if (t) return t
+          }
+          const m = this.method(owner, attr)
+          return m && ((m.node.decorators as Expr[]) ?? []).some((d) => /(?:^|\.)(?:cached_)?property$/.test(dotted(d))) ? this.result(m, owner, depth + 1) : undefined
+        })
+      }
+      case "Call": {
+        const f = e.func as Expr, first = (((e.args as PyNode[]) ?? [])[0]?.value) as Expr | undefined
+        if (/(?:^|\.)(?:Depends|Security|Provide|Inject)$/.test(dotted(f))) {
+          const c = first && this.classRef(first, at, depth + 1)
+          const g = !c && first ? this.fnRef(first, at, depth + 1) : undefined
+          return c ?? (g && this.result(g.fn, g.on, depth + 1))
+        }
+        if (/^(?:typing\.)?cast$/.test(dotted(f))) return this.declared(first, at.file)
+        const c = this.classRef(f, at, depth + 1)
+        if (c) return c
+        const g = this.fnRef(f, at, depth + 1)
+        return g && this.result(g.fn, g.on, depth + 1)
+      }
+    }
+    return undefined
   }
 
   isClass(name: string): boolean { return this.classes.has(name.split(".").pop() ?? "") }

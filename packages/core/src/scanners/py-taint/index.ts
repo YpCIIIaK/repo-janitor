@@ -79,6 +79,16 @@ const pasted = (v: Value, lit: string): Value => (v.length ? v.map((f) => ({ ...
 
 interface Finding { kind: Kind; file: string; line: number; sink: string; fact: Fact; guarded: boolean; prefix?: boolean }
 
+/**
+ * How much speaks against a trace. Several traces can end in one place and only one gives the finding its
+ * confidence: a request that gets there must not hide behind "some caller might pass anything".
+ */
+function doubts(f: Finding): number {
+  const { lib, doubt, tool, segment, weak, src, steps } = f.fact
+  return (lib ? 100 : 0) + (doubt ? 50 : 0) + (f.guarded ? (f.prefix ? 10 : 20) : 0) + (f.kind === "file" && segment ? 15 : 0) + (tool ? 6 : 0) +
+    ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie/.test(src) ? 12 : 0) + (weak ? 3 : 0) + (steps.some((s) => s.file !== f.file) ? 1 : 0)
+}
+
 const RULES: Record<Kind, { id: string; title: string; detail: string; severity: Severity }> = {
   sql: {
     id: "py-taint-sqli",
@@ -308,7 +318,7 @@ class Project {
   /** What left a view as an exception, for the app's `@app.errorhandler`. */
   thrown: Value = []
   private readonly methods = new Map<string, FnDef[]>()
-  private reported = new Set<string>()
+  private reported = new Map<string, number>()
   work = 0
   budget = ROOT_WORK
   spend(): boolean {
@@ -383,8 +393,14 @@ class Project {
 
   report(f: Finding) {
     const key = `${f.kind}|${f.file}|${f.line}|${f.fact.src}|${f.fact.steps[0]?.file}:${f.fact.steps[0]?.line}`
-    if (this.reported.has(key) || this.findings.length >= MAX_FINDINGS * 4) return
-    this.reported.add(key)
+    const at = this.reported.get(key)
+    if (at !== undefined) {
+      // The same value by another way, past the check: that way is the hole.
+      if (doubts(f) < doubts(this.findings[at])) this.findings[at] = f
+      return
+    }
+    if (this.findings.length >= MAX_FINDINGS * 4) return
+    this.reported.set(key, this.findings.length)
     this.findings.push(f)
   }
 }
@@ -507,7 +523,7 @@ class Ctx {
       const name = String(p.name)
       let v: Value = []
       const own = annText(p.annotation as Expr).replace(/^Optional\[(.*)\]$/, "$1")
-      if (own && this.project.modules.isClass(own)) this.types.set(name, own)
+      this.types.set(name, own && this.project.modules.isClass(own) ? own : this.project.modules.classOfParam(node, name, this.file, this.cls) ?? "")
       if (p.kind === "pos") v = args[pos++] ?? kwargs.get(name) ?? (NON_TEXT_TYPE.test(own) ? [] : kwargs.get("**")) ?? []
       else if (p.kind === "kwonly") v = kwargs.get(name) ?? (NON_TEXT_TYPE.test(own) ? [] : kwargs.get("**")) ?? []
       else if (p.kind === "varargs") v = merge(...args.slice(pos))
@@ -664,12 +680,12 @@ class Ctx {
       case "ExprStmt": this.expr(s.value as Expr, env); return
       case "Assign": {
         const v = this.expr(s.value as Expr, env)
-        const made = this.project.modules.classOf(s.value as Expr, this.file)
+        const made = this.project.modules.classOf(s.value as Expr, this.file, this.cls, this.types)
         this.value = s.value as Expr
         for (const t of (s.targets as Expr[]) ?? []) {
           this.bind(t, v, env)
           if (t.type === "Name") { if ((s.value as Expr)?.type === "Lambda") this.lambdas.set(String(t.id), s.value as Expr); else this.lambdas.delete(String(t.id)) }
-          if (t.type === "Name") { if (made) this.types.set(String(t.id), made); else this.types.delete(String(t.id)) }
+          if (t.type === "Name") { this.types.set(String(t.id), made ?? "") }
         }
         return
       }
@@ -722,6 +738,7 @@ class Ctx {
         for (const it of (s.items as PyNode[]) ?? []) {
           const v = this.expr(it.expr as Expr, env)
           if (it.as) this.bind(it.as as Expr, v, env)
+          if ((it.as as Expr)?.type === "Name") this.types.set(String((it.as as Expr).id), this.typeOf(it.expr as Expr) ?? "")
         }
         this.block((s.body as Stmt[]) ?? [], env)
         return
@@ -1007,8 +1024,7 @@ class Ctx {
 
   /** The project class of the object an expression stands for. */
   private typeOf(n: Expr | undefined): string | undefined {
-    if (n?.type === "Name") return this.types.get(String(n.id))
-    return n?.type === "Call" ? this.project.modules.classOf(n, this.file) : undefined
+    return n ? this.project.modules.classOf(n, this.file, this.cls, this.types) : undefined
   }
 
   /** `obj.name` where the class computes `name` in a @property. */
@@ -1149,7 +1165,9 @@ class Ctx {
       if (method === "items") return withStep(merge(recvVal.filter((f) => f.field === undefined).map((f) => ({ ...f, field: "#0" })), pick(recvVal, undefined).map((f) => ({ ...f, field: "#1" }))), line)
       if (method === "keys") return withStep(recvVal.filter((f) => f.field === undefined), line)
       const bare = /^l?strip$/.test(method) && pos[0]?.type === "Str" && String(pos[0].value).includes("/")
-      return withStep(merge(pick(recvVal, undefined), pasted), line).map((f) => (bare ? { ...f, noSlash: true } : f))
+      // name.replace("/", "_"): one name without folders, like a segment of the address.
+      const flat = method === "replace" && pos[0]?.type === "Str" && pos[0].value === "/" && pos[1]?.type === "Str" && !String(pos[1].value).includes("/")
+      return withStep(merge(pick(recvVal, undefined), pasted), line).map((f) => (bare ? { ...f, noSlash: true } : flat ? { ...f, segment: true } : f))
     }
     if (!recvVal.length && (method === "format" || method === "format_map") && recvNode?.type === "Str") {
       const filled = !(recvNode.parts as Expr[])?.length && !argNodes.some((a) => a.star && !(a.star === 2 && /^(?:locals|vars)\(\)$/.test(text(a.value as Expr)))) ? this.fill(String(recvNode.value), /\{\{|\}\}|\{(\w*)[^{}]*\}/g, (name, i) => (method === "format_map" ? pick(args[0] ?? [], name) : name && !/^\d/.test(name) ? kwVals.get(name) ?? [] : args[name ? Number(name) : i] ?? [])) : undefined
@@ -1713,7 +1731,7 @@ export const pyTaintScanner: Scanner = {
 
     const issues: Issue[] = []
     const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
-    for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
+    for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || doubts(a) - doubts(b))) {
       const hole = f.guarded && (f.kind === "redirect" || f.kind === "ssrf") ? tried(f) : undefined
       if (f.fact.doubt && !hole && f.kind !== "xss") continue
       const hops = !hole && f.kind === "ssrf" && f.guarded && redirectsFollowed("py-taint", project.contents, f.fact.steps, f)

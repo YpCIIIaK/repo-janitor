@@ -67,6 +67,16 @@ type Env = EnvMap<Value>
 
 interface Finding { kind: Kind; file: string; line: number; sink: string; fact: Fact; guarded: boolean; prefix?: boolean }
 
+/**
+ * How much speaks against a trace. Several traces can end in one place and only one gives the finding its
+ * confidence: a request that gets there must not hide behind "some caller might pass anything".
+ */
+function doubts(f: Finding): number {
+  const { origin, doubt, src, steps } = f.fact
+  return (origin === "lib" ? 100 : origin === "tool" ? 6 : 0) + (doubt ? 50 : 0) + (f.guarded ? (f.prefix ? 10 : 20) : 0) +
+    ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(src) ? 12 : 0) + (steps.some((s) => s.file !== f.file) ? 1 : 0)
+}
+
 const RULES: Record<Kind, { id: string; title: string; detail: string; severity: Severity }> = {
   sql: {
     id: "js-taint-sqli",
@@ -343,7 +353,7 @@ class Project {
   /** Functions a framework calls, with what it puts in each parameter. */
   readonly given = new Map<object, Map<number, Given>>()
   readonly contents = new Map<string, string>()
-  private reported = new Set<string>()
+  private reported = new Map<string, number>()
   /** Work left for the file being analysed as a root, and spent in all. */
   budget = ROOT_WORK
   work = 0
@@ -383,8 +393,14 @@ class Project {
 
   report(f: Finding) {
     const key = `${f.kind}|${f.file}|${f.line}|${f.fact.src}|${f.fact.steps[0]?.file}:${f.fact.steps[0]?.line}`
-    if (this.reported.has(key) || this.findings.length >= MAX_FINDINGS * 4) return
-    this.reported.add(key)
+    const at = this.reported.get(key)
+    if (at !== undefined) {
+      // The same value by another way, past the check: that way is the hole.
+      if (doubts(f) < doubts(this.findings[at])) this.findings[at] = f
+      return
+    }
+    if (this.findings.length >= MAX_FINDINGS * 4) return
+    this.reported.set(key, this.findings.length)
     this.findings.push(f)
   }
 }
@@ -425,12 +441,12 @@ class Ctx {
   /** Names this function declares itself: assignments to the others reach the enclosing function. */
   private locals = new Set<string>()
   /** What local names stand for (functions, instances, package members); null hides an outer name. */
-  private scope: Scope
+  private scope: Map<string, Entity | null>
   private reqNames: Set<string>
   constructor(
     private project: Project, private file: string, private content: string,
     private calls: number, private nest: number, private callStack: Set<object>,
-    private cls?: ClassDef, scope?: Scope, reqNames?: Set<string>,
+    private cls?: ClassDef, scope?: Map<string, Entity | null>, reqNames?: Set<string>,
   ) {
     this.scope = new Map(scope ?? [])
     this.reqNames = new Set(reqNames ?? [])
@@ -471,8 +487,7 @@ class Ctx {
       const name = id?.type === "Identifier" ? String(id.name) : ""
       if (name) {
         const type = typeName(id)
-        const cls = ents[i] ? undefined : this.project.modules.classOfType(type, this.file)
-        this.scope.set(name, ents[i] ?? (cls ? { t: "inst", cls } : null))
+        this.scope.set(name, ents[i] ?? this.project.modules.paramOf(node, name, this.file, this.cls) ?? null)
         if ((type && REQ_TYPE.test(type)) || (resNext(i) && !args[i]?.length && !/^(?:err|error|e)$/.test(name))) this.reqNames.add(name)
         else if (!REQ_NAME.test(name)) this.reqNames.delete(name)
       }
@@ -1387,7 +1402,9 @@ class Ctx {
     const ours = ent?.t === "fn"
 
     // SQL text
-    if (!ours && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
+    // rule.match.exec(w), DATE_RE.exec(s): a regular expression, whatever the text it reads looks like.
+    const regExec = method === "exec" && /(?:^|[._$]|[a-z0-9])(?:[mM]atch(?:er)?|[rR]eg[eE]xp?|[pP]attern)$|(?:^|[._$])(?:re|rx|RE|RX)$|[a-z0-9]R[ex]$/.test(recv)
+    if (!ours && !regExec && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
       const generic = /^(?:exec|run|all|get|prepare|each|execute|query|raw|executeQuery|runAnd\w+|streamAnd\w+)$/.test(method)
       const sqlLike = SQL_TEXT.test(literalAll(node0))
       // A generic name (execute, query, run) on a DB-looking receiver still needs SQL in sight: a worker
@@ -1744,7 +1761,7 @@ export const jsTaintScanner: Scanner = {
 
     const issues: Issue[] = []
     const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
-    for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
+    for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || doubts(a) - doubts(b))) {
       const hole = f.guarded && (f.kind === "redirect" && !/[rR]outer\.(?:push|replace)/.test(f.sink) || f.kind === "ssrf") ? tried(f) : undefined
       if (f.fact.doubt && !hole) continue
       const hops = !hole && f.kind === "ssrf" && f.guarded && redirectsFollowed("js-taint", project.contents, f.fact.steps, f)

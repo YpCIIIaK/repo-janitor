@@ -18,7 +18,7 @@ import type { Node } from "../../ast"
 
 /** `cls` is the class of the object it runs on; `own` the class it is written in, when that is above `cls`. */
 export interface FnDef { node: Node; file: string; cls?: ClassDef; own?: ClassDef }
-export interface ClassDef { name: string; node: Node; file: string; methods: Map<string, Node>; statics: Map<string, Node>; fields: Map<string, { type?: string; init?: Node }>; superName?: string; superNode?: Node; ctor?: Node }
+export interface ClassDef { name: string; node: Node; file: string; methods: Map<string, Node>; statics: Map<string, Node>; fields: Map<string, { type?: string; init?: Node; by?: Node }>; superName?: string; superNode?: Node; ctor?: Node }
 export type Entity =
   | { t: "fn"; def: FnDef }
   | { t: "class"; cls: ClassDef }
@@ -26,7 +26,7 @@ export type Entity =
   | { t: "obj"; node: Node; file: string }
   | { t: "module"; file: string }
   | { t: "lib"; path: string }
-export type Scope = Map<string, Entity | null>
+export type Scope = Pick<Map<string, Entity | null>, "has" | "get">
 
 interface Binding { node?: Node; spec?: string; name?: string; cls?: ClassDef }
 interface ModuleInfo {
@@ -67,7 +67,57 @@ export function libName(spec: string): string {
 
 const EXTS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"]
 
+/** Every node of a function's own body, not going into nested functions and classes. */
+function ownNodes(n: unknown, see: (n: Node) => void) {
+  if (!n || typeof n !== "object") return
+  if (Array.isArray(n)) { for (const c of n) ownNodes(c, see); return }
+  const node = n as Node
+  if (typeof node.type !== "string") return
+  see(node)
+  if (isFn(node) || /^Class(?:Declaration|Expression)$/.test(String(node.type))) return
+  for (const k in node) if (!SKIP_KEYS.has(k)) ownNodes(node[k], see)
+}
+const SKIP_KEYS = new Set(["loc", "start", "end", "leadingComments", "trailingComments", "innerComments", "extra", "typeAnnotation", "returnType"])
+
+/** The parameters and variables of a function as seen from inside it, looked up when asked for. */
+class FnScope {
+  private locals: Map<string, Node[]> | undefined
+  private found = new Map<string, Entity | null>()
+  constructor(private mods: Modules, readonly fn: Node, private file: string, private cls?: ClassDef, private outer?: Scope) {}
+
+  private own(): Map<string, Node[]> {
+    if (this.locals) return this.locals
+    const l = (this.locals = new Map<string, Node[]>())
+    const add = (name: string, n: Node) => l.set(name, [...(l.get(name) ?? []), n])
+    for (const p of (this.fn.params as Node[]) ?? []) for (const n of patternNames(((p.type === "TSParameterProperty" ? p.parameter : p) as Node))) l.set(n, [])
+    ownNodes(this.fn.body, (n) => {
+      if (n.type === "VariableDeclarator") {
+        const id = n.id as Node
+        for (const name of patternNames(id)) if (!l.has(name)) l.set(name, [])
+        if (id?.type === "Identifier" && n.init) add(String(id.name), n.init as Node)
+        else if (id?.type === "ObjectPattern" && n.init) for (const [local, key] of picked(id)) add(local, { type: "MemberExpression", object: n.init, property: key, computed: false } as unknown as Node)
+      } else if (n.type === "AssignmentExpression" && (n.left as Node)?.type === "Identifier" && l.has(String((n.left as Node).name))) add(String((n.left as Node).name), n.right as Node)
+    })
+    return l
+  }
+
+  has(name: string): boolean { return this.own().has(name) || !!this.outer?.has(name) }
+
+  get(name: string): Entity | null | undefined {
+    const inits = this.own().get(name)
+    if (!inits) return this.outer?.get(name)
+    if (this.found.has(name)) return this.found.get(name)
+    // Asked again while being worked out: no answer.
+    this.found.set(name, null)
+    let e = this.mods.paramOf(this.fn, name, this.file, this.cls, this.outer)
+    for (const n of inits) e ??= this.mods.entity(n, this.file, this, this.cls, 4)
+    this.found.set(name, e ?? null)
+    return e ?? null
+  }
+}
+
 export class Modules {
+  private programs: [string, Node][] = []
   private mods = new Map<string, ModuleInfo>()
   private files = new Set<string>()
   /** File name without extension → files, for path aliases. */
@@ -82,6 +132,7 @@ export class Modules {
   add(file: string, program: Node) {
     const mod: ModuleInfo = { file, names: new Map(), exports: new Map(), stars: [] }
     this.mods.set(file, mod)
+    this.programs.push([file, program])
     this.files.add(file)
     const bare = file.replace(/\.[^./]+$/, "")
     const tail = bare.split("/").pop() === "index" ? (bare.split("/").slice(-2)[0] ?? "") : (bare.split("/").pop() ?? "")
@@ -193,20 +244,22 @@ export class Modules {
             const type = typeName(id)
             if (p.type === "TSParameterProperty" && id?.name) cls.fields.set(String(id.name), { type })
           }
-          // this.svc = svc (typed parameter) or this.svc = new Service().
-          const types = new Map(((m.params as Node[]) ?? []).map((p) => [String((p as Node).name ?? ""), typeName(p)]))
-          for (const s of (((m.body as Node)?.body as Node[]) ?? [])) {
-            const e = s.expression as Node | undefined
-            const l = e?.left as Node | undefined
-            if (e?.type !== "AssignmentExpression" || l?.type !== "MemberExpression" || (l.object as Node)?.type !== "ThisExpression") continue
-            const f = keyName(l.property as Node), r = unwrap(e.right as Node)
-            if (f) cls.fields.set(f, r?.type === "Identifier" && types.get(String(r.name)) ? { type: types.get(String(r.name)) } : { init: r })
-          }
         }
+      }
+      if (/^Class(?:Private)?Method$/.test(String(m.type)) && !m.static) {
+        // this.svc = svc, this.svc = new Service(): the constructor's word comes before that of the other methods.
+        ownNodes(m.body, (e) => {
+          const l = e.left as Node | undefined
+          if (e.type !== "AssignmentExpression" || l?.type !== "MemberExpression" || (l.object as Node)?.type !== "ThisExpression") return
+          const f = keyName(l.property as Node), init = unwrap(e.right as Node)
+          if (!f || /^(?:Null|Boolean|Numeric|String)Literal$/.test(String(init?.type))) return
+          const had = cls.fields.get(f)
+          if (!had || !had.init && !had.type || m.kind === "constructor" && had.by !== m) cls.fields.set(f, { type: had?.by ? undefined : had?.type, init, by: m })
+        })
       } else if (/^Class(?:Private|Accessor)?Property$/.test(String(m.type))) {
         const v = unwrap(m.value as Node | undefined)
         if (isFn(v)) (m.static ? cls.statics : cls.methods).set(key, v!)
-        else cls.fields.set(key, { type: typeName(m), init: v })
+        else cls.fields.set(key, { type: typeName(m), init: v && v.type !== "NullLiteral" ? v : cls.fields.get(key)?.init, by: v ? undefined : cls.fields.get(key)?.by })
       }
     }
     if (cls.name) {
@@ -347,8 +400,14 @@ export class Modules {
       case "OptionalMemberExpression": {
         const key = n.computed ? ((n.property as Node)?.type === "StringLiteral" ? String((n.property as Node).value) : undefined) : keyName(n.property as Node)
         const obj = key ? this.entity(n.object as Node, file, scope, cls, hops + 1) : undefined
-        return obj && this.member(obj, key!, hops + 1)
+        const got = obj && this.member(obj, key!, hops + 1)
+        return got?.t === "fn" && got.def.node.kind === "get" ? this.result(got.def) ?? got : got
       }
+      case "LogicalExpression":
+        return n.operator === "&&" ? this.entity(n.right as Node, file, scope, cls, hops + 1) : this.entity(n.left as Node, file, scope, cls, hops + 1) ?? this.entity(n.right as Node, file, scope, cls, hops + 1)
+      case "ConditionalExpression":
+        return this.entity(n.consequent as Node, file, scope, cls, hops + 1) ?? this.entity(n.alternate as Node, file, scope, cls, hops + 1)
+      case "AssignmentExpression": return this.entity(n.right as Node, file, scope, cls, hops + 1)
       case "CallExpression":
       case "OptionalCallExpression": {
         const callee = n.callee as Node, a0 = (n.arguments as Node[])?.[0]
@@ -372,10 +431,87 @@ export class Modules {
           const last = (((c.def.node.body as Node)?.body as Node[]) ?? []).at?.(-1)
           if (last?.type === "ReturnStatement" && (last.argument as Node)?.type === "ThisExpression") return { t: "inst", cls: c.def.cls }
         }
-        return undefined
+        return c?.t === "fn" ? this.result(c.def) : undefined
       }
     }
     return undefined
+  }
+
+  private params = new Map<Node, Map<string, Entity | undefined>>()
+  /** What a parameter gets: its declared class, its default, or for a constructor what the code that builds the object hands in. */
+  paramOf(fn: Node, name: string, file: string, cls?: ClassDef, outer?: Scope): Entity | undefined {
+    let m = this.params.get(fn)
+    if (!m) this.params.set(fn, (m = new Map()))
+    if (m.has(name)) return m.get(name)
+    m.set(name, undefined)
+    let e: Entity | undefined
+    for (const [i, raw] of ((fn.params as Node[]) ?? []).entries()) {
+      const p = (raw.type === "TSParameterProperty" ? raw.parameter : raw) as Node
+      const id = (p?.type === "AssignmentPattern" ? p.left : p) as Node
+      const key = id?.type === "ObjectPattern" ? picked(id).find(([local]) => local === name)?.[1] : undefined
+      if (!key && !(id?.type === "Identifier" && id.name === name)) continue
+      const type = key ? undefined : this.classOfType(typeName(id), file)
+      if (type) { e = { t: "inst", cls: type }; break }
+      if (!key && p.type === "AssignmentPattern") e = this.entity(p.right as Node, file, outer, cls, 4)
+      if (e || fn.kind !== "constructor") break
+      // Whoever builds it says what it gets; two different answers are none.
+      const got = new Map<unknown, Entity>()
+      for (const s of this.sitesOf(fn)) {
+        if (s.args.slice(0, i + 1).some((a) => a?.type === "SpreadElement")) continue
+        const whole = s.args[i] && this.entity(s.args[i], s.file, s.scope, s.cls, 4)
+        const g = key && whole ? this.member(whole, String(key.name ?? key.value), 4) : whole
+        if (g) got.set(g.t === "inst" || g.t === "class" ? g.cls : g.t === "fn" ? g.def.node : g.t === "obj" ? g.node : JSON.stringify(g), g)
+      }
+      if (got.size === 1) e = [...got.values()][0]
+      break
+    }
+    m.set(name, e)
+    return e
+  }
+
+  private sites: Map<Node, { args: Node[]; file: string; scope?: Scope; cls?: ClassDef }[]> | undefined
+  /** Every `new X(…)` and `super(…)` of the project, by the constructor it runs. */
+  private sitesOf(ctor: Node) {
+    if (this.sites) return this.sites.get(ctor) ?? []
+    const sites = (this.sites = new Map())
+    const walk = (n: unknown, file: string, scope: Scope | undefined, cls: ClassDef | undefined) => {
+      if (!n || typeof n !== "object") return
+      if (Array.isArray(n)) { for (const c of n) walk(c, file, scope, cls); return }
+      const node = n as Node
+      if (typeof node.type !== "string") return
+      if (/^Class(?:Declaration|Expression)$/.test(node.type)) cls = (this.classesByName.get(String((node.id as Node)?.name ?? "")) ?? []).find((c) => c.node === node)
+      else if (isFn(node)) scope = new FnScope(this, node, file, cls, scope)
+      else if ((node.type === "NewExpression" || node.type === "CallExpression" && (node.callee as Node)?.type === "Super") && ((node.arguments as Node[]) ?? []).length) {
+        const c = node.type === "NewExpression" ? this.entity(node.callee as Node, file, scope, cls) : undefined
+        const to = this.ctorOf(node.type === "NewExpression" ? (c?.t === "class" ? c.cls : undefined) : cls && this.above(cls))
+        if (to) {
+          const l = sites.get(to.node) ?? []
+          if (l.length < 20) l.push({ args: node.arguments as Node[], file, scope, cls })
+          sites.set(to.node, l)
+        }
+      }
+      for (const k in node) if (!SKIP_KEYS.has(k)) walk(node[k], file, scope, cls)
+    }
+    for (const [file, program] of this.programs) walk(program, file, undefined, undefined)
+    return this.sites!.get(ctor) ?? []
+  }
+
+  private results = new Map<Node, Map<ClassDef | undefined, Entity | undefined>>()
+  /** The object a function gives back: `make()`, `Repo.create()`, a getter. */
+  private result(def: FnDef, scope?: Scope): Entity | undefined {
+    let m = this.results.get(def.node)
+    if (!m) this.results.set(def.node, (m = new Map()))
+    if (m.has(def.cls)) return m.get(def.cls)
+    m.set(def.cls, undefined)
+    const inside = new FnScope(this, def.node, def.file, def.cls, scope)
+    const body = def.node.body as Node
+    let e: Entity | undefined
+    if (body?.type !== "BlockStatement") e = this.entity(body, def.file, inside, def.cls, 4)
+    else ownNodes(body.body, (n) => { if (n.type === "ReturnStatement") e ??= this.entity(n.argument as Node, def.file, inside, def.cls, 4) })
+    // Text, a promise of a row, a library's object: only our own objects have methods to follow.
+    if (e?.t !== "inst") e = undefined
+    m.set(def.cls, e)
+    return e
   }
 
   /** The class above, and the constructor `new X()` runs: its own or the nearest inherited one. */
@@ -412,7 +548,7 @@ export class Modules {
         const f = ent.cls.fields.get(prop)
         if (f) {
           const c = this.classOfType(f.type, ent.cls.file)
-          return c ? { t: "inst", cls: c } : f.init ? this.entity(f.init, ent.cls.file, undefined, ent.cls, hops + 1) : undefined
+          return c ? { t: "inst", cls: c } : f.init ? this.entity(f.init, ent.cls.file, f.by && new FnScope(this, f.by, ent.cls.file, ent.cls), ent.cls, hops + 1) : undefined
         }
         const sup = ent.cls.superNode ? this.entity(ent.cls.superNode, ent.cls.file, undefined, undefined, hops + 1) : undefined
         const up = sup?.t === "class" && sup.cls !== ent.cls ? this.member({ t: "inst", cls: sup.cls }, prop, hops + 1) : undefined
@@ -425,6 +561,14 @@ export class Modules {
 }
 
 const join = (lib: string, name: string) => (lib === name ? lib : `${lib}.${name}`)
+
+/** `{ a, b: c = 1 }` → [local name, key]. */
+function picked(n: Node): [string, Node][] {
+  return ((n.properties as Node[]) ?? []).flatMap((p): [string, Node][] => {
+    const v = (p.value as Node)?.type === "AssignmentPattern" ? ((p.value as Node).left as Node) : (p.value as Node)
+    return p.type === "ObjectProperty" && v?.type === "Identifier" ? [[String(v.name), p.key as Node]] : []
+  })
+}
 
 function patternNames(n: Node | undefined): string[] {
   if (!n) return []
