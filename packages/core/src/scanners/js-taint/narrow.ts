@@ -15,14 +15,51 @@ const strip = (n: Node | undefined): Node | undefined => {
   return n
 }
 
-export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => string, content: string): Pins {
+/** A function of the project a condition calls, with the text of its file. */
+export type FnOf = (callee: Node) => { node: Node; content: string } | undefined
+
+/** `searchParams.get('date')`: read twice, it is the same value. */
+export function getterKey(n: Node | undefined, text: (n: Node | undefined) => string): string | undefined {
+  if (n?.type !== "CallExpression" || !/(?:^|\.)(?:get|query|param)$/.test(text(n.callee as Node))) return undefined
+  const args = (n.arguments as Node[]) ?? []
+  return args.length === 1 && args[0].type === "StringLiteral" ? `${text(n.callee as Node)}('${String(args[0].value)}')` : undefined
+}
+
+/** What a function that is one condition returns: `(x) => RE.test(x)`, `function ok(x) { return RE.test(x) }`. */
+function answer(fn: Node): Node | undefined {
+  const body = fn.body as Node | undefined
+  if (body?.type !== "BlockStatement") return body
+  const only = (body.body as Node[]) ?? []
+  return only.length === 1 && only[0].type === "ReturnStatement" ? (only[0].argument as Node) : undefined
+}
+
+/** The parameters a function throws for unless they are what it wants: `if (!NAME.test(name)) throw …` at its top level. */
+export function assertedParams(fn: Node, text: (n: Node | undefined) => string, content: string, fnOf?: FnOf): number[] {
+  const params = ((fn.params as Node[]) ?? []).map((p) => (p.type === "Identifier" ? String(p.name) : ""))
+  const out = new Set<number>()
+  // `(f) => (req, res) => …` has no statements of its own.
+  if ((fn.body as Node | undefined)?.type !== "BlockStatement") return []
+  for (const s of ((fn.body as Node).body as Node[]) ?? []) {
+    if (s.type !== "IfStatement") continue
+    const then = s.consequent as Node, last = then.type === "BlockStatement" ? (then.body as Node[]).at(-1) : then
+    if (last?.type !== "ThrowStatement") continue
+    for (const k of pinsOf(s.test as Node, text, content, fnOf).no) if (params.includes(k)) out.add(params.indexOf(k))
+  }
+  return [...out]
+}
+
+export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => string, content: string, fnOf?: FnOf): Pins {
   const n = strip(test)
   if (!n) return NOTHING
   /** The tested expression; `new URL(x).hostname` is the site of x, `x.toLowerCase()` still x. */
   const subject = (e: Node | undefined): string[] => {
     e = strip(e)
     if (!e) return []
+    // `x || ''`: the value, or something of ours.
+    if (e.type === "LogicalExpression" && e.operator !== "&&" && LITERAL.test(String((e.right as Node)?.type))) return subject(e.left as Node)
     if (e.type === "CallExpression") {
+      const key = getterKey(e, text)
+      if (key) return [key]
       const c = e.callee as Node, args = (e.arguments as Node[]) ?? []
       if (c?.type === "MemberExpression" && !args.length && /^(?:toLowerCase|toUpperCase|trim|toString)$/.test(text(c.property as Node))) return subject(c.object as Node)
       if (/^String$/.test(text(c)) && args.length === 1) return subject(args[0])
@@ -51,9 +88,9 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     return KNOWN_LIST.test(text(e))
   }
 
-  if (n.type === "UnaryExpression" && n.operator === "!") return not(pinsOf(n.argument as Node, text, content))
+  if (n.type === "UnaryExpression" && n.operator === "!") return not(pinsOf(n.argument as Node, text, content, fnOf))
   if (n.type === "LogicalExpression" && n.operator !== "??") {
-    const l = pinsOf(n.left as Node, text, content), r = pinsOf(n.right as Node, text, content)
+    const l = pinsOf(n.left as Node, text, content, fnOf), r = pinsOf(n.right as Node, text, content, fnOf)
     return n.operator === "&&" ? both(l, r) : either(l, r)
   }
   if (n.type === "BinaryExpression") {
@@ -69,6 +106,14 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
       if (strip(r)?.type === "UnaryExpression" && lt?.type === "CallExpression" && /\.indexOf$/.test(text(lt.callee as Node)) && list((lt.callee as Node).object as Node)) {
         const names = subject((lt.arguments as Node[])?.[0])
         return op[0] === "!" ? { yes: names, no: [] } : { yes: [], no: names }
+      }
+      // NAME.exec(x)?.[0] === x: the pattern takes all of it.
+      const got = strip(l)
+      if (/^(?:Optional)?MemberExpression$/.test(String(got?.type)) && got!.computed && (got!.property as Node)?.value === 0) {
+        const c = strip(got!.object as Node), re = c?.type === "CallExpression" && /\.exec$/.test(text(c.callee as Node)) ? strip((c.callee as Node).object as Node) : undefined
+        const arg = ((c?.arguments as Node[]) ?? [])[0]
+        const pattern = re?.type === "RegExpLiteral" ? String(re.pattern) : re?.type === "Identifier" ? constPattern(String(re.name), content) : undefined
+        if (pattern && arg?.type === "Identifier" && text(arg) === text(r) && isNarrow(`^(?:${pattern.replace(/^\^|\$$/g, "")})$`)) return op[0] === "!" ? { yes: [], no: subject(arg) } : { yes: subject(arg), no: [] }
       }
       const names = known(r) ? subject(l) : known(l) ? subject(r) : []
       return op[0] === "!" ? { yes: [], no: names } : { yes: names, no: [] }
@@ -91,8 +136,22 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     const names = subject(method === "test" ? args[0] : on)
     return isNarrow(pattern) ? { yes: names, no: [] } : isNegated(pattern) ? { yes: [], no: names } : NOTHING
   }
-  if (/^validator\.is(?:Alphanumeric|Alpha|Int|Numeric|UUID|Hexadecimal|MongoId|IP|Decimal|Float|Boolean|Port|Slug)$/.test(ct) || /^(?:isUUID|isUuid|uuidValidate|isValidUUID|validateUuid|(?:mongoose\.)?(?:Types\.)?ObjectId\.isValid|(?:mongoose\.)?isValidObjectId|Number\.isInteger|Number\.isFinite|net\.isIP|isIP)$/.test(ct)
+  if (/^validator\.is(?:Alphanumeric|Alpha|Int|Numeric|UUID|Hexadecimal|MongoId|IP|Decimal|Float|Boolean|Port|Slug)$/.test(ct) || /^(?:isUUID|isUuid|uuidValidate|isValidUUID|validateUuid|(?:mongoose\.)?(?:Types\.)?ObjectId\.isValid|(?:mongoose\.)?(?:isValidObjectId|isObjectIdOrHexString)|Number\.isInteger|Number\.isFinite|net\.isIP|isIP)$/.test(ct)
     || ct === "validate" && /\bvalidate\b[^;\n]*from\s+['"]uuid['"]/.test(content)) return { yes: subject(args[0]), no: [] }
+  // `ids.every((id) => isUUID(id))`: every one of them.
+  if (method === "every" && args.length === 1 && member && /Function|Arrow/.test(String(args[0].type)) && ((args[0].params as Node[]) ?? [])[0]?.type === "Identifier") {
+    const one = String((args[0].params as Node[])[0].name), says = answer(args[0])
+    return says && pinsOf(says, text, content, fnOf).yes.includes(one) ? { yes: subject(on), no: [] } : NOTHING
+  }
+  // `if (!validFilename(name)) throw`: the project's own one-line check, read where it is written.
+  const def = callee?.type === "Identifier" ? fnOf?.(callee) : undefined
+  if (def) {
+    const says = answer(def.node)
+    if (!says || says.type === "BlockStatement") return NOTHING
+    const p = pinsOf(says, text, def.content), at = ((def.node.params as Node[]) ?? []).map((x) => (x.type === "Identifier" ? String(x.name) : ""))
+    const back = (names: string[]) => names.flatMap((k) => (at.includes(k) ? subject(args[at.indexOf(k)]) : []))
+    return { yes: back(p.yes), no: back(p.no) }
+  }
   if (/^(?:Number\.)?isNaN$/.test(ct) && ct === "isNaN") return { yes: [], no: subject(args[0]) }
   return NOTHING
 }
