@@ -38,7 +38,7 @@ describe("php-taint — numbers by declaration", () => {
 })
 
 describe("php-taint — checks that hold (120 unseen apps, 2026-12)", () => {
-  const run = async (src: string) => (await (await import("../../src/scanners/php-taint")).phpTaintScanner.run((await import("../helpers")).makeContext({ files: { "a.php": `<?php\n${src}` } }))).filter((i) => i.confidence !== "low").map((i) => `${i.rule.replace("php-taint-", "")}@${i.location!.split(":")[1]}`)
+  const run = async (src: string) => (await (await import("../../src/scanners/php-taint")).phpTaintScanner.run((await import("../helpers")).makeContext({ files: { "a.php": `<?php\n${src}` } }))).filter((i) => i.confidence !== "low").map((i) => `${i.rule!.replace("php-taint-", "")}@${i.location!.split(":")[1]}`)
 
   // Out of reach of the text check that looks a few lines up.
   const far = "\n".repeat(12)

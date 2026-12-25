@@ -1,3 +1,4 @@
+import { setInterval, clearInterval } from "node:timers"
 import { spawn } from "node:child_process"
 import { readdirSync, rmSync, statSync } from "node:fs"
 import { join } from "node:path"
