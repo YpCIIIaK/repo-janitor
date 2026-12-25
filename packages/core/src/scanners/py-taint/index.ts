@@ -293,7 +293,7 @@ class Project {
   readonly left = new Map<string, Value>()
   readonly contents = new Map<string, string>()
   readonly modules = new Modules()
-  readonly memo = new Map<Stmt, Map<string, Value>>()
+  readonly memo = new Map<Stmt, Map<string, { ret: Value; self: Value }>>()
   private readonly methods = new Map<string, FnDef[]>()
   private reported = new Set<string>()
   work = 0
@@ -425,6 +425,13 @@ function annText(n: Expr | undefined): string {
 /** Methods of Django's class views and of its auth adapters whose result is where the browser is sent. */
 const DJANGO_TARGET = /^(?:get_redirect_url|get_success_url|get_login_redirect_url|get_logout_redirect_url|get_next_page|get_default_redirect_url)$/
 
+/** `if x: … else: …`: the branch where x holds nothing. */
+function emptyWhere(test: Expr | undefined): { name: string; at: number } | undefined {
+  const not = test?.type === "UnaryOp" && test.op === "not"
+  const id = not ? (test!.operand as Expr) : test
+  return id?.type === "Name" ? { name: String(id.id), at: not ? 0 : 1 } : undefined
+}
+
 class Ctx {
   private returns: Value = []
   /** The class whose method is being analysed: `self.helper()` resolves inside it first. */
@@ -438,7 +445,9 @@ class Ctx {
   types = new Map<string, string>()
   /** `f = lambda a: …`: local functions without a name of their own. */
   private lambdas = new Map<string, Expr>()
-  /** What `self` holds after the body ran (constructors). */
+  /** The class the method being read is written in; `cls` is the class of the object, which may be below it. */
+  own?: string
+  /** What `self` holds after the body ran. */
   self: Value = []
   constructor(private project: Project, private file: string, private content: string, private depth: number, private callStack: Set<object>, private route = false) {}
 
@@ -486,10 +495,10 @@ class Ctx {
       let v: Value = []
       const own = annText(p.annotation as Expr).replace(/^Optional\[(.*)\]$/, "$1")
       if (own && this.project.modules.isClass(own)) this.types.set(name, own)
-      if (p.kind === "pos") v = args[pos++] ?? kwargs.get(name) ?? []
-      else if (p.kind === "kwonly") v = kwargs.get(name) ?? []
+      if (p.kind === "pos") v = args[pos++] ?? kwargs.get(name) ?? (NON_TEXT_TYPE.test(own) ? [] : kwargs.get("**")) ?? []
+      else if (p.kind === "kwonly") v = kwargs.get(name) ?? (NON_TEXT_TYPE.test(own) ? [] : kwargs.get("**")) ?? []
       else if (p.kind === "varargs") v = merge(...args.slice(pos))
-      else if (p.kind === "kwargs") v = merge(...kwargs.values())
+      else if (p.kind === "kwargs") v = merge(...[...kwargs].map(([k, x]) => (k === "**" || names.includes(k) ? x : x.map((f) => ({ ...f, field: k })))))
       if (!v.length && route && this.depth === 0) v = this.routeParam(node, p, route.path)
       if (!v.length && this.depth === 0) {
         const f = frameworkParam(this.name, { name, kind: String(p.kind), index: names.indexOf(name), names }, decos, this.content, this.cls, this.clsBases, this.project.urls)
@@ -616,7 +625,7 @@ class Ctx {
     return v
   }
 
-  private branch(blocks: Stmt[][], env: Env, pins: Pins = NOTHING) {
+  private branch(blocks: Stmt[][], env: Env, pins: Pins = NOTHING, empty?: { name: string; at: number }) {
     const outs: Env[] = []
     const before = this.pinned, kept: Set<string>[] = []
     for (const [i, b] of blocks.entries()) {
@@ -625,6 +634,7 @@ class Ctx {
       const e = env.fork()
       this.pinned = new Set(before)
       this.narrow(e, i ? pins.no : pins.yes)
+      if (empty?.at === i) e.set(empty.name, [])
       this.block(b, e)
       if (skips) continue
       if (!leaves(b)) kept.push(this.pinned)
@@ -657,7 +667,7 @@ class Ctx {
         return
       }
       case "Return": if (s.value) this.returns = merge(this.returns, this.ret(s.value as Expr, env)); return
-      case "If": this.expr(s.test as Expr, env); this.branch([(s.body as Stmt[]) ?? [], (s.orelse as Stmt[]) ?? []], env, pinsOf(s.test as Expr, text, this.content)); return
+      case "If": this.expr(s.test as Expr, env); this.branch([(s.body as Stmt[]) ?? [], (s.orelse as Stmt[]) ?? []], env, pinsOf(s.test as Expr, text, this.content), emptyWhere(s.test as Expr)); return
       case "While": this.expr(s.test as Expr, env); this.block((s.body as Stmt[]) ?? [], env); this.block((s.orelse as Stmt[]) ?? [], env); return
       case "For": {
         // `async for message in websocket:`
@@ -798,7 +808,10 @@ class Ctx {
         const src = this.source(n)
         if (src.length) return src
         const attr = String(n.attr)
-        const obj = this.expr(n.value as Expr, env).flatMap((f) => {
+        const held = this.expr(n.value as Expr, env)
+        const made = this.property(n, held)
+        if (made) return made
+        const obj = held.flatMap((f) => {
           if (!f.model || f.field !== undefined) return [f]
           const type = this.project.modules.fieldType(f.model, attr)
           return NON_TEXT_TYPE.test(type) || /^(?:Optional\[)?Literal\[/.test(type) ? [] : [{ ...f, model: this.project.modules.isModel(type) ? type : undefined }]
@@ -903,29 +916,60 @@ class Ctx {
       }
       case "Lambda": return []
       case "Call": return this.call(n, env)
-      case "Yield": return n.value ? this.expr(n.value as Expr, env) : []
+      // A generator hands out what it yields; `x = yield` gets what the caller sends, which nobody does.
+      case "Yield": {
+        const v = n.value ? this.expr(n.value as Expr, env) : []
+        this.returns = merge(this.returns, v)
+        return v
+      }
       default: return []
     }
   }
 
   /** One of the project's functions with these arguments; the same input is analysed once.
-   * For a constructor (`asSelf`) the result is the new object: what `self` holds at the end. */
-  private invoke(def: FnDef, args: Value[], kwVals: Map<string, Value>, line: Step, on?: string, asSelf = false): Value {
+   * `obj` is told what the object holds afterwards. */
+  private invoke(def: FnDef, args: Value[], kwVals: Map<string, Value>, line: Step, on?: string, obj?: { self: Value }): Value {
     if (this.depth >= MAX_DEPTH || this.callStack.has(def.node)) return []
     const sig = (a: Value) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.str ? 1 : 0}${f.html ? 1 : 0}${f.upload ? 1 : 0}${f.doubt ? "?" : ""}`).join(",")
-    const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k, v]) => `${k}=${sig(v)}`).join("|")}${asSelf ? "!" : ""}~${on ?? ""}`
-    const seen = this.project.memo.get(def.node) ?? new Map<string, Value>()
+    const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k, v]) => `${k}=${sig(v)}`).join("|")}~${on ?? ""}`
+    const seen = this.project.memo.get(def.node) ?? new Map<string, { ret: Value; self: Value }>()
     this.project.memo.set(def.node, seen)
     const hit = seen.get(key)
-    if (hit) return hit
-    seen.set(key, [])
+    if (hit) { if (obj) obj.self = hit.self; return hit.ret }
+    seen.set(key, { ret: [], self: [] })
     const c = new Ctx(this.project, def.file, def.content, this.depth + 1, new Set(this.callStack).add(def.node))
     // A method inherited by the object's class: `self.other()` starts from that class.
     c.cls = on ?? def.cls
-    let ret = c.fn(def.node, args.map((a) => withStep(a, line)), new EnvMap(), new Map([...kwVals].map(([k, v]) => [k, withStep(v, line)])))
-    if (asSelf) ret = c.self
-    seen.set(key, ret)
+    c.own = def.cls
+    const ret = c.fn(def.node, args.map((a) => withStep(a, line)), new EnvMap(), new Map([...kwVals].map(([k, v]) => [k, withStep(v, line)])))
+    seen.set(key, { ret, self: c.self })
+    if (obj) obj.self = c.self
     return ret
+  }
+
+  /** The object a method ran on now also holds what the method stored in it. */
+  private keep(name: string, held: Value, after: Value, line: Step, env: Env) {
+    const had = new Set(held.map((f) => `${f.src}|${f.field ?? ""}`))
+    const added = after.filter((f) => f.field !== undefined && !had.has(`${f.src}|${f.field}`))
+    if (added.length) env.set(name, merge(env.get(name) ?? [], withStep(added, line)))
+  }
+
+  /** The project class of the object an expression stands for. */
+  private typeOf(n: Expr | undefined): string | undefined {
+    if (n?.type === "Name") return this.types.get(String(n.id))
+    return n?.type === "Call" ? this.project.modules.classOf(n, this.file) : undefined
+  }
+
+  /** `obj.name` where the class computes `name` in a @property. */
+  private property(n: Expr, held: Value): Value | undefined {
+    const of = n.value as Expr
+    const self = of.type === "Name" && of.id === "self"
+    if (!self && !this.typeOf(of)) return undefined
+    const m = this.project.modules.resolve(n, this.file, this.cls, this.types)
+    if (!m?.fn?.cls || !((m.fn.node.decorators as Expr[]) ?? []).some((d) => /(?:^|[._])(?:cached_)?property$/.test(text(d)))) return undefined
+    if (!held.length && !this.project.modules.readsRequest(m.fn)) return undefined
+    const line = this.step(n, text(n))
+    return withStep(this.invoke(m.fn, [held], new Map(), line, m.on), line)
   }
 
   /** `parts = []`, `opts = {}`, `q = dict(…)` in this file: a plain container, not an object with a method of that name. */
@@ -1029,7 +1073,10 @@ class Ctx {
       const first = String((own.node.params as PyNode[])?.[0]?.name ?? "")
       return withStep(asked(this.invoke(own, own.cls && (first === "self" || first === "cls") ? [[], ...args.map(asked)] : args.map(asked), new Map([...kwVals].map(([k, v]) => [k, asked(v)])), line)), line)
     }
-    if (/^(?:yaml\.safe_load|json\.dumps|jsonify|JsonResponse|Response\.json)$/.test(ct)) return []
+    if (/^(?:jsonify|JsonResponse|Response\.json)$/.test(ct)) return []
+    // Parsed text is still the client's; text written as JSON keeps shell and SQL characters.
+    if (/^(?:yaml\.(?:safe_load|load)|toml\.loads|tomllib\.loads|xmltodict\.parse)$/.test(ct)) return withStep(args[0] ?? [], line)
+    if (ct === "json.dumps") return withStep(makeSafe(pick(args[0] ?? [], undefined), ["xss", "redirect", "ssrf", "file", "code", "deser"]), line)
     if (PASS_FUNCS.has(ct) || PASS_FUNCS.has(method) && /^(?:os\.path|posixpath|json|base64|urllib\.parse|parse|copy|codecs)$/.test(recv)) return withStep(merge(...args, ...starVals), line)
 
     // Methods on a tainted value that hand its text on.
@@ -1085,25 +1132,52 @@ class Ctx {
 
     // The project's own functions: analysed with these arguments.
     const mods = this.project.modules
-    const known = recvVal.length && recv !== "self" ? undefined : mods.resolve(func, this.file, this.cls, this.types)
+    const above = recvNode?.type === "Call" && text(recvNode.func as Expr) === "super"
+    const ofOurs = recv !== "self" && !above && recvNode ? this.typeOf(recvNode) : undefined
+    let known = recvVal.length && recv !== "self" && !ofOurs ? undefined : mods.resolve(func, this.file, above ? this.own ?? this.cls : this.cls, this.types)
+    // An object called like a function.
+    if (!known && !recvNode && allArgs.length && func?.type === "Name" && this.types.has(String(func.id)))
+      known = mods.resolve({ type: "Attribute", line: n.line, value: func, attr: "__call__" }, this.file, this.cls, this.types)
+    // f(*parts), f(**request.json)
+    const spread = argNodes.filter((a) => a.star)
+    const loose = merge(...spread.map((a, i) => (a.star === 2 ? (starVals[i] ?? []).filter((f) => f.field === undefined) : [])))
+    const given = loose.length ? new Map([...kwVals, ["**", loose]]) : kwVals
+    const listed = merge(...spread.map((a, i) => (a.star === 2 ? [] : starVals[i] ?? [])))
+    const filled = (params: number): Value[] => (listed.length ? [...args, ...Array.from({ length: Math.max(0, params - args.length) }, (_, i) => pick(listed, `#${i}`))] : args)
     if (known && "ctor" in known) {
       if (!allArgs.length) return []
       // An object of ours: what its constructor stored, by attribute; a data class stores its arguments.
       const init = known.ctor
-      if (init) return withStep(this.invoke(init, [[], ...args], kwVals, line, known.on, true), line)
-      return withStep(merge(...args, ...[...kwVals].map(([k, v]) => v.map((f) => ({ ...f, field: k })))), line)
+      if (init) {
+        const obj = { self: [] as Value }
+        this.invoke(init, [[], ...filled(((init.node.params as PyNode[]) ?? []).length - 1)], given, line, known.on, obj)
+        return withStep(obj.self, line)
+      }
+      const model = mods.isModel(known.on) ? known.on : undefined
+      return withStep(merge(...args, ...[...kwVals].filter(([k]) => !model || !NON_TEXT_TYPE.test(mods.fieldType(model, k))).map(([k, v]) => v.map((f) => ({ ...f, field: k }))), loose.map((f) => ({ ...f, model }))), line)
     }
     const qualified = recv === "self" || recv === "cls" ? (this.cls ? `${this.cls}.${method}` : "") : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : ""
     const def = known?.fn ?? (recvVal.length ? undefined : (qualified ? this.project.lookup(qualified) : undefined) ??
       (!recvNode && !this.isParam(method) || recv === "self" || recv === "cls" || /^[a-z_][\w.]*$/.test(recv) ? this.project.lookup(method) : undefined) ??
       (recvNode && kwVals.size && [...kwVals.values()].some((v) => v.length) ? this.project.lookupByKeywords(method, [...kwVals.keys()]) : undefined))
     // Flask's request is global: a helper without tainted arguments may read it itself.
-    if (def && (allArgs.length || (def === known?.fn && mods.readsRequest(def)))) {
+    const held = recv === "self" || above ? env.get("self") ?? [] : ofOurs ? recvVal : []
+    if (def && (allArgs.length || def === known?.fn && (held.length || mods.readsRequest(def)))) {
       const first = String((def.node.params as PyNode[])?.[0]?.name ?? "")
       const bound = !!def.cls && (first === "self" || first === "cls") && !((def.node.decorators as Expr[]) ?? []).some((d) => text(d) === "staticmethod")
-      const self = recv === "self" ? env.get("self") ?? [] : []
-      return withStep(this.invoke(def, bound ? [self, ...args] : args, kwVals, line, known?.fn ? known.on : undefined), line)
+      const obj = { self: [] as Value }
+      const room = ((def.node.params as PyNode[]) ?? []).length - (bound ? 1 : 0)
+      const ret = withStep(this.invoke(def, bound ? [held, ...filled(room)] : filled(room), given, line, known?.fn ? known.on : undefined, obj), line)
+      if (bound) {
+        const name = recv === "self" || above ? "self" : recvNode?.type === "Name" && ofOurs ? String(recvNode.id) : ""
+        if (name) this.keep(name, held, obj.self, line, env)
+      }
+      return ret
     }
+    // Model.model_validate(data), Model.parse_raw(body)
+    if (/^(?:model_validate|model_validate_json|parse_obj|parse_raw)$/.test(method) && args[0]?.length && mods.isModel(recv.split(".").pop() ?? "")) return withStep(args[0].map((f) => ({ ...f, model: recv.split(".").pop() })), line)
+    if (/^(?:SimpleNamespace|types\.SimpleNamespace|dict|OrderedDict|collections\.OrderedDict)$/.test(ct) && allArgs.length) return withStep(merge(...args, loose, ...[...kwVals].map(([k, v]) => v.map((f) => ({ ...f, field: k })))), line)
+    if (method === "partial" && args.length > 1) return withStep(merge(...args.slice(1)), line)
     // Value wrappers whose instance is still the text it was built from.
     if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) return withStep(allArgs, line)
     return []
@@ -1185,6 +1259,8 @@ class Ctx {
     if (/^(?:subprocess\.)(?:run|call|check_call|check_output|Popen)$/.test(ct) && node0?.type === "Call" && /(?:^|\.)split$/.test(text(node0.func as Expr))) this.sink("cmd", a0.filter((f) => !f.str), n, `${ct}(split())`)
     if (/^(?:pexpect\.(?:spawn|run|spawnu)|ptyprocess\.PtyProcess\.spawn|plumbum\.local)$/.test(ct)) this.sink("cmd", a0, n, `${ct}()`)
     if (method === "exec_command" && /\bparamiko\b|asyncssh/.test(this.content) || method === "exec_run" && /\bdocker\b/.test(this.content) && a0.some((f) => f.str) || /^(?:run|sudo|local)$/.test(method) && !!recv && /^(?:from|import)\s+(?:fabric|invoke)\b/m.test(this.content) && /^(?:c|ctx|conn|connection)$/.test(recv)) this.sink("cmd", a0, n, `${recv}.${method}()`)
+    // os.execl("/bin/sh", "sh", "-c", x), os.execv("/bin/sh", ["sh", "-c", x])
+    if (/^os\.exec[lv]p?e?$/.test(ct) && !a0.length && node0?.type === "Str" && /(?:^|\/)(?:ba|z|da)?sh$/.test(String(node0.value)) && any) this.sink("cmd", merge(...args.slice(1)), n, `${ct}(shell, -c, …)`)
     if (/^os\.(?:exec[lv]p?e?|spawn[lv]p?e?)$/.test(ct) && any) this.sink("cmd", ct.startsWith("os.spawn") ? args[1] ?? [] : a0, n, `${ct}()`)
 
     // Code
@@ -1215,7 +1291,7 @@ class Ctx {
     if (/^(?:set_input_files|set_files)$/.test(method) && /playwright/i.test(this.content) && args.slice(0, 2).some((a) => a.length)) this.sink("file", merge(...args.slice(0, 2)), n, `${method}()`)
     if (/^(?:screenshot|pdf|stop)$/.test(method) && kwVals.get("path")?.length && /playwright|pyppeteer/i.test(this.content)) this.sink("file", kwVals.get("path")!, n, `${recv.length > 30 ? "page" : recv}.${method}(path=…)`)
     if (/^(?:shutil\.(?:move|copy|copy2|copyfile|copytree)|os\.rename|os\.replace)$/.test(ct) && !a0.length && args[1]?.length) this.sink("file", args[1], n, `${ct}(…, target)`)
-    if (/^(?:cv2\.imread|h5py\.File|linecache\.getlines?|sqlite3\.connect|(?:pandas|pd)\.read_(?:csv|json|excel|table|parquet|html|xml|fwf|feather|hdf)|fileinput\.input|configparser\.read|soundfile\.read|librosa\.load)$/.test(ct)) this.sink("file", a0.filter((f) => !f.upload), n, `${ct}()`)
+    if (/^(?:cv2\.imread|h5py\.File|linecache\.getlines?|sqlite3\.connect|(?:pandas|pd)\.read_(?:csv|json|excel|table|parquet|html|xml|fwf|feather|hdf)|fileinput\.input|glob\.i?glob|(?:np|numpy)\.(?:save|savez|savetxt|loadtxt|genfromtxt|fromfile)|configparser\.read|soundfile\.read|librosa\.load)$/.test(ct)) this.sink("file", a0.filter((f) => !f.upload), n, `${ct}()`)
     if (/^(?:send_from_directory|flask\.send_from_directory)$/.test(ct) && a0.length) this.sink("file", a0, n, `${ct}(directory)`)
 
     // Outgoing requests
@@ -1254,6 +1330,8 @@ class Ctx {
     }
 
     // HTML
+    // format_html() escapes what it fills in, not the template it is given.
+    if (/(?:^|\.)format_html$/.test(ct) && a0.length && node0?.type !== "Name") this.sink("xss", a0, n, `${ct}(template)`)
     if (/^(?:Markup|markupsafe\.Markup|mark_safe|SafeString|django\.utils\.safestring\.mark_safe)$/.test(ct) && a0.length) this.sink("xss", a0, n, `${ct}()`)
     if (/^(?:HTMLResponse|responses\.HTMLResponse)$/.test(ct) && (a0.length || kwVals.get("content")?.length)) this.sink("xss", a0.length ? a0 : kwVals.get("content")!, n, `${ct}()`)
     if (/^(?:HttpResponse|make_response|Response|web\.Response|flask\.Response)$/.test(ct) && a0.length) {

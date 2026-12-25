@@ -1,0 +1,1118 @@
+{
+ "js-taint": {
+  "await db.query('SELECT * FROM t WHERE a = $1', [X])": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.query('SELECT * FROM t WHERE a = $1', [x])\n})"
+   }
+  },
+  "await db.query('SELECT * FROM t WHERE a = ?', [X])": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.query('SELECT * FROM t WHERE a = ?', [x])\n})"
+   }
+  },
+  "await db.query({ text: 'SELECT * FROM t WHERE a = $1', values: [X] })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.query({ text: 'SELECT * FROM t WHERE a = $1', values: [x] })\n})"
+   }
+  },
+  "await prisma.$queryRaw`SELECT * FROM t WHERE a = ${X}`": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await prisma.$queryRaw`SELECT * FROM t WHERE a = ${x}`\n})"
+   }
+  },
+  "await sql`SELECT * FROM t WHERE a = ${X}`": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await sql`SELECT * FROM t WHERE a = ${x}`\n})"
+   }
+  },
+  "await knex('t').where({ a: X }).first()": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await knex('t').where({ a: x }).first()\n})"
+   }
+  },
+  "await knex.raw('SELECT * FROM t WHERE a = ?', [X])": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await knex.raw('SELECT * FROM t WHERE a = ?', [x])\n})"
+   }
+  },
+  "await User.findOne({ where: { a: X } })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await User.findOne({ where: { a: x } })\n})"
+   }
+  },
+  "await User.findOne({ name: String(X) })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await User.findOne({ name: String(x) })\n})"
+   }
+  },
+  "await db.query('SELECT * FROM t WHERE a = ' + Number(X))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.query('SELECT * FROM t WHERE a = ' + Number(x))\n})"
+   }
+  },
+  "await db.query('SELECT * FROM t WHERE a = ' + parseInt(X, 10))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.query('SELECT * FROM t WHERE a = ' + parseInt(x, 10))\n})"
+   }
+  },
+  "await db.query('SELECT * FROM t WHERE a = ' + mysql.escape(X))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.query('SELECT * FROM t WHERE a = ' + mysql.escape(x))\n})"
+   }
+  },
+  "await db.query('SELECT * FROM t ORDER BY a ' + (X === 'desc' ? 'DESC' : 'ASC'))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.query('SELECT * FROM t ORDER BY a ' + (x === 'desc' ? 'DESC' : 'ASC'))\n})"
+   }
+  },
+  "const col = ['a', 'b'].includes(X) ? X : 'a'; await db.query('SELECT * FROM t ORDER BY ' + col)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const col = ['a', 'b'].includes(x) ? x : 'a'; await db.query('SELECT * FROM t ORDER BY ' + col)\n})"
+   }
+  },
+  "if (!['a', 'b'].includes(X)) return res.status(400).end(); await db.query('SELECT * FROM t ORDER BY ' + X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  if (!['a', 'b'].includes(x)) return res.status(400).end(); await db.query('SELECT * FROM t ORDER BY ' + x)\n})"
+   }
+  },
+  "const cols = { a: 'x', b: 'y' }; await db.query('SELECT * FROM t ORDER BY ' + cols[X])": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const cols = { a: 'x', b: 'y' }; await db.query('SELECT * FROM t ORDER BY ' + cols[x])\n})"
+   }
+  },
+  "const ids = X.split(',').map(Number); await db.query('SELECT * FROM t WHERE a IN (' + ids.join(',') + ')')": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const ids = x.split(',').map(Number); await db.query('SELECT * FROM t WHERE a IN (' + ids.join(',') + ')')\n})"
+   }
+  },
+  "const marks = X.split(',').map(() => '?').join(','); await db.query('SELECT * FROM t WHERE a IN (' + marks + ')', X.split(','))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const marks = x.split(',').map(() => '?').join(','); await db.query('SELECT * FROM t WHERE a IN (' + marks + ')', x.split(','))\n})"
+   }
+  },
+  "const marks = X.split(',').map((_, i) => '$' + (i + 1)).join(','); await db.query('SELECT * FROM t WHERE a IN (' + marks + ')', X.split(','))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const marks = x.split(',').map((_, i) => '$' + (i + 1)).join(','); await db.query('SELECT * FROM t WHERE a IN (' + marks + ')', x.split(','))\n})"
+   }
+  },
+  "execFile('ls', ['-la', X])": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  execFile('ls', ['-la', x])\n})"
+   }
+  },
+  "spawn('git', ['log', X])": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  spawn('git', ['log', x])\n})"
+   }
+  },
+  "execFile('ls', [X], { shell: false })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  execFile('ls', [x], { shell: false })\n})"
+   }
+  },
+  "exec('kill ' + parseInt(X))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  exec('kill ' + parseInt(x))\n})"
+   }
+  },
+  "fs.readFileSync(path.join('/data', path.basename(X)))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  fs.readFileSync(path.join('/data', path.basename(x)))\n})"
+   }
+  },
+  "if (!/^[a-z0-9]+$/.test(X)) return res.status(400).end(); fs.readFileSync('/data/' + X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  if (!/^[a-z0-9]+$/.test(x)) return res.status(400).end(); fs.readFileSync('/data/' + x)\n})"
+   }
+  },
+  "if (!/^[\\w-]+$/.test(X)) throw new Error('bad'); fs.readFileSync('/data/' + X + '.json')": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  if (!/^[\\w-]+$/.test(x)) throw new Error('bad'); fs.readFileSync('/data/' + x + '.json')\n})"
+   }
+  },
+  "res.sendFile(X, { root: '/data' })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.sendFile(x, { root: '/data' })\n})"
+   }
+  },
+  "fs.readFileSync('/data/' + crypto.createHash('md5').update(X).digest('hex'))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  fs.readFileSync('/data/' + crypto.createHash('md5').update(x).digest('hex'))\n})"
+   }
+  },
+  "fs.readFileSync('/data/' + Number(X) + '.json')": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  fs.readFileSync('/data/' + Number(x) + '.json')\n})"
+   }
+  },
+  "await fetch('https://api.example.com/users/' + encodeURIComponent(X))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fetch('https://api.example.com/users/' + encodeURIComponent(x))\n})"
+   }
+  },
+  "await fetch('https://api.example.com/search?q=' + X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fetch('https://api.example.com/search?q=' + x)\n})"
+   }
+  },
+  "await axios.get('https://api.example.com/users', { params: { a: X } })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await axios.get('https://api.example.com/users', { params: { a: x } })\n})"
+   }
+  },
+  "await axios.post('https://api.example.com/users', { a: X })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await axios.post('https://api.example.com/users', { a: x })\n})"
+   }
+  },
+  "const u = new URL('https://api.example.com/'); u.searchParams.set('q', X); await fetch(u)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const u = new URL('https://api.example.com/'); u.searchParams.set('q', x); await fetch(u)\n})"
+   }
+  },
+  "const u = new URL(X); if (u.hostname !== 'example.com') return res.status(400).end(); await fetch(u)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const u = new URL(x); if (u.hostname !== 'example.com') return res.status(400).end(); await fetch(u)\n})"
+   }
+  },
+  "const u = new URL(X); if (!ALLOWED.includes(u.hostname)) throw new Error('no'); await fetch(u)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const u = new URL(x); if (!ALLOWED.includes(u.hostname)) throw new Error('no'); await fetch(u)\n})"
+   }
+  },
+  "res.redirect('/users/' + X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.redirect('/users/' + x)\n})"
+   }
+  },
+  "res.redirect('/login?next=' + encodeURIComponent(X))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.redirect('/login?next=' + encodeURIComponent(x))\n})"
+   }
+  },
+  "res.redirect(X === 'a' ? '/a' : '/b')": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.redirect(x === 'a' ? '/a' : '/b')\n})"
+   }
+  },
+  "res.json({ a: X })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.json({ a: x })\n})"
+   }
+  },
+  "res.send({ a: X })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.send({ a: x })\n})"
+   }
+  },
+  "res.type('text').send(X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.type('text').send(x)\n})"
+   }
+  },
+  "res.send('<p>' + escapeHtml(X) + '</p>')": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.send('<p>' + escapeHtml(x) + '</p>')\n})"
+   }
+  },
+  "res.send('<p>' + he.encode(X) + '</p>')": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.send('<p>' + he.encode(x) + '</p>')\n})"
+   }
+  },
+  "res.send('<p>' + DOMPurify.sanitize(X) + '</p>')": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.send('<p>' + DOMPurify.sanitize(x) + '</p>')\n})"
+   }
+  },
+  "res.send('<p>' + Number(X) + '</p>')": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.send('<p>' + Number(x) + '</p>')\n})"
+   }
+  },
+  "res.render('page', { a: X })": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.render('page', { a: x })\n})"
+   }
+  },
+  "const t = ejs.compile(fs.readFileSync('a.ejs', 'utf8')); res.send(t({ a: X }))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const t = ejs.compile(fs.readFileSync('a.ejs', 'utf8')); res.send(t({ a: x }))\n})"
+   }
+  },
+  "JSON.parse(X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  JSON.parse(x)\n})"
+   }
+  },
+  "const f = handlers[X]; if (!f) return; f()": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const f = handlers[x]; if (!f) return; f()\n})"
+   }
+  },
+  "new RegExp('^a$').test(X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  new RegExp('^a$').test(x)\n})"
+   }
+  },
+  "const m = new Map([['a', 'ls']]); exec(m.get(X))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const m = new Map([['a', 'ls']]); exec(m.get(x))\n})"
+   }
+  },
+  "exec('ls ' + (X ? '-a' : ''))": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  exec('ls ' + (x ? '-a' : ''))\n})"
+   }
+  },
+  "exec('ls ' + X.length)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  exec('ls ' + x.length)\n})"
+   }
+  },
+  "if (typeof X === 'number') exec('ls ' + X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  if (typeof x === 'number') exec('ls ' + x)\n})"
+   }
+  },
+  "const n = +X; exec('ls ' + n)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const n = +x; exec('ls ' + n)\n})"
+   }
+  },
+  "const n = X | 0; exec('ls ' + n)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const n = x | 0; exec('ls ' + n)\n})"
+   }
+  },
+  "const { a } = z.object({ a: z.enum(['x', 'y']) }).parse(req.query); exec('ls ' + a)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const { a } = z.object({ a: z.enum(['x', 'y']) }).parse(req.query); exec('ls ' + a)\n})"
+   }
+  },
+  "const { a } = z.object({ a: z.number() }).parse(req.query); exec('ls ' + a)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const { a } = z.object({ a: z.number() }).parse(req.query); exec('ls ' + a)\n})"
+   }
+  },
+  "const { a } = z.object({ a: z.string().uuid() }).parse(req.query); exec('ls ' + a)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  const { a } = z.object({ a: z.string().uuid() }).parse(req.query); exec('ls ' + a)\n})"
+   }
+  },
+  "switch (X) { case 'a': case 'b': exec('ls ' + X); break }": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  switch (x) { case 'a': case 'b': exec('ls ' + x); break }\n})"
+   }
+  },
+  "if (X === 'a' || X === 'b') exec('ls ' + X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  if (x === 'a' || x === 'b') exec('ls ' + x)\n})"
+   }
+  },
+  "if (X !== 'a') return; exec('ls ' + X)": {
+   "files": {
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  if (x !== 'a') return; exec('ls ' + x)\n})"
+   }
+  }
+ },
+ "py-taint": {
+  "cursor.execute(\"SELECT * FROM t WHERE a = %s\", (X,))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cursor.execute(\"SELECT * FROM t WHERE a = %s\", (x,))\n"
+   }
+  },
+  "cursor.execute(\"SELECT * FROM t WHERE a = ?\", [X])": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cursor.execute(\"SELECT * FROM t WHERE a = ?\", [x])\n"
+   }
+  },
+  "cursor.execute(\"SELECT * FROM t WHERE a = :a\", {\"a\": X})": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cursor.execute(\"SELECT * FROM t WHERE a = :a\", {\"a\": x})\n"
+   }
+  },
+  "session.execute(text(\"SELECT * FROM t WHERE a = :a\"), {\"a\": X})": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    session.execute(text(\"SELECT * FROM t WHERE a = :a\"), {\"a\": x})\n"
+   }
+  },
+  "User.objects.raw(\"SELECT * FROM t WHERE a = %s\", [X])": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    User.objects.raw(\"SELECT * FROM t WHERE a = %s\", [x])\n"
+   }
+  },
+  "User.objects.filter(a=X).first()": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    User.objects.filter(a=x).first()\n"
+   }
+  },
+  "User.query.filter_by(a=X).first()": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    User.query.filter_by(a=x).first()\n"
+   }
+  },
+  "session.query(User).filter(User.a == X).all()": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    session.query(User).filter(User.a == x).all()\n"
+   }
+  },
+  "cursor.execute(\"SELECT * FROM t WHERE a = %d\" % int(X))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cursor.execute(\"SELECT * FROM t WHERE a = %d\" % int(x))\n"
+   }
+  },
+  "cursor.execute(f\"SELECT * FROM t WHERE a = {int(X)}\")": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cursor.execute(f\"SELECT * FROM t WHERE a = {int(x)}\")\n"
+   }
+  },
+  "cursor.execute(f\"SELECT * FROM t ORDER BY a {'DESC' if X == 'desc' else 'ASC'}\")": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cursor.execute(f\"SELECT * FROM t ORDER BY a {'DESC' if x == 'desc' else 'ASC'}\")\n"
+   }
+  },
+  "col = X if X in (\"a\", \"b\") else \"a\"; cursor.execute(f\"SELECT * FROM t ORDER BY {col}\")": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    col = x if x in (\"a\", \"b\") else \"a\"; cursor.execute(f\"SELECT * FROM t ORDER BY {col}\")\n"
+   }
+  },
+  "cols = {\"a\": \"x\"}; cursor.execute(\"SELECT * FROM t ORDER BY \" + cols[X])": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cols = {\"a\": \"x\"}; cursor.execute(\"SELECT * FROM t ORDER BY \" + cols[x])\n"
+   }
+  },
+  "cols = {\"a\": \"x\"}; cursor.execute(\"SELECT * FROM t ORDER BY \" + cols.get(X, \"a\"))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cols = {\"a\": \"x\"}; cursor.execute(\"SELECT * FROM t ORDER BY \" + cols.get(x, \"a\"))\n"
+   }
+  },
+  "ids = X.split(\",\"); cursor.execute(\"SELECT * FROM t WHERE a IN (%s)\" % \",\".join([\"%s\"] * len(ids)), ids)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    ids = x.split(\",\"); cursor.execute(\"SELECT * FROM t WHERE a IN (%s)\" % \",\".join([\"%s\"] * len(ids)), ids)\n"
+   }
+  },
+  "ids = X.split(\",\"); marks = \",\".join(\"?\" for _ in ids); cursor.execute(f\"SELECT * FROM t WHERE a IN ({marks})\", ids)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    ids = x.split(\",\"); marks = \",\".join(\"?\" for _ in ids); cursor.execute(f\"SELECT * FROM t WHERE a IN ({marks})\", ids)\n"
+   }
+  },
+  "ids = [int(i) for i in X.split(\",\")]; cursor.execute(f\"SELECT * FROM t WHERE a IN ({','.join(map(str, ids))})\")": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    ids = [int(i) for i in x.split(\",\")]; cursor.execute(f\"SELECT * FROM t WHERE a IN ({','.join(map(str, ids))})\")\n"
+   }
+  },
+  "cursor.execute(sql.SQL(\"SELECT * FROM {}\").format(sql.Identifier(X)))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    cursor.execute(sql.SQL(\"SELECT * FROM {}\").format(sql.Identifier(x)))\n"
+   }
+  },
+  "subprocess.run([\"ls\", \"-la\", X])": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    subprocess.run([\"ls\", \"-la\", x])\n"
+   }
+  },
+  "subprocess.check_output([\"git\", \"log\", X])": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    subprocess.check_output([\"git\", \"log\", x])\n"
+   }
+  },
+  "subprocess.run([\"ls\", X], shell=False)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    subprocess.run([\"ls\", x], shell=False)\n"
+   }
+  },
+  "subprocess.run(\"ls \" + shlex.quote(X), shell=True)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    subprocess.run(\"ls \" + shlex.quote(x), shell=True)\n"
+   }
+  },
+  "os.system(\"kill %d\" % int(X))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    os.system(\"kill %d\" % int(x))\n"
+   }
+  },
+  "os.system(\"ls \" + str(int(X)))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    os.system(\"ls \" + str(int(x)))\n"
+   }
+  },
+  "open(os.path.join(\"/data\", os.path.basename(X)))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    open(os.path.join(\"/data\", os.path.basename(x)))\n"
+   }
+  },
+  "open(os.path.join(\"/data\", secure_filename(X)))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    open(os.path.join(\"/data\", secure_filename(x)))\n"
+   }
+  },
+  "send_from_directory(\"/data\", X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    send_from_directory(\"/data\", x)\n"
+   }
+  },
+  "return send_file(safe_join(\"/data\", X))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return send_file(safe_join(\"/data\", x))\n"
+   }
+  },
+  "if not re.match(r\"^[a-z0-9]+$\", X):;;     abort(400);; open(\"/data/\" + X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    if not re.match(r\"^[a-z0-9]+$\", x):\n        abort(400)\n    open(\"/data/\" + x)\n"
+   }
+  },
+  "if not X.isalnum():;;     abort(400);; open(\"/data/\" + X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    if not x.isalnum():\n        abort(400)\n    open(\"/data/\" + x)\n"
+   }
+  },
+  "if not X.isdigit():;;     abort(400);; os.system(\"ls \" + X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    if not x.isdigit():\n        abort(400)\n    os.system(\"ls \" + x)\n"
+   }
+  },
+  "open(\"/data/\" + hashlib.md5(X.encode()).hexdigest())": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    open(\"/data/\" + hashlib.md5(x.encode()).hexdigest())\n"
+   }
+  },
+  "open(\"/data/\" + str(uuid.UUID(X)))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    open(\"/data/\" + str(uuid.UUID(x)))\n"
+   }
+  },
+  "requests.get(\"https://api.example.com/users/\" + quote(X))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    requests.get(\"https://api.example.com/users/\" + quote(x))\n"
+   }
+  },
+  "requests.get(\"https://api.example.com/users\", params={\"a\": X})": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    requests.get(\"https://api.example.com/users\", params={\"a\": x})\n"
+   }
+  },
+  "requests.post(\"https://api.example.com/users\", json={\"a\": X})": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    requests.post(\"https://api.example.com/users\", json={\"a\": x})\n"
+   }
+  },
+  "requests.get(f\"https://api.example.com/search?q={X}\")": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    requests.get(f\"https://api.example.com/search?q={x}\")\n"
+   }
+  },
+  "requests.get(\"https://api.example.com/\", headers={\"X-A\": X})": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    requests.get(\"https://api.example.com/\", headers={\"X-A\": x})\n"
+   }
+  },
+  "if urlparse(X).hostname not in ALLOWED_HOSTS:;;     abort(400);; requests.get(X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    if urlparse(x).hostname not in ALLOWED_HOSTS:\n        abort(400)\n    requests.get(x)\n"
+   }
+  },
+  "if urlparse(X).netloc != \"example.com\":;;     abort(400);; requests.get(X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    if urlparse(x).netloc != \"example.com\":\n        abort(400)\n    requests.get(x)\n"
+   }
+  },
+  "return redirect(url_for(\"a\", x=X))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return redirect(url_for(\"a\", x=x))\n"
+   }
+  },
+  "return redirect(\"/users/\" + X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return redirect(\"/users/\" + x)\n"
+   }
+  },
+  "return redirect(\"/login?next=\" + quote(X))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return redirect(\"/login?next=\" + quote(x))\n"
+   }
+  },
+  "return jsonify({\"a\": X})": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return jsonify({\"a\": x})\n"
+   }
+  },
+  "return {\"a\": X}": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return {\"a\": x}\n"
+   }
+  },
+  "return render_template(\"a.html\", a=X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return render_template(\"a.html\", a=x)\n"
+   }
+  },
+  "return \"<p>\" + escape(X) + \"</p>\"": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return \"<p>\" + escape(x) + \"</p>\"\n"
+   }
+  },
+  "return \"<p>\" + html.escape(X) + \"</p>\"": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return \"<p>\" + html.escape(x) + \"</p>\"\n"
+   }
+  },
+  "return Markup(\"<p>%s</p>\") % X": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return Markup(\"<p>%s</p>\") % x\n"
+   }
+  },
+  "return Markup(\"<p>{}</p>\").format(X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return Markup(\"<p>{}</p>\").format(x)\n"
+   }
+  },
+  "return format_html(\"<p>{}</p>\", X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return format_html(\"<p>{}</p>\", x)\n"
+   }
+  },
+  "return \"<p>\" + str(int(X)) + \"</p>\"": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return \"<p>\" + str(int(x)) + \"</p>\"\n"
+   }
+  },
+  "return \"<p>\" + bleach.clean(X) + \"</p>\"": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    return \"<p>\" + bleach.clean(x) + \"</p>\"\n"
+   }
+  },
+  "json.loads(X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    json.loads(x)\n"
+   }
+  },
+  "yaml.safe_load(X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    yaml.safe_load(x)\n"
+   }
+  },
+  "yaml.load(X, Loader=yaml.SafeLoader)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    yaml.load(x, Loader=yaml.SafeLoader)\n"
+   }
+  },
+  "ast.literal_eval(X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    ast.literal_eval(x)\n"
+   }
+  },
+  "f = HANDLERS.get(X); f()": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    f = HANDLERS.get(x); f()\n"
+   }
+  },
+  "os.system(\"ls \" + (\"-a\" if X else \"\"))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    os.system(\"ls \" + (\"-a\" if x else \"\"))\n"
+   }
+  },
+  "os.system(\"ls \" + str(len(X)))": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    os.system(\"ls \" + str(len(x)))\n"
+   }
+  },
+  "if X in (\"a\", \"b\"): os.system(\"ls \" + X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    if x in (\"a\", \"b\"): os.system(\"ls \" + x)\n"
+   }
+  },
+  "if X not in (\"a\", \"b\"):;;     abort(400);; os.system(\"ls \" + X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    if x not in (\"a\", \"b\"):\n        abort(400)\n    os.system(\"ls \" + x)\n"
+   }
+  },
+  "if X == \"a\": os.system(\"ls \" + X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    if x == \"a\": os.system(\"ls \" + x)\n"
+   }
+  },
+  "os.system(\"ls \" + Color(X).value)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    os.system(\"ls \" + Color(x).value)\n"
+   }
+  },
+  "logging.info(\"a \" + X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    logging.info(\"a \" + x)\n"
+   }
+  },
+  "print(X)": {
+   "files": {
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    print(x)\n"
+   }
+  }
+ },
+ "php-taint": {
+  "$s = $pdo->prepare('SELECT * FROM t WHERE a = ?'); $s->execute([X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $s = $pdo->prepare('SELECT * FROM t WHERE a = ?'); $s->execute([$x]);\n}\na();\n"
+   }
+  },
+  "$s = $pdo->prepare('SELECT * FROM t WHERE a = :a'); $s->bindValue(':a', X); $s->execute();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $s = $pdo->prepare('SELECT * FROM t WHERE a = :a'); $s->bindValue(':a', $x); $s->execute();\n}\na();\n"
+   }
+  },
+  "$s = $mysqli->prepare('SELECT * FROM t WHERE a = ?'); $s->bind_param('s', $x); $s->execute();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $s = $mysqli->prepare('SELECT * FROM t WHERE a = ?'); $s->bind_param('s', $x); $s->execute();\n}\na();\n"
+   }
+  },
+  "$mysqli->query('SELECT * FROM t WHERE a = ' . (int) X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $mysqli->query('SELECT * FROM t WHERE a = ' . (int) $x);\n}\na();\n"
+   }
+  },
+  "$mysqli->query('SELECT * FROM t WHERE a = ' . intval(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $mysqli->query('SELECT * FROM t WHERE a = ' . intval($x));\n}\na();\n"
+   }
+  },
+  "$mysqli->query(\"SELECT * FROM t WHERE a = '\" . $mysqli->real_escape_string(X) . \"'\");": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $mysqli->query(\"SELECT * FROM t WHERE a = '\" . $mysqli->real_escape_string($x) . \"'\");\n}\na();\n"
+   }
+  },
+  "mysqli_query($c, \"SELECT * FROM t WHERE a = '\" . mysqli_real_escape_string($c, X) . \"'\");": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  mysqli_query($c, \"SELECT * FROM t WHERE a = '\" . mysqli_real_escape_string($c, $x) . \"'\");\n}\na();\n"
+   }
+  },
+  "$pdo->query('SELECT * FROM t WHERE a = ' . $pdo->quote(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $pdo->query('SELECT * FROM t WHERE a = ' . $pdo->quote($x));\n}\na();\n"
+   }
+  },
+  "$dir = X === 'desc' ? 'DESC' : 'ASC'; $pdo->query(\"SELECT * FROM t ORDER BY a $dir\");": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $dir = $x === 'desc' ? 'DESC' : 'ASC'; $pdo->query(\"SELECT * FROM t ORDER BY a $dir\");\n}\na();\n"
+   }
+  },
+  "$col = in_array(X, ['a', 'b'], true) ? X : 'a'; $pdo->query(\"SELECT * FROM t ORDER BY $col\");": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $col = in_array($x, ['a', 'b'], true) ? $x : 'a'; $pdo->query(\"SELECT * FROM t ORDER BY $col\");\n}\na();\n"
+   }
+  },
+  "if (!in_array($x, ['a', 'b'], true)) { die('no'); } $pdo->query(\"SELECT * FROM t ORDER BY $x\");": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  if (!in_array($x, ['a', 'b'], true)) { die('no'); } $pdo->query(\"SELECT * FROM t ORDER BY $x\");\n}\na();\n"
+   }
+  },
+  "$cols = ['a' => 'x']; $pdo->query('SELECT * FROM t ORDER BY ' . $cols[X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $cols = ['a' => 'x']; $pdo->query('SELECT * FROM t ORDER BY ' . $cols[$x]);\n}\na();\n"
+   }
+  },
+  "$cols = ['a' => 'x']; $pdo->query('SELECT * FROM t ORDER BY ' . ($cols[X] ?? 'a'));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $cols = ['a' => 'x']; $pdo->query('SELECT * FROM t ORDER BY ' . ($cols[$x] ?? 'a'));\n}\na();\n"
+   }
+  },
+  "$ids = array_map('intval', $_GET['ids']); $pdo->query('SELECT * FROM t WHERE a IN (' . implode(',', $ids) . ')');": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $ids = array_map('intval', $_GET['ids']); $pdo->query('SELECT * FROM t WHERE a IN (' . implode(',', $ids) . ')');\n}\na();\n"
+   }
+  },
+  "$in = implode(',', array_fill(0, count($_GET['ids']), '?')); $s = $pdo->prepare(\"SELECT * FROM t WHERE a IN ($in)\"); $s->execute($_GET['ids']);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $in = implode(',', array_fill(0, count($_GET['ids']), '?')); $s = $pdo->prepare(\"SELECT * FROM t WHERE a IN ($in)\"); $s->execute($_GET['ids']);\n}\na();\n"
+   }
+  },
+  "DB::table('t')->where('a', X)->first();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  DB::table('t')->where('a', $x)->first();\n}\na();\n"
+   }
+  },
+  "DB::select('SELECT * FROM t WHERE a = ?', [X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  DB::select('SELECT * FROM t WHERE a = ?', [$x]);\n}\na();\n"
+   }
+  },
+  "DB::table('t')->whereRaw('a = ?', [X])->get();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  DB::table('t')->whereRaw('a = ?', [$x])->get();\n}\na();\n"
+   }
+  },
+  "DB::table('t')->selectRaw('a * ? as b', [X])->get();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  DB::table('t')->selectRaw('a * ? as b', [$x])->get();\n}\na();\n"
+   }
+  },
+  "User::where('a', X)->orderBy('b')->get();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  User::where('a', $x)->orderBy('b')->get();\n}\na();\n"
+   }
+  },
+  "global $wpdb; $wpdb->get_results($wpdb->prepare('SELECT * FROM t WHERE a = %s', X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  global $wpdb; $wpdb->get_results($wpdb->prepare('SELECT * FROM t WHERE a = %s', $x));\n}\na();\n"
+   }
+  },
+  "global $wpdb; $wpdb->insert('t', ['a' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  global $wpdb; $wpdb->insert('t', ['a' => $x]);\n}\na();\n"
+   }
+  },
+  "global $wpdb; $wpdb->get_var(\"SELECT a FROM t WHERE a = '\" . esc_sql(X) . \"'\");": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  global $wpdb; $wpdb->get_var(\"SELECT a FROM t WHERE a = '\" . esc_sql($x) . \"'\");\n}\na();\n"
+   }
+  },
+  "Yii::$app->db->createCommand('SELECT * FROM t WHERE a = :a', [':a' => X])->queryAll();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  Yii::$app->db->createCommand('SELECT * FROM t WHERE a = :a', [':a' => $x])->queryAll();\n}\na();\n"
+   }
+  },
+  "Yii::$app->db->createCommand('SELECT * FROM t WHERE a = :a')->bindValue(':a', X)->queryAll();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  Yii::$app->db->createCommand('SELECT * FROM t WHERE a = :a')->bindValue(':a', $x)->queryAll();\n}\na();\n"
+   }
+  },
+  "$DB->get_records_sql('SELECT * FROM {t} WHERE a = ?', [X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $DB->get_records_sql('SELECT * FROM {t} WHERE a = ?', [$x]);\n}\na();\n"
+   }
+  },
+  "$DB->get_records('t', ['a' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $DB->get_records('t', ['a' => $x]);\n}\na();\n"
+   }
+  },
+  "Db::getInstance()->executeS('SELECT * FROM t WHERE a = ' . (int) X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  Db::getInstance()->executeS('SELECT * FROM t WHERE a = ' . (int) $x);\n}\na();\n"
+   }
+  },
+  "Db::getInstance()->executeS(\"SELECT * FROM t WHERE a = '\" . pSQL(X) . \"'\");": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  Db::getInstance()->executeS(\"SELECT * FROM t WHERE a = '\" . pSQL($x) . \"'\");\n}\na();\n"
+   }
+  },
+  "$qb->where('u.a = :a')->setParameter('a', X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $qb->where('u.a = :a')->setParameter('a', $x);\n}\na();\n"
+   }
+  },
+  "exec('ls ' . escapeshellarg(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  exec('ls ' . escapeshellarg($x));\n}\na();\n"
+   }
+  },
+  "exec('kill ' . (int) X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  exec('kill ' . (int) $x);\n}\na();\n"
+   }
+  },
+  "$p = new Process(['ls', X]); $p->run();": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $p = new Process(['ls', $x]); $p->run();\n}\na();\n"
+   }
+  },
+  "$o = `ls -la`;": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $o = `ls -la`;\n}\na();\n"
+   }
+  },
+  "readfile('/data/' . basename(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  readfile('/data/' . basename($x));\n}\na();\n"
+   }
+  },
+  "$p = realpath('/data/' . X); if ($p === false || strpos($p, '/data/') !== 0) { die('no'); } readfile($p);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $p = realpath('/data/' . $x); if ($p === false || strpos($p, '/data/') !== 0) { die('no'); } readfile($p);\n}\na();\n"
+   }
+  },
+  "$p = realpath('/data/' . X); if (!str_starts_with($p, '/data/')) { exit; } readfile($p);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $p = realpath('/data/' . $x); if (!str_starts_with($p, '/data/')) { exit; } readfile($p);\n}\na();\n"
+   }
+  },
+  "if (!preg_match('/^[a-z0-9]+$/', $x)) { die('no'); } readfile('/data/' . $x);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  if (!preg_match('/^[a-z0-9]+$/', $x)) { die('no'); } readfile('/data/' . $x);\n}\na();\n"
+   }
+  },
+  "if (!ctype_alnum($x)) { die('no'); } include 'pages/' . $x . '.php';": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  if (!ctype_alnum($x)) { die('no'); } include 'pages/' . $x . '.php';\n}\na();\n"
+   }
+  },
+  "$pages = ['a', 'b']; if (in_array($x, $pages)) { include 'pages/' . $x . '.php'; }": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $pages = ['a', 'b']; if (in_array($x, $pages)) { include 'pages/' . $x . '.php'; }\n}\na();\n"
+   }
+  },
+  "$pages = ['a' => 'a.php']; include $pages[X] ?? 'a.php';": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $pages = ['a' => 'a.php']; include $pages[$x] ?? 'a.php';\n}\na();\n"
+   }
+  },
+  "switch (X) { case 'a': include 'a.php'; break; default: include 'b.php'; }": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  switch ($x) { case 'a': include 'a.php'; break; default: include 'b.php'; }\n}\na();\n"
+   }
+  },
+  "readfile('/data/' . md5(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  readfile('/data/' . md5($x));\n}\na();\n"
+   }
+  },
+  "Storage::disk('local')->get(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  Storage::disk('local')->get($x);\n}\na();\n"
+   }
+  },
+  "file_get_contents('https://api.example.com/users/' . urlencode(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  file_get_contents('https://api.example.com/users/' . urlencode($x));\n}\na();\n"
+   }
+  },
+  "file_get_contents('https://api.example.com/?q=' . X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  file_get_contents('https://api.example.com/?q=' . $x);\n}\na();\n"
+   }
+  },
+  "Http::get('https://api.example.com/users', ['a' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  Http::get('https://api.example.com/users', ['a' => $x]);\n}\na();\n"
+   }
+  },
+  "Http::post('https://api.example.com/users', ['a' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  Http::post('https://api.example.com/users', ['a' => $x]);\n}\na();\n"
+   }
+  },
+  "$client = new \\GuzzleHttp\\Client(); $client->get('https://api.example.com/users', ['query' => ['a' => X]]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $client = new \\GuzzleHttp\\Client(); $client->get('https://api.example.com/users', ['query' => ['a' => $x]]);\n}\na();\n"
+   }
+  },
+  "wp_remote_get('https://api.example.com/?q=' . urlencode(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  wp_remote_get('https://api.example.com/?q=' . urlencode($x));\n}\na();\n"
+   }
+  },
+  "wp_safe_remote_get(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  wp_safe_remote_get($x);\n}\na();\n"
+   }
+  },
+  "if (parse_url($x, PHP_URL_HOST) !== 'example.com') { die('no'); } file_get_contents($x);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  if (parse_url($x, PHP_URL_HOST) !== 'example.com') { die('no'); } file_get_contents($x);\n}\na();\n"
+   }
+  },
+  "header('Location: /users/' . urlencode(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  header('Location: /users/' . urlencode($x));\n}\na();\n"
+   }
+  },
+  "header('Location: index.php?a=' . urlencode(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  header('Location: index.php?a=' . urlencode($x));\n}\na();\n"
+   }
+  },
+  "header('X-Total: ' . (int) X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  header('X-Total: ' . (int) $x);\n}\na();\n"
+   }
+  },
+  "wp_safe_redirect(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  wp_safe_redirect($x);\n}\na();\n"
+   }
+  },
+  "return redirect()->route('a', ['x' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  return redirect()->route('a', ['x' => $x]);\n}\na();\n"
+   }
+  },
+  "return redirect('/users/' . X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  return redirect('/users/' . $x);\n}\na();\n"
+   }
+  },
+  "echo htmlspecialchars(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo htmlspecialchars($x);\n}\na();\n"
+   }
+  },
+  "echo htmlentities(X, ENT_QUOTES, 'UTF-8');": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo htmlentities($x, ENT_QUOTES, 'UTF-8');\n}\na();\n"
+   }
+  },
+  "echo esc_html(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo esc_html($x);\n}\na();\n"
+   }
+  },
+  "echo '<a href=\"' . esc_url(X) . '\">';": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo '<a href=\"' . esc_url($x) . '\">';\n}\na();\n"
+   }
+  },
+  "echo (int) X;": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo (int) $x;\n}\na();\n"
+   }
+  },
+  "echo intval(X) . '<br>';": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo intval($x) . '<br>';\n}\na();\n"
+   }
+  },
+  "echo number_format(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo number_format($x);\n}\na();\n"
+   }
+  },
+  "echo strlen(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo strlen($x);\n}\na();\n"
+   }
+  },
+  "echo count($_GET);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo count($_GET);\n}\na();\n"
+   }
+  },
+  "echo md5(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo md5($x);\n}\na();\n"
+   }
+  },
+  "echo date('Y', strtotime(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo date('Y', strtotime($x));\n}\na();\n"
+   }
+  },
+  "echo wp_kses_post(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo wp_kses_post($x);\n}\na();\n"
+   }
+  },
+  "echo strip_tags(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo strip_tags($x);\n}\na();\n"
+   }
+  },
+  "echo e(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo e($x);\n}\na();\n"
+   }
+  },
+  "echo X === 'a' ? 'yes' : 'no';": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo $x === 'a' ? 'yes' : 'no';\n}\na();\n"
+   }
+  },
+  "echo isset($_GET['x']) ? 'yes' : 'no';": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo isset($_GET['x']) ? 'yes' : 'no';\n}\na();\n"
+   }
+  },
+  "header('Content-Type: application/json'); echo json_encode(['a' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  header('Content-Type: application/json'); echo json_encode(['a' => $x]);\n}\na();\n"
+   }
+  },
+  "header('Content-Type: text/plain'); echo X;": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  header('Content-Type: text/plain'); echo $x;\n}\na();\n"
+   }
+  },
+  "return response()->json(['a' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  return response()->json(['a' => $x]);\n}\na();\n"
+   }
+  },
+  "return view('a', ['a' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  return view('a', ['a' => $x]);\n}\na();\n"
+   }
+  },
+  "return new JsonResponse(['a' => X]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  return new JsonResponse(['a' => $x]);\n}\na();\n"
+   }
+  },
+  "return new Response(htmlspecialchars(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  return new Response(htmlspecialchars($x));\n}\na();\n"
+   }
+  },
+  "$s = print_r($_POST, true);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $s = print_r($_POST, true);\n}\na();\n"
+   }
+  },
+  "error_log(print_r($_POST, true));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  error_log(print_r($_POST, true));\n}\na();\n"
+   }
+  },
+  "error_log(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  error_log($x);\n}\na();\n"
+   }
+  },
+  "unserialize(X, ['allowed_classes' => false]);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  unserialize($x, ['allowed_classes' => false]);\n}\na();\n"
+   }
+  },
+  "json_decode(X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  json_decode($x);\n}\na();\n"
+   }
+  },
+  "printf('%d', X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  printf('%d', $x);\n}\na();\n"
+   }
+  },
+  "printf('<p>%s</p>', htmlspecialchars(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  printf('<p>%s</p>', htmlspecialchars($x));\n}\na();\n"
+   }
+  },
+  "echo sprintf('<p>%d</p>', X);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo sprintf('<p>%d</p>', $x);\n}\na();\n"
+   }
+  },
+  "echo filter_input(INPUT_GET, 'x', FILTER_VALIDATE_INT);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo filter_input(INPUT_GET, 'x', FILTER_VALIDATE_INT);\n}\na();\n"
+   }
+  },
+  "echo filter_input(INPUT_GET, 'x', FILTER_SANITIZE_SPECIAL_CHARS);": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo filter_input(INPUT_GET, 'x', FILTER_SANITIZE_SPECIAL_CHARS);\n}\na();\n"
+   }
+  },
+  "echo str_repeat('*', strlen(X));": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  echo str_repeat('*', strlen($x));\n}\na();\n"
+   }
+  },
+  "$f = 'do_' . X; if (method_exists($this, $f)) { $this->$f(); }": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  $f = 'do_' . $x; if (method_exists($this, $f)) { $this->$f(); }\n}\na();\n"
+   }
+  },
+  "glob('/data/*.txt');": {
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c, $pdo, $mysqli, $DB;\n  $x = $_GET['x'];\n  glob('/data/*.txt');\n}\na();\n"
+   }
+  }
+ }
+}

@@ -16,7 +16,8 @@ import type { Node } from "../../ast"
  * Resolution is lazy and never guesses: an unknown name is undefined.
  */
 
-export interface FnDef { node: Node; file: string; cls?: ClassDef }
+/** `cls` is the class of the object it runs on; `own` the class it is written in, when that is above `cls`. */
+export interface FnDef { node: Node; file: string; cls?: ClassDef; own?: ClassDef }
 export interface ClassDef { name: string; node: Node; file: string; methods: Map<string, Node>; statics: Map<string, Node>; fields: Map<string, { type?: string; init?: Node }>; superName?: string; superNode?: Node; ctor?: Node }
 export type Entity =
   | { t: "fn"; def: FnDef }
@@ -157,8 +158,10 @@ export class Modules {
     else if (obj.type === "MemberExpression" && keyName(obj.property as Node) === "prototype" && (obj.object as Node).type === "Identifier" && isFn(right)) {
       const name = String((obj.object as Node).name)
       const b = mod.names.get(name)
-      const cls = b?.cls ?? { name, node: b?.node ?? right, file: mod.file, methods: new Map(), statics: new Map(), fields: new Map() }
+      const cls: ClassDef = b?.cls ?? { name, node: b?.node ?? right, file: mod.file, methods: new Map(), statics: new Map(), fields: new Map() }
       cls.methods.set(prop, right)
+      // function Job(cmd) { this.cmd = cmd }
+      if (!cls.ctor && b?.node && isFn(b.node)) cls.ctor = b.node
       mod.names.set(name, { ...b, cls })
     }
   }
@@ -364,10 +367,25 @@ export class Modules {
           const k = this.entity(callee.object as Node, file, scope, cls, hops + 1)
           if (k?.t === "class") return { t: "inst", cls: k.cls }
         }
+        // new Query().where(x).run(): a method that ends in `return this`.
+        if (c?.t === "fn" && c.def.cls && callee?.type === "MemberExpression") {
+          const last = (((c.def.node.body as Node)?.body as Node[]) ?? []).at?.(-1)
+          if (last?.type === "ReturnStatement" && (last.argument as Node)?.type === "ThisExpression") return { t: "inst", cls: c.def.cls }
+        }
         return undefined
       }
     }
     return undefined
+  }
+
+  /** The class above, and the constructor `new X()` runs: its own or the nearest inherited one. */
+  above(cls: ClassDef): ClassDef | undefined {
+    const sup = cls.superNode ? this.entity(cls.superNode, cls.file) : undefined
+    return sup?.t === "class" && sup.cls !== cls ? sup.cls : undefined
+  }
+  ctorOf(cls: ClassDef | undefined, on: ClassDef | undefined = cls, hops = 0): FnDef | undefined {
+    if (!cls || hops > 5) return undefined
+    return cls.ctor ? { node: cls.ctor, file: cls.file, cls: on, own: cls } : this.ctorOf(this.above(cls), on, hops + 1)
   }
 
   member(ent: Entity, prop: string, hops = 0): Entity | undefined {
@@ -397,7 +415,9 @@ export class Modules {
           return c ? { t: "inst", cls: c } : f.init ? this.entity(f.init, ent.cls.file, undefined, ent.cls, hops + 1) : undefined
         }
         const sup = ent.cls.superNode ? this.entity(ent.cls.superNode, ent.cls.file, undefined, undefined, hops + 1) : undefined
-        return sup?.t === "class" && sup.cls !== ent.cls ? this.member({ t: "inst", cls: sup.cls }, prop, hops + 1) : undefined
+        const up = sup?.t === "class" && sup.cls !== ent.cls ? this.member({ t: "inst", cls: sup.cls }, prop, hops + 1) : undefined
+        // An inherited method runs on this object: what it calls on `this` starts from our class.
+        return up?.t === "fn" && up.def.cls ? { t: "fn", def: { ...up.def, own: up.def.own ?? up.def.cls, cls: ent.cls } } : up
       }
       case "fn": return undefined
     }

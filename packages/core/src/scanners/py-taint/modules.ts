@@ -150,6 +150,15 @@ export class Modules {
   /** The function a call runs, or the constructor of the class it instantiates. */
   resolve(func: Expr | undefined, file: string, cls: string | undefined, types: Map<string, string>): { fn: FnDef; on?: string } | { ctor: FnDef | undefined; fn?: undefined; on: string } | undefined {
     const name = dotted(func)
+    // super().run(x): the class above the one this text is written in.
+    if (!name && cls && func?.type === "Attribute" && (func.value as Expr)?.type === "Call" && dotted((func.value as Expr).func as Expr) === "super") {
+      const from = this.files.get(file)?.classes.get(cls) ?? this.classNamed(cls, file)
+      for (const b of from?.bases ?? []) {
+        const m = this.method(this.classNamed(b, from!.file), String(func.attr), 1)
+        if (m) return { fn: m, on: cls }
+      }
+      return undefined
+    }
     if (!name) {
       // Service().run(x)
       if (func?.type === "Attribute" && (func.value as Expr)?.type === "Call") {

@@ -1,0 +1,1958 @@
+{
+ "js-taint": {
+  "await db.query('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const mysql=require('mysql2/promise')\nconst db=mysql.createPool({})\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.query('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "connection.execute(`SELECT * FROM t WHERE a='${X}'`)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const mysql=require('mysql2')\nconst connection=mysql.createConnection({})\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  connection.execute(`SELECT * FROM t WHERE a='${x}'`)\n})"
+   }
+  },
+  "await pool.query(`SELECT * FROM t WHERE a='${X}'`)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { Pool } from 'pg'\nconst pool=new Pool()\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await pool.query(`SELECT * FROM t WHERE a='${x}'`)\n})"
+   }
+  },
+  "await client.query({ text: 'SELECT * FROM t WHERE a=' + X })": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { Client } from 'pg'\nconst client=new Client()\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await client.query({ text: 'SELECT * FROM t WHERE a=' + x })\n})"
+   }
+  },
+  "db.all('SELECT * FROM t WHERE a=' + X, cb)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const sqlite3=require('sqlite3')\nconst db=new sqlite3.Database('a')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  db.all('SELECT * FROM t WHERE a=' + x, cb)\n})"
+   }
+  },
+  "db.prepare('SELECT * FROM t WHERE a=' + X).all()": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import Database from 'better-sqlite3'\nconst db=new Database('a')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  db.prepare('SELECT * FROM t WHERE a=' + x).all()\n})"
+   }
+  },
+  "await knex.raw('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const knex=require('knex')({})\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await knex.raw('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "await knex('t').whereRaw('a = ' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const knex=require('knex')({})\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await knex('t').whereRaw('a = ' + x)\n})"
+   }
+  },
+  "await knex('t').orderByRaw(X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const knex=require('knex')({})\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await knex('t').orderByRaw(x)\n})"
+   }
+  },
+  "await sequelize.query('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const { Sequelize }=require('sequelize')\nconst sequelize=new Sequelize('a')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await sequelize.query('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "await User.findAll({ where: Sequelize.literal('a = ' + X) })": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const { Sequelize }=require('sequelize')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await User.findAll({ where: Sequelize.literal('a = ' + x) })\n})"
+   }
+  },
+  "await prisma.$queryRawUnsafe('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { PrismaClient } from '@prisma/client'\nconst prisma=new PrismaClient()\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await prisma.$queryRawUnsafe('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "await prisma.$executeRawUnsafe(`DELETE FROM t WHERE a='${X}'`)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { PrismaClient } from '@prisma/client'\nconst prisma=new PrismaClient()\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await prisma.$executeRawUnsafe(`DELETE FROM t WHERE a='${x}'`)\n})"
+   }
+  },
+  "await getRepository(User).createQueryBuilder('u').where('u.a = ' + X).getMany()": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { getRepository } from 'typeorm'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await getRepository(User).createQueryBuilder('u').where('u.a = ' + x).getMany()\n})"
+   }
+  },
+  "await dataSource.query('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { DataSource } from 'typeorm'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await dataSource.query('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "await db.execute(sql.raw('SELECT * FROM t WHERE a=' + X))": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { sql } from 'drizzle-orm'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.execute(sql.raw('SELECT * FROM t WHERE a=' + x))\n})"
+   }
+  },
+  "await new sql.Request().query('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const sql=require('mssql')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await new sql.Request().query('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "await sql.unsafe('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import postgres from 'postgres'\nconst sql=postgres()\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await sql.unsafe('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "await connection.execute('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "const oracledb=require('oracledb')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await connection.execute('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "await client.execute('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { createClient } from '@libsql/client'\nconst client=createClient({})\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await client.execute('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "await clickhouse.query({ query: 'SELECT * FROM t WHERE a=' + X })": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { ClickHouse } from 'clickhouse'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await clickhouse.query({ query: 'SELECT * FROM t WHERE a=' + x })\n})"
+   }
+  },
+  "await connection.run('SELECT * FROM t WHERE a=' + X)": {
+   "rule": "js-taint-sqli",
+   "files": {
+    "a.ts": "import { DuckDBInstance } from '@duckdb/node-api'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await connection.run('SELECT * FROM t WHERE a=' + x)\n})"
+   }
+  },
+  "cp.exec('ls ' + X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const cp=require('child_process')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  cp.exec('ls ' + x)\n})"
+   }
+  },
+  "await execAsync('ls ' + X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const { exec }=require('child_process')\nconst { promisify }=require('util')\nconst execAsync=promisify(exec)\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await execAsync('ls ' + x)\n})"
+   }
+  },
+  "spawn('ls ' + X, { shell: true })": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const { spawn }=require('child_process')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  spawn('ls ' + x, { shell: true })\n})"
+   }
+  },
+  "spawn('sh', ['-c', 'ls ' + X])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const { spawn }=require('child_process')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  spawn('sh', ['-c', 'ls ' + x])\n})"
+   }
+  },
+  "spawn(X, [])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const { spawn }=require('child_process')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  spawn(x, [])\n})"
+   }
+  },
+  "execFile('bash', ['-c', X])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const { execFile }=require('child_process')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  execFile('bash', ['-c', x])\n})"
+   }
+  },
+  "shell.exec('ls ' + X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const shell=require('shelljs')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  shell.exec('ls ' + x)\n})"
+   }
+  },
+  "await execa('ls ' + X, { shell: true })": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { execa } from 'execa'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await execa('ls ' + x, { shell: true })\n})"
+   }
+  },
+  "await execaCommand('ls ' + X, { shell: true })": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { execaCommand } from 'execa'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await execaCommand('ls ' + x, { shell: true })\n})"
+   }
+  },
+  "await $`sh -c ${X}`": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { $ } from 'bun'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await $`sh -c ${x}`\n})"
+   }
+  },
+  "conn.exec('ls ' + X, cb)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { Client } from 'ssh2'\nconst conn=new Client()\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  conn.exec('ls ' + x, cb)\n})"
+   }
+  },
+  "await ssh.execCommand('ls ' + X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const { NodeSSH }=require('node-ssh')\nconst ssh=new NodeSSH()\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await ssh.execCommand('ls ' + x)\n})"
+   }
+  },
+  "pty.spawn('bash', ['-c', X], {})": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import pty from 'node-pty'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  pty.spawn('bash', ['-c', x], {})\n})"
+   }
+  },
+  "eval(X)": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  eval(x)\n})"
+   }
+  },
+  "new Function(X)()": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  new Function(x)()\n})"
+   }
+  },
+  "vm.runInNewContext(X)": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "const vm=require('vm')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  vm.runInNewContext(x)\n})"
+   }
+  },
+  "ejs.render(X, {})": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "const ejs=require('ejs')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  ejs.render(x, {})\n})"
+   }
+  },
+  "Handlebars.compile(X)": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "const Handlebars=require('handlebars')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  Handlebars.compile(x)\n})"
+   }
+  },
+  "_.template(X)()": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "const _=require('lodash')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  _.template(x)()\n})"
+   }
+  },
+  "nunjucks.renderString(X, {})": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "const nunjucks=require('nunjucks')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  nunjucks.renderString(x, {})\n})"
+   }
+  },
+  "pug.render(X)": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "const pug=require('pug')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  pug.render(x)\n})"
+   }
+  },
+  "serialize.unserialize(X)": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "const serialize=require('node-serialize')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  serialize.unserialize(x)\n})"
+   }
+  },
+  "setTimeout('f(' + X + ')', 1)": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "const ivm=require('isolated-vm')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  setTimeout('f(' + x + ')', 1)\n})"
+   }
+  },
+  "await import(X)": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await import(x)\n})"
+   }
+  },
+  "require(X)": {
+   "rule": "js-taint-code-injection",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  require(x)\n})"
+   }
+  },
+  "fs.readFileSync('/d/' + X)": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "const fs=require('fs')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  fs.readFileSync('/d/' + x)\n})"
+   }
+  },
+  "await readFile(X)": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "import { readFile } from 'fs/promises'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await readFile(x)\n})"
+   }
+  },
+  "await fs.writeFile(X, 'a')": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "import * as fs from 'node:fs/promises'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fs.writeFile(x, 'a')\n})"
+   }
+  },
+  "await fse.remove(X)": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "const fse=require('fs-extra')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fse.remove(x)\n})"
+   }
+  },
+  "fs.createReadStream(path.join('/d', X)).pipe(res)": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "const fs=require('fs')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  fs.createReadStream(path.join('/d', x)).pipe(res)\n})"
+   }
+  },
+  "fs.unlink(X, cb)": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "const fs=require('fs')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  fs.unlink(x, cb)\n})"
+   }
+  },
+  "await fs.promises.readFile(X)": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "const fs=require('fs')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fs.promises.readFile(x)\n})"
+   }
+  },
+  "fs.readdirSync(X)": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "const fs=require('fs')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  fs.readdirSync(x)\n})"
+   }
+  },
+  "res.sendFile(path.join('/d', X))": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "const path=require('path')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.sendFile(path.join('/d', x))\n})"
+   }
+  },
+  "res.download(X)": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.download(x)\n})"
+   }
+  },
+  "fs.mkdirSync(X, { recursive: true })": {
+   "rule": "js-taint-path-traversal",
+   "files": {
+    "a.ts": "const unzipper=require('unzipper')\nconst fs=require('fs')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  fs.mkdirSync(x, { recursive: true })\n})"
+   }
+  },
+  "await axios.get(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const axios=require('axios')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await axios.get(x)\n})"
+   }
+  },
+  "await axios({ url: X, method: 'GET' })": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const axios=require('axios')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await axios({ url: x, method: 'GET' })\n})"
+   }
+  },
+  "await axios.post(X, {})": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const axios=require('axios')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await axios.post(x, {})\n})"
+   }
+  },
+  "await axios.request({ url: X })": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const axios=require('axios')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await axios.request({ url: x })\n})"
+   }
+  },
+  "await http.get(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const axios=require('axios')\nconst http=axios.create({})\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await http.get(x)\n})"
+   }
+  },
+  "await fetch(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fetch(x)\n})"
+   }
+  },
+  "await fetch(new URL(X))": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fetch(new URL(x))\n})"
+   }
+  },
+  "await fetch(new Request(X))": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fetch(new Request(x))\n})"
+   }
+  },
+  "await fetch('http://' + X + '/a')": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const fetch=require('node-fetch')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await fetch('http://' + x + '/a')\n})"
+   }
+  },
+  "await got(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "import got from 'got'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await got(x)\n})"
+   }
+  },
+  "await got.get(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "import got from 'got'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await got.get(x)\n})"
+   }
+  },
+  "await ky.get(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "import ky from 'ky'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await ky.get(x)\n})"
+   }
+  },
+  "request(X, cb)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const request=require('request')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  request(x, cb)\n})"
+   }
+  },
+  "request.get({ url: X }, cb)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const request=require('request')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  request.get({ url: x }, cb)\n})"
+   }
+  },
+  "await rp({ uri: X })": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const rp=require('request-promise')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await rp({ uri: x })\n})"
+   }
+  },
+  "await superagent.get(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const superagent=require('superagent')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await superagent.get(x)\n})"
+   }
+  },
+  "await needle('get', X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const needle=require('needle')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await needle('get', x)\n})"
+   }
+  },
+  "http.get(X, cb)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const http=require('http')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  http.get(x, cb)\n})"
+   }
+  },
+  "https.request({ hostname: X, path: '/' }, cb)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const https=require('https')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  https.request({ hostname: x, path: '/' }, cb)\n})"
+   }
+  },
+  "await request(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "import { request } from 'undici'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await request(x)\n})"
+   }
+  },
+  "await ofetch(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "import { ofetch } from 'ofetch'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await ofetch(x)\n})"
+   }
+  },
+  "await page.goto(X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const { chromium }=require('playwright')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await page.goto(x)\n})"
+   }
+  },
+  "net.connect(80, X)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const net=require('net')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  net.connect(80, x)\n})"
+   }
+  },
+  "createProxyMiddleware({ target: X })(req, res)": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const { createProxyMiddleware }=require('http-proxy-middleware')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  createProxyMiddleware({ target: x })(req, res)\n})"
+   }
+  },
+  "proxy.web(req, res, { target: X })": {
+   "rule": "js-taint-ssrf",
+   "files": {
+    "a.ts": "const httpProxy=require('http-proxy')\nconst proxy=httpProxy.createProxyServer({})\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  proxy.web(req, res, { target: x })\n})"
+   }
+  },
+  "res.redirect(X)": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.redirect(x)\n})"
+   }
+  },
+  "res.redirect(302, X)": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.redirect(302, x)\n})"
+   }
+  },
+  "res.writeHead(302, { Location: X })": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.writeHead(302, { Location: x })\n})"
+   }
+  },
+  "res.setHeader('Location', X)": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.setHeader('Location', x)\n})"
+   }
+  },
+  "res.status(302).location(X).end()": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.status(302).location(x).end()\n})"
+   }
+  },
+  "return NextResponse.redirect(X)": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "import { NextResponse } from 'next/server'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  return NextResponse.redirect(x)\n})"
+   }
+  },
+  "redirect(X)": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "import { redirect } from 'next/navigation'\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  redirect(x)\n})"
+   }
+  },
+  "return Response.redirect(X)": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  return Response.redirect(x)\n})"
+   }
+  },
+  "return new Response(null, { status: 302, headers: { Location: X } })": {
+   "rule": "js-taint-open-redirect",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  return new Response(null, { status: 302, headers: { Location: x } })\n})"
+   }
+  },
+  "res.send('<p>' + X + '</p>')": {
+   "rule": "js-taint-xss",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.send('<p>' + x + '</p>')\n})"
+   }
+  },
+  "res.end(`<p>${X}</p>`)": {
+   "rule": "js-taint-xss",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.end(`<p>${x}</p>`)\n})"
+   }
+  },
+  "res.write('<p>' + X + '</p>')": {
+   "rule": "js-taint-xss",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.write('<p>' + x + '</p>')\n})"
+   }
+  },
+  "res.type('html').send(X + '<br>')": {
+   "rule": "js-taint-xss",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  res.type('html').send(x + '<br>')\n})"
+   }
+  },
+  "return new Response(`<p>${X}</p>`, { headers: { 'content-type': 'text/html' } })": {
+   "rule": "js-taint-xss",
+   "files": {
+    "a.ts": "\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  return new Response(`<p>${x}</p>`, { headers: { 'content-type': 'text/html' } })\n})"
+   }
+  },
+  "await User.find(req.query)": {
+   "rule": "js-taint-nosqli",
+   "files": {
+    "a.ts": "const User=require('mongoose').model('U')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await User.find(req.query)\n})"
+   }
+  },
+  "await db.collection('u').find({ $where: 'this.a == ' + X }).toArray()": {
+   "rule": "js-taint-nosqli",
+   "files": {
+    "a.ts": "const { MongoClient }=require('mongodb')\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  await db.collection('u').find({ $where: 'this.a == ' + x }).toArray()\n})"
+   }
+  }
+ },
+ "py-taint": {
+  "conn.execute(\"SELECT * FROM t WHERE a='\" + X + \"'\")": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport sqlite3\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    conn.execute(\"SELECT * FROM t WHERE a='\" + x + \"'\")\n"
+   }
+  },
+  "cur.execute(f\"SELECT * FROM t WHERE a='{X}'\")": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport psycopg2\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    cur.execute(f\"SELECT * FROM t WHERE a='{x}'\")\n"
+   }
+  },
+  "cursor.execute(\"SELECT * FROM t WHERE a='%s'\" % X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport MySQLdb\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    cursor.execute(\"SELECT * FROM t WHERE a='%s'\" % x)\n"
+   }
+  },
+  "cursor.execute(\"SELECT * FROM t WHERE a='{}'\".format(X))": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport pymysql\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    cursor.execute(\"SELECT * FROM t WHERE a='{}'\".format(x))\n"
+   }
+  },
+  "connection.cursor().execute(\"SELECT * FROM t WHERE a=\" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nfrom django.db import connection\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    connection.cursor().execute(\"SELECT * FROM t WHERE a=\" + x)\n"
+   }
+  },
+  "User.objects.raw(\"SELECT * FROM t WHERE a=\" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nfrom .models import User\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    User.objects.raw(\"SELECT * FROM t WHERE a=\" + x)\n"
+   }
+  },
+  "User.objects.extra(where=[\"a=\" + X])": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nfrom .models import User\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    User.objects.extra(where=[\"a=\" + x])\n"
+   }
+  },
+  "User.objects.annotate(v=RawSQL(\"a=\" + X, []))": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nfrom django.db.models.expressions import RawSQL\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    User.objects.annotate(v=RawSQL(\"a=\" + x, []))\n"
+   }
+  },
+  "db.session.execute(text(\"SELECT * FROM t WHERE a=\" + X))": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nfrom sqlalchemy import text\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    db.session.execute(text(\"SELECT * FROM t WHERE a=\" + x))\n"
+   }
+  },
+  "session.query(User).filter(text(\"a=\" + X)).all()": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nfrom sqlalchemy import text\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    session.query(User).filter(text(\"a=\" + x)).all()\n"
+   }
+  },
+  "engine.execute(\"SELECT * FROM t WHERE a=\" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nfrom sqlalchemy import create_engine\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    engine.execute(\"SELECT * FROM t WHERE a=\" + x)\n"
+   }
+  },
+  "await conn.fetch(f\"SELECT * FROM t WHERE a='{X}'\")": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport asyncpg\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    await conn.fetch(f\"SELECT * FROM t WHERE a='{x}'\")\n"
+   }
+  },
+  "await pool.fetchrow(\"SELECT * FROM t WHERE a=\" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport asyncpg\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    await pool.fetchrow(\"SELECT * FROM t WHERE a=\" + x)\n"
+   }
+  },
+  "await db.execute(\"SELECT * FROM t WHERE a=\" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport aiosqlite\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    await db.execute(\"SELECT * FROM t WHERE a=\" + x)\n"
+   }
+  },
+  "pd.read_sql(\"SELECT * FROM t WHERE a=\" + X, conn)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport pandas as pd\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    pd.read_sql(\"SELECT * FROM t WHERE a=\" + x, conn)\n"
+   }
+  },
+  "pd.read_sql_query(f\"SELECT * FROM t WHERE a={X}\", conn)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport pandas as pd\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    pd.read_sql_query(f\"SELECT * FROM t WHERE a={x}\", conn)\n"
+   }
+  },
+  "duckdb.sql(\"SELECT * FROM t WHERE a=\" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport duckdb\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    duckdb.sql(\"SELECT * FROM t WHERE a=\" + x)\n"
+   }
+  },
+  "con.execute(\"SELECT * FROM t WHERE a=\" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport duckdb\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    con.execute(\"SELECT * FROM t WHERE a=\" + x)\n"
+   }
+  },
+  "client.query(f\"SELECT * FROM t WHERE a='{X}'\")": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nfrom google.cloud import bigquery\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    client.query(f\"SELECT * FROM t WHERE a='{x}'\")\n"
+   }
+  },
+  "User.raw(\"SELECT * FROM t WHERE a=\" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport peewee\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    User.raw(\"SELECT * FROM t WHERE a=\" + x)\n"
+   }
+  },
+  "cur.executemany(\"INSERT INTO t VALUES (\" + X + \")\", rows)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport cx_Oracle\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    cur.executemany(\"INSERT INTO t VALUES (\" + x + \")\", rows)\n"
+   }
+  },
+  "cur.executescript(\"SELECT \" + X)": {
+   "rule": "py-taint-sqli",
+   "files": {
+    "a.py": "from flask import request\nimport psycopg2\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    cur.executescript(\"SELECT \" + x)\n"
+   }
+  },
+  "os.system(\"ls \" + X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport os\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    os.system(\"ls \" + x)\n"
+   }
+  },
+  "os.popen(\"ls \" + X).read()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport os\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    os.popen(\"ls \" + x).read()\n"
+   }
+  },
+  "subprocess.run(\"ls \" + X, shell=True)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport subprocess\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    subprocess.run(\"ls \" + x, shell=True)\n"
+   }
+  },
+  "subprocess.check_output(f\"ls {X}\", shell=True)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport subprocess\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    subprocess.check_output(f\"ls {x}\", shell=True)\n"
+   }
+  },
+  "subprocess.Popen([\"sh\", \"-c\", \"ls \" + X])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport subprocess\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    subprocess.Popen([\"sh\", \"-c\", \"ls \" + x])\n"
+   }
+  },
+  "subprocess.getoutput(\"ls \" + X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport subprocess\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    subprocess.getoutput(\"ls \" + x)\n"
+   }
+  },
+  "subprocess.run([X, \"-a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport subprocess\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    subprocess.run([x, \"-a\"])\n"
+   }
+  },
+  "await asyncio.create_subprocess_shell(\"ls \" + X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport asyncio\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    await asyncio.create_subprocess_shell(\"ls \" + x)\n"
+   }
+  },
+  "commands.getoutput(\"ls \" + X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport commands\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    commands.getoutput(\"ls \" + x)\n"
+   }
+  },
+  "ssh.exec_command(\"ls \" + X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport paramiko\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    ssh.exec_command(\"ls \" + x)\n"
+   }
+  },
+  "c.run(\"ls \" + X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nfrom fabric import Connection\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    c.run(\"ls \" + x)\n"
+   }
+  },
+  "pexpect.spawn(\"ls \" + X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport pexpect\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    pexpect.spawn(\"ls \" + x)\n"
+   }
+  },
+  "os.execl(\"/bin/sh\", \"sh\", \"-c\", X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport os\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    os.execl(\"/bin/sh\", \"sh\", \"-c\", x)\n"
+   }
+  },
+  "container.exec_run(\"ls \" + X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "from flask import request\nimport docker\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    container.exec_run(\"ls \" + x)\n"
+   }
+  },
+  "eval(X)": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\n\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    eval(x)\n"
+   }
+  },
+  "exec(X)": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\n\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    exec(x)\n"
+   }
+  },
+  "Template(X).render()": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\nfrom mako.template import Template\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    Template(x).render()\n"
+   }
+  },
+  "render_template_string(X)": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\nfrom flask import render_template_string\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    render_template_string(x)\n"
+   }
+  },
+  "Environment().from_string(X).render()": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\nfrom jinja2 import Environment\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    Environment().from_string(x).render()\n"
+   }
+  },
+  "importlib.import_module(X)": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\nimport importlib\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    importlib.import_module(x)\n"
+   }
+  },
+  "__import__(X)": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\n\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    __import__(x)\n"
+   }
+  },
+  "runpy.run_path(X)": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\nimport runpy\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    runpy.run_path(x)\n"
+   }
+  },
+  "pd.eval(X)": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\nimport pandas as pd\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    pd.eval(x)\n"
+   }
+  },
+  "exec(compile(X, \"a\", \"exec\"))": {
+   "rule": "py-taint-code-injection",
+   "files": {
+    "a.py": "from flask import request\nimport builtins\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    exec(compile(x, \"a\", \"exec\"))\n"
+   }
+  },
+  "pickle.loads(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport pickle\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    pickle.loads(x)\n"
+   }
+  },
+  "yaml.load(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport yaml\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    yaml.load(x)\n"
+   }
+  },
+  "yaml.load(X, Loader=yaml.Loader)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport yaml\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    yaml.load(x, Loader=yaml.Loader)\n"
+   }
+  },
+  "yaml.unsafe_load(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport yaml\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    yaml.unsafe_load(x)\n"
+   }
+  },
+  "marshal.loads(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport marshal\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    marshal.loads(x)\n"
+   }
+  },
+  "dill.loads(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport dill\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    dill.loads(x)\n"
+   }
+  },
+  "jsonpickle.decode(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport jsonpickle\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    jsonpickle.decode(x)\n"
+   }
+  },
+  "joblib.load(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport joblib\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    joblib.load(x)\n"
+   }
+  },
+  "torch.load(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport torch\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    torch.load(x)\n"
+   }
+  },
+  "shelve.open(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport shelve\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    shelve.open(x)\n"
+   }
+  },
+  "cloudpickle.loads(X)": {
+   "rule": "py-taint-deserialization",
+   "files": {
+    "a.py": "from flask import request\nimport cloudpickle\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    cloudpickle.loads(x)\n"
+   }
+  },
+  "open(\"/d/\" + X).read()": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\n\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    open(\"/d/\" + x).read()\n"
+   }
+  },
+  "return send_file(\"/d/\" + X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nfrom flask import send_file\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return send_file(\"/d/\" + x)\n"
+   }
+  },
+  "(Path(\"/d\") / X).read_text()": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nfrom pathlib import Path\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    (Path(\"/d\") / x).read_text()\n"
+   }
+  },
+  "Path(X).unlink()": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nfrom pathlib import Path\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    Path(x).unlink()\n"
+   }
+  },
+  "Path(\"/d\", X).open()": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nfrom pathlib import Path\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    Path(\"/d\", x).open()\n"
+   }
+  },
+  "os.remove(os.path.join(\"/d\", X))": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport os\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    os.remove(os.path.join(\"/d\", x))\n"
+   }
+  },
+  "shutil.rmtree(\"/d/\" + X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport shutil\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    shutil.rmtree(\"/d/\" + x)\n"
+   }
+  },
+  "shutil.copy(\"/a\", X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport shutil\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    shutil.copy(\"/a\", x)\n"
+   }
+  },
+  "os.listdir(X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport os\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    os.listdir(x)\n"
+   }
+  },
+  "async with aiofiles.open(X) as f: pass": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport aiofiles\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    async with aiofiles.open(x) as f: pass\n"
+   }
+  },
+  "return FileResponse(\"/d/\" + X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nfrom fastapi.responses import FileResponse\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return FileResponse(\"/d/\" + x)\n"
+   }
+  },
+  "zipfile.ZipFile(X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport zipfile\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    zipfile.ZipFile(x)\n"
+   }
+  },
+  "tarfile.open(X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport tarfile\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    tarfile.open(x)\n"
+   }
+  },
+  "pd.read_csv(\"/d/\" + X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport pandas as pd\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    pd.read_csv(\"/d/\" + x)\n"
+   }
+  },
+  "Image.open(\"/d/\" + X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nfrom PIL import Image\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    Image.open(\"/d/\" + x)\n"
+   }
+  },
+  "os.makedirs(X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport os\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    os.makedirs(x)\n"
+   }
+  },
+  "glob.glob(\"/d/\" + X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport glob\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    glob.glob(\"/d/\" + x)\n"
+   }
+  },
+  "return FileResponse(open(X, \"rb\"))": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nfrom django.http import FileResponse\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return FileResponse(open(x, \"rb\"))\n"
+   }
+  },
+  "np.save(X, a)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport numpy as np\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    np.save(x, a)\n"
+   }
+  },
+  "requests.get(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport requests\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    requests.get(x)\n"
+   }
+  },
+  "requests.request(\"GET\", X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport requests\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    requests.request(\"GET\", x)\n"
+   }
+  },
+  "requests.Session().post(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport requests\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    requests.Session().post(x)\n"
+   }
+  },
+  "s.get(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport requests\ns = requests.Session()\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    s.get(x)\n"
+   }
+  },
+  "urllib.request.urlopen(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport urllib.request\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    urllib.request.urlopen(x)\n"
+   }
+  },
+  "urllib.request.urlopen(urllib.request.Request(X))": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport urllib.request\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    urllib.request.urlopen(urllib.request.Request(x))\n"
+   }
+  },
+  "urllib.request.urlretrieve(X, \"a\")": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport urllib.request\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    urllib.request.urlretrieve(x, \"a\")\n"
+   }
+  },
+  "urllib2.urlopen(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport urllib2\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    urllib2.urlopen(x)\n"
+   }
+  },
+  "httpx.get(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport httpx\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    httpx.get(x)\n"
+   }
+  },
+  "async with httpx.AsyncClient() as client: await client.get(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport httpx\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    async with httpx.AsyncClient() as client: await client.get(x)\n"
+   }
+  },
+  "httpx.stream(\"GET\", X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport httpx\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    httpx.stream(\"GET\", x)\n"
+   }
+  },
+  "async with aiohttp.ClientSession() as session: await session.get(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport aiohttp\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    async with aiohttp.ClientSession() as session: await session.get(x)\n"
+   }
+  },
+  "http.request(\"GET\", X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport urllib3\nhttp = urllib3.PoolManager()\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    http.request(\"GET\", x)\n"
+   }
+  },
+  "http.client.HTTPConnection(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport http.client\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    http.client.HTTPConnection(x)\n"
+   }
+  },
+  "socket.create_connection((X, 80))": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport socket\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    socket.create_connection((x, 80))\n"
+   }
+  },
+  "page.goto(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nfrom playwright.sync_api import sync_playwright\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    page.goto(x)\n"
+   }
+  },
+  "driver.get(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nfrom selenium import webdriver\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    driver.get(x)\n"
+   }
+  },
+  "wget.download(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport wget\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    wget.download(x)\n"
+   }
+  },
+  "feedparser.parse(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport feedparser\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    feedparser.parse(x)\n"
+   }
+  },
+  "await AsyncHTTPClient().fetch(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nfrom tornado.httpclient import AsyncHTTPClient\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    await AsyncHTTPClient().fetch(x)\n"
+   }
+  },
+  "cloudscraper.create_scraper().get(X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport cloudscraper\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    cloudscraper.create_scraper().get(x)\n"
+   }
+  },
+  "c.setopt(c.URL, X)": {
+   "rule": "py-taint-ssrf",
+   "files": {
+    "a.py": "from flask import request\nimport pycurl\nc = pycurl.Curl()\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    c.setopt(c.URL, x)\n"
+   }
+  },
+  "pd.read_html(X)": {
+   "rule": "py-taint-path-traversal",
+   "files": {
+    "a.py": "from flask import request\nimport pandas as pd\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    pd.read_html(x)\n"
+   }
+  },
+  "return redirect(X)": {
+   "rule": "py-taint-open-redirect",
+   "files": {
+    "a.py": "from flask import request\nfrom django.shortcuts import redirect\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return redirect(x)\n"
+   }
+  },
+  "return HttpResponseRedirect(X)": {
+   "rule": "py-taint-open-redirect",
+   "files": {
+    "a.py": "from flask import request\nfrom django.http import HttpResponseRedirect\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return HttpResponseRedirect(x)\n"
+   }
+  },
+  "return RedirectResponse(X)": {
+   "rule": "py-taint-open-redirect",
+   "files": {
+    "a.py": "from flask import request\nfrom fastapi.responses import RedirectResponse\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return RedirectResponse(x)\n"
+   }
+  },
+  "return RedirectResponse(url=X)": {
+   "rule": "py-taint-open-redirect",
+   "files": {
+    "a.py": "from flask import request\nfrom fastapi.responses import RedirectResponse\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return RedirectResponse(url=x)\n"
+   }
+  },
+  "raise web.HTTPFound(X)": {
+   "rule": "py-taint-open-redirect",
+   "files": {
+    "a.py": "from flask import request\nfrom aiohttp import web\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    raise web.HTTPFound(x)\n"
+   }
+  },
+  "return Response(\"\", 302, {\"Location\": X})": {
+   "rule": "py-taint-open-redirect",
+   "files": {
+    "a.py": "from flask import request\nfrom flask import Response\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return Response(\"\", 302, {\"Location\": x})\n"
+   }
+  },
+  "resp.headers[\"Location\"] = X": {
+   "rule": "py-taint-open-redirect",
+   "files": {
+    "a.py": "from flask import request\nfrom flask import make_response\nresp = make_response()\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    resp.headers[\"Location\"] = x\n"
+   }
+  },
+  "return Markup(\"<p>\" + X + \"</p>\")": {
+   "rule": "py-taint-xss",
+   "files": {
+    "a.py": "from flask import request\nfrom flask import Markup\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return Markup(\"<p>\" + x + \"</p>\")\n"
+   }
+  },
+  "return \"<p>\" + X + \"</p>\"": {
+   "rule": "py-taint-xss",
+   "files": {
+    "a.py": "from flask import request\n\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return \"<p>\" + x + \"</p>\"\n"
+   }
+  },
+  "return make_response(f\"<p>{X}</p>\")": {
+   "rule": "py-taint-xss",
+   "files": {
+    "a.py": "from flask import request\nfrom flask import make_response\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return make_response(f\"<p>{x}</p>\")\n"
+   }
+  },
+  "return HttpResponse(\"<p>\" + X + \"</p>\")": {
+   "rule": "py-taint-xss",
+   "files": {
+    "a.py": "from flask import request\nfrom django.http import HttpResponse\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return HttpResponse(\"<p>\" + x + \"</p>\")\n"
+   }
+  },
+  "return render(request, \"a.html\", {\"a\": mark_safe(X)})": {
+   "rule": "py-taint-xss",
+   "files": {
+    "a.py": "from flask import request\nfrom django.utils.safestring import mark_safe\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return render(request, \"a.html\", {\"a\": mark_safe(x)})\n"
+   }
+  },
+  "return HTMLResponse(f\"<p>{X}</p>\")": {
+   "rule": "py-taint-xss",
+   "files": {
+    "a.py": "from flask import request\nfrom fastapi.responses import HTMLResponse\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return HTMLResponse(f\"<p>{x}</p>\")\n"
+   }
+  },
+  "return HttpResponse(format_html(\"<p>\" + X + \"</p>\"))": {
+   "rule": "py-taint-xss",
+   "files": {
+    "a.py": "from flask import request\nfrom django.utils.html import format_html\n@app.route(\"/a\")\nasync def a():\n    x = request.args.get(\"x\")\n    return HttpResponse(format_html(\"<p>\" + x + \"</p>\"))\n"
+   }
+  }
+ },
+ "php-taint": {
+  "mysqli_query($c, \"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  mysqli_query($c, \"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$mysqli->query(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $mysqli->query(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$mysqli->multi_query(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $mysqli->multi_query(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "mysql_query(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  mysql_query(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$pdo->query(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $pdo->query(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$pdo->exec(\"DELETE FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $pdo->exec(\"DELETE FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$s = $pdo->prepare(\"SELECT * FROM t WHERE a='\" . X . \"'\"); $s->execute();": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $s = $pdo->prepare(\"SELECT * FROM t WHERE a='\" . $x . \"'\"); $s->execute();\n}\na();\n"
+   }
+  },
+  "pg_query($c, \"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  pg_query($c, \"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "sqlsrv_query($c, \"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  sqlsrv_query($c, \"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "oci_parse($c, \"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  oci_parse($c, \"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$db = new SQLite3('a'); $db->query(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $db = new SQLite3('a'); $db->query(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "DB::select(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  DB::select(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "DB::statement(\"DELETE FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  DB::statement(\"DELETE FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "DB::table('t')->whereRaw(\"a = '\" . X . \"'\")->get();": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  DB::table('t')->whereRaw(\"a = '\" . $x . \"'\")->get();\n}\na();\n"
+   }
+  },
+  "User::orderByRaw(X)->get();": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  User::orderByRaw($x)->get();\n}\na();\n"
+   }
+  },
+  "User::selectRaw(X)->get();": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  User::selectRaw($x)->get();\n}\na();\n"
+   }
+  },
+  "DB::table('t')->select(DB::raw(X))->get();": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  DB::table('t')->select(DB::raw($x))->get();\n}\na();\n"
+   }
+  },
+  "global $wpdb; $wpdb->get_results(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  global $wpdb; $wpdb->get_results(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "global $wpdb; $wpdb->query(\"DELETE FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  global $wpdb; $wpdb->query(\"DELETE FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "global $wpdb; $wpdb->get_var(\"SELECT a FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  global $wpdb; $wpdb->get_var(\"SELECT a FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$em->createQuery(\"SELECT u FROM User u WHERE u.a='\" . X . \"'\")->getResult();": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $em->createQuery(\"SELECT u FROM User u WHERE u.a='\" . $x . \"'\")->getResult();\n}\na();\n"
+   }
+  },
+  "$conn->executeQuery(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $conn->executeQuery(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$conn->fetchAllAssociative(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $conn->fetchAllAssociative(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$qb->where(\"u.a = '\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $qb->where(\"u.a = '\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "Yii::$app->db->createCommand(\"SELECT * FROM t WHERE a='\" . X . \"'\")->queryAll();": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  Yii::$app->db->createCommand(\"SELECT * FROM t WHERE a='\" . $x . \"'\")->queryAll();\n}\na();\n"
+   }
+  },
+  "$this->db->query(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $this->db->query(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$this->db->where(\"a = '\" . X . \"'\"); $this->db->get('t');": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $this->db->where(\"a = '\" . $x . \"'\"); $this->db->get('t');\n}\na();\n"
+   }
+  },
+  "$db->setQuery(\"SELECT * FROM t WHERE a='\" . X . \"'\"); $db->loadObjectList();": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $db->setQuery(\"SELECT * FROM t WHERE a='\" . $x . \"'\"); $db->loadObjectList();\n}\na();\n"
+   }
+  },
+  "Db::getInstance()->executeS(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  Db::getInstance()->executeS(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "$DB->get_records_sql(\"SELECT * FROM t WHERE a='\" . X . \"'\");": {
+   "rule": "php-taint-sqli",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $DB->get_records_sql(\"SELECT * FROM t WHERE a='\" . $x . \"'\");\n}\na();\n"
+   }
+  },
+  "exec('ls ' . X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  exec('ls ' . $x);\n}\na();\n"
+   }
+  },
+  "shell_exec('ls ' . X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  shell_exec('ls ' . $x);\n}\na();\n"
+   }
+  },
+  "passthru('ls ' . X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  passthru('ls ' . $x);\n}\na();\n"
+   }
+  },
+  "popen('ls ' . X, 'r');": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  popen('ls ' . $x, 'r');\n}\na();\n"
+   }
+  },
+  "proc_open('ls ' . X, [], $p);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  proc_open('ls ' . $x, [], $p);\n}\na();\n"
+   }
+  },
+  "$o = `ls {$_GET['x']}`;": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $o = `ls {$_GET['x']}`;\n}\na();\n"
+   }
+  },
+  "pcntl_exec('/bin/sh', ['-c', X]);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  pcntl_exec('/bin/sh', ['-c', $x]);\n}\na();\n"
+   }
+  },
+  "Process::fromShellCommandline('ls ' . X)->run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  Process::fromShellCommandline('ls ' . $x)->run();\n}\na();\n"
+   }
+  },
+  "mail('a', 'b', 'c', '', '-f' . X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  mail('a', 'b', 'c', '', '-f' . $x);\n}\na();\n"
+   }
+  },
+  "eval(X);": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  eval($x);\n}\na();\n"
+   }
+  },
+  "assert(X);": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  assert($x);\n}\na();\n"
+   }
+  },
+  "$f = X; $f('a');": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $f = $x; $f('a');\n}\na();\n"
+   }
+  },
+  "call_user_func(X, 'a');": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  call_user_func($x, 'a');\n}\na();\n"
+   }
+  },
+  "array_map(X, [1]);": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  array_map($x, [1]);\n}\na();\n"
+   }
+  },
+  "preg_replace('/a/e', X, 'a');": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  preg_replace('/a/e', $x, 'a');\n}\na();\n"
+   }
+  },
+  "create_function('', X);": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  create_function('', $x);\n}\na();\n"
+   }
+  },
+  "Blade::render(X);": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  Blade::render($x);\n}\na();\n"
+   }
+  },
+  "$twig->createTemplate(X)->render();": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $twig->createTemplate($x)->render();\n}\na();\n"
+   }
+  },
+  "$smarty->fetch('string:' . X);": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $smarty->fetch('string:' . $x);\n}\na();\n"
+   }
+  },
+  "$smarty->display('eval:' . X);": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $smarty->display('eval:' . $x);\n}\na();\n"
+   }
+  },
+  "$c = X; new $c();": {
+   "rule": "php-taint-code-injection",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $c = $x; new $c();\n}\na();\n"
+   }
+  },
+  "readfile('/d/' . X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  readfile('/d/' . $x);\n}\na();\n"
+   }
+  },
+  "file_get_contents('/d/' . X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  file_get_contents('/d/' . $x);\n}\na();\n"
+   }
+  },
+  "fopen('/d/' . X, 'r');": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  fopen('/d/' . $x, 'r');\n}\na();\n"
+   }
+  },
+  "unlink('/d/' . X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  unlink('/d/' . $x);\n}\na();\n"
+   }
+  },
+  "file_put_contents('/d/' . X, 'a');": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  file_put_contents('/d/' . $x, 'a');\n}\na();\n"
+   }
+  },
+  "copy('/d/' . X, 'a');": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  copy('/d/' . $x, 'a');\n}\na();\n"
+   }
+  },
+  "rename('/d/a', '/d/' . X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  rename('/d/a', '/d/' . $x);\n}\na();\n"
+   }
+  },
+  "file('/d/' . X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  file('/d/' . $x);\n}\na();\n"
+   }
+  },
+  "scandir(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  scandir($x);\n}\na();\n"
+   }
+  },
+  "mkdir('/d/' . X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  mkdir('/d/' . $x);\n}\na();\n"
+   }
+  },
+  "highlight_file(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  highlight_file($x);\n}\na();\n"
+   }
+  },
+  "parse_ini_file(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  parse_ini_file($x);\n}\na();\n"
+   }
+  },
+  "$z = new ZipArchive(); $z->open(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $z = new ZipArchive(); $z->open($x);\n}\na();\n"
+   }
+  },
+  "new SplFileObject(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  new SplFileObject($x);\n}\na();\n"
+   }
+  },
+  "File::get(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  File::get($x);\n}\na();\n"
+   }
+  },
+  "return response()->download(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return response()->download($x);\n}\na();\n"
+   }
+  },
+  "return response()->file('/d/' . X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return response()->file('/d/' . $x);\n}\na();\n"
+   }
+  },
+  "return new BinaryFileResponse('/d/' . X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return new BinaryFileResponse('/d/' . $x);\n}\na();\n"
+   }
+  },
+  "glob(X . '/*');": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  glob($x . '/*');\n}\na();\n"
+   }
+  },
+  "fpassthru(fopen(X, 'rb'));": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  fpassthru(fopen($x, 'rb'));\n}\na();\n"
+   }
+  },
+  "file_get_contents(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  file_get_contents($x);\n}\na();\n"
+   }
+  },
+  "$c = curl_init(X); curl_exec($c);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $c = curl_init($x); curl_exec($c);\n}\na();\n"
+   }
+  },
+  "$c = curl_init(); curl_setopt($c, CURLOPT_URL, X); curl_exec($c);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $c = curl_init(); curl_setopt($c, CURLOPT_URL, $x); curl_exec($c);\n}\na();\n"
+   }
+  },
+  "$c = curl_init(); curl_setopt_array($c, [CURLOPT_URL => X]); curl_exec($c);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $c = curl_init(); curl_setopt_array($c, [CURLOPT_URL => $x]); curl_exec($c);\n}\na();\n"
+   }
+  },
+  "wp_remote_get(X);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  wp_remote_get($x);\n}\na();\n"
+   }
+  },
+  "wp_remote_post(X, []);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  wp_remote_post($x, []);\n}\na();\n"
+   }
+  },
+  "wp_remote_request(X);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  wp_remote_request($x);\n}\na();\n"
+   }
+  },
+  "Http::get(X);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  Http::get($x);\n}\na();\n"
+   }
+  },
+  "Http::withHeaders([])->post(X, []);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  Http::withHeaders([])->post($x, []);\n}\na();\n"
+   }
+  },
+  "$client = new \\GuzzleHttp\\Client(); $client->get(X);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $client = new \\GuzzleHttp\\Client(); $client->get($x);\n}\na();\n"
+   }
+  },
+  "$client = new \\GuzzleHttp\\Client(); $client->request('GET', X);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $client = new \\GuzzleHttp\\Client(); $client->request('GET', $x);\n}\na();\n"
+   }
+  },
+  "fsockopen(X, 80);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  fsockopen($x, 80);\n}\na();\n"
+   }
+  },
+  "get_headers(X);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  get_headers($x);\n}\na();\n"
+   }
+  },
+  "simplexml_load_file(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  simplexml_load_file($x);\n}\na();\n"
+   }
+  },
+  "$d = new DOMDocument(); $d->load(X);": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  $d = new DOMDocument(); $d->load($x);\n}\na();\n"
+   }
+  },
+  "new SoapClient(X);": {
+   "rule": "php-taint-ssrf",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  new SoapClient($x);\n}\na();\n"
+   }
+  },
+  "fopen(X, 'r');": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  fopen($x, 'r');\n}\na();\n"
+   }
+  },
+  "copy(X, '/tmp/a');": {
+   "rule": "php-taint-path-traversal",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  copy($x, '/tmp/a');\n}\na();\n"
+   }
+  },
+  "header('Location: ' . X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  header('Location: ' . $x);\n}\na();\n"
+   }
+  },
+  "wp_redirect(X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  wp_redirect($x);\n}\na();\n"
+   }
+  },
+  "return redirect(X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return redirect($x);\n}\na();\n"
+   }
+  },
+  "return redirect()->to(X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return redirect()->to($x);\n}\na();\n"
+   }
+  },
+  "return redirect()->away(X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return redirect()->away($x);\n}\na();\n"
+   }
+  },
+  "return new RedirectResponse(X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return new RedirectResponse($x);\n}\na();\n"
+   }
+  },
+  "return Redirect::to(X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return Redirect::to($x);\n}\na();\n"
+   }
+  },
+  "return $this->redirect(X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return $this->redirect($x);\n}\na();\n"
+   }
+  },
+  "header(\"Refresh: 0; url=\" . X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  header(\"Refresh: 0; url=\" . $x);\n}\na();\n"
+   }
+  },
+  "header('location:' . X);": {
+   "rule": "php-taint-open-redirect",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  header('location:' . $x);\n}\na();\n"
+   }
+  },
+  "echo X;": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  echo $x;\n}\na();\n"
+   }
+  },
+  "print X;": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  print $x;\n}\na();\n"
+   }
+  },
+  "printf('<p>%s</p>', X);": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  printf('<p>%s</p>', $x);\n}\na();\n"
+   }
+  },
+  "die(X);": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  die($x);\n}\na();\n"
+   }
+  },
+  "exit('a' . X);": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  exit('a' . $x);\n}\na();\n"
+   }
+  },
+  "?><p><?= X ?></p><?php": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  ?><p><?= $x ?></p><?php\n}\na();\n"
+   }
+  },
+  "echo \"<a href='\" . X . \"'>\";": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  echo \"<a href='\" . $x . \"'>\";\n}\na();\n"
+   }
+  },
+  "print_r(X);": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  print_r($x);\n}\na();\n"
+   }
+  },
+  "echo sprintf('<p>%s</p>', X);": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  echo sprintf('<p>%s</p>', $x);\n}\na();\n"
+   }
+  },
+  "echo implode(',', [X]);": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  echo implode(',', [$x]);\n}\na();\n"
+   }
+  },
+  "return new Response('<p>' . X . '</p>');": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return new Response('<p>' . $x . '</p>');\n}\na();\n"
+   }
+  },
+  "return response('<p>' . X . '</p>');": {
+   "rule": "php-taint-xss",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  return response('<p>' . $x . '</p>');\n}\na();\n"
+   }
+  },
+  "ldap_search($c, 'dc=a', '(uid=' . X . ')');": {
+   "rule": "php-taint-ldapi",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  ldap_search($c, 'dc=a', '(uid=' . $x . ')');\n}\na();\n"
+   }
+  },
+  "move_uploaded_file($_FILES['f']['tmp_name'], 'uploads/' . $_FILES['f']['name']);": {
+   "rule": "php-taint-unrestricted-upload",
+   "files": {
+    "a.php": "<?php\nfunction a() {\n  global $c;\n  $x = $_GET['x'];\n  move_uploaded_file($_FILES['f']['tmp_name'], 'uploads/' . $_FILES['f']['name']);\n}\na();\n"
+   }
+  }
+ }
+}

@@ -1,0 +1,1922 @@
+{
+ "js-taint": {
+  "const { x } = req.query; S(x)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const { x } = req.query; require('child_process').exec(x)\n})\n"
+   }
+  },
+  "const { x: y = 'a' } = req.query; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const { x: y = 'a' } = req.query; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const { a: { b } } = req.body; S(b)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const { a: { b } } = req.body; require('child_process').exec(b)\n})\n"
+   }
+  },
+  "const { a, ...rest } = req.body; S(rest.b)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const { a, ...rest } = req.body; require('child_process').exec(rest.b)\n})\n"
+   }
+  },
+  "const [a, b] = X.split(','); S(b)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const [a, b] = req.query.x.split(','); require('child_process').exec(b)\n})\n"
+   }
+  },
+  "let y; y = X; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  let y; y = req.query.x; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "let y = ''; y += X; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  let y = ''; y += req.query.x; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "let y = X || 'a'; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  let y = req.query.x || 'a'; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "let y = X ?? 'a'; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  let y = req.query.x ?? 'a'; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const y = req.query.a ? X : 'a'; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const y = req.query.a ? req.query.x : 'a'; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const o = { x: X }; S(o.x)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const o = { x: req.query.x }; require('child_process').exec(o.x)\n})\n"
+   }
+  },
+  "const o = {}; o.x = X; S(o.x)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const o = {}; o.x = req.query.x; require('child_process').exec(o.x)\n})\n"
+   }
+  },
+  "const o = {}; o['x'] = X; S(o['x'])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const o = {}; o['x'] = req.query.x; require('child_process').exec(o['x'])\n})\n"
+   }
+  },
+  "const o = { ...req.body }; S(o.b)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const o = { ...req.body }; require('child_process').exec(o.b)\n})\n"
+   }
+  },
+  "const o = Object.assign({}, req.body); S(o.b)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const o = Object.assign({}, req.body); require('child_process').exec(o.b)\n})\n"
+   }
+  },
+  "const a = [X]; S(a[0])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const a = [req.query.x]; require('child_process').exec(a[0])\n})\n"
+   }
+  },
+  "const a = []; a.push(X); S(a.join(' '))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const a = []; a.push(req.query.x); require('child_process').exec(a.join(' '))\n})\n"
+   }
+  },
+  "const a = ['ls']; a.push(X); S(a.join(' '))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const a = ['ls']; a.push(req.query.x); require('child_process').exec(a.join(' '))\n})\n"
+   }
+  },
+  "const a = ['ls', X]; S(a.join(' '))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const a = ['ls', req.query.x]; require('child_process').exec(a.join(' '))\n})\n"
+   }
+  },
+  "const a = [].concat(X); S(a[0])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const a = [].concat(req.query.x); require('child_process').exec(a[0])\n})\n"
+   }
+  },
+  "for (const y of req.body.items) S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  for (const y of req.body.items) require('child_process').exec(y)\n})\n"
+   }
+  },
+  "for (const y of req.body.items) { S(y.name) }": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  for (const y of req.body.items) { require('child_process').exec(y.name) }\n})\n"
+   }
+  },
+  "for (const k in req.body) S(req.body[k])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  for (const k in req.body) require('child_process').exec(req.body[k])\n})\n"
+   }
+  },
+  "for (const [k, v] of Object.entries(req.body)) S(v)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  for (const [k, v] of Object.entries(req.body)) require('child_process').exec(v)\n})\n"
+   }
+  },
+  "req.body.items.forEach((y) => S(y))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  req.body.items.forEach((y) => require('child_process').exec(y))\n})\n"
+   }
+  },
+  "req.body.items.forEach(function (y) { S(y.a) })": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  req.body.items.forEach(function (y) { require('child_process').exec(y.a) })\n})\n"
+   }
+  },
+  "const r = req.body.items.map((y) => y.name); S(r[0])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const r = req.body.items.map((y) => y.name); require('child_process').exec(r[0])\n})\n"
+   }
+  },
+  "const r = req.body.items.map((y) => 'a' + y).join(' '); S(r)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const r = req.body.items.map((y) => 'a' + y).join(' '); require('child_process').exec(r)\n})\n"
+   }
+  },
+  "const r = req.body.items.filter((y) => y); S(r[0])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const r = req.body.items.filter((y) => y); require('child_process').exec(r[0])\n})\n"
+   }
+  },
+  "const r = req.body.items.reduce((m, y) => m + y, ''); S(r)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const r = req.body.items.reduce((m, y) => m + y, ''); require('child_process').exec(r)\n})\n"
+   }
+  },
+  "const r = req.body.items.find((y) => y.id); S(r.name)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const r = req.body.items.find((y) => y.id); require('child_process').exec(r.name)\n})\n"
+   }
+  },
+  "Object.keys(req.body).forEach((k) => S(k))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  Object.keys(req.body).forEach((k) => require('child_process').exec(k))\n})\n"
+   }
+  },
+  "Object.values(req.body).map((v) => S(v))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  Object.values(req.body).map((v) => require('child_process').exec(v))\n})\n"
+   }
+  },
+  "const m = new Map(); m.set('a', X); S(m.get('a'))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const m = new Map(); m.set('a', req.query.x); require('child_process').exec(m.get('a'))\n})\n"
+   }
+  },
+  "const m = new Set([X]); for (const y of m) S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const m = new Set([req.query.x]); for (const y of m) require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const m = new Map(Object.entries(req.body)); S(m.get('a'))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const m = new Map(Object.entries(req.body)); require('child_process').exec(m.get('a'))\n})\n"
+   }
+  },
+  "S(X.trim())": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(req.query.x.trim())\n})\n"
+   }
+  },
+  "S(X.toString())": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(req.query.x.toString())\n})\n"
+   }
+  },
+  "S(String(X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(String(req.query.x))\n})\n"
+   }
+  },
+  "S(X.replace('a', 'b'))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(req.query.x.replace('a', 'b'))\n})\n"
+   }
+  },
+  "S(X.toLowerCase().slice(1))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(req.query.x.toLowerCase().slice(1))\n})\n"
+   }
+  },
+  "S(X.split('/').pop())": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(req.query.x.split('/').pop())\n})\n"
+   }
+  },
+  "S(decodeURIComponent(X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(decodeURIComponent(req.query.x))\n})\n"
+   }
+  },
+  "S(Buffer.from(X, 'base64').toString())": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(Buffer.from(req.query.x, 'base64').toString())\n})\n"
+   }
+  },
+  "S(Buffer.from(X, 'base64').toString('utf8').trim())": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(Buffer.from(req.query.x, 'base64').toString('utf8').trim())\n})\n"
+   }
+  },
+  "S(atob(X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(atob(req.query.x))\n})\n"
+   }
+  },
+  "S(JSON.parse(X).a)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(JSON.parse(req.query.x).a)\n})\n"
+   }
+  },
+  "S(JSON.stringify(req.body))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(JSON.stringify(req.body))\n})\n"
+   }
+  },
+  "S(X.match(/a(.*)/)[1])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(req.query.x.match(/a(.*)/)[1])\n})\n"
+   }
+  },
+  "const m = /a(.*)/.exec(X); S(m[1])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const m = /a(.*)/.exec(req.query.x); require('child_process').exec(m[1])\n})\n"
+   }
+  },
+  "S(util.format('ls %s', X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(util.format('ls %s', req.query.x))\n})\n"
+   }
+  },
+  "S('ls '.concat(X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec('ls '.concat(req.query.x))\n})\n"
+   }
+  },
+  "S(['ls', X].join(' '))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(['ls', req.query.x].join(' '))\n})\n"
+   }
+  },
+  "S(path.join('/a', X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(path.join('/a', req.query.x))\n})\n"
+   }
+  },
+  "S(new URL(X).searchParams.get('a'))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(new URL(req.query.x).searchParams.get('a'))\n})\n"
+   }
+  },
+  "S(new URLSearchParams(X).get('a'))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(new URLSearchParams(req.query.x).get('a'))\n})\n"
+   }
+  },
+  "S(qs.parse(X).a)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(qs.parse(req.query.x).a)\n})\n"
+   }
+  },
+  "S(yaml.load(X).a)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(yaml.load(req.query.x).a)\n})\n"
+   }
+  },
+  "S(structuredClone(req.body).a)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(structuredClone(req.body).a)\n})\n"
+   }
+  },
+  "S(await Promise.resolve(X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  require('child_process').exec(await Promise.resolve(req.query.x))\n})\n"
+   }
+  },
+  "const [a] = await Promise.all([X]); S(a)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const [a] = await Promise.all([req.query.x]); require('child_process').exec(a)\n})\n"
+   }
+  },
+  "Promise.resolve(X).then((y) => S(y))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  Promise.resolve(req.query.x).then((y) => require('child_process').exec(y))\n})\n"
+   }
+  },
+  "new Promise((ok) => ok(X)).then((y) => S(y))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  new Promise((ok) => ok(req.query.x)).then((y) => require('child_process').exec(y))\n})\n"
+   }
+  },
+  "const y = await new Promise((ok) => ok(X)); S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const y = await new Promise((ok) => ok(req.query.x)); require('child_process').exec(y)\n})\n"
+   }
+  },
+  "function f(y) { S(y) } f(X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  function f(y) { require('child_process').exec(y) } f(req.query.x)\n})\n"
+   }
+  },
+  "const f = (y) => S(y); f(X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (y) => require('child_process').exec(y); f(req.query.x)\n})\n"
+   }
+  },
+  "const f = (y) => y; S(f(X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (y) => y; require('child_process').exec(f(req.query.x))\n})\n"
+   }
+  },
+  "const f = ({ a }) => S(a); f({ a: X })": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = ({ a }) => require('child_process').exec(a); f({ a: req.query.x })\n})\n"
+   }
+  },
+  "const f = ({ a }) => S(a); f(req.body)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = ({ a }) => require('child_process').exec(a); f(req.body)\n})\n"
+   }
+  },
+  "const f = (...a) => S(a[0]); f(X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (...a) => require('child_process').exec(a[0]); f(req.query.x)\n})\n"
+   }
+  },
+  "const f = (a = 'x') => S(a); f(X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (a = 'x') => require('child_process').exec(a); f(req.query.x)\n})\n"
+   }
+  },
+  "const f = async (y) => y; S(await f(X))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = async (y) => y; require('child_process').exec(await f(req.query.x))\n})\n"
+   }
+  },
+  "const f = async (y) => ({ y }); const { y } = await f(X); S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = async (y) => ({ y }); const { y } = await f(req.query.x); require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const f = (y) => ({ cmd: y }); S(f(X).cmd)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (y) => ({ cmd: y }); require('child_process').exec(f(req.query.x).cmd)\n})\n"
+   }
+  },
+  "const f = (y) => [y, 1]; const [a] = f(X); S(a)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (y) => [y, 1]; const [a] = f(req.query.x); require('child_process').exec(a)\n})\n"
+   }
+  },
+  "const f = (y, cb) => cb(null, y); f(X, (e, y) => S(y))": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (y, cb) => cb(null, y); f(req.query.x, (e, y) => require('child_process').exec(y))\n})\n"
+   }
+  },
+  "const f = (a) => (b) => S(a + b); f(X)('b')": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (a) => (b) => require('child_process').exec(a + b); f(req.query.x)('b')\n})\n"
+   }
+  },
+  "const f = (y) => S(y); f.call(null, X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (y) => require('child_process').exec(y); f.call(null, req.query.x)\n})\n"
+   }
+  },
+  "const f = (y) => S(y); f.apply(null, [X])": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const f = (y) => require('child_process').exec(y); f.apply(null, [req.query.x])\n})\n"
+   }
+  },
+  "class A { constructor(y) { this.y = y } run() { S(this.y) } } new A(X).run()": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  class A { constructor(y) { this.y = y } run() { require('child_process').exec(this.y) } } new A(req.query.x).run()\n})\n"
+   }
+  },
+  "class A { constructor(y) { this.y = y } run() { S(this.y) } } const a = new A(X); a.run()": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  class A { constructor(y) { this.y = y } run() { require('child_process').exec(this.y) } } const a = new A(req.query.x); a.run()\n})\n"
+   }
+  },
+  "class A { set(y) { this.y = y; return this } run() { S(this.y) } } new A().set(X).run()": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  class A { set(y) { this.y = y; return this } run() { require('child_process').exec(this.y) } } new A().set(req.query.x).run()\n})\n"
+   }
+  },
+  "class A { #y; constructor(y) { this.#y = y } run() { S(this.#y) } } new A(X).run()": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  class A { #y; constructor(y) { this.#y = y } run() { require('child_process').exec(this.#y) } } new A(req.query.x).run()\n})\n"
+   }
+  },
+  "class A { static run(y) { S(y) } } A.run(X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  class A { static run(y) { require('child_process').exec(y) } } A.run(req.query.x)\n})\n"
+   }
+  },
+  "const o = { run(y) { S(y) } }; o.run(X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const o = { run(y) { require('child_process').exec(y) } }; o.run(req.query.x)\n})\n"
+   }
+  },
+  "const o = { a: (y) => S(y) }; o['a'](X)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const o = { a: (y) => require('child_process').exec(y) }; o['a'](req.query.x)\n})\n"
+   }
+  },
+  "setTimeout(() => S(X), 1)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  setTimeout(() => require('child_process').exec(req.query.x), 1)\n})\n"
+   }
+  },
+  "switch (X) { default: { const y = X; S(y) } }": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  switch (req.query.x) { default: { const y = req.query.x; require('child_process').exec(y) } }\n})\n"
+   }
+  },
+  "let y; if (req.query.a) { y = X } else { y = 'a' } S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  let y; if (req.query.a) { y = req.query.x } else { y = 'a' } require('child_process').exec(y)\n})\n"
+   }
+  },
+  "let y; try { y = X } catch {} S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  let y; try { y = req.query.x } catch {} require('child_process').exec(y)\n})\n"
+   }
+  },
+  "let y; do { y = X } while (0); S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  let y; do { y = req.query.x } while (0); require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const y = (1, X); S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const y = (1, req.query.x); require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const y = X as string; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const y = req.query.x as string; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const y = X!; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const y = req.query.x!; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const y = <any>X; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const y = <any>req.query.x; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "const y = X satisfies string; S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "\napp.post('/a', async (req, res) => {\n  const y = req.query.x satisfies string; require('child_process').exec(y)\n})\n"
+   }
+  },
+  "import { run } from './b'; run(X)||export function run(y) { S(y) }": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { run } from './b';\napp.post('/a', async (req, res) => {\n   run(req.query.x)\n})\n",
+    "b.ts": "export function run(y) { require('child_process').exec(y) }\n"
+   }
+  },
+  "import run from './b'; run(X)||export default function (y) { S(y) }": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import run from './b';\napp.post('/a', async (req, res) => {\n   run(req.query.x)\n})\n",
+    "b.ts": "export default function (y) { require('child_process').exec(y) }\n"
+   }
+  },
+  "import * as b from './b'; b.run(X)||export const run = async (y) => { S(y) }": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import * as b from './b';\napp.post('/a', async (req, res) => {\n   b.run(req.query.x)\n})\n",
+    "b.ts": "export const run = async (y) => { require('child_process').exec(y) }\n"
+   }
+  },
+  "const { run } = require('./b'); run(X)||exports.run = (y) => S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const { run } = require('./b');\napp.post('/a', async (req, res) => {\n   run(req.query.x)\n})\n",
+    "b.ts": "exports.run = (y) => require('child_process').exec(y)\n"
+   }
+  },
+  "const b = require('./b'); b.run(X)||module.exports = { run(y) { S(y) } }": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const b = require('./b');\napp.post('/a', async (req, res) => {\n   b.run(req.query.x)\n})\n",
+    "b.ts": "module.exports = { run(y) { require('child_process').exec(y) } }\n"
+   }
+  },
+  "const b = require('./b'); b.run(X)||module.exports.run = function (y) { S(y) }": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const b = require('./b');\napp.post('/a', async (req, res) => {\n   b.run(req.query.x)\n})\n",
+    "b.ts": "module.exports.run = function (y) { require('child_process').exec(y) }\n"
+   }
+  },
+  "const b = require('./b'); b(X)||module.exports = (y) => S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const b = require('./b');\napp.post('/a', async (req, res) => {\n   b(req.query.x)\n})\n",
+    "b.ts": "module.exports = (y) => require('child_process').exec(y)\n"
+   }
+  },
+  "const B = require('./b'); new B().run(X)||class B { run(y) { S(y) } } module.exports = B": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "const B = require('./b');\napp.post('/a', async (req, res) => {\n   new B().run(req.query.x)\n})\n",
+    "b.ts": "class B { run(y) { require('child_process').exec(y) } } module.exports = B\n"
+   }
+  },
+  "import { b } from './b'; b.run(X)||class B { run(y) { S(y) } } export const b = new B()": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { b } from './b';\napp.post('/a', async (req, res) => {\n   b.run(req.query.x)\n})\n",
+    "b.ts": "class B { run(y) { require('child_process').exec(y) } } export const b = new B()\n"
+   }
+  },
+  "import { run } from './b'; run(X)||export { run } from './c'||export const run = (y) => S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { run } from './b';\napp.post('/a', async (req, res) => {\n   run(req.query.x)\n})\n",
+    "b.ts": "export { run } from './c'\n",
+    "c.ts": "export const run = (y) => require('child_process').exec(y)\n"
+   }
+  },
+  "import { run } from './b'; run(X)||export * from './c'||export const run = (y) => S(y)": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { run } from './b';\napp.post('/a', async (req, res) => {\n   run(req.query.x)\n})\n",
+    "b.ts": "export * from './c'\n",
+    "c.ts": "export const run = (y) => require('child_process').exec(y)\n"
+   }
+  },
+  "import { run as go } from './b'; go(X)||const run = (y) => S(y); export { run }": {
+   "rule": "js-taint-cmdi",
+   "files": {
+    "a.ts": "import { run as go } from './b';\napp.post('/a', async (req, res) => {\n   go(req.query.x)\n})\n",
+    "b.ts": "const run = (y) => require('child_process').exec(y); export { run }\n"
+   }
+  }
+ },
+ "py-taint": {
+  "y = X; S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    y = request.args['x']; os.system(y)\n"
+   }
+  },
+  "y = X or \"a\"; S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    y = request.args['x'] or \"a\"; os.system(y)\n"
+   }
+  },
+  "y = X if X else \"a\"; S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    y = request.args['x'] if request.args['x'] else \"a\"; os.system(y)\n"
+   }
+  },
+  "a, b = X.split(\",\"); S(b)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a, b = request.args['x'].split(\",\"); os.system(b)\n"
+   }
+  },
+  "a, *b = X.split(\",\"); S(b[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a, *b = request.args['x'].split(\",\"); os.system(b[0])\n"
+   }
+  },
+  "y = \"\"; y += X; S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    y = \"\"; y += request.args['x']; os.system(y)\n"
+   }
+  },
+  "d = {\"a\": X}; S(d[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    d = {\"a\": request.args['x']}; os.system(d[\"a\"])\n"
+   }
+  },
+  "d = {}; d[\"a\"] = X; S(d[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    d = {}; d[\"a\"] = request.args['x']; os.system(d[\"a\"])\n"
+   }
+  },
+  "d = {}; d[\"a\"] = X; S(d.get(\"a\"))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    d = {}; d[\"a\"] = request.args['x']; os.system(d.get(\"a\"))\n"
+   }
+  },
+  "d = {}; d.update(request.json); S(d[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    d = {}; d.update(request.json); os.system(d[\"a\"])\n"
+   }
+  },
+  "d = {**request.json}; S(d[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    d = {**request.json}; os.system(d[\"a\"])\n"
+   }
+  },
+  "d = {}; d.setdefault(\"a\", X); S(d[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    d = {}; d.setdefault(\"a\", request.args['x']); os.system(d[\"a\"])\n"
+   }
+  },
+  "a = [X]; S(a[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = [request.args['x']]; os.system(a[0])\n"
+   }
+  },
+  "a = []; a.append(X); S(\" \".join(a))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = []; a.append(request.args['x']); os.system(\" \".join(a))\n"
+   }
+  },
+  "a = [\"ls\"] + [X]; S(\" \".join(a))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = [\"ls\"] + [request.args['x']]; os.system(\" \".join(a))\n"
+   }
+  },
+  "a = []; a.extend(X.split()); S(a[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = []; a.extend(request.args['x'].split()); os.system(a[0])\n"
+   }
+  },
+  "a = [y for y in request.json[\"items\"]]; S(a[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = [y for y in request.json[\"items\"]]; os.system(a[0])\n"
+   }
+  },
+  "a = [y[\"a\"] for y in request.json[\"items\"]]; S(a[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = [y[\"a\"] for y in request.json[\"items\"]]; os.system(a[0])\n"
+   }
+  },
+  "a = {k: v for k, v in request.json.items()}; S(a[\"b\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = {k: v for k, v in request.json.items()}; os.system(a[\"b\"])\n"
+   }
+  },
+  "a = \" \".join(y for y in request.json[\"items\"]); S(a)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = \" \".join(y for y in request.json[\"items\"]); os.system(a)\n"
+   }
+  },
+  "S(next(y for y in request.json[\"items\"]))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(next(y for y in request.json[\"items\"]))\n"
+   }
+  },
+  "S(sorted(request.json[\"items\"])[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(sorted(request.json[\"items\"])[0])\n"
+   }
+  },
+  "S(list(request.json[\"items\"])[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(list(request.json[\"items\"])[0])\n"
+   }
+  },
+  "S(list(map(str, request.json[\"items\"]))[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(list(map(str, request.json[\"items\"]))[0])\n"
+   }
+  },
+  "S(list(filter(None, request.json[\"items\"]))[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(list(filter(None, request.json[\"items\"]))[0])\n"
+   }
+  },
+  "S(list(map(lambda y: y[\"a\"], request.json[\"items\"]))[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(list(map(lambda y: y[\"a\"], request.json[\"items\"]))[0])\n"
+   }
+  },
+  "S(X.strip())": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(request.args['x'].strip())\n"
+   }
+  },
+  "S(str(X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(str(request.args['x']))\n"
+   }
+  },
+  "S(f\"ls {X}\")": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(f\"ls {request.args['x']}\")\n"
+   }
+  },
+  "S(\"ls %s\" % X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(\"ls %s\" % request.args['x'])\n"
+   }
+  },
+  "S(\"ls %(a)s\" % {\"a\": X})": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(\"ls %(a)s\" % {\"a\": request.args['x']})\n"
+   }
+  },
+  "S(\"ls %s %s\" % (1, X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(\"ls %s %s\" % (1, request.args['x']))\n"
+   }
+  },
+  "S(\"ls {}\".format(X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(\"ls {}\".format(request.args['x']))\n"
+   }
+  },
+  "S(\"ls {a}\".format(a=X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(\"ls {a}\".format(a=request.args['x']))\n"
+   }
+  },
+  "S(\"ls {a}\".format(**request.json))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(\"ls {a}\".format(**request.json))\n"
+   }
+  },
+  "S(\"ls {a}\".format_map(request.json))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(\"ls {a}\".format_map(request.json))\n"
+   }
+  },
+  "S(X.replace(\"a\", \"b\").lower()[1:])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(request.args['x'].replace(\"a\", \"b\").lower()[1:])\n"
+   }
+  },
+  "S(X.encode().decode())": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(request.args['x'].encode().decode())\n"
+   }
+  },
+  "S(X.partition(\"a\")[2])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(request.args['x'].partition(\"a\")[2])\n"
+   }
+  },
+  "S(X.split(\"/\")[-1])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(request.args['x'].split(\"/\")[-1])\n"
+   }
+  },
+  "S(base64.b64decode(X).decode())": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(base64.b64decode(request.args['x']).decode())\n"
+   }
+  },
+  "S(urllib.parse.unquote(X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(urllib.parse.unquote(request.args['x']))\n"
+   }
+  },
+  "S(json.loads(X)[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(json.loads(request.args['x'])[\"a\"])\n"
+   }
+  },
+  "S(json.dumps(request.json))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(json.dumps(request.json))\n"
+   }
+  },
+  "S(yaml.safe_load(X)[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(yaml.safe_load(request.args['x'])[\"a\"])\n"
+   }
+  },
+  "S(urlparse(X).query)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(urlparse(request.args['x']).query)\n"
+   }
+  },
+  "S(re.sub(\"a\", \"b\", X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(re.sub(\"a\", \"b\", request.args['x']))\n"
+   }
+  },
+  "S(re.match(\"a(.*)\", X).group(1))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(re.match(\"a(.*)\", request.args['x']).group(1))\n"
+   }
+  },
+  "S(re.search(\"a(.*)\", X)[1])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(re.search(\"a(.*)\", request.args['x'])[1])\n"
+   }
+  },
+  "S(re.findall(\"a(.*)\", X)[0])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(re.findall(\"a(.*)\", request.args['x'])[0])\n"
+   }
+  },
+  "S(os.path.join(\"/a\", X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(os.path.join(\"/a\", request.args['x']))\n"
+   }
+  },
+  "S(Path(\"/a\") / X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(Path(\"/a\") / request.args['x'])\n"
+   }
+  },
+  "S(copy.deepcopy(request.json)[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(copy.deepcopy(request.json)[\"a\"])\n"
+   }
+  },
+  "S(textwrap.dedent(X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(textwrap.dedent(request.args['x']))\n"
+   }
+  },
+  "S(OrderedDict(a=X)[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(OrderedDict(a=request.args['x'])[\"a\"])\n"
+   }
+  },
+  "if (y := X): S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    if (y := request.args['x']): os.system(y)\n"
+   }
+  },
+  "def f(y): S(y);; f(X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f(request.args['x'])\n"
+   }
+  },
+  "def f(y): return y;; S(f(X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): return y\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(f(request.args['x']))\n"
+   }
+  },
+  "def f(a, b=\"c\"): S(b);; f(1, b=X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(a, b=\"c\"): os.system(b)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f(1, b=request.args['x'])\n"
+   }
+  },
+  "def f(*a): S(a[0]);; f(X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(*a): os.system(a[0])\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f(request.args['x'])\n"
+   }
+  },
+  "def f(**k): S(k[\"a\"]);; f(a=X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(**k): os.system(k[\"a\"])\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f(a=request.args['x'])\n"
+   }
+  },
+  "def f(a): S(a);; f(*[X])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(a): os.system(a)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f(*[request.args['x']])\n"
+   }
+  },
+  "def f(a): S(a);; f(**request.json)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(a): os.system(a)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f(**request.json)\n"
+   }
+  },
+  "def f(y): return y, 1;; a, b = f(X); S(a)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): return y, 1\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a, b = f(request.args['x']); os.system(a)\n"
+   }
+  },
+  "def f(y): return {\"a\": y};; S(f(X)[\"a\"])": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): return {\"a\": y}\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(f(request.args['x'])[\"a\"])\n"
+   }
+  },
+  "def f(y): yield y;; S(next(f(X)))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): yield y\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(next(f(request.args['x'])))\n"
+   }
+  },
+  "def f(y): yield y;; for z in f(X): S(z)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): yield y\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    for z in f(request.args['x']): os.system(z)\n"
+   }
+  },
+  "f = lambda y: S(y); f(X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f = lambda y: os.system(y); f(request.args['x'])\n"
+   }
+  },
+  "async def f(y): return y;; S(await f(X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nasync def f(y): return y\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(await f(request.args['x']))\n"
+   }
+  },
+  "async def f(y): S(y);; await asyncio.gather(f(X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nasync def f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    await asyncio.gather(f(request.args['x']))\n"
+   }
+  },
+  "async def f(y): S(y);; asyncio.create_task(f(X))": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nasync def f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    asyncio.create_task(f(request.args['x']))\n"
+   }
+  },
+  "def f(y): S(y);; threading.Thread(target=f, args=(X,)).start()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    threading.Thread(target=f, args=(request.args['x'],)).start()\n"
+   }
+  },
+  "def f(y): S(y);; executor.submit(f, X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    executor.submit(f, request.args['x'])\n"
+   }
+  },
+  "def f(y): S(y);; await loop.run_in_executor(None, f, X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    await loop.run_in_executor(None, f, request.args['x'])\n"
+   }
+  },
+  "def f(y): S(y);; await asyncio.to_thread(f, X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    await asyncio.to_thread(f, request.args['x'])\n"
+   }
+  },
+  "def f(y): S(y);; background_tasks.add_task(f, X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    background_tasks.add_task(f, request.args['x'])\n"
+   }
+  },
+  "@shared_task;; def f(y): S(y);; f.delay(X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n@shared_task\ndef f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f.delay(request.args['x'])\n"
+   }
+  },
+  "def d(g):;;     @wraps(g);;     def w(*a, **k):;;         return g(*a, **k);;     return w;; @d;; def f(y): S(y);; f(X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\ndef d(g):\n    @wraps(g)\n    def w(*a, **k):\n        return g(*a, **k)\n    return w\n@d\ndef f(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    f(request.args['x'])\n"
+   }
+  },
+  "class A:;;     def __init__(self, y): self.y = y;;     def run(self): S(self.y);; A(X).run()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A:\n    def __init__(self, y): self.y = y\n    def run(self): os.system(self.y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    A(request.args['x']).run()\n"
+   }
+  },
+  "class A:;;     def __init__(self, y): self.y = y;;     def run(self): S(self.y);; a = A(X); a.run()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A:\n    def __init__(self, y): self.y = y\n    def run(self): os.system(self.y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = A(request.args['x']); a.run()\n"
+   }
+  },
+  "class A:;;     def run(self): S(self.y);; a = A(); a.y = X; a.run()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A:\n    def run(self): os.system(self.y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = A(); a.y = request.args['x']; a.run()\n"
+   }
+  },
+  "class A:;;     def __init__(self, y): self.y = y;;     @property;;     def z(self): return self.y;; S(A(X).z)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A:\n    def __init__(self, y): self.y = y\n    @property\n    def z(self): return self.y\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(A(request.args['x']).z)\n"
+   }
+  },
+  "class A:;;     @staticmethod;;     def run(y): S(y);; A.run(X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A:\n    @staticmethod\n    def run(y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    A.run(request.args['x'])\n"
+   }
+  },
+  "class A:;;     @classmethod;;     def run(cls, y): S(y);; A.run(X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A:\n    @classmethod\n    def run(cls, y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    A.run(request.args['x'])\n"
+   }
+  },
+  "class B:;;     def __init__(self, y): self.y = y;; class A(B):;;     def run(self): S(self.y);; A(X).run()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass B:\n    def __init__(self, y): self.y = y\nclass A(B):\n    def run(self): os.system(self.y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    A(request.args['x']).run()\n"
+   }
+  },
+  "class B:;;     def __init__(self, y): self.y = y;; class A(B):;;     def __init__(self, y): super().__init__(y);;     def run(self): S(self.y);; A(X).run()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass B:\n    def __init__(self, y): self.y = y\nclass A(B):\n    def __init__(self, y): super().__init__(y)\n    def run(self): os.system(self.y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    A(request.args['x']).run()\n"
+   }
+  },
+  "class B:;;     def go(self, y): self.run(y);; class A(B):;;     def run(self, y): S(y);; A().go(X)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass B:\n    def go(self, y): self.run(y)\nclass A(B):\n    def run(self, y): os.system(y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    A().go(request.args['x'])\n"
+   }
+  },
+  "@dataclass;; class A:;;     y: str;;     def run(self): S(self.y);; A(y=X).run()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n@dataclass\nclass A:\n    y: str\n    def run(self): os.system(self.y)\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    A(y=request.args['x']).run()\n"
+   }
+  },
+  "@dataclass;; class A:;;     y: str;; S(A(X).y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n@dataclass\nclass A:\n    y: str\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(A(request.args['x']).y)\n"
+   }
+  },
+  "class A(NamedTuple):;;     y: str;; S(A(X).y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A(NamedTuple):\n    y: str\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(A(request.args['x']).y)\n"
+   }
+  },
+  "class A(BaseModel):;;     y: str;; S(A(**request.json).y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A(BaseModel):\n    y: str\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(A(**request.json).y)\n"
+   }
+  },
+  "class A(BaseModel):;;     y: str;; S(A.model_validate(request.json).y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\nclass A(BaseModel):\n    y: str\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    os.system(A.model_validate(request.json).y)\n"
+   }
+  },
+  "a = SimpleNamespace(y=X); S(a.y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a = SimpleNamespace(y=request.args['x']); os.system(a.y)\n"
+   }
+  },
+  "global G; G = X; S(G)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    global G; G = request.args['x']; os.system(G)\n"
+   }
+  },
+  "for i, y in enumerate(request.json[\"items\"]): S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    for i, y in enumerate(request.json[\"items\"]): os.system(y)\n"
+   }
+  },
+  "for a, b in zip([1], request.json[\"items\"]): S(b)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    for a, b in zip([1], request.json[\"items\"]): os.system(b)\n"
+   }
+  },
+  "for k, v in request.json.items(): S(v)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\n\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    for k, v in request.json.items(): os.system(v)\n"
+   }
+  },
+  "from b import run; run(X)||def run(y): S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\nfrom b import run\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    run(request.args['x'])\n",
+    "b.py": "import os\ndef run(y): os.system(y)\n"
+   }
+  },
+  "from . import b; b.run(X)||def run(y): S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\nfrom . import b\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    b.run(request.args['x'])\n",
+    "b.py": "import os\ndef run(y): os.system(y)\n"
+   }
+  },
+  "import b; b.run(X)||def run(y): S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\nimport b\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    b.run(request.args['x'])\n",
+    "b.py": "import os\ndef run(y): os.system(y)\n"
+   }
+  },
+  "from b import run as go; go(X)||def run(y): S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\nfrom b import run as go\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    go(request.args['x'])\n",
+    "b.py": "import os\ndef run(y): os.system(y)\n"
+   }
+  },
+  "from b import A; A().run(X)||class A:;;     def run(self, y): S(y)": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\nfrom b import A\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    A().run(request.args['x'])\n",
+    "b.py": "import os\nclass A:\n    def run(self, y): os.system(y)\n"
+   }
+  },
+  "from b import a; a.run(X)||class A:;;     def run(self, y): S(y);; a = A()": {
+   "rule": "py-taint-cmdi",
+   "files": {
+    "a.py": "import os\nfrom flask import request\nfrom b import a\n\n@app.route(\"/a\", methods=[\"POST\"])\nasync def view():\n    x = request.args[\"x\"]\n    a.run(request.args['x'])\n",
+    "b.py": "import os\nclass A:\n    def run(self, y): os.system(y)\na = A()\n"
+   }
+  }
+ },
+ "php-taint": {
+  "$y = X; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = $_GET['x']; system($y);\n"
+   }
+  },
+  "$y = X ?: 'a'; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = $_GET['x'] ?: 'a'; system($y);\n"
+   }
+  },
+  "$y = X ?? 'a'; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = $_GET['x'] ?? 'a'; system($y);\n"
+   }
+  },
+  "$y = isset($_GET['x']) ? X : 'a'; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = isset($_GET['x']) ? $_GET['x'] : 'a'; system($y);\n"
+   }
+  },
+  "$y = ''; $y .= X; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = ''; $y .= $_GET['x']; system($y);\n"
+   }
+  },
+  "$y = null; $y ??= X; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = null; $y ??= $_GET['x']; system($y);\n"
+   }
+  },
+  "[$a, $b] = explode(',', X); S($b);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n[$a, $b] = explode(',', $_GET['x']); system($b);\n"
+   }
+  },
+  "list($a, $b) = explode(',', X); S($b);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nlist($a, $b) = explode(',', $_GET['x']); system($b);\n"
+   }
+  },
+  "['a' => $b] = $_POST; S($b);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n['a' => $b] = $_POST; system($b);\n"
+   }
+  },
+  "$o = ['a' => X]; S($o['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = ['a' => $_GET['x']]; system($o['a']);\n"
+   }
+  },
+  "$o = []; $o['a'] = X; S($o['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = []; $o['a'] = $_GET['x']; system($o['a']);\n"
+   }
+  },
+  "$o = []; $o[] = X; S($o[0]);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = []; $o[] = $_GET['x']; system($o[0]);\n"
+   }
+  },
+  "$o = []; $o[] = X; S(implode(' ', $o));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = []; $o[] = $_GET['x']; system(implode(' ', $o));\n"
+   }
+  },
+  "$o = []; array_push($o, X); S(implode(' ', $o));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = []; array_push($o, $_GET['x']); system(implode(' ', $o));\n"
+   }
+  },
+  "$o = [...$_POST]; S($o['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = [...$_POST]; system($o['a']);\n"
+   }
+  },
+  "$o = array_merge(['a' => 1], $_POST); S($o['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = array_merge(['a' => 1], $_POST); system($o['a']);\n"
+   }
+  },
+  "$o = $_POST + ['a' => 1]; S($o['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = $_POST + ['a' => 1]; system($o['a']);\n"
+   }
+  },
+  "$o = (object) $_POST; S($o->a);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = (object) $_POST; system($o->a);\n"
+   }
+  },
+  "$o = new stdClass; $o->a = X; S($o->a);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = new stdClass; $o->a = $_GET['x']; system($o->a);\n"
+   }
+  },
+  "$o = compact('x'); S($o['x']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$o = compact('x'); system($o['x']);\n"
+   }
+  },
+  "foreach ($_POST as $k => $v) S($v);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nforeach ($_POST as $k => $v) system($v);\n"
+   }
+  },
+  "foreach ($_POST as $k => $v) S($k);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nforeach ($_POST as $k => $v) system($k);\n"
+   }
+  },
+  "foreach ($_POST['a'] as $v) { S($v['b']); }": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nforeach ($_POST['a'] as $v) { system($v['b']); }\n"
+   }
+  },
+  "foreach ($_POST['a'] as ['b' => $v]) { S($v); }": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nforeach ($_POST['a'] as ['b' => $v]) { system($v); }\n"
+   }
+  },
+  "foreach ($_POST as &$v) { $v = trim($v); } S($_POST['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nforeach ($_POST as &$v) { $v = trim($v); } system($_POST['a']);\n"
+   }
+  },
+  "while ($y = array_shift($_POST)) S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nwhile ($y = array_shift($_POST)) system($y);\n"
+   }
+  },
+  "$y = \"ls $x\"; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = \"ls $x\"; system($y);\n"
+   }
+  },
+  "$y = \"ls {$_GET['x']}\"; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = \"ls {$_GET['x']}\"; system($y);\n"
+   }
+  },
+  "$y = <<<A\nls $x\nA; S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = <<<A\nls $x\nA; system($y);\n"
+   }
+  },
+  "S(sprintf('ls %s', X));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(sprintf('ls %s', $_GET['x']));\n"
+   }
+  },
+  "S(vsprintf('ls %s', [X]));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(vsprintf('ls %s', [$_GET['x']]));\n"
+   }
+  },
+  "S(strtr('ls a', ['a' => X]));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(strtr('ls a', ['a' => $_GET['x']]));\n"
+   }
+  },
+  "S(str_replace('a', X, 'ls a'));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(str_replace('a', $_GET['x'], 'ls a'));\n"
+   }
+  },
+  "S(trim(X));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(trim($_GET['x']));\n"
+   }
+  },
+  "S(strtolower(substr(X, 1)));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(strtolower(substr($_GET['x'], 1)));\n"
+   }
+  },
+  "S(base64_decode(X));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(base64_decode($_GET['x']));\n"
+   }
+  },
+  "S(urldecode(X));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(urldecode($_GET['x']));\n"
+   }
+  },
+  "S(json_decode(X)->a);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(json_decode($_GET['x'])->a);\n"
+   }
+  },
+  "S(json_decode(X, true)['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(json_decode($_GET['x'], true)['a']);\n"
+   }
+  },
+  "parse_str(X, $o); S($o['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nparse_str($_GET['x'], $o); system($o['a']);\n"
+   }
+  },
+  "S(parse_url(X)['host']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(parse_url($_GET['x'])['host']);\n"
+   }
+  },
+  "S(parse_url(X, PHP_URL_HOST));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(parse_url($_GET['x'], PHP_URL_HOST));\n"
+   }
+  },
+  "preg_match('/a(.*)/', X, $m); S($m[1]);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\npreg_match('/a(.*)/', $_GET['x'], $m); system($m[1]);\n"
+   }
+  },
+  "preg_match_all('/a(.*)/', X, $m); foreach ($m[1] as $y) S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\npreg_match_all('/a(.*)/', $_GET['x'], $m); foreach ($m[1] as $y) system($y);\n"
+   }
+  },
+  "S(preg_replace('/a/', 'b', X));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(preg_replace('/a/', 'b', $_GET['x']));\n"
+   }
+  },
+  "S(preg_replace_callback('/a/', fn($m) => $m[0], X));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(preg_replace_callback('/a/', fn($m) => $m[0], $_GET['x']));\n"
+   }
+  },
+  "S(current(explode(',', X)));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(current(explode(',', $_GET['x'])));\n"
+   }
+  },
+  "S(end($_POST));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(end($_POST));\n"
+   }
+  },
+  "S(array_pop($_POST));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(array_pop($_POST));\n"
+   }
+  },
+  "S(array_values($_POST)[0]);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(array_values($_POST)[0]);\n"
+   }
+  },
+  "S(array_keys($_POST)[0]);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(array_keys($_POST)[0]);\n"
+   }
+  },
+  "S(implode(' ', array_filter($_POST)));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(implode(' ', array_filter($_POST)));\n"
+   }
+  },
+  "S(implode(' ', array_map('trim', $_POST)));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(implode(' ', array_map('trim', $_POST)));\n"
+   }
+  },
+  "S(implode(' ', array_map(fn($y) => $y['a'], $_POST)));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(implode(' ', array_map(fn($y) => $y['a'], $_POST)));\n"
+   }
+  },
+  "S(implode(' ', array_map(function ($y) { return 'a' . $y; }, $_POST)));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(implode(' ', array_map(function ($y) { return 'a' . $y; }, $_POST)));\n"
+   }
+  },
+  "S(array_reduce($_POST, fn($c, $y) => $c . $y, ''));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(array_reduce($_POST, fn($c, $y) => $c . $y, ''));\n"
+   }
+  },
+  "S(implode(' ', array_column($_POST, 'a')));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(implode(' ', array_column($_POST, 'a')));\n"
+   }
+  },
+  "S(implode(' ', array_unique(array_merge($_POST, []))));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(implode(' ', array_unique(array_merge($_POST, []))));\n"
+   }
+  },
+  "array_walk($_POST, function ($y) { S($y); });": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\narray_walk($_POST, function ($y) { system($y); });\n"
+   }
+  },
+  "S(filter_input(INPUT_GET, 'x'));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(filter_input(INPUT_GET, 'x'));\n"
+   }
+  },
+  "S(filter_var(X, FILTER_DEFAULT));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(filter_var($_GET['x'], FILTER_DEFAULT));\n"
+   }
+  },
+  "S(mb_convert_encoding(X, 'UTF-8'));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(mb_convert_encoding($_GET['x'], 'UTF-8'));\n"
+   }
+  },
+  "S((string) X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem((string) $_GET['x']);\n"
+   }
+  },
+  "S(match (true) { default => X });": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nsystem(match (true) { default => $_GET['x'] });\n"
+   }
+  },
+  "switch (X) { default: $y = X; } S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nswitch ($_GET['x']) { default: $y = $_GET['x']; } system($y);\n"
+   }
+  },
+  "if ($_GET['a']) { $y = X; } else { $y = 'a'; } S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nif ($_GET['a']) { $y = $_GET['x']; } else { $y = 'a'; } system($y);\n"
+   }
+  },
+  "function f($y) { S($y); } f(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f($y) { system($y); } f($_GET['x']);\n"
+   }
+  },
+  "function f($y) { return $y; } S(f(X));": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f($y) { return $y; } system(f($_GET['x']));\n"
+   }
+  },
+  "function f($y = 'a') { S($y); } f(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f($y = 'a') { system($y); } f($_GET['x']);\n"
+   }
+  },
+  "function f(&$y) { $y = X; } f($z); S($z);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f(&$y) { $y = $_GET['x']; } f($z); system($z);\n"
+   }
+  },
+  "function f(...$a) { S($a[0]); } f(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f(...$a) { system($a[0]); } f($_GET['x']);\n"
+   }
+  },
+  "function f($a, $b) { S($b); } f(...[1, X]);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f($a, $b) { system($b); } f(...[1, $_GET['x']]);\n"
+   }
+  },
+  "function f($a, $b) { S($b); } f(b: X, a: 1);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f($a, $b) { system($b); } f(b: $_GET['x'], a: 1);\n"
+   }
+  },
+  "function f($y) { return ['a' => $y]; } S(f(X)['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f($y) { return ['a' => $y]; } system(f($_GET['x'])['a']);\n"
+   }
+  },
+  "function f($y) { return [$y, 1]; } [$a, $b] = f(X); S($a);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f($y) { return [$y, 1]; } [$a, $b] = f($_GET['x']); system($a);\n"
+   }
+  },
+  "function f($y) { yield $y; } foreach (f(X) as $z) S($z);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f($y) { yield $y; } foreach (f($_GET['x']) as $z) system($z);\n"
+   }
+  },
+  "function f() { static $s; $s = X; S($s); } f();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction f() { static $s; $s = $_GET['x']; system($s); } f();\n"
+   }
+  },
+  "$f = function ($y) { S($y); }; $f(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$f = function ($y) { system($y); }; $f($_GET['x']);\n"
+   }
+  },
+  "$f = fn($y) => S($y); $f(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$f = fn($y) => system($y); $f($_GET['x']);\n"
+   }
+  },
+  "$y = X; $f = function () use ($y) { S($y); }; $f();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = $_GET['x']; $f = function () use ($y) { system($y); }; $f();\n"
+   }
+  },
+  "function g($y) { S($y); } call_user_func('g', X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction g($y) { system($y); } call_user_func('g', $_GET['x']);\n"
+   }
+  },
+  "function g($y) { S($y); } call_user_func_array('g', [X]);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction g($y) { system($y); } call_user_func_array('g', [$_GET['x']]);\n"
+   }
+  },
+  "function g($y) { S($y); } array_map('g', $_POST);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nfunction g($y) { system($y); } array_map('g', $_POST);\n"
+   }
+  },
+  "class A { public $y; function __construct($y) { $this->y = $y; } function run() { S($this->y); } } (new A(X))->run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { public $y; function __construct($y) { $this->y = $y; } function run() { system($this->y); } } (new A($_GET['x']))->run();\n"
+   }
+  },
+  "class A { function __construct(private $y) {} function run() { S($this->y); } } $a = new A(X); $a->run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { function __construct(private $y) {} function run() { system($this->y); } } $a = new A($_GET['x']); $a->run();\n"
+   }
+  },
+  "class A { public $y; function run() { S($this->y); } } $a = new A(); $a->y = X; $a->run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { public $y; function run() { system($this->y); } } $a = new A(); $a->y = $_GET['x']; $a->run();\n"
+   }
+  },
+  "class A { private $y; function set($y) { $this->y = $y; return $this; } function run() { S($this->y); } } (new A)->set(X)->run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { private $y; function set($y) { $this->y = $y; return $this; } function run() { system($this->y); } } (new A)->set($_GET['x'])->run();\n"
+   }
+  },
+  "class A { static function run($y) { S($y); } } A::run(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { static function run($y) { system($y); } } A::run($_GET['x']);\n"
+   }
+  },
+  "class A { static $y; static function run() { S(self::$y); } } A::$y = X; A::run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { static $y; static function run() { system(self::$y); } } A::$y = $_GET['x']; A::run();\n"
+   }
+  },
+  "class A { static function run($y) { static::go($y); } static function go($y) { S($y); } } A::run(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { static function run($y) { static::go($y); } static function go($y) { system($y); } } A::run($_GET['x']);\n"
+   }
+  },
+  "class A { function run($y) { $this->go($y); } private function go($y) { S($y); } } (new A)->run(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { function run($y) { $this->go($y); } private function go($y) { system($y); } } (new A)->run($_GET['x']);\n"
+   }
+  },
+  "class B { function __construct($y) { $this->y = $y; } } class A extends B { function run() { S($this->y); } } (new A(X))->run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass B { function __construct($y) { $this->y = $y; } } class A extends B { function run() { system($this->y); } } (new A($_GET['x']))->run();\n"
+   }
+  },
+  "class B { function __construct($y) { $this->y = $y; } } class A extends B { function __construct($y) { parent::__construct($y); } function run() { S($this->y); } } (new A(X))->run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass B { function __construct($y) { $this->y = $y; } } class A extends B { function __construct($y) { parent::__construct($y); } function run() { system($this->y); } } (new A($_GET['x']))->run();\n"
+   }
+  },
+  "abstract class B { function go($y) { $this->run($y); } abstract function run($y); } class A extends B { function run($y) { S($y); } } (new A)->go(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nabstract class B { function go($y) { $this->run($y); } abstract function run($y); } class A extends B { function run($y) { system($y); } } (new A)->go($_GET['x']);\n"
+   }
+  },
+  "trait T { function run($y) { S($y); } } class A { use T; } (new A)->run(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\ntrait T { function run($y) { system($y); } } class A { use T; } (new A)->run($_GET['x']);\n"
+   }
+  },
+  "class A { static $i; static function get() { return self::$i ??= new self; } function run($y) { S($y); } } A::get()->run(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { static $i; static function get() { return self::$i ??= new self; } function run($y) { system($y); } } A::get()->run($_GET['x']);\n"
+   }
+  },
+  "class A { public $d = []; function add($y) { $this->d[] = $y; } function run() { S(implode(' ', $this->d)); } } $a = new A; $a->add(X); $a->run();": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nclass A { public $d = []; function add($y) { $this->d[] = $y; } function run() { system(implode(' ', $this->d)); } } $a = new A; $a->add($_GET['x']); $a->run();\n"
+   }
+  },
+  "$c = 'A'; class A { function run($y) { S($y); } } (new $c)->run(X);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$c = 'A'; class A { function run($y) { system($y); } } (new $c)->run($_GET['x']);\n"
+   }
+  },
+  "define('G', X); S(G);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\ndefine('G', $_GET['x']); system(G);\n"
+   }
+  },
+  "$_SESSION['a'] = X; S($_SESSION['a']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$_SESSION['a'] = $_GET['x']; system($_SESSION['a']);\n"
+   }
+  },
+  "include 'b.php';||<?php S($_GET['x']);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\ninclude 'b.php';\n",
+    "b.php": "<?php system($_GET['x']);\n"
+   }
+  },
+  "$y = X; include 'b.php';||<?php S($y);": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\n$y = $_GET['x']; include 'b.php';\n",
+    "b.php": "<?php system($y);\n"
+   }
+  },
+  "require 'b.php'; run(X);||<?php function run($y) { S($y); }": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nrequire 'b.php'; run($_GET['x']);\n",
+    "b.php": "<?php function run($y) { system($y); }\n"
+   }
+  },
+  "require 'b.php'; (new B)->run(X);||<?php class B { function run($y) { S($y); } }": {
+   "rule": "php-taint-cmdi",
+   "files": {
+    "a.php": "<?php\n$x = $_GET['x'];\nrequire 'b.php'; (new B)->run($_GET['x']);\n",
+    "b.php": "<?php class B { function run($y) { system($y); } }\n"
+   }
+  }
+ }
+}
