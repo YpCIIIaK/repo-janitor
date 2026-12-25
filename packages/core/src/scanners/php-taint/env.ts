@@ -14,8 +14,11 @@
 const DEL: unique symbol = Symbol("deleted")
 /** A chain longer than this is flattened at the next fork: lookups stay short. */
 const MAX_DEPTH = 24
+/** Stands for "nothing written yet": most branches never write, and a map for each was a large share of the garbage. Never written to. */
+const NOTHING = new Map<string, never>()
+
 export class Env<V> {
-  private own = new Map<string, V | typeof DEL>()
+  private own: Map<string, V | typeof DEL> = NOTHING
   private parent: Env<V> | null
   private depth: number
 
@@ -45,11 +48,11 @@ export class Env<V> {
 
   delete(k: string): void {
     if (this.parent?.has(k)) this.put(k, DEL)
-    else this.own.delete(k)
+    else if (this.own !== NOTHING) this.own.delete(k)
   }
 
   clear(): void {
-    this.own = new Map()
+    this.own = NOTHING
     this.kids = null
     this.parent = null
     this.depth = 0
@@ -77,6 +80,7 @@ export class Env<V> {
 
   /** Every write to `own` goes through here so that `kids` stays complete. */
   private put(k: string, v: V | typeof DEL): void {
+    if (this.own === NOTHING) this.own = new Map()
     const fresh = !this.own.has(k)
     this.own.set(k, v)
     if (!fresh) return
@@ -99,13 +103,43 @@ export class Env<V> {
     return seen.size ? [...seen].filter((k) => this.get(k) !== undefined) : []
   }
 
+  /** Which keys of a frozen layer hold a value with a given mark; written once, as the layer never changes. */
+  private marked: Map<string, string[]> | null = null
+  private frozen = false
+
+  /**
+   * Live entries whose value carries `mark`. `marksOf` must be one and the same function for all envs.
+   * Every condition asks this, so it looks up the layers instead of going through every variable.
+   */
+  withMark(mark: string, marksOf: (v: V) => string[]): [string, V][] {
+    const out: [string, V][] = []
+    for (let e: Env<V> | null = this; e; e = e.parent) {
+      if (!e.own.size) continue
+      let keys: string[] | undefined
+      if (e.frozen) {
+        if (!e.marked) {
+          e.marked = new Map()
+          for (const [k, v] of e.own) if (v !== DEL) for (const m of marksOf(v as V)) {
+            const l = e.marked.get(m)
+            if (!l) e.marked.set(m, [k])
+            else l.push(k)
+          }
+        }
+        keys = e.marked.get(mark)
+      } else keys = [...e.own].filter(([, v]) => v !== DEL && marksOf(v as V).includes(mark)).map(([k]) => k)
+      // Only what the leaf sees: a value written over further down does not count.
+      for (const k of keys ?? []) if (this.get(k) === e.own.get(k) && !out.some(([x]) => x === k)) out.push([k, e.own.get(k) as V])
+    }
+    return out
+  }
+
   /** A branch: the returned env starts equal to this one; writes to either stay apart. */
   fork(): Env<V> {
     if (this.depth >= MAX_DEPTH) {
       const all = this.flat()
       this.parent = null
       this.depth = 0
-      this.own = new Map()
+      this.own = NOTHING
       this.kids = null
       for (const [k, v] of all) this.put(k, v)
     }
@@ -113,10 +147,11 @@ export class Env<V> {
       const frozen = new Env<V>(this.parent)
       frozen.own = this.own
       frozen.kids = this.kids
+      frozen.frozen = true
       this.kids = null
       this.parent = frozen
       this.depth = frozen.depth + 1
-      this.own = new Map()
+      this.own = NOTHING
     }
     return new Env<V>(this.parent)
   }

@@ -19,6 +19,20 @@ describe("php-taint copy-on-write env", () => {
     expect([...root].map(([k]) => k).sort()).toEqual(["a", "b", "c"])
   })
 
+  it("finds the live values that carry a mark, whatever layer they were written in", () => {
+    const self = (v: string[]) => v
+    const root = new Env<string[]>().set("a", ["m"]).set("b", ["m"]).set("c", ["m"]).set("d", ["x"])
+    const left = root.fork(), right = root.fork()
+    left.set("a", ["x"])
+    left.delete("b")
+    left.set("e", ["m"])
+    const leaf = left.fork()
+    expect(leaf.withMark("m", self).map(([k]) => k).sort()).toEqual(["c", "e"])
+    leaf.set("d", ["m"])
+    expect(leaf.withMark("m", self).map(([k]) => k).sort()).toEqual(["c", "d", "e"])
+    expect(right.withMark("m", self).map(([k]) => k).sort()).toEqual(["a", "b", "c"])
+  })
+
   it("join keeps every value; a key deleted in one branch keeps the other's", () => {
     const root = new Env<string[]>().set("a", ["1"]).set("b", ["2"]).set("c", ["3"])
     const x = root.fork(), y = root.fork()

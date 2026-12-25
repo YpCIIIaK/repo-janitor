@@ -246,56 +246,52 @@ function safeBits(safe: Set<SafeKind>): number {
   }
   return bits
 }
-const stepKeys = new WeakMap<Step, string>()
-function stepKey(x: Step | undefined): string {
-  if (!x) return ""
-  let k = stepKeys.get(x)
-  if (k === undefined) stepKeys.set(x, (k = `${x.file ?? ""}:${x.line}:${x.text}`))
-  return k
+const sameStep = (a: Step | undefined, b: Step | undefined): boolean =>
+  a === b || (!!a && !!b && a.line === b.line && a.text === b.text && (a.file ?? "") === (b.file ?? ""))
+
+/**
+ * One fact twice, given that both sit in the same element. The file a path starts in is part of its
+ * identity: the same $_GET key read in low.php and in high.php are two places to fix, not one (bounded by
+ * MAX_FACTS). Steps inside the current file carry no file name, so the first steps identify the start.
+ */
+function sameFact(a: Fact, b: Fact): boolean {
+  if (a === b) return true
+  return (a.src ?? "") === (b.src ?? "") && (a.param ?? "") === (b.param ?? "") && !a.loose === !b.loose && !a.weak === !b.weak && !a.noSlash === !b.noSlash
+    && (a.keys || "") === (b.keys || "") && sameStep(a.steps[0], b.steps[0]) && sameStep(a.steps[1], b.steps[1])
+    && (a.safe === b.safe || (a.safe.size === b.safe.size && safeBits(a.safe) === safeBits(b.safe)))
 }
 
-/** What makes a fact the same as another. Facts are never changed once made, so it is written once. */
-const factKeys = new WeakMap<Fact, string>()
-function factKey(f: Fact): string {
-  let k = factKeys.get(f)
-  if (k === undefined) {
-    // The file a path starts in is part of its identity: the same $_GET key read in
-    // low.php and in high.php are two places to fix, not one (bounded by MAX_FACTS).
-    // Steps inside the current file carry no file name, so the first steps themselves identify the start.
-    const from = `${stepKey(f.steps[0])}>${stepKey(f.steps[1])}`
-    k = `${f.src ?? ""}|${f.param ?? ""}|${f.at ?? ""}|${f.sel ?? ""}|${(f.loose ? 1 : 0) + (f.keys === "deep" ? 16 : f.keys ? 2 : 0) + (f.weak ? 4 : 0) + (f.noSlash ? 8 : 0)}|${safeBits(f.safe)}|${from}`
-    factKeys.set(f, k)
-  }
-  return k
-}
+/** Safe for every sink. */
+const harmless = (f: Fact): boolean => f.safe.size >= ALL_SAFE.length && ALL_SAFE.every((k) => f.safe.has(k))
 
 function merge(...vals: Value[]): Value {
   // Most joins have one fact on one side and nothing on the other.
-  let only: Fact | null = null, count = 0
-  for (const v of vals) if ((count += v.length) && v.length) only = v[0]
-  if (!only) return []
-  if (count === 1) return only.safe.size >= ALL_SAFE.length && ALL_SAFE.every((k) => only.safe.has(k)) ? [] : [only]
+  let first: Value | null = null, count = 0
+  for (const v of vals) if ((count += v.length) && v.length) first ??= v
+  if (!first) return []
+  if (count === 1) return harmless(first[0]) ? [] : first
+  // At most MAX_FACTS * 4 facts come out, so looking through them is cheaper than a text key for each:
+  // the keys and the maps that held them were half of the time on a big app.
   const out: Value = []
-  const seen = new Set<string>()
-  const slots = new Map<string, number>()
-  for (const v of vals) {
+  outer: for (const v of vals) {
     for (const f of v) {
-      // Safe for every sink: carries nothing, and would only take a slot from a live fact
+      // Carries nothing, and would only take a slot from a live fact
       // (DVWA's guestbook: the escaped branch's rows crowded out medium.php's stored name).
-      if (f.safe.size >= ALL_SAFE.length && ALL_SAFE.every((k) => f.safe.has(k))) continue
-      const key = factKey(f)
-      if (seen.has(key)) continue
+      if (harmless(f)) continue
       // The limit is per element: `['a' => …, 'b' => …]` keeps both.
-      const slot = `${f.at ?? ""}|${f.sel ?? ""}`
-      const n = slots.get(slot) ?? 0
-      if (n >= MAX_FACTS) continue
-      slots.set(slot, n + 1)
-      seen.add(key)
+      let n = 0, dup = false
+      for (const g of out) {
+        if (g !== f && ((g.at ?? "") !== (f.at ?? "") || (g.sel ?? "") !== (f.sel ?? ""))) continue
+        if (sameFact(f, g)) { dup = true; break }
+        n++
+      }
+      if (dup || n >= MAX_FACTS) continue
       out.push(f)
-      if (out.length >= MAX_FACTS * 4) return out
+      if (out.length >= MAX_FACTS * 4) break outer
     }
   }
-  return out
+  // Nothing new: the same list again, so that whoever compares values sees at once that they are equal.
+  return out.length === first.length && out.every((f, i) => f === first[i]) ? first : out
 }
 
 const SEP = "\t"
@@ -412,7 +408,30 @@ interface ClassInfo { name: string; parent: string; uses: string[]; implements: 
 
 /** The request data an env holds, as text: equal texts mean an included file sees the same input. */
 /** `$a->b`, `a[b]` → `a`. */
-const rootName = (k: string): string => /^\$?(\w*)/.exec(k)![1]
+const roots = new Map<string, string>()
+function rootName(k: string): string {
+  let r = roots.get(k)
+  if (r === undefined) {
+    if (roots.size > 50_000) roots.clear()
+    roots.set(k, (r = /^\$?(\w*)/.exec(k)![1]))
+  }
+  return r
+}
+
+/** The variables (`$name`, lower case) that every fact of a value passed through. */
+function onlyFrom(v: Value): string[] {
+  if (!v.length) return []
+  const out: string[] = []
+  for (const st of v[0].steps) {
+    if (st.text.charCodeAt(0) !== 36) continue
+    const name = st.text.toLowerCase()
+    if (out.includes(name)) continue
+    let all = true
+    for (let i = 1; all && i < v.length; i++) all = v[i].steps.some((x) => x.text.length === name.length && x.text.toLowerCase() === name)
+    if (all) out.push(name)
+  }
+  return out
+}
 
 /** The variables a file's own code names, functions aside; null when it can name any (`$$x`, extract(), compact()). */
 function namesRead(ast: Node): { names: Set<string>; targets: Node[] } | null {
@@ -1517,18 +1536,13 @@ class Ctx {
       let a = this.aliases.get(n)
       for (let i = 0; a && i < 3; i++, a = this.aliases.get(a)) all.push(a)
     }
-    let scope: [string, Value][] | null = null
     for (const n of all) {
       // An element is validated on its own; read it from its base when not yet tracked.
       const base = n.replace(/\[[^\]]*\]$|->[^>]*$/, "")
       const v = env.get(n) ?? (base !== n ? env.get(base) : undefined)
       if (v) env.set(n, makeSafe(v, ALL_SAFE))
       // Values derived only from the validated variable are covered too ($name = $ext . '.jpg').
-      const mark = `$${n}`
-      for (const [k, val] of (scope ??= [...env].filter(([, x]) => x.length))) {
-        if (k === n) continue
-        if (val.every((f) => f.steps.some((st) => st.text.toLowerCase() === mark))) env.set(k, makeSafe(val, ALL_SAFE))
-      }
+      for (const [k, val] of env.withMark(`$${n}`, onlyFrom)) if (k !== n) env.set(k, makeSafe(val, ALL_SAFE))
     }
     return env
   }
