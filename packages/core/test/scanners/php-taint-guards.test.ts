@@ -171,4 +171,11 @@ describe("php-taint — checks that hold (120 unseen apps, 2026-12)", () => {
     expect(await conf("isset($m[$tag])")).toEqual(["low"])
     expect(await conf("isset($m[0])")).toEqual(["high"])
   })
+
+  it("a row picked by the plugin itself is not picked by the visitor", async () => {
+    const src = (id: string) => `add_action('wp_ajax_x', 'x');\nfunction x() { del(${id}); }\nfunction del($id) { global $wpdb; $wpdb->delete('t', array('id' => $id)); }`
+    expect(await run(src("get_current_user_id()"))).toEqual([])
+    expect(await run(src("$_POST['id']"))).toEqual(["missing-authz@4"])
+    expect(await run(`add_action('wp_ajax_x', 'x');\nfunction x() { foreach ($_POST['ids'] as $i) { del($i); } }\nfunction del($id) { global $wpdb; $wpdb->delete('t', array('id' => $id)); }`)).toEqual(["missing-authz@4"])
+  })
 })

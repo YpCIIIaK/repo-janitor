@@ -642,6 +642,9 @@ class Ctx {
 
   /** Members of a request (`body.kind`) a condition around or above has pinned. */
   private pinned = new Set<string>()
+  private pins(test: Expr, env: Env): Pins {
+    return pinsOf(test, text, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length)
+  }
   private narrow(env: Env, names: string[]) {
     for (const n of names) if (n.startsWith("path:")) { const v = env.get(n.slice(5)); if (v?.length) env.set(n.slice(5), makeSafe(v, ["file"])) }
     names = names.filter((n) => !n.startsWith("path:"))
@@ -701,7 +704,7 @@ class Ctx {
         return
       }
       case "Return": if (s.value) this.returns = merge(this.returns, this.ret(s.value as Expr, env)); return
-      case "If": this.expr(s.test as Expr, env); this.branch([(s.body as Stmt[]) ?? [], (s.orelse as Stmt[]) ?? []], env, pinsOf(s.test as Expr, text, this.content), emptyWhere(s.test as Expr)); return
+      case "If": this.expr(s.test as Expr, env); this.branch([(s.body as Stmt[]) ?? [], (s.orelse as Stmt[]) ?? []], env, this.pins(s.test as Expr, env), emptyWhere(s.test as Expr)); return
       case "While": this.expr(s.test as Expr, env); this.block((s.body as Stmt[]) ?? [], env); this.block((s.orelse as Stmt[]) ?? [], env); return
       case "For": {
         // `async for message in websocket:`
@@ -779,7 +782,7 @@ class Ctx {
         if (v.length) this.thrown = merge(this.thrown, withStep(v.map((f) => ({ ...f, field: undefined })), this.step(s, "raise")))
         return
       }
-      case "Assert": this.expr(s.test as Expr, env); this.narrow(env, pinsOf(s.test as Expr, text, this.content).yes); return
+      case "Assert": this.expr(s.test as Expr, env); this.narrow(env, this.pins(s.test as Expr, env).yes); return
     }
   }
 
@@ -957,7 +960,7 @@ class Ctx {
       case "BoolOp": return merge(...((n.values as Expr[]) ?? []).map((v) => this.expr(v, env)))
       case "IfExp": {
         this.expr(n.test as Expr, env)
-        const p = pinsOf(n.test as Expr, text, this.content)
+        const p = this.pins(n.test as Expr, env)
         return merge(this.where(n.body as Expr, env, p.yes), this.where(n.orelse as Expr, env, p.no))
       }
       case "Compare": this.expr(n.left as Expr, env); for (const c of (n.comparators as Expr[]) ?? []) this.expr(c, env); return []
@@ -989,7 +992,7 @@ class Ctx {
           const each = elements(this.expr(g.iter as Expr, inner), g.iter as Expr)
           this.bind(g.target as Expr, /^(?:Tuple|List)$/.test((g.target as Expr).type) ? each : pick(each, undefined), inner)
           // {k: v for k, v in body.items() if k in ALLOWED}: what is kept passed the condition.
-          for (const c of (g.ifs as Expr[]) ?? []) { this.expr(c, inner); this.narrow(inner, pinsOf(c, text, this.content).yes) }
+          for (const c of (g.ifs as Expr[]) ?? []) { this.expr(c, inner); this.narrow(inner, this.pins(c, env).yes) }
         }
         const elt = this.expr(n.elt as Expr, inner), val = n.value ? this.expr(n.value as Expr, inner) : []
         this.pinned = before

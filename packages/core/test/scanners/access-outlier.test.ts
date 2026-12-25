@@ -86,6 +86,15 @@ describe("a handler without the check its neighbours make", () => {
   })
 })
 
+describe("a handler that acts as its caller", () => {
+  const app = (own: string) => ({ "src/routes/spaces.js": ["a", "b", "c", "d", "e"].map((n) => `app.post("/:id/${n}", requireWorkspaceRole("admin"), async (c) => {\n  await repo.delete(c.req.param("id"))\n  return c.json({})\n})`).join("\n") + `\napp.post("/:id/leave", async (c) => {\n  const userId = ${own}\n  await repo.delete(c.req.param("id"), userId)\n  return c.json({})\n})\n` })
+  it("the caller's id from a header or the context is no missing check; one the client writes in the body is", () => {
+    expect(run(app(`c.req.header("X-User-Id")`))).toEqual([])
+    expect(run(app(`c.get("userId")`))).toEqual([])
+    expect(run(app(`(await c.req.json()).id`)).length).toBe(1)
+  })
+})
+
 describe("reading names", () => {
   it("knows checks from look-alikes", () => {
     expect(checksIn("$this->authorize('x'); requireAdmin(); current_user_can('y')").length).toBe(3)

@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-RP75MQ74.js
+// ../cli/dist/chunk-XJCK3VLZ.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 
@@ -59984,7 +59984,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-RP75MQ74.js
+// ../cli/dist/chunk-XJCK3VLZ.js
 var import_path3 = require("path");
 var import_promises = require("dns/promises");
 var import_net = require("net");
@@ -101706,7 +101706,7 @@ var NAMES = [
 ];
 var NOT_CHECKS = /cleanup|_db_|dbSession|(?:allowed|valid|safe)\w*(?:file|ext|type|path|mime|image|url|origin|host)|Exception$|Error$|_error$|^test|^(?:validateEmail|checkbox\w*|authorName|authors?|is_?author_?name|getPermissions?|set\w*|add\w*|sync\w*|create\w*|update\w*|delete\w*|remove\w*|list\w*|load\w*|store\w*|save\w*|grant\w*|revoke\w*|assign\w*|give\w*|edit\w*|log(?:in|out)|authenticate_?user|permissions|new\w*|find\w*|fetch\w*|make\w*|oauth\w*|author\w*Url|get(?!_?(?:current|verified|admin|auth|session|server|active))\w*)$/i;
 var REFUSES = /\b(?:401|403)\b|unauthori[sz]ed|forbidden|access[ _]denied|not[ _]allowed to|permission|PermissionDenied/i;
-var CALLER = /\bauth\(\)|\bAuth::|\bcurrent_?[uU]ser\b|\breq(?:uest)?\.(?:user|auth|session|account|admin|jwt)\b|\bg\.user\b|\bctx\.(?:state\.)?(?:user|session|auth)\b|->user\(\)|->getUser\(\)|->getIdentity\(\)|\bUser::(?:getId|isLogged|isAdmin)|\$_SESSION\b|\bsession\s*\[|\bself\.(?:current_user|user|get_current_user)\b|\bget_current_user\b|\bgetSession\b|\buser_?id\s*[!=]==?|\$(?:this->)?(?:current)?[uU]ser->(?:id|rights|has|can|admin)|res\.locals\.(?:user|session)|->isAdmin|webhook|signature|hash_equals|compare_digest|timingSafeEqual|\bsecret\b|\bapi_?key\b|\b(?:api|cms|current|this|logged|auth|request)_?user\b|\b(?:user|principal|identity|actor|caller|subject|account|viewer|tenant|session)\s*[:=]|\b(?:subject|user|identity|principal|actor|caller)_(?:of|id|from)\b|request\.state|\w*(?:owned|ownable|_guard|guard_|may_|can_)\w*\s*\(|isUserConnected|abort_unless|->own\w*\(|\w*allowed\w*\s*\(|(?:by|where)\w*\(\s*['"]?token|Depends\(\s*\w*(?:admin|scope|user|auth|tenant|perm|verify|require|guard)|\bsigned|isInternal|\w*(?:Is|is)Admin|\bvisible\(|_token\b(?=\s*\()|@\w*(?:token|auth|key|sign|perm|role|scope)\w*/i;
+var CALLER = /\bauth\(\)|\b(?:user|account|actor|caller)_?[iI]d\s*=\s*(?:c|ctx|context|req|request)\.(?:req\.)?(?:header|get)\(|\bAuth::|\bcurrent_?[uU]ser\b|\breq(?:uest)?\.(?:user|auth|session|account|admin|jwt)\b|\bg\.user\b|\bctx\.(?:state\.)?(?:user|session|auth)\b|->user\(\)|->getUser\(\)|->getIdentity\(\)|\bUser::(?:getId|isLogged|isAdmin)|\$_SESSION\b|\bsession\s*\[|\bself\.(?:current_user|user|get_current_user)\b|\bget_current_user\b|\bgetSession\b|\buser_?id\s*[!=]==?|\$(?:this->)?(?:current)?[uU]ser->(?:id|rights|has|can|admin)|res\.locals\.(?:user|session)|->isAdmin|webhook|signature|hash_equals|compare_digest|timingSafeEqual|\bsecret\b|\bapi_?key\b|\b(?:api|cms|current|this|logged|auth|request)_?user\b|\b(?:user|principal|identity|actor|caller|subject|account|viewer|tenant|session)\s*[:=]|\b(?:subject|user|identity|principal|actor|caller)_(?:of|id|from)\b|request\.state|\w*(?:owned|ownable|_guard|guard_|may_|can_)\w*\s*\(|isUserConnected|abort_unless|->own\w*\(|\w*allowed\w*\s*\(|(?:by|where)\w*\(\s*['"]?token|Depends\(\s*\w*(?:admin|scope|user|auth|tenant|perm|verify|require|guard)|\bsigned|isInternal|\w*(?:Is|is)Admin|\bvisible\(|_token\b(?=\s*\()|@\w*(?:token|auth|key|sign|perm|role|scope)\w*/i;
 var OPEN = /log_?(?:in|out)|sign_?(?:in|up|out)|register|registration|forgot|reset|recover|activat|confirm|verif|callback|webhook|hook|health|ping|heartbeat|captcha|csrf|oauth|sso|saml|oidc|public|guest|anonym|unsubscribe|subscribe|contact|feedback|error|not_?found|index_?page|home|landing|token|refresh|install|setup|welcome|locale|language|lang|theme|ipn|payment|checkout|cart|track|metric|robots|sitemap|feed|rss|cron|password|invit|session|share|^(?:options|head|__)/i;
 var WRITES = /(?:->|::|\.)(?:save|saveOrFail|delete|destroy|forceDelete|update\w*|insert\w*|create\w*|store\w*|remove\w*|persist|attach|detach|sync|truncate|upsert|findOneAndUpdate|findByIdAnd\w+|deleteOne|deleteMany|bulk_create|commit|add|write\w*|set\w*|put|publish|enable|disable|restore|move|rename|import\w*|execute)\s*\(|\b(?:unlink|file_put_contents|move_uploaded_file|delete_\w+|update_\w+|save_\w+|remove_\w+|create_\w+)\s*\(|\b(?:DELETE\s+FROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET)\b/;
 var WRITE_NAME = /(?:^|_|action)(?:save|delete|destroy|update|create|store|remove|edit|add|set|move|reorder|import|upload|enable|disable|restore|duplicate|copy|clone|approve|reject|assign|bulk|publish|toggle|clear|purge|run|execute|send|change|modify|insert|put|patch|post)/i;
@@ -106188,6 +106188,7 @@ function calleeName(call) {
 function requestVars(src) {
   const vars = /* @__PURE__ */ new Set();
   const assigns = [...src.matchAll(/\$(\w+)\s*(?:\[[^\]]*\])?\s*\.?=\s*([^;]+);/g)];
+  for (const m2 of src.matchAll(/\bforeach\s*\(([^;{}]+?)\s+as\s+(?:&?\$(\w+)\s*=>\s*)?&?\$(\w+)\s*\)/g)) for (const v2 of [m2[2], m2[3]]) if (v2) assigns.push(Object.assign([m2[0], v2, m2[1]], { index: m2.index, input: m2.input }));
   for (let pass = 0; pass < 3; pass++) {
     for (const [, name, rhs] of assigns) {
       if (REQUEST2.test(rhs) || [...rhs.matchAll(/\$(\w+)/g)].some((m2) => vars.has(m2[1]))) vars.add(name);
@@ -106236,8 +106237,8 @@ function auditAccessControl(project) {
   }
   function auditHook(h3, hook, exposure) {
     const state = { guarded: false, nonce: false };
-    visitFn(h3.node, h3.file, h3.content, [h3.label], 0, state, /* @__PURE__ */ new Set());
-    function visitFn(fnNode, fFile, fContent, chain, depth, st2, stack) {
+    visitFn(h3.node, h3.file, h3.content, [h3.label], 0, state, /* @__PURE__ */ new Set(), /* @__PURE__ */ new Set());
+    function visitFn(fnNode, fFile, fContent, chain, depth, st2, stack, given) {
       if (stack.has(fnNode) || depth > 3) return;
       stack.add(fnNode);
       const body = fnNode.body ?? fnNode;
@@ -106248,7 +106249,7 @@ function auditAccessControl(project) {
       if (depth === 0 && hook.startsWith("REST")) for (const p2 of params) tainted.add(p2);
       const fromRequest = (a) => {
         const text42 = fContent.slice(a?.loc?.start?.offset ?? 0, a?.loc?.end?.offset ?? 0);
-        return REQUEST2.test(text42) || [...text42.matchAll(/\$(\w+)/g)].some((m2) => tainted.has(m2[1]) || depth > 0 && params.includes(m2[1].toLowerCase()));
+        return REQUEST2.test(text42) || [...text42.matchAll(/\$(\w+)/g)].some((m2) => tainted.has(m2[1]) || given.has(m2[1].toLowerCase()));
       };
       for (const call of callsInOrder(body)) {
         const { name, method } = calleeName(call);
@@ -106314,7 +106315,16 @@ function auditAccessControl(project) {
         }
         if (st2.guarded && st2.nonce) continue;
         const def = project.lookupDef(name, method);
-        if (def) visitFn(def.node, def.file, def.content, [...chain, `${name}()`], depth + 1, st2, stack);
+        if (def) visitFn(
+          def.node,
+          def.file,
+          def.content,
+          [...chain, `${name}()`],
+          depth + 1,
+          st2,
+          stack,
+          new Set((def.node.arguments ?? []).filter((_3, i) => args22.some((a, j3) => (j3 === i || j3 < i && a?.kind === "variadic") && fromRequest(a))).map((p2) => lower2(p2.name)))
+        );
       }
       stack.delete(fnNode);
     }
@@ -110889,7 +110899,7 @@ var strip2 = (n) => {
   return n;
 };
 var whole = (method, pattern22) => method === "fullmatch" ? `^(?:${pattern22})$` : method === "match" && !pattern22.startsWith("^") ? `^${pattern22}` : pattern22;
-function pinsOf2(test, text42, content) {
+function pinsOf2(test, text42, content, ours) {
   const n = strip2(test);
   if (!n) return NOTHING;
   const positional = (c3) => (c3.args ?? []).filter((a) => !a.name).map((a) => a.value ?? a);
@@ -110922,11 +110932,11 @@ function pinsOf2(test, text42, content) {
       return !!l3?.length && l3.every(known);
     }
     if (e.type === "Call") return /^(?:os\.listdir|set|frozenset|list|tuple)$/.test(text42(e.func)) && (text42(e.func) === "os.listdir" || list(positional(e)[0]));
-    return KNOWN_LIST.test(text42(e));
+    return KNOWN_LIST.test(text42(e)) || e.type === "Name" && /(?:[^s]s|list|set|map|choices)$/i.test(text42(e)) && !!ours?.(e);
   };
-  if (n.type === "UnaryOp") return n.op === "not" ? not(pinsOf2(n.operand, text42, content)) : NOTHING;
+  if (n.type === "UnaryOp") return n.op === "not" ? not(pinsOf2(n.operand, text42, content, ours)) : NOTHING;
   if (n.type === "BoolOp") {
-    const parts = (n.values ?? []).map((v2) => pinsOf2(v2, text42, content));
+    const parts = (n.values ?? []).map((v2) => pinsOf2(v2, text42, content, ours));
     return parts.length ? parts.reduce(n.op === "and" ? both : either) : NOTHING;
   }
   if (n.type === "Compare") {
@@ -113180,6 +113190,9 @@ var Ctx3 = class _Ctx3 {
   block(stmts, env) {
     for (const s of stmts ?? []) this.stmt(s, env);
   }
+  pins(test, env) {
+    return pinsOf2(test, text3, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length);
+  }
   narrow(env, names22) {
     for (const n of names22) if (n.startsWith("path:")) {
       const v2 = env.get(n.slice(5));
@@ -113248,7 +113261,7 @@ var Ctx3 = class _Ctx3 {
         return;
       case "If":
         this.expr(s.test, env);
-        this.branch([s.body ?? [], s.orelse ?? []], env, pinsOf2(s.test, text3, this.content), emptyWhere2(s.test));
+        this.branch([s.body ?? [], s.orelse ?? []], env, this.pins(s.test, env), emptyWhere2(s.test));
         return;
       case "While":
         this.expr(s.test, env);
@@ -113332,7 +113345,7 @@ var Ctx3 = class _Ctx3 {
       }
       case "Assert":
         this.expr(s.test, env);
-        this.narrow(env, pinsOf2(s.test, text3, this.content).yes);
+        this.narrow(env, this.pins(s.test, env).yes);
         return;
     }
   }
@@ -113481,7 +113494,7 @@ var Ctx3 = class _Ctx3 {
         return merge3(...(n.values ?? []).map((v2) => this.expr(v2, env)));
       case "IfExp": {
         this.expr(n.test, env);
-        const p2 = pinsOf2(n.test, text3, this.content);
+        const p2 = this.pins(n.test, env);
         return merge3(this.where(n.body, env, p2.yes), this.where(n.orelse, env, p2.no));
       }
       case "Compare":
@@ -113528,7 +113541,7 @@ var Ctx3 = class _Ctx3 {
           this.bind(g2.target, /^(?:Tuple|List)$/.test(g2.target.type) ? each : pick22(each, void 0), inner);
           for (const c3 of g2.ifs ?? []) {
             this.expr(c3, inner);
-            this.narrow(inner, pinsOf2(c3, text3, this.content).yes);
+            this.narrow(inner, this.pins(c3, env).yes);
           }
         }
         const elt = this.expr(n.elt, inner), val = n.value ? this.expr(n.value, inner) : [];
@@ -123487,7 +123500,7 @@ var NAMES2 = [
 ];
 var NOT_CHECKS2 = /cleanup|_db_|dbSession|(?:allowed|valid|safe)\w*(?:file|ext|type|path|mime|image|url|origin|host)|Exception$|Error$|_error$|^test|^(?:validateEmail|checkbox\w*|authorName|authors?|is_?author_?name|getPermissions?|set\w*|add\w*|sync\w*|create\w*|update\w*|delete\w*|remove\w*|list\w*|load\w*|store\w*|save\w*|grant\w*|revoke\w*|assign\w*|give\w*|edit\w*|log(?:in|out)|authenticate_?user|permissions|new\w*|find\w*|fetch\w*|make\w*|oauth\w*|author\w*Url|get(?!_?(?:current|verified|admin|auth|session|server|active))\w*)$/i;
 var REFUSES2 = /\b(?:401|403)\b|unauthori[sz]ed|forbidden|access[ _]denied|not[ _]allowed to|permission|PermissionDenied/i;
-var CALLER3 = /\bauth\(\)|\bAuth::|\bcurrent_?[uU]ser\b|\breq(?:uest)?\.(?:user|auth|session|account|admin|jwt)\b|\bg\.user\b|\bctx\.(?:state\.)?(?:user|session|auth)\b|->user\(\)|->getUser\(\)|->getIdentity\(\)|\bUser::(?:getId|isLogged|isAdmin)|\$_SESSION\b|\bsession\s*\[|\bself\.(?:current_user|user|get_current_user)\b|\bget_current_user\b|\bgetSession\b|\buser_?id\s*[!=]==?|\$(?:this->)?(?:current)?[uU]ser->(?:id|rights|has|can|admin)|res\.locals\.(?:user|session)|->isAdmin|webhook|signature|hash_equals|compare_digest|timingSafeEqual|\bsecret\b|\bapi_?key\b|\b(?:api|cms|current|this|logged|auth|request)_?user\b|\b(?:user|principal|identity|actor|caller|subject|account|viewer|tenant|session)\s*[:=]|\b(?:subject|user|identity|principal|actor|caller)_(?:of|id|from)\b|request\.state|\w*(?:owned|ownable|_guard|guard_|may_|can_)\w*\s*\(|isUserConnected|abort_unless|->own\w*\(|\w*allowed\w*\s*\(|(?:by|where)\w*\(\s*['"]?token|Depends\(\s*\w*(?:admin|scope|user|auth|tenant|perm|verify|require|guard)|\bsigned|isInternal|\w*(?:Is|is)Admin|\bvisible\(|_token\b(?=\s*\()|@\w*(?:token|auth|key|sign|perm|role|scope)\w*/i;
+var CALLER3 = /\bauth\(\)|\b(?:user|account|actor|caller)_?[iI]d\s*=\s*(?:c|ctx|context|req|request)\.(?:req\.)?(?:header|get)\(|\bAuth::|\bcurrent_?[uU]ser\b|\breq(?:uest)?\.(?:user|auth|session|account|admin|jwt)\b|\bg\.user\b|\bctx\.(?:state\.)?(?:user|session|auth)\b|->user\(\)|->getUser\(\)|->getIdentity\(\)|\bUser::(?:getId|isLogged|isAdmin)|\$_SESSION\b|\bsession\s*\[|\bself\.(?:current_user|user|get_current_user)\b|\bget_current_user\b|\bgetSession\b|\buser_?id\s*[!=]==?|\$(?:this->)?(?:current)?[uU]ser->(?:id|rights|has|can|admin)|res\.locals\.(?:user|session)|->isAdmin|webhook|signature|hash_equals|compare_digest|timingSafeEqual|\bsecret\b|\bapi_?key\b|\b(?:api|cms|current|this|logged|auth|request)_?user\b|\b(?:user|principal|identity|actor|caller|subject|account|viewer|tenant|session)\s*[:=]|\b(?:subject|user|identity|principal|actor|caller)_(?:of|id|from)\b|request\.state|\w*(?:owned|ownable|_guard|guard_|may_|can_)\w*\s*\(|isUserConnected|abort_unless|->own\w*\(|\w*allowed\w*\s*\(|(?:by|where)\w*\(\s*['"]?token|Depends\(\s*\w*(?:admin|scope|user|auth|tenant|perm|verify|require|guard)|\bsigned|isInternal|\w*(?:Is|is)Admin|\bvisible\(|_token\b(?=\s*\()|@\w*(?:token|auth|key|sign|perm|role|scope)\w*/i;
 var OPEN2 = /log_?(?:in|out)|sign_?(?:in|up|out)|register|registration|forgot|reset|recover|activat|confirm|verif|callback|webhook|hook|health|ping|heartbeat|captcha|csrf|oauth|sso|saml|oidc|public|guest|anonym|unsubscribe|subscribe|contact|feedback|error|not_?found|index_?page|home|landing|token|refresh|install|setup|welcome|locale|language|lang|theme|ipn|payment|checkout|cart|track|metric|robots|sitemap|feed|rss|cron|password|invit|session|share|^(?:options|head|__)/i;
 var WRITES2 = /(?:->|::|\.)(?:save|saveOrFail|delete|destroy|forceDelete|update\w*|insert\w*|create\w*|store\w*|remove\w*|persist|attach|detach|sync|truncate|upsert|findOneAndUpdate|findByIdAnd\w+|deleteOne|deleteMany|bulk_create|commit|add|write\w*|set\w*|put|publish|enable|disable|restore|move|rename|import\w*|execute)\s*\(|\b(?:unlink|file_put_contents|move_uploaded_file|delete_\w+|update_\w+|save_\w+|remove_\w+|create_\w+)\s*\(|\b(?:DELETE\s+FROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET)\b/;
 var WRITE_NAME2 = /(?:^|_|action)(?:save|delete|destroy|update|create|store|remove|edit|add|set|move|reorder|import|upload|enable|disable|restore|duplicate|copy|clone|approve|reject|assign|bulk|publish|toggle|clear|purge|run|execute|send|change|modify|insert|put|patch|post)/i;
@@ -128026,6 +128039,7 @@ function calleeName3(call) {
 function requestVars2(src) {
   const vars = /* @__PURE__ */ new Set();
   const assigns = [...src.matchAll(/\$(\w+)\s*(?:\[[^\]]*\])?\s*\.?=\s*([^;]+);/g)];
+  for (const m2 of src.matchAll(/\bforeach\s*\(([^;{}]+?)\s+as\s+(?:&?\$(\w+)\s*=>\s*)?&?\$(\w+)\s*\)/g)) for (const v2 of [m2[2], m2[3]]) if (v2) assigns.push(Object.assign([m2[0], v2, m2[1]], { index: m2.index, input: m2.input }));
   for (let pass = 0; pass < 3; pass++) {
     for (const [, name, rhs] of assigns) {
       if (REQUEST5.test(rhs) || [...rhs.matchAll(/\$(\w+)/g)].some((m2) => vars.has(m2[1]))) vars.add(name);
@@ -128074,8 +128088,8 @@ function auditAccessControl2(project) {
   }
   function auditHook(h3, hook, exposure) {
     const state = { guarded: false, nonce: false };
-    visitFn(h3.node, h3.file, h3.content, [h3.label], 0, state, /* @__PURE__ */ new Set());
-    function visitFn(fnNode, fFile, fContent, chain, depth, st2, stack) {
+    visitFn(h3.node, h3.file, h3.content, [h3.label], 0, state, /* @__PURE__ */ new Set(), /* @__PURE__ */ new Set());
+    function visitFn(fnNode, fFile, fContent, chain, depth, st2, stack, given) {
       if (stack.has(fnNode) || depth > 3) return;
       stack.add(fnNode);
       const body = fnNode.body ?? fnNode;
@@ -128086,7 +128100,7 @@ function auditAccessControl2(project) {
       if (depth === 0 && hook.startsWith("REST")) for (const p2 of params) tainted.add(p2);
       const fromRequest = (a) => {
         const text7 = fContent.slice(a?.loc?.start?.offset ?? 0, a?.loc?.end?.offset ?? 0);
-        return REQUEST5.test(text7) || [...text7.matchAll(/\$(\w+)/g)].some((m2) => tainted.has(m2[1]) || depth > 0 && params.includes(m2[1].toLowerCase()));
+        return REQUEST5.test(text7) || [...text7.matchAll(/\$(\w+)/g)].some((m2) => tainted.has(m2[1]) || given.has(m2[1].toLowerCase()));
       };
       for (const call of callsInOrder2(body)) {
         const { name, method } = calleeName3(call);
@@ -128152,7 +128166,16 @@ function auditAccessControl2(project) {
         }
         if (st2.guarded && st2.nonce) continue;
         const def = project.lookupDef(name, method);
-        if (def) visitFn(def.node, def.file, def.content, [...chain, `${name}()`], depth + 1, st2, stack);
+        if (def) visitFn(
+          def.node,
+          def.file,
+          def.content,
+          [...chain, `${name}()`],
+          depth + 1,
+          st2,
+          stack,
+          new Set((def.node.arguments ?? []).filter((_3, i) => args3.some((a, j3) => (j3 === i || j3 < i && a?.kind === "variadic") && fromRequest(a))).map((p2) => lower5(p2.name)))
+        );
       }
       stack.delete(fnNode);
     }
@@ -132702,7 +132725,7 @@ var strip4 = (n) => {
   return n;
 };
 var whole2 = (method, pattern3) => method === "fullmatch" ? `^(?:${pattern3})$` : method === "match" && !pattern3.startsWith("^") ? `^${pattern3}` : pattern3;
-function pinsOf4(test, text7, content) {
+function pinsOf4(test, text7, content, ours) {
   const n = strip4(test);
   if (!n) return NOTHING3;
   const positional = (c3) => (c3.args ?? []).filter((a) => !a.name).map((a) => a.value ?? a);
@@ -132735,11 +132758,11 @@ function pinsOf4(test, text7, content) {
       return !!l3?.length && l3.every(known);
     }
     if (e.type === "Call") return /^(?:os\.listdir|set|frozenset|list|tuple)$/.test(text7(e.func)) && (text7(e.func) === "os.listdir" || list(positional(e)[0]));
-    return KNOWN_LIST2.test(text7(e));
+    return KNOWN_LIST2.test(text7(e)) || e.type === "Name" && /(?:[^s]s|list|set|map|choices)$/i.test(text7(e)) && !!ours?.(e);
   };
-  if (n.type === "UnaryOp") return n.op === "not" ? not2(pinsOf4(n.operand, text7, content)) : NOTHING3;
+  if (n.type === "UnaryOp") return n.op === "not" ? not2(pinsOf4(n.operand, text7, content, ours)) : NOTHING3;
   if (n.type === "BoolOp") {
-    const parts = (n.values ?? []).map((v2) => pinsOf4(v2, text7, content));
+    const parts = (n.values ?? []).map((v2) => pinsOf4(v2, text7, content, ours));
     return parts.length ? parts.reduce(n.op === "and" ? both2 : either2) : NOTHING3;
   }
   if (n.type === "Compare") {
@@ -135010,6 +135033,9 @@ var Ctx6 = class _Ctx4 {
   block(stmts, env) {
     for (const s of stmts ?? []) this.stmt(s, env);
   }
+  pins(test, env) {
+    return pinsOf4(test, text6, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length);
+  }
   narrow(env, names3) {
     for (const n of names3) if (n.startsWith("path:")) {
       const v2 = env.get(n.slice(5));
@@ -135078,7 +135104,7 @@ var Ctx6 = class _Ctx4 {
         return;
       case "If":
         this.expr(s.test, env);
-        this.branch([s.body ?? [], s.orelse ?? []], env, pinsOf4(s.test, text6, this.content), emptyWhere4(s.test));
+        this.branch([s.body ?? [], s.orelse ?? []], env, this.pins(s.test, env), emptyWhere4(s.test));
         return;
       case "While":
         this.expr(s.test, env);
@@ -135162,7 +135188,7 @@ var Ctx6 = class _Ctx4 {
       }
       case "Assert":
         this.expr(s.test, env);
-        this.narrow(env, pinsOf4(s.test, text6, this.content).yes);
+        this.narrow(env, this.pins(s.test, env).yes);
         return;
     }
   }
@@ -135311,7 +135337,7 @@ var Ctx6 = class _Ctx4 {
         return merge6(...(n.values ?? []).map((v2) => this.expr(v2, env)));
       case "IfExp": {
         this.expr(n.test, env);
-        const p2 = pinsOf4(n.test, text6, this.content);
+        const p2 = this.pins(n.test, env);
         return merge6(this.where(n.body, env, p2.yes), this.where(n.orelse, env, p2.no));
       }
       case "Compare":
@@ -135358,7 +135384,7 @@ var Ctx6 = class _Ctx4 {
           this.bind(g2.target, /^(?:Tuple|List)$/.test(g2.target.type) ? each : pick4(each, void 0), inner);
           for (const c3 of g2.ifs ?? []) {
             this.expr(c3, inner);
-            this.narrow(inner, pinsOf4(c3, text6, this.content).yes);
+            this.narrow(inner, this.pins(c3, env).yes);
           }
         }
         const elt = this.expr(n.elt, inner), val = n.value ? this.expr(n.value, inner) : [];

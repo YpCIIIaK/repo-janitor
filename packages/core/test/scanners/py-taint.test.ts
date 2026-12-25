@@ -397,4 +397,11 @@ describe("py-taint — what 120 unseen apps got wrong (2026-12)", () => {
     expect(await only(f("P", "body.model_dump()"))).toEqual(["sqli@a.py:11"])
     expect((await only(f("dict", "body"))).sort()).toEqual(["sqli@a.py:10", "sqli@a.py:11"])
   })
+
+  it("one of a collection of ours; a collection of theirs or a text proves nothing", async () => {
+    const src = (from: string, name = "langs") => view(`${name} = ${from}\nx = request.args["x"]\nif x not in ${name}:\n    return ""\nlog(x)\nreturn open("d/" + x).read()`)
+    expect(await only(src("available()"))).toEqual([])
+    expect((await only(src(`request.args.getlist("l")`))).length).toBe(1)
+    expect((await only(src("available()", "text"))).length).toBe(1)
+  })
 })

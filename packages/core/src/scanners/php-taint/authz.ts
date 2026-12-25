@@ -123,6 +123,8 @@ function calleeName(call: Node): { name: string; method: boolean } {
 function requestVars(src: string): Set<string> {
   const vars = new Set<string>()
   const assigns = [...src.matchAll(/\$(\w+)\s*(?:\[[^\]]*\])?\s*\.?=\s*([^;]+);/g)]
+  // foreach ($_POST['ids'] as $id)
+  for (const m of src.matchAll(/\bforeach\s*\(([^;{}]+?)\s+as\s+(?:&?\$(\w+)\s*=>\s*)?&?\$(\w+)\s*\)/g)) for (const v of [m[2], m[3]]) if (v) assigns.push(Object.assign([m[0], v, m[1]], { index: m.index, input: m.input }) as RegExpExecArray)
   for (let pass = 0; pass < 3; pass++) {
     for (const [, name, rhs] of assigns) {
       if (REQUEST.test(rhs) || [...rhs.matchAll(/\$(\w+)/g)].some((m) => vars.has(m[1]))) vars.add(name)
@@ -178,9 +180,9 @@ export function auditAccessControl(project: Project): AuthzFinding[] {
 
   function auditHook(h: { node: Node; file: string; content: string; label: string }, hook: string, exposure: Exposure) {
     const state = { guarded: false, nonce: false }
-    visitFn(h.node, h.file, h.content, [h.label], 0, state, new Set())
+    visitFn(h.node, h.file, h.content, [h.label], 0, state, new Set(), new Set())
 
-    function visitFn(fnNode: Node, fFile: string, fContent: string, chain: string[], depth: number, st: { guarded: boolean; nonce: boolean }, stack: Set<Node>) {
+    function visitFn(fnNode: Node, fFile: string, fContent: string, chain: string[], depth: number, st: { guarded: boolean; nonce: boolean }, stack: Set<Node>, given: Set<string>) {
       if (stack.has(fnNode) || depth > 3) return
       stack.add(fnNode)
       const body = fnNode.body ?? fnNode
@@ -190,9 +192,10 @@ export function auditAccessControl(project: Project): AuthzFinding[] {
       const sensitiveVars = new Set([...src.matchAll(/\$(\w+)\s*=\s*([^;]+);/g)].filter((m) => SENSITIVE.test(m[2])).map((m) => m[1]))
       // A REST/AJAX callback's parameter is the request.
       if (depth === 0 && hook.startsWith("REST")) for (const p of params) tainted.add(p)
+      // Of the parameters, only those the caller filled with something of the request.
       const fromRequest = (a: Node) => {
         const text = fContent.slice(a?.loc?.start?.offset ?? 0, a?.loc?.end?.offset ?? 0)
-        return REQUEST.test(text) || [...text.matchAll(/\$(\w+)/g)].some((m) => tainted.has(m[1]) || (depth > 0 && params.includes(m[1].toLowerCase())))
+        return REQUEST.test(text) || [...text.matchAll(/\$(\w+)/g)].some((m) => tainted.has(m[1]) || given.has(m[1].toLowerCase()))
       }
       for (const call of callsInOrder(body)) {
         const { name, method } = calleeName(call)
@@ -264,7 +267,8 @@ export function auditAccessControl(project: Project): AuthzFinding[] {
         }
         if (st.guarded && st.nonce) continue
         const def = project.lookupDef(name, method)
-        if (def) visitFn(def.node, def.file, def.content, [...chain, `${name}()`], depth + 1, st, stack)
+        if (def) visitFn(def.node, def.file, def.content, [...chain, `${name}()`], depth + 1, st, stack,
+          new Set((def.node.arguments ?? []).filter((_: Node, i: number) => args.some((a, j) => (j === i || j < i && (a?.kind === "variadic")) && fromRequest(a))).map((p: Node) => lower(p.name))))
       }
       stack.delete(fnNode)
     }
