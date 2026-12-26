@@ -24,7 +24,7 @@ export type SinkKind =
 /** `esc:*` say how a value was escaped for HTML, `mid` that literal text stands before it: marks, not kinds of sink. */
 /** `inq` = a parameter its function puts between quotes: a value escaped by the caller is fine there. */
 /** `vetted` = the project's own check said yes to it (`isValidCallback($x)`): safe for nothing by itself, shown as a doubt. */
-export type SafeKind = SinkKind | "sqlq" | "inq" | "vetted" | "esc:html" | "esc:tags" | "mid" | "nodots"
+export type SafeKind = SinkKind | "sqlq" | "inq" | "vetted" | "esc:html" | "esc:tags" | "mid" | "nodots" | "scalar" | "array"
 
 export const ALL_SAFE: readonly SafeKind[] = ["sql", "sqlq", "cmd", "code", "include", "file", "ssrf", "xss", "redirect", "deser", "ldap", "upload", "account", "privesc"]
 
@@ -180,10 +180,10 @@ export const SANITIZERS: Record<string, readonly SafeKind[]> = {
   wp_kses: ["xss"],
   wp_kses_post: ["xss"],
   wp_kses_data: ["xss"],
-  sanitize_text_field: ["xss"],
-  sanitize_key: ["xss", "sql", "cmd", "file", "include", "ldap"],
+  sanitize_text_field: ["xss", "scalar"],
+  sanitize_key: ["scalar", "xss", "sql", "cmd", "file", "include", "ldap"],
   sanitize_file_name: ["file", "include", "xss"],
-  sanitize_email: ["xss", "cmd"],
+  sanitize_email: ["scalar", "xss", "cmd"],
   absint: [...ALL_SAFE],
   e: ["xss"],
   h: ["xss"],
@@ -209,6 +209,9 @@ export const SANITIZERS: Record<string, readonly SafeKind[]> = {
   pg_escape_string: ["sqlq"],
   sqlite_escape_string: ["sqlq"],
   esc_sql: ["sqlq"],
+  // PrestaShop, thirty bees
+  psql: ["sqlq"],
+  bqsql: ["sqlq"],
   pg_escape_literal: ["sql"],
   pg_escape_identifier: ["sql"],
   quote: ["sql"],

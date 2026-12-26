@@ -18,7 +18,7 @@ import { forbidden } from "../upload-check"
 import { knownText } from "../known-text"
 import { Views } from "../views"
 import { siteFixed } from "../redirect-check"
-import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, TYPED_RULE } from "./sources"
+import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, ruleHolds, TYPED_RULE } from "./sources"
 import { isNarrow } from "../narrow"
 import { Env as EnvMap } from "./env"
 import { Engine } from "php-parser"
@@ -197,6 +197,22 @@ const parser = new Engine({
   lexer: { short_tags: true, asp_tags: false },
 })
 
+/**
+ * On some broken files (`namespace {{ namespace }};` of a code generator) the parser's error recovery never moves on:
+ * it reports the same place forever and eats all memory. Many errors at one place end the file.
+ */
+const MAX_ERRORS_HERE = 200
+{
+  const inner = (parser as unknown as { parser: { raiseError(...a: unknown[]): unknown; lexer: { offset: number } } }).parser
+  const raise = inner.raiseError
+  let at = -1, count = 0
+  inner.raiseError = function (this: typeof inner, ...args: unknown[]) {
+    if (this.lexer.offset !== at) { at = this.lexer.offset; count = 0 }
+    if (++count > MAX_ERRORS_HERE) { count = 0; throw new SyntaxError("the parser does not move on") }
+    return raise.apply(this, args)
+  }
+}
+
 /** FILTER_SANITIZE_SPECIAL_CHARS and its fuller sister turn both quotes into entities; _ENCODED is urlencode(). */
 const QUOTES_OUT: readonly SafeKind[] = ["xss", "sqlq"]
 const ENCODED: readonly SafeKind[] = ["xss", "sqlq", "cmd", "ldap", "ssrf", "redirect", "file", "include"]
@@ -334,7 +350,9 @@ function merge(...vals: Value[]): Value {
 
 const SEP = "\t"
 /** Put a value into element `key` of an array; three levels are remembered. */
-const put = (v: Value, key: string | null): Value => key === null ? flat(v) : v.map((f) => ({ ...f, at: [key.toLowerCase(), ...(f.at === undefined ? [] : f.at.split(SEP))].slice(0, 3).join(SEP) }))
+const put = (given: Value, key: string | null): Value => { const v = boxed(given); return key === null ? flat(v) : v.map((f) => ({ ...f, at: [key.toLowerCase(), ...(f.at === undefined ? [] : f.at.split(SEP))].slice(0, 3).join(SEP) })) }
+/** Text put into an array: what holds it is no text any more. */
+const boxed = (v: Value): Value => v.some((f) => f.safe.has("scalar")) ? v.map((f) => (f.safe.has("scalar") ? { ...f, safe: new Set([...f.safe].filter((k) => k !== "scalar")) } : f)) : v
 /** An element whose key is ours, but not known here: `$out[$column] = $x`. Nobody else chose its name. */
 const OUR_KEY = "*"
 /** Read element `key` (null: one we cannot name). */
@@ -1707,6 +1725,8 @@ class Ctx {
       }
       // is_numeric(array_search($x, ['a', 'b'], true))
       if (/^is_(?:numeric|int|string)$/.test(fn) && test.arguments?.[0]?.kind === "call" && lower(nameOf(test.arguments[0].what)) === "array_search") return this.guards(test.arguments[0])
+      // is_array($x): what sanitize_text_field() returned is text.
+      if (fn === "is_array") { const k = keyOf(this.unwrap(test.arguments?.[0])); return { whenTrue: k ? [`array:${k}`] : [], whenFalse: [] } }
       if (!VALIDATORS.has(fn)) return { whenTrue: [], whenFalse: [] }
       const arg = fn === "preg_match" ? test.arguments?.[1] : test.arguments?.[0]
       if (fn === "preg_match") {
@@ -1775,12 +1795,12 @@ class Ctx {
 
   private validate(env: Env, names: string[]): Env {
     // A check on the canonical form ($real = realpath($path)) covers the original too.
-    const all = names.filter((n) => !/^(?:path|site|vet|lead):/.test(n))
+    const all = names.filter((n) => !/^(?:path|site|vet|lead|array):/.test(n))
     for (const n of names) {
-      const part = /^(path|site|vet|lead):(.*)$/.exec(n)
+      const part = /^(path|site|vet|lead|array):(.*)$/.exec(n)
       const v = part && env.get(part[2])
       // Without a directory in front, a name with no dots can still be an absolute path.
-      if (v) env.set(part[2], part[1] === "vet" ? makeSafe(v, ["vetted"]) : part[1] === "site" ? makeSafe(v, ["ssrf", "redirect", "file"]) : part[1] === "lead" ? makeSafe(v, ["ssrf", "redirect"]) : v.map((f) => ({ ...f, noClimb: true })))
+      if (v) env.set(part[2], part[1] === "array" ? makeSafe(v.filter((f) => f.at !== undefined || !f.safe.has("scalar")), ["array"]) : part[1] === "vet" ? makeSafe(v, ["vetted"]) : part[1] === "site" ? makeSafe(v, ["ssrf", "redirect", "file"]) : part[1] === "lead" ? makeSafe(v, ["ssrf", "redirect"]) : v.map((f) => ({ ...f, noClimb: true })))
     }
     for (const n of names) {
       let a = this.aliases.get(n)
@@ -2092,7 +2112,7 @@ class Ctx {
         if (env.has(key)) return env.get(key)!
         const own = (weak = false): Value => [{ src: exprText(n), safe: new Set(), steps: [this.step(n, exprText(n))], weak }]
         // Laravel's `$request->name`, CakePHP's `$this->request->data`, OpenCart's `$this->request->get`.
-        if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && /Illuminate\\Http\\Request|Http\\Requests\\/.test(this.content) && typeof n.offset?.name === "string") return REQUEST_OWN.test(n.offset.name) ? [] : own()
+        if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && /Illuminate\\Http\\Request|Http\\Requests\\/.test(this.content) && typeof n.offset?.name === "string") return REQUEST_OWN.test(n.offset.name) || exprText(n.what) === "$request" && this.checked(n.offset.name, n.what) ? [] : own()
         if (n.kind === "propertylookup" && requestProperty(exprText(n.what), nameOf(n.offset))) return own()
         // Livewire: the browser can set any public property that is not locked.
         if (n.kind === "propertylookup" && n.what?.name === "this" && livewireProperty(nameOf(n.offset), this.content)) return own(true)
@@ -2185,7 +2205,15 @@ class Ctx {
         this.expr(n.test, env)
         const { whenTrue, whenFalse } = this.guards(n.test)
         // in_array($x, ['a', 'b']) ? $x : 'a'
-        const where = (e: Node, names: string[]) => (names.length ? this.expr(e, this.validate(cloneEnv(env), names)) : this.expr(e, env))
+        const where = (e: Node, names: string[]): Value => {
+          if (!names.length) return this.expr(e, env)
+          const arm = this.validate(cloneEnv(env), names)
+          if (!assignedIn(e).length) return this.expr(e, arm)
+          // `is_array($u) ? ($u['a'] = $x) : null`: what the arm writes is there afterwards.
+          const start = cloneEnv(arm), v = this.expr(e, arm)
+          for (const [k, x] of arm.delta(start) ?? []) if (x) env.set(k, merge(env.get(k) ?? [], x))
+          return v
+        }
         return merge(n.trueExpr ? where(n.trueExpr, whenTrue) : this.expr(n.test, env), where(n.falseExpr, whenFalse))
       }
       case "isset":
@@ -2442,6 +2470,24 @@ class Ctx {
     if (label !== "getimagesize()") this.sink("file", v.filter((f) => !isUrl(f) && !(arg?.kind === "variable" && f.safe.has("mid") && URL_WORD.test(own))), arg, at, label)
   }
 
+  /** Fields `$request->validate()` has held to a kind or a narrow pattern earlier in this function. */
+  private checkedInput = new Set<string>()
+
+  /** The literal rules of a Laravel rules array, by field. */
+  private rulesOf(n: Node): [string, string][] {
+    return (n?.items ?? []).flatMap((it: Node): [string, string][] => {
+      const key = it?.key?.kind === "string" ? String(it.key.value) : ""
+      return key ? [[key, it?.value?.kind === "array" ? (it.value.items ?? []).map((x: Node) => literalText(x?.value ?? x)).join("|") : literalText(it?.value)]] : []
+    })
+  }
+
+  /** `$request->input('version')` after its rule, in this function or in the form request's rules(). */
+  private checked(field: string, request: Node): boolean {
+    if (this.checkedInput.has(field)) return true
+    const rules = this.project.returnedArray(this.classOf(request), "rules")
+    return rules?.kind === "array" && this.rulesOf(rules).some(([k, r]) => k === field && ruleHolds(r))
+  }
+
   /** An HTTP client by its class or by how the chain starts: `new Client` (Guzzle), Laravel's `Http::…->`, `createGuzzleClient()`. */
   private isHttpClient(n: Node): boolean {
     if (/GuzzleHttp|HttpClient/.test(this.content) && /^(?:guzzle)?(?:http)?client(?:interface)?$/i.test(this.classOf(n) ?? "")) return true
@@ -2531,14 +2577,12 @@ class Ctx {
       if (/^(?:validate|validated|safe)$/.test(method) && (REQUEST_RECEIVER.test(recv) || recv === "$this" && method === "validate" && /^\$request$/.test(exprText(argNodes[0])))) {
         const own = method === "validate" ? argNodes[recv === "$this" ? 1 : 0] : this.project.returnedArray(this.classOf(what.what), "rules")
         const label = `${recv}->${nameOf(what.offset)}()`
+        if (own?.kind === "array" && recv === "$request") for (const [k, rules] of this.rulesOf(own)) if (ruleHolds(rules)) this.checkedInput.add(k)
         const fact = (at?: string): Fact => ({ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: false, ...(at === undefined ? {} : { at }) })
         if (own?.kind !== "array") return /validate/.test(method) || method === "safe" ? [fact()] : []
-        return (own.items ?? []).flatMap((it: Node) => {
-          const key = it?.key?.kind === "string" ? String(it.key.value) : ""
-          const rules = it?.value?.kind === "array" ? (it.value.items ?? []).map((x: Node) => literalText(x?.value ?? x)).join("|") : literalText(it?.value)
-          return !key || /[.*]/.test(key) || TYPED_RULE.test(rules) ? [] : [fact(key)]
-        })
+        return this.rulesOf(own).flatMap(([key, rules]) => (/[.*]/.test(key) || TYPED_RULE.test(rules) || ruleHolds(rules) ? [] : [fact(key)]))
       }
+      if (recv === "$request" && argNodes[0]?.kind === "string" && this.checked(String(argNodes[0].value), what.what)) return []
       const fw = frameworkCall(recv, method, argNodes[0]?.kind === "string" ? String(argNodes[0].value) : "", this.content)
       if (fw) {
         const label = `${recv}->${nameOf(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`
@@ -2552,7 +2596,7 @@ class Ctx {
       // `$this->files->get($path)` is Laravel's filesystem, not the request's uploads.
       // Laravel fills `attributes` from its own middleware (Symfony puts the route's parameters there).
       if (/request(?:\(\))?->attributes$/i.test(recv) && /\bIlluminate\\/.test(this.content)) return []
-      if (SOURCE_METHODS.has(method) && REQUEST_RECEIVER.test(recv) && !(/->files$/i.test(recv) && !/req/i.test(recv))) {
+      if (SOURCE_METHODS.has(method) && REQUEST_RECEIVER.test(recv) && !(recv === "$request" && /\$request\s*=\s*\\?(?:Illuminate\\Support\\Facades\\)?Http::/.test(this.content)) && !(/->files$/i.test(recv) && !/req/i.test(recv))) {
         const label = `${recv}->${nameOf(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`
         // phpBB: a number by default gives a number back.
         if (method === "variable" && argNodes[1]?.kind === "number") return []
@@ -2712,7 +2756,7 @@ class Ctx {
       if (method === "fromshellcommandline") this.sink("cmd", args[0] ?? [], argNodes[0], n, "Process::fromShellCommandline()")
       if (method === "load" && args[0]?.length && (/^domdocument$/i.test(shortName(this.classOf(what.what) ?? "")) || new RegExp(`${recv.replace(/\W/g, "\\$&")}\\s*=\\s*new\\s+\\\\?DOMDocument\\b`, "i").test(this.content))) this.readSink(args[0], argNodes[0], n, `${recv}->load()`)
       // Yii: redirect(['update', 'id' => $id]) names a route of the application.
-      if (/^(?:redirect|redirectto|to|away)$/.test(method) && argNodes[0]?.kind !== "array" && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`)
+      if (/^(?:redirect|redirectto|to|away)$/.test(method) && argNodes[0]?.kind !== "array" && !(argNodes[0]?.kind === "bin" && argNodes[0].type === "+") && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`)
       if (method === "loadxml" || method === "load") return []
       // Platform::importGPC($_POST['id'], 'integer', 0): made a number, by the type it was given.
       if (/^(?:import|get|param|request|input|post|query|cast|filter|clean|fetch|read|to)/.test(method) && argNodes.length > 1 && argNodes.slice(1).some((a: Node) => a?.kind === "string" && /^(?:int|integer|float|double|bool|boolean|bit)$/i.test(String(a.value)))) return []
@@ -3068,6 +3112,8 @@ class Ctx {
         if (f.safe.has(use.kind) || use.safe.has(use.kind)) continue
         if (use.kind === "sql" && use.safe.has("sqlq") && !use.weak) continue
         if (use.kind === "sql" && use.safe.has("inq") && f.safe.has("sqlq")) continue
+        // Behind is_array(), and what is given here is text.
+        if (use.safe.has("array") && f.safe.has("scalar") && f.at === undefined) continue
         const fact: Fact = { ...f, safe: new Set([...f.safe, ...use.safe]), steps: keepSteps([...f.steps, callStep, ...use.steps]), weak: f.weak || use.weak }
         if (f.param !== undefined) {
           this.summary?.sinks.push({ param: f.param, kind: use.kind, line: use.line, file: use.file, sink: use.sink, steps: fact.steps, safe: fact.safe, weak: fact.weak, sel: f.sel, keys: f.keys })
@@ -3112,6 +3158,7 @@ class Ctx {
     }
     const back = resolve(s.returns)
     // Their own escape() hands arrays back too, element by element; the string branch is the one that counts.
+    if (/^(?:p|bq)SQL$/.test(nameOf(def.node.name))) return makeSafe(back, ["sqlq"])
     return /^(?:db_?|sql_?)?escape(?:_?(?:string|value|sql))?$/i.test(nameOf(def.node.name)) && s.returns.some((r) => r.param !== undefined && r.safe.has("sqlq")) ? makeSafe(back, ["sqlq"]) : back
   }
 

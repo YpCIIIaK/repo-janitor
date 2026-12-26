@@ -324,7 +324,7 @@ function taken(f: Fact): boolean {
 
 const HTTP_LIB = /\b(?:axios|got|undici|fetch|superagent|needle|ky|https?)\b['"(.]|https?:\/\/|HttpClient/
 /** An uploaded file, and what of it the server decides. */
-const UPLOADED = /\.files?$|^@Uploaded\w+\(/
+const UPLOADED = /\.files?(?:\.[\w$[\]]+){0,2}$|^@Uploaded\w+\(/
 const TEMP_FILE = /^(?:filepath|tempFilePath|buffer|mimetype|destination|path)$/
 /** Marks on a value from `Object.entries` / `Object.fromEntries`: a field's name, or what a field of a name we chose holds. */
 const NAME = "#k", HELD = "#v"
@@ -1137,6 +1137,8 @@ class Ctx {
         if (/^(?:length|size|byteLength)$/.test(prop)) return []
         // An uploaded file's temporary path, bytes and size are the server's; its name is the client's.
         if (TEMP_FILE.test(prop) && obj.some((f) => UPLOADED.test(f.src))) return obj.filter((f) => !UPLOADED.test(f.src))
+        // new URL(document.referrer).origin: a host holds no tag.
+        if (/^(?:origin|host|hostname|protocol|port)$/.test(prop) && (n.object as Node)?.type === "NewExpression" && text((n.object as Node).callee as Node) === "URL") return makeSafe(pick(obj, prop), ["xss"])
         return pick(obj, prop || undefined)
       }
       case "TemplateLiteral": {
@@ -1529,7 +1531,7 @@ class Ctx {
       // No two dots are left. Of `../` something is: `....//`.
       if (every && !/[./\\]/.test(by) && (what === ".." || /^\(?(?:\\\.\\\.|\\\.\{2,\}|\\\.\\\.\+)\)?$/.test(re ?? ""))) return withStep(flat(recvVal), line)
       // path.normalize(x).replace(/^(\.\.[\/\\])+/, ''): the dots stood at the start.
-      if (by === "" && re !== undefined && /^\^?\((?:\?:)?\\\.\\\.[^a-zA-Z0-9]*\)[+*]$/.test(re) && recvVal.every((f) => f.norm)) return withStep(flat(recvVal), line)
+      if (by === "" && re !== undefined && /^\^?\((?:\?:)?\\\.\\\.[^a-zA-Z0-9]*\)[+*]$/.test(re.replaceAll("[.]", "\\.")) && recvVal.every((f) => f.norm)) return withStep(flat(recvVal), line)
       // Taking something else out can bring two dots together: `.x.`.
       if (by === "" && !/^\^|\$$/.test(re ?? "^") && recvVal.some((f) => f.flat)) recvVal = recvVal.map((f) => ({ ...f, flat: undefined }))
     }
@@ -1540,8 +1542,8 @@ class Ctx {
         const cls = pat.replace(/^\[\^|\]\+?$/g, "").replace(/\\[wds.-]/g, "")
         if (!/[/\\<>'"`$;|&()]/.test(cls)) return []
       }
-      // JSON.stringify(x).replace(/</g, '\\u003c') inside a script tag.
-      if (/^(?:<|\[<[^\]]*\])$/.test(pat) && /g/.test(String(argNodes[0].flags ?? ""))) return withStep(makeSafe(recvVal, ["xss"]), line)
+      // JSON.stringify(x).replace(/</g, '\\u003c') inside a script tag; replace(/[&<>"']/g, (c) => ENTITIES[c]).
+      if (/^(?:<|\[(?!\^)[^\]]*<[^\]]*\])$/.test(pat) && /g/.test(String(argNodes[0].flags ?? ""))) return withStep(makeSafe(recvVal, ["xss"]), line)
     }
     // file.split('.').pop(): an extension has no dots left to climb with.
     if (method === "split" && recvVal.length && argNodes[0]?.type === "StringLiteral" && argNodes[0].value === ".") return withStep(makeSafe(pick(recvVal, undefined), ["file"]), line)
@@ -1624,7 +1626,7 @@ class Ctx {
   }
 
   private sinks(n: Node, ct: string, method: string, recv: string, args: Value[], argNodes: Node[], isNew: boolean, ent: Entity | undefined, env: Env) {
-    const a0 = args[0] ?? []
+    let a0 = args[0] ?? []
     const any = args.some((a) => a.length)
     if (!any) return
     const node0 = argNodes[0]
@@ -1771,6 +1773,9 @@ class Ctx {
     if (ct === "needle" && argNodes[0]?.type === "StringLiteral" && args[1]?.length && this.hostFromInput(argNodes[1])) this.sink("ssrf", args[1], n, "needle()")
     const urlCall = /^(?:fetch|axios|got|request|needle|superagent|ky|undici\.(?:request|fetch|stream)|nodeFetch|request-promise(?:-native)?|\$fetch|ofetch|phin|centra|cross-fetch|isomorphic-fetch|isomorphic-unfetch|make-fetch-happen|minipass-fetch|node-fetch(?:\.default)?|wretch)$/.test(ct) ||
       (/^(?:axios|got|http|https|request|request-promise(?:-native)?|superagent|needle|ky|undici|client|httpClient|this\.http|this\.httpService|this\.axios|axiosInstance)$/.test(recv) && /^(?:get|post|put|patch|delete|head|request|options|stream)$/.test(method))
+    // https.get(url, { lookup }): the address is looked up, and can be refused, by a function of ours.
+    const looked = argNodes.slice(1).some((a) => a.type === "ObjectExpression" && ((a.properties as Node[]) ?? []).some((p) => String((p.key as Node)?.name ?? "") === "lookup"))
+    if (urlCall && looked) a0 = a0.map((f) => ({ ...f, doubt: true }))
     if (urlCall && !ours) {
       if (a0.length && node0?.type !== "ObjectExpression" && this.hostFromInput(node0) && !(recv === "client" && !HTTP_LIB.test(this.content))) this.sink("ssrf", a0.filter((f) => f.field === undefined || /^#|^(?:url|uri|href|origin|host|hostname|baseURL|path)\b/.test(f.field)), n, `${ct}()`)
       // axios({ url }), request({ uri })
@@ -2097,6 +2102,8 @@ export const jsTaintScanner: Scanner = {
       // Electron's main process: "requests" come from the app's own window, not from the network.
       const srcFile = files.find((x) => x.file === (f.fact.steps[0]?.file ?? f.file))?.content ?? ""
       if (/from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)/.test(srcFile) || /(?:^|\/)(?:electron|main)\/[^/]*$/.test(f.fact.steps[0]?.file ?? "") && /electron/.test(srcFile)) confidence = "low"
+      // The address of the user's own model provider or server, given together with their own key.
+      if (f.kind === "ssrf" && /\bapi_?key\b|\bprovider\b/i.test(srcFile) && f.fact.steps.some((s) => /\b(?:(?:api|ollama)_?)?base(?:_?url)?$/i.test(s.text))) confidence = "low"
       if (f.kind === "redirect" && f.prefix && f.guarded && !f.fact.origin) confidence = "medium"
       // Headers and cookies are set by the attacker in their own request: reflected XSS or a redirect from them needs another bug.
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f.fact.src) && confidence !== "low") confidence = "low"

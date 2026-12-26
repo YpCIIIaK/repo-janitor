@@ -1,3 +1,5 @@
+import { isNarrow } from "../narrow"
+
 /** Request data by framework, beyond a request object with `get()`: controller arguments, input helpers, properties. */
 
 /** Reading `$recv->$method()` gives request data. `typed`: a filter is applied by the framework or the field may be a number. */
@@ -48,6 +50,12 @@ export function controllerArgs(name: string, visibility: string, content: string
 export const MOODLE_TEXT = /\bPARAM_(?:RAW|RAW_TRIMMED|TEXT|NOTAGS|URL|LOCALURL|CLEANHTML|CLEAN|TAG)\b/
 
 /** Laravel rules that leave no free text. */
+/** What a Laravel rule leaves of a value: one of a kind, or text of a narrow pattern (`regex:/^\d+\.\d+$/`). */
+export function ruleHolds(rules: string): boolean {
+  if (TYPED_RULE.test(rules.replace(/(?:^|\|)(?:array|file|image|mimes(?::[^|]*)?)(?=\||$)/g, "|"))) return true
+  const m = /(?:^|\|)regex:(.)(.+)\1[a-zA-Z]*(?=\||$)/.exec(rules)
+  return !!m && isNarrow(m[2]!)
+}
 export const TYPED_RULE = /(?:^|\|)(?:integer|int|numeric|boolean|bool|date|date_format|uuid|ulid|ip|digits|alpha|alpha_num|alpha_dash|accepted|in|exists|enum|decimal|file|image|mimes|array)(?::|\||$)/
 
 /** Asked at every `$this->x` of a file: the answer about the file is kept for as long as it is the same one. */

@@ -701,7 +701,11 @@ class Ctx {
         if (t.type === "Subscript") this.expr(t.index as Expr, env)
         if (root.type === "Name" && v.length) {
           const k = String(root.id)
-          const key = (t.value as Expr) !== root ? undefined : t.type === "Attribute" ? String(t.attr) : (t.index as Expr)?.type === "Str" ? String((t.index as Expr).value) : undefined
+          // self._config['rules'][k] = v: it is in self._config, not in every field of self.
+          let first: Expr = t
+          while ((first.value as Expr) !== root) first = first.value as Expr
+          const deep = first !== t && first.type === "Attribute" && k === "self" ? String(first.attr) : undefined
+          const key = (t.value as Expr) !== root ? deep : t.type === "Attribute" ? String(t.attr) : (t.index as Expr)?.type === "Str" ? String((t.index as Expr).value) : undefined
           // d[name] = x with a name of ours: x is a value, the names stay ours.
           const place = key ?? (t.type === "Subscript" && (t.value as Expr) === root && !this.expr(t.index as Expr, env).length && this.isDict(k) ? "*" : undefined)
           const tagged = place ? v.map((f) => under(f, place)) : v
@@ -1757,7 +1761,7 @@ function guardedBy(window: string, key: string, kind: Kind, content = window): b
   const k = key.replace(/[^\w]/g, "")
   // Containment: a resolved path compared with its base (a bare `.startswith('/features/')` routes, it does not confine).
   if (kind === "file" && /os\.path\.commonpath|os\.path\.commonprefix|is_relative_to|relative_to\s*\(|\bin\s+[^\n:]*\.parents\b|(?:realpath|abspath|normpath|resolve)\([^\n]*\)[\s\S]{0,400}?\.startswith\s*\(|\.\.['"]\s+(?:not\s+)?in\b|safe_join/.test(window)) return true
-  if (kind === "redirect" && /url_has_allowed_host_and_scheme|is_safe_url|\.netloc\b|\.startswith\s*\(\s*['"]\/|urlparse\(/.test(window)) return true
+  if (kind === "redirect" && /url_has_allowed_host_and_scheme|\bis_(?:safe|allowed|trusted|local|internal|same)_\w*(?:url|domain|host|site|origin|redirect)\w*\s*\(|\.netloc\b|\.startswith\s*\(\s*['"]\/|urlparse\(/.test(window)) return true
   if (kind === "ssrf" && /\.netloc\b|\.hostname\b|ALLOWED_\w*HOSTS|allowed_\w*hosts|ipaddress\.|is_private/.test(window)) return true
   if (!k || k.length < 3) return false
   // A validating call on the value (`_validate_filename(filename, …)`, `check_name(name)`).
@@ -1916,7 +1920,7 @@ export const pyTaintScanner: Scanner = {
       // A visitor of a UI app, a chat member or a socket peer: who may write there is not in the code.
       if (f.fact.weak && confidence === "high") confidence = "medium"
       // The address of the user's own model provider, given together with their own key; or typed into a Streamlit page.
-      if (f.kind === "ssrf" && (/^app input st\b/.test(f.fact.src) || f.fact.steps.some((s) => /\b(?:api_)?base(?:_url)?$/.test(s.text)) && /\bapi_?key\b/i.test(project.contents.get(f.fact.steps[0]?.file ?? f.file) ?? ""))) confidence = "low"
+      if (f.kind === "ssrf" && (/^app input st\b/.test(f.fact.src) || f.fact.steps.some((s) => /\b(?:api_)?base(?:_url)?$/.test(s.text)) && /\bapi_?key\b|\bprovider\b/i.test(project.contents.get(f.fact.steps[0]?.file ?? f.file) ?? ""))) confidence = "low"
       if (f.kind === "redirect" && f.prefix && f.guarded && !f.fact.lib && !f.fact.tool) confidence = "medium"
       if (f.kind === "redirect" && f.fact.ownPath && confidence === "high") confidence = "medium"
       // Headers, cookies and the request's own URL are set by the attacker in their own request:

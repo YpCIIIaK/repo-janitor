@@ -27,6 +27,8 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
       const c = strip(e.func as Expr), args = positional(e)
       if (c?.type === "Attribute" && !args.length && /^(?:lower|upper|strip|casefold)$/.test(String(c.attr))) return subject(c.value as Expr)
       if (text(c) === "str" && args.length === 1) return subject(args[0])
+      // request.GET.get('next') and request.GET['next'] are one value.
+      if (c?.type === "Attribute" && String(c.attr) === "get" && args.length && strip(args[0])?.type === "Str") return [...pin(text(e)), ...pin(text({ type: "Subscript", line: e.line, value: c.value, index: strip(args[0]) } as Expr))]
       return []
     }
     if (e.type === "Attribute" && /^(?:hostname|netloc)$/.test(String(e.attr))) {
@@ -46,6 +48,12 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
     if (!e) return false
     if (/^(?:List|Tuple|Set)$/.test(e.type)) { const l = (e.elts ?? e.elements ?? e.items) as Expr[] | undefined; return !!l?.length && l.every(known) }
     if (e.type === "Call") return /^(?:os\.listdir|set|frozenset|list|tuple)$/.test(text(e.func as Expr)) && (text(e.func as Expr) === "os.listdir" || list(positional(e)[0]))
+    // {t.upper() for t in KINDS}: the same list, written another way.
+    if (/^(?:SetComp|ListComp)$/.test(e.type)) {
+      const g = (e.gens as { target: Expr; iter: Expr }[]) ?? [], x = strip(e.elt as Expr)
+      const each = x?.type === "Call" && !positional(x).length && strip(x.func as Expr)?.type === "Attribute" && /^(?:lower|upper|strip|casefold)$/.test(String(strip(x.func as Expr)!.attr)) ? strip(x.func as Expr)!.value as Expr : x
+      return g.length === 1 && text(each) === text(g[0]!.target) && list(g[0]!.iter)
+    }
     // langs = available_languages(); if cookie in langs: a collection of ours, by its name and by what is in it.
     // `c in "-_."`, `c in string.ascii_letters + "-_"`: a piece of a text of ours.
     if (e.type === "Str" && !String(e.value).includes("{}") || /^string\.(?:ascii\w*|digits|hexdigits|octdigits)$/.test(text(e))) return true
@@ -76,6 +84,8 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
   // path_is_child_of(p, base), is_within(p, root): `path:p` — nothing climbs out by it.
   if (args.length === 2 && /(?:^|[._])(?:path_)?(?:is_)?(?:child_of|sub_?path(?:_of)?|sub_?dir(?:ectory)?(?:_of)?|inside|within(?:_\w+)?|under|contained(?:_in)?|relative_to)$/.test(ct) && /is_|path/.test(ct)) return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).map((k) => `path:${k}`), no: [] }
   if (func?.type === "Attribute" && !args.length && /^(?:isdigit|isnumeric|isdecimal|isalnum|isalpha|isidentifier)$/.test(String(func.attr))) return { yes: subject(func.value as Expr), no: [] }
+  // Django's own check. One of the project's (`is_safe_url`) is tried, not trusted by its name.
+  if (args.length && /(?:^|\.)url_has_allowed_host_and_scheme$/.test(ct)) return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
   // if not _allowed_base(url): raise
   if (args.length && func?.type === "Name" && site?.(ct)) return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
   const m = /^(?:(\w+)\.)?(match|fullmatch|search)$/.exec(ct)

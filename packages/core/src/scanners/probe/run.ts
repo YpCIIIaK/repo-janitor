@@ -101,6 +101,8 @@ const JUDGES = /assert|check|valid|verif|ensure|sanit|guard|reject|block|allow|s
 
 export class Runner {
   private left = MAX_STEPS
+  /** How often the value under test has been read. */
+  private met = 0
   private choices: boolean[] = []
   private taken = 0
   private depth = 0
@@ -183,7 +185,7 @@ export class Runner {
     return undefined
   }
   private name(path: string, dep = false): unknown {
-    if (!dep && this.isProbe(path)) return this.probe
+    if (!dep && this.isProbe(path)) { this.met++; return this.probe }
     return this.known(path) ?? new Unknown(path, dep)
   }
 
@@ -230,9 +232,10 @@ export class Runner {
     this.spend()
     switch (s[0]) {
       case "let": {
-        const v = this.eval(s[2], env), b = this.at.born
+        const before = this.met, v = this.eval(s[2], env), b = this.at.born
         const here = !!b && s[3] === b.line && s[1][0] === "name" && s[1][1] === b.name && env.file === b.file
-        this.bind(s[1], here && v instanceof Unknown ? this.probe : v, env)
+        // `next if is_safe(next) else href('portal')`: the value was read, and what came out is something else.
+        this.bind(s[1], here && v instanceof Unknown && (v.dep || this.met === before) ? this.probe : v, env)
         return
       }
       case "do": this.eval(s[1], env); return
