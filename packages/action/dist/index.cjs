@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-46RY2GQX.js
+// ../cli/dist/chunk-EOVZVQQ5.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 
@@ -59984,7 +59984,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-46RY2GQX.js
+// ../cli/dist/chunk-EOVZVQQ5.js
 var import_path3 = require("path");
 var import_promises = require("dns/promises");
 var import_net = require("net");
@@ -109768,7 +109768,8 @@ var Project2 = class {
   /** Fields of a body class that Nest's ValidationPipe lets through only as numbers, enums or ids. */
   dto(type) {
     if (!type || !/^\w+$/.test(type)) return void 0;
-    if (!this.dtos.has(type)) this.dtos.set(type, (this.validates ??= [...this.contents.values()].some((c3) => c3.includes("ValidationPipe"))) ? dtoFields(type, this.contents.values()) ?? void 0 : void 0);
+    this.validates ??= [...this.contents.values()].some((c3) => c3.includes("ValidationPipe"));
+    if (!this.dtos.has(type)) this.dtos.set(type, this.validates ? dtoFields(type, this.contents.values()) ?? void 0 : void 0);
     return this.dtos.get(type);
   }
   /** `Name.method = function …` stands somewhere in the project. */
@@ -132385,7 +132386,8 @@ var Project5 = class {
   /** Fields of a body class that Nest's ValidationPipe lets through only as numbers, enums or ids. */
   dto(type) {
     if (!type || !/^\w+$/.test(type)) return void 0;
-    if (!this.dtos.has(type)) this.dtos.set(type, (this.validates ??= [...this.contents.values()].some((c3) => c3.includes("ValidationPipe"))) ? dtoFields2(type, this.contents.values()) ?? void 0 : void 0);
+    this.validates ??= [...this.contents.values()].some((c3) => c3.includes("ValidationPipe"));
+    if (!this.dtos.has(type)) this.dtos.set(type, this.validates ? dtoFields2(type, this.contents.values()) ?? void 0 : void 0);
     return this.dtos.get(type);
   }
   /** `Name.method = function …` stands somewhere in the project. */

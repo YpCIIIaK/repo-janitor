@@ -370,7 +370,8 @@ class Project {
   /** Fields of a body class that Nest's ValidationPipe lets through only as numbers, enums or ids. */
   dto(type: string | undefined): Set<string> | undefined {
     if (!type || !/^\w+$/.test(type)) return undefined
-    if (!this.dtos.has(type)) this.dtos.set(type, (this.validates ??= [...this.contents.values()].some((c) => c.includes("ValidationPipe"))) ? dtoFields(type, this.contents.values()) ?? undefined : undefined)
+    this.validates ??= [...this.contents.values()].some((c) => c.includes("ValidationPipe"))
+    if (!this.dtos.has(type)) this.dtos.set(type, this.validates ? dtoFields(type, this.contents.values()) ?? undefined : undefined)
     return this.dtos.get(type)
   }
   private ownMethods = new Map<string, boolean>()
