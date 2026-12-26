@@ -476,9 +476,13 @@ for (const r of repos) for (const i of r.issues) if (i.severity in json.severity
       const snapshot = JSON.parse(readFileSync(p, "utf8"))
       const all = snapshot.findings
       const licenseChecked = snapshot.scanners?.includes("license-risk") || all.some((i) => i.scanner === "license-risk")
-      return { r, all, licenseChecked, f: all.filter((i) => !i.scanner || i.scanner === "vulnerable-deps") }
+      // Not counted: a range whose newest version is fine, where only the declared minimum is vulnerable.
+      return { r, all, licenseChecked, checkedAt: snapshot.checkedAt, ecosystems: snapshot.ecosystems, current: snapshot.depsVersion >= 2, f: all.filter((i) => (!i.scanner || i.scanner === "vulnerable-deps") && !i.onlyMinimum) }
     })
     .filter(Boolean)
+  // Repositories that disappeared since keep an older check, made in another way: not mixed in.
+  const everyCheck = osv.splice(0)
+  osv.push(...everyCheck.filter((x) => x.current))
   if (osv.length) {
     const shareOf = (pred) => Number((osv.filter(pred).length / osv.length).toFixed(3))
     // A finding's severity already accounts for dev/test/docs paths (lowered to info).
@@ -488,7 +492,7 @@ for (const r of repos) for (const i of r.issues) if (i.severity in json.severity
     for (const x of osv) for (const p of new Set(shipped(x).map((i) => pkgOf(i.title)).filter(Boolean))) counts.set(p, (counts.get(p) ?? 0) + 1)
     const affected = osv.filter((x) => shipped(x).length > 0)
     // Dependency licenses (license-risk, npm only), from the same online pass.
-    const lic = osv.filter((x) => x.licenseChecked).map((x) => ({ ...x, l: x.all.filter((i) => i.scanner === "license-risk") }))
+    const lic = everyCheck.filter((x) => x.licenseChecked).map((x) => ({ ...x, l: x.all.filter((i) => i.scanner === "license-risk") }))
     const npm = lic.filter((x) => {
       const p = join(here, ".inventory", `${x.r.name}.json`)
       return existsSync(p) && (JSON.parse(readFileSync(p, "utf8")).names?.["package.json"] ?? 0) > 0
@@ -508,20 +512,17 @@ for (const r of repos) for (const i of r.issues) if (i.severity in json.severity
     }
     json.vulnerableDeps = {
       repos: osv.length,
-      checkedAt: osv.map((x) => x).length ? new Date().toISOString().slice(0, 10) : null,
+      checkedAt: osv.map((x) => x.checkedAt ?? "").sort().at(-1)?.slice(0, 10) || null,
       any: shareOf((x) => x.f.length > 0),
       shipped: shareOf((x) => shipped(x).length > 0),
       critical: shareOf((x) => x.f.some((i) => i.severity === "critical")),
       medianAffected: affected.length ? median(affected.map((x) => shipped(x).length)) : 0,
       byEcosystem: (() => {
-        // Ecosystem from the manifest a finding points at; denominator = checked repos that ship that manifest.
-        const ECO = { npm: /^package(-lock)?\.json$|^yarn\.lock$|^pnpm-lock\.yaml$/, PyPI: /requirements.*\.txt$|^pyproject\.toml$|^poetry\.lock$|^Pipfile(\.lock)?$|^base\.txt$/, Go: /^go\.(mod|sum)$/, "crates.io": /^Cargo\.(lock|toml)$/, RubyGems: /^Gemfile(\.lock)?$/, Packagist: /^composer\.(json|lock)$/ }
-        const ecoOf = (loc) => { const b = (loc ?? "").split("/").pop(); return Object.keys(ECO).find((e) => new RegExp(ECO[e].source, "i").test(b)) ?? null }
-        const names = (x) => { const p = join(here, ".inventory", `${x.r.name}.json`); return existsSync(p) ? Object.keys(JSON.parse(readFileSync(p, "utf8")).names ?? {}) : [] }
-        const uses = new Map(osv.map((x) => [x.r.name, new Set(names(x).map((n) => ecoOf(n)).filter(Boolean))]))
-        return Object.keys(ECO).map((eco) => {
-          const pool = osv.filter((x) => uses.get(x.r.name)?.has(eco) || x.f.some((i) => ecoOf(i.location) === eco))
-          const hit = pool.filter((x) => shipped(x).some((i) => ecoOf(i.location) === eco))
+        // Denominator: checked repos with a dependency file of that ecosystem.
+        const all = [...new Set(osv.flatMap((x) => x.ecosystems ?? []))].sort()
+        return all.map((eco) => {
+          const pool = osv.filter((x) => x.ecosystems?.includes(eco))
+          const hit = pool.filter((x) => shipped(x).some((i) => i.ecosystem === eco))
           return { ecosystem: eco, repos: pool.length, share: pool.length ? Number((hit.length / pool.length).toFixed(3)) : 0 }
         }).filter((e) => e.repos >= 30).sort((a, b) => b.share - a.share)
       })(),

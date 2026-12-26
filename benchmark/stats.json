@@ -1,6 +1,6 @@
 {
   "repos": 19964,
-  "generatedAt": "2026-12-25T11:34:43.443Z",
+  "generatedAt": "2026-12-26T11:45:53.614Z",
   "dataCoverage": {
     "records": 20006,
     "inventories": 19964,
@@ -9,7 +9,7 @@
     "legacyMetadataSnapshots": 8293,
     "policyLimitedMetadataSnapshots": 2676,
     "metadataOldestDay": "2026-11-09",
-    "metadataNewestDay": "2026-12-25",
+    "metadataNewestDay": "2026-12-26",
     "formats": [
       {
         "name": "JavaScript",
@@ -1247,84 +1247,109 @@
     "devOnly": 0.055
   },
   "vulnerableDeps": {
-    "repos": 19962,
-    "checkedAt": "2026-12-25",
-    "any": 0.424,
-    "shipped": 0.382,
-    "critical": 0.226,
-    "medianAffected": 12,
+    "repos": 19925,
+    "checkedAt": "2026-12-26",
+    "any": 0.53,
+    "shipped": 0.498,
+    "critical": 0.298,
+    "medianAffected": 16,
     "byEcosystem": [
       {
-        "ecosystem": "Go",
-        "repos": 1679,
-        "share": 0.553
-      },
-      {
-        "ecosystem": "Packagist",
-        "repos": 2307,
-        "share": 0.517
-      },
-      {
         "ecosystem": "crates.io",
-        "repos": 1293,
-        "share": 0.473
+        "repos": 1278,
+        "share": 0.764
+      },
+      {
+        "ecosystem": "Go",
+        "repos": 1665,
+        "share": 0.741
       },
       {
         "ecosystem": "npm",
-        "repos": 7718,
-        "share": 0.432
+        "repos": 7677,
+        "share": 0.698
+      },
+      {
+        "ecosystem": "Hex",
+        "repos": 140,
+        "share": 0.693
       },
       {
         "ecosystem": "PyPI",
-        "repos": 4175,
-        "share": 0.383
+        "repos": 4188,
+        "share": 0.512
       },
       {
         "ecosystem": "RubyGems",
-        "repos": 960,
-        "share": 0.366
+        "repos": 943,
+        "share": 0.394
+      },
+      {
+        "ecosystem": "Packagist",
+        "repos": 2292,
+        "share": 0.349
+      },
+      {
+        "ecosystem": "Maven",
+        "repos": 2263,
+        "share": 0.256
+      },
+      {
+        "ecosystem": "NuGet",
+        "repos": 938,
+        "share": 0.249
+      },
+      {
+        "ecosystem": "SwiftURL",
+        "repos": 280,
+        "share": 0.211
+      },
+      {
+        "ecosystem": "Pub",
+        "repos": 236,
+        "share": 0.051
       }
     ],
     "topPackages": [
       {
         "name": "cross-spawn",
-        "share": 0.063
+        "share": 0.189
       },
       {
-        "name": "minimatch",
-        "share": 0.048
+        "name": "vite",
+        "share": 0.115
       },
       {
         "name": "semver",
-        "share": 0.045
+        "share": 0.111
       },
       {
-        "name": "brace-expansion",
-        "share": 0.039
+        "name": "minimatch",
+        "share": 0.073
       },
       {
-        "name": "qs",
-        "share": 0.039
-      },
-      {
-        "name": "source-map-js",
-        "share": 0.036
+        "name": "proxy-addr",
+        "share": 0.068
       },
       {
         "name": "ws",
-        "share": 0.033
+        "share": 0.065
       },
       {
-        "name": "nanoid",
-        "share": 0.032
+        "name": "source-map-js",
+        "share": 0.062
       },
       {
-        "name": "zod",
-        "share": 0.032
+        "name": "qs",
+        "share": 0.061
       },
       {
-        "name": "postcss",
-        "share": 0.032
+        "name": "brace-expansion",
+        "share": 0.059
+      },
+      {
+        "name": "form-data",
+        "share": 0.059
       }
     ]
   },

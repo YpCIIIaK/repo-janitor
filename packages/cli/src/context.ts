@@ -225,6 +225,8 @@ export function blameReader(blame: (file: string, lines: number[]) => Promise<st
   };
 }
 
+const LOCKFILE = /(?:^|[\\/])(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|composer\.lock|packages\.lock\.json|Package\.resolved|[\w.-]+\.lock)$/;
+
 export async function buildScanContext(root: string): Promise<ScanContext> {
   const git = simpleGit(root);
 
@@ -242,7 +244,8 @@ export async function buildScanContext(root: string): Promise<ScanContext> {
       const rel = relative(base, file);
       if (!rel || rel === ".." || rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || isAbsolute(rel)) return null;
       const info = await fs.stat(file);
-      if (!info.isFile() || info.size > 2 * 1024 * 1024) return null;
+      // The lockfile of a large monorepo is bigger than any source worth reading.
+      if (!info.isFile() || info.size > (LOCKFILE.test(relPath) ? 32 : 2) * 1024 * 1024) return null;
       return await fs.readFile(file, "utf-8");
     } catch {
       return null;
@@ -525,15 +528,17 @@ export async function buildScanContext(root: string): Promise<ScanContext> {
 }
 
 export { checkOsvScanner } from "./osv-scanner";
+export { selectScanners } from "@repo-anti-rot/core";
 
 /** Scan a single repository path and return its validated report. */
 export async function scanRepo(
   root: string,
   onProgress?: (p: ScanProgress) => void,
   scanners?: Scanner[],
-  options: { osvScanner?: string } = {},
+  options: { osvScanner?: string; adapt?: (ctx: ScanContext) => void } = {},
 ): Promise<ScanReport> {
   const ctx = await buildScanContext(root);
+  options.adapt?.(ctx);
   if (options.osvScanner) {
     const bin = options.osvScanner;
     ctx.externalPackages = () => osvScannerPackages(bin, root, ctx.log);

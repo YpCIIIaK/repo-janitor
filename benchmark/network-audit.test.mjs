@@ -169,7 +169,7 @@ test("a metadata preflight that resolves a host but never starts its request is 
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
-for (const legacyPolicyCache of [false, true]) test(`the OSV runner rejects HTTP 503${legacyPolicyCache ? " when restoring a v1 policy-limited cache" : " without caching a clean report"}`, async () => {
+for (const [failing, legacyPolicyCache, title] of [["osv", false, "without caching a clean report"], ["osv", true, "when an older report of the commit exists"], ["licenses", false, "from the license check"]]) test(`the OSV runner rejects HTTP 503 ${title}`, async () => {
   const root = mkdtempSync(join(tmpdir(), "bench-osv-")), bench = join(root, "benchmark"), repo = join(root, "fixture")
   const { server, url } = await serverFor(503)
   try {
@@ -198,6 +198,16 @@ for (const legacyPolicyCache of [false, true]) test(`the OSV runner rejects HTTP
           process.exit(0);
         });
       }); req.end();
+    `)
+    // The engine swallows a scanner's network error and reports nothing found: the runner has to notice by itself.
+    writeFileSync(join(root, "packages/cli/dist/context.js"), `
+      export const selectScanners = () => ({ scanners: [{ id: "vulnerable-deps" }] })
+      export async function scanRepo(root, progress, scanners, { adapt }) {
+        const ctx = {}
+        adapt(ctx)
+        if (${failing === "osv"}) try { await ctx.postJson(process.env.TEST_URL + "/v1/querybatch", {}) } catch {}
+        return { issues: [], diagnostics: { failedScanners: [] } }
+      }
     `)
     const result = await run([join(bench, "osv.mjs")], { TEST_URL: url, BENCH_NETWORK_RETRIES: "0", BENCH_JOBS: "1" })
     if (legacyPolicyCache) assert.equal(JSON.parse(readFileSync(join(bench, ".results/fixture.osv.json"))).networkAudit.version, 1)

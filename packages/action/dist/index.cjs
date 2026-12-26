@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-SWRRUE3M.js
+// ../cli/dist/chunk-FSV4IRLX.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 var import_promises = require("fs/promises");
@@ -59988,7 +59988,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-SWRRUE3M.js
+// ../cli/dist/chunk-FSV4IRLX.js
 var import_path4 = require("path");
 var import_promises2 = require("dns/promises");
 var import_net = require("net");
@@ -115927,6 +115927,7 @@ function blameReader(blame, now = Date.now) {
     return promise3;
   };
 }
+var LOCKFILE2 = /(?:^|[\\/])(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|composer\.lock|packages\.lock\.json|Package\.resolved|[\w.-]+\.lock)$/;
 async function buildScanContext(root) {
   const git = wo(root);
   const repo = await getRepoMetadata(git, root);
@@ -115943,7 +115944,7 @@ async function buildScanContext(root) {
       const rel = (0, import_path4.relative)(base, file2);
       if (!rel || rel === ".." || rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || (0, import_path4.isAbsolute)(rel)) return null;
       const info = await import_fs2.promises.stat(file2);
-      if (!info.isFile() || info.size > 2 * 1024 * 1024) return null;
+      if (!info.isFile() || info.size > (LOCKFILE2.test(relPath) ? 32 : 2) * 1024 * 1024) return null;
       return await import_fs2.promises.readFile(file2, "utf-8");
     } catch {
       return null;
@@ -116194,6 +116195,7 @@ async function buildScanContext(root) {
 }
 async function scanRepo(root, onProgress, scanners, options = {}) {
   const ctx = await buildScanContext(root);
+  options.adapt?.(ctx);
   if (options.osvScanner) {
     const bin = options.osvScanner;
     ctx.externalPackages = () => osvScannerPackages(bin, root, ctx.log);
@@ -117760,12 +117762,12 @@ async function collectManifestDeps2(ctx) {
   return dedupe2(out);
 }
 var NOT_OURS2 = /(?:^|\/)(?:node_modules|vendor|third_party|testdata|test-?data|__fixtures__|fixtures?|__tests__|\.yarn|bower_components|site-packages|target)\//i;
-var LOCKFILE2 = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|go\.mod|Cargo\.lock|Gemfile\.lock|composer\.lock|requirements\/[\w.-]+\.txt|[\w.-]*requirements[\w.-]*\.txt)$/;
+var LOCKFILE3 = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|go\.mod|Cargo\.lock|Gemfile\.lock|composer\.lock|requirements\/[\w.-]+\.txt|[\w.-]*requirements[\w.-]*\.txt)$/;
 var MAX_DIRS2 = 60;
 async function projectDirs2(ctx) {
   const dirs = /* @__PURE__ */ new Set();
   for (const f3 of ctx.files) {
-    if (!LOCKFILE2.test(f3) || NOT_OURS2.test(f3)) continue;
+    if (!LOCKFILE3.test(f3) || NOT_OURS2.test(f3)) continue;
     const dir = f3.replace(/(?:^|\/)(?:requirements\/)?[^/]+$/, "");
     if (dir) dirs.add(dir);
   }
