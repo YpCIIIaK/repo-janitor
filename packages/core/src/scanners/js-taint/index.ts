@@ -18,7 +18,7 @@ import { parse } from "@babel/parser"
 import { looksGenerated, type Node } from "../../ast"
 import { Env as EnvMap } from "../php-taint/env"
 import { common, mayGuard, narrow, NOTHING, patternName, type Pins, readsHost, SITE_CHECK } from "../narrow"
-import { assertedParams, constPattern, getterKey, isMap, pinsOf, schemaFields, type FnOf } from "./narrow"
+import { assertedParams, constPattern, dtoFields, getterKey, groupsOf, isMap, pinsOf, schemaFields, type FnOf } from "./narrow"
 import { patternNames, Modules, typeName, type ClassDef, type Entity, type FnDef as ModuleFn, type Scope } from "./modules"
 
 /**
@@ -60,6 +60,12 @@ interface Fact {
   str?: boolean
   /** The value no longer leads the string: a fixed prefix comes first. */
   mid?: boolean
+  /** No `..` in it leads out of a folder it is put under. Decoding it can bring one back. */
+  flat?: boolean
+  /** `path.normalize()` has been over it: a `..` can only stand at its start. */
+  norm?: boolean
+  /** Pasted behind a folder of ours, and not resolved since. */
+  under?: boolean
   /** Its leading slashes were cut off: after a `/` of ours it stays on the site. */
   noSlash?: boolean
   /** Not an HTTP request: a parameter of an exported function (library use), or an argument of an AI tool. */
@@ -291,7 +297,7 @@ function merge(...vals: Value[]): Value {
   const out: Value = []
   const seen = new Set<string>()
   for (const v of vals) for (const f of v) {
-    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.noSlash ? "|/" : ""}`
+    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.noSlash ? "|/" : ""}${f.flat ? "|." : ""}${f.under ? "|_" : ""}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(f)
@@ -332,6 +338,9 @@ const pick = (v: Value, prop: string | undefined): Value =>
 const under = (v: Value, key: string): Value => v.map((f) => ({ ...f, field: f.field === undefined ? key : [key, ...f.field.split(".")].slice(0, 3).join(".") }))
 
 const withStep = (v: Value, s: Step): Value => v.map((f) => ({ ...f, steps: f.steps.length > 12 ? [...f.steps.slice(0, 4), ...f.steps.slice(-7), s] : [...f.steps, s] }))
+const flat = (v: Value): Value => v.map((f) => (f.flat ? f : { ...f, flat: true }))
+/** Behind a folder of ours: what cannot climb stays in it. */
+const underOurs = (v: Value): Value => v.map((f) => ({ ...f, under: true, ...(f.flat ? { safe: new Set<Kind>([...f.safe, "file"]) } : {}) }))
 const makeSafe = (v: Value, kinds: Kind[]): Value => v.map((f) => ({ ...f, safe: new Set([...f.safe, ...kinds]) }))
 
 interface FnDef { name: string; node: Node; file: string; content: string; cls?: ClassDef }
@@ -356,6 +365,37 @@ function leaves(n: Node | undefined): boolean {
 const GENERIC = new Set(["get", "set", "run", "main", "init", "handler", "handle", "render", "load", "save", "find", "create", "update", "delete", "remove", "add", "call", "apply", "bind", "exec", "query", "send", "fetch", "request", "start", "stop", "next", "then", "catch", "default", "index", "constructor", "toString", "map", "filter", "use", "listen", "close", "open", "write", "read", "parse"])
 
 class Project {
+  private validates: boolean | undefined
+  private dtos = new Map<string, Set<string> | undefined>()
+  /** Fields of a body class that Nest's ValidationPipe lets through only as numbers, enums or ids. */
+  dto(type: string | undefined): Set<string> | undefined {
+    if (!type || !/^\w+$/.test(type)) return undefined
+    if (!this.dtos.has(type)) this.dtos.set(type, (this.validates ??= [...this.contents.values()].some((c) => c.includes("ValidationPipe"))) ? dtoFields(type, this.contents.values()) ?? undefined : undefined)
+    return this.dtos.get(type)
+  }
+  private ownMethods = new Map<string, boolean>()
+  /** `Name.method = function …` stands somewhere in the project. */
+  assigned(name: string): boolean {
+    let is = this.ownMethods.get(name)
+    if (is === undefined) {
+      const at = new RegExp(`\\b${name.replace(".", "\\.")}\\s*=\\s*(?:async\\b|function\\b|\\()`)
+      this.ownMethods.set(name, (is = [...this.contents.values()].some((c) => c.includes(name) && at.test(c))))
+    }
+    return is
+  }
+  private plain = new Map<string, boolean>()
+  /** `request: CopyRequest`, a type of the project's own without a body or headers: no HTTP request. */
+  ownShape(type: string): boolean {
+    let is = this.plain.get(type)
+    if (is === undefined) {
+      const at = new RegExp(`\\b(?:interface\\s+${type}\\s*|type\\s+${type}\\s*=\\s*)\\{((?:[^{}]|\\{[^{}]*\\})*)\\}\\s*(&)?`)
+      const own = [...this.contents.values()].filter((c) => c.includes(type)), found = own.map((c) => at.exec(c)).filter((x) => !!x)
+      // `declare global { namespace Express { interface Request { user } } }` adds to the framework's own.
+      const added = own.some((c) => /\bdeclare\s+(?:global|module)\b/.test(c) && at.test(c))
+      this.plain.set(type, (is = !added && type !== "Request" && found.length > 0 && found.every((m) => !m![2] && !/\b(?:body|headers|cookies|query)\b/.test(m![1]!))))
+    }
+    return is
+  }
   /** Which parameters a function throws for unless they are well-formed. */
   asserts = new Map<Node, number[]>()
   views = new Views()
@@ -552,6 +592,9 @@ class Ctx {
         this.scope.set(name, ents[i] ?? this.project.modules.paramOf(node, name, this.file, this.cls) ?? null)
         if ((type && REQ_TYPE.test(type)) || (resNext(i) && !args[i]?.length && !/^(?:err|error|e)$/.test(name))) this.reqNames.add(name)
         else if (!REQ_NAME.test(name)) this.reqNames.delete(name)
+        // `!request`: called that, and ours.
+        if (type && REQ_NAME.test(name) && this.project.ownShape(type)) { this.reqNames.add(`!${name}`); this.reqNames.delete(name) }
+        else this.reqNames.delete(`!${name}`)
       }
       // ({ repo }) => …
       else if (id?.type === "ObjectPattern") for (const k of patternNames(id)) {
@@ -569,7 +612,7 @@ class Ctx {
         v = this.fact(`${given.src}${name ? ` ${name}` : ""}`, p, given.field ? { field: given.field } : {})
       const deco = ((p.decorators ?? id?.decorators) as Node[] | undefined)?.map((d) => text(d.expression as Node).replace(/\(\)$/, "")).find((d) => PARAM_DECORATOR.test(d))
       const scalar = /^TS(?:Number|Boolean)Keyword$/.test(String(((id?.typeAnnotation as Node)?.typeAnnotation as Node)?.type ?? ""))
-      if (deco && !scalar && !/Parse(?:Int|Float|Bool|UUID|Enum)Pipe/.test(this.lineText(p))) v = merge(v, this.fact(`@${deco}() ${name || "params"}`, p))
+      if (deco && !scalar && !/Parse(?:Int|Float|Bool|UUID|Enum)Pipe/.test(this.lineText(p))) v = merge(v, this.fact(`@${deco}() ${name || "params"}`, p, /^(?:Body|Query|Param|Payload|MessageBody|Args)$/.test(deco) ? { typed: this.project.dto(typeName(id)) } : {}))
       // ({ query, params, body }, res) and Next/Remix/SvelteKit handlers' ({ request, params }).
       if (id?.type === "ObjectPattern" && !v.length && (resNext(i) || (i === 0 && this.isHandlerPattern(id, node)))) { this.bindRequest(id, env); return }
       this.bind(p, v, env, node)
@@ -656,7 +699,9 @@ class Ctx {
         return
       case "ArrayPattern":
         // `[k, v]` of Object.entries().
-        for (const [i, e] of ((pattern.elements as Node[]) ?? []).entries()) this.bind(e, v.some((f) => f.field === NAME || f.field === HELD) ? pick(v.filter((f) => f.field === undefined || f.field === (i ? HELD : NAME)), undefined) : v, env, at)
+        // `const [, name, value] = m`: groups of a pattern.
+        for (const [i, e] of ((pattern.elements as Node[]) ?? []).entries()) if (v.some((f) => /^\d+$/.test(f.field ?? ""))) this.bind(e, pick(v, String(i)), env, at)
+        else this.bind(e, v.some((f) => f.field === NAME || f.field === HELD) ? pick(v.filter((f) => f.field === undefined || f.field === (i ? HELD : NAME)), undefined) : v, env, at)
         return
       case "RestElement": this.bind(pattern.argument as Node, v, env, at); return
       case "TSParameterProperty": this.bind(pattern.parameter as Node, v, env, at); return
@@ -672,7 +717,9 @@ class Ctx {
   /** Members of a request (`req.query.kind`) a condition around or above has pinned. */
   private pinned = new Set<string>()
   private narrow(env: Env, names: string[]) {
-    if (names.length) narrow(env, names, this.pinned, (v) => makeSafe(v, ["ssrf", "redirect"]))
+    if (!names.length) return
+    for (const k of names) if (k.startsWith("path:") && env.has(k.slice(5))) env.set(k.slice(5), flat(env.get(k.slice(5))!))
+    narrow(env, names, this.pinned, (v) => makeSafe(v, ["ssrf", "redirect"]))
   }
 
   /** A function of the project by its name where we are. */
@@ -684,13 +731,17 @@ class Ctx {
   private pins(test: Node | undefined): Pins { return pinsOf(test, text, this.content, this.fnOf) }
 
   /** After `checkName(name)` that throws for anything else, `name` is what it wants. */
-  private asserted(def: ModuleFn, argNodes: Node[], env: Env) {
+  private asserted(def: ModuleFn, argNodes: Node[], env: Env, hosts = true) {
     const at = this.project.asserts.get(def.node) ?? assertedParams(def.node, text, this.project.contents.get(def.file) ?? "", this.fnOf)
     this.project.asserts.set(def.node, at)
     for (const i of at) if (argNodes[i]?.type === "Identifier" && env.has(String(argNodes[i].name))) env.set(String(argNodes[i].name), [])
     // assertAllowedRemoteUrl(url): throws after a look at the host.
-    const name = String((def.node.id as Node | undefined)?.name ?? "")
-    if (/^(?:assert|ensure|validate|check|verify|require)/i.test(name) && (SITE_CHECK.test(name) || /url|host|origin/i.test(name)) && argNodes[0]?.type === "Identifier" && env.get(String(argNodes[0].name))?.length) {
+    const name = String((def.node.id as Node | undefined)?.name ?? (def.node.key as Node | undefined)?.name ?? "")
+    // assertSafeAppId(id) { if (!isValidAppId(id)) throw … }: a check on a name that we cannot follow to its end.
+    if (/^(?:assert|ensure|require|validate|check|verify)_?(?:Is)?(?:Safe|Valid|Allowed|Known)\w*(?:Id|Name|Path|Slug|Key|File|Filename|Segment|Component)s?$/.test(name) && argNodes[0]?.type === "Identifier" && env.get(String(argNodes[0].name))?.length &&
+      /\bif\s*\(\s*!?[^;]{0,200}\bthrow\b/.test((this.project.contents.get(def.file) ?? "").slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))))
+      env.set(String(argNodes[0].name), makeSafe(env.get(String(argNodes[0].name))!, ["file"]).map((f) => ({ ...f, doubt: true })))
+    if (hosts && /^(?:assert|ensure|validate|check|verify|require)/i.test(name) && (SITE_CHECK.test(name) || /url|host|origin/i.test(name)) && argNodes[0]?.type === "Identifier" && env.get(String(argNodes[0].name))?.length) {
       const body = (this.project.contents.get(def.file) ?? "").slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))
       if (readsHost(body) && /\bthrow\b/.test(body)) { const k = String(argNodes[0].name); env.set(k, makeSafe(env.get(k)!, ["ssrf", "redirect"])) }
     }
@@ -739,6 +790,12 @@ class Ctx {
           if (id?.type === "Identifier") {
             const ent = init && this.nest ? this.entity(init) : undefined
             if (this.nest) this.scope.set(String(id.name), ent ?? null)
+            // `const request = parseOpen(message)`, `const req = { url, method }`: ours, whatever it is called.
+            const made = init?.type === "AwaitExpression" ? (init.argument as Node) : init
+            if (/^_?req(?:uest)?$/.test(String(id.name))) {
+              if (made?.type === "ObjectExpression" || made?.type === "CallExpression" && !/\b(?:_?req|ctx|context|c|event|args|arguments|http)\b|[rR]equest/.test(text(made.callee as Node) + " " + ((made.arguments as Node[]) ?? []).map((a) => text(a)).join(" "))) this.reqNames.add(`!${id.name}`)
+              else this.reqNames.delete(`!${id.name}`)
+            }
           } else if (id?.type === "ObjectPattern" && init && this.nest) {
             const from = this.entity(init)
             for (const p of (id.properties as Node[]) ?? []) {
@@ -1015,7 +1072,7 @@ class Ctx {
     const reqIdx = parts.findIndex((p, i) => (REQ_NAME.test(p) && i <= 1) || (i === 0 && this.reqNames.has(p)) || (i === 1 && parts[0] === "this" && /^(?:ctx|request|req)$/.test(p)))
     // `const context = {}`: ours, whatever it is called.
     if (reqIdx === 0 && /^(?:ctx|context)$/.test(parts[0]!) && mentions(this.content, `\\b(?:const|let|var)\\s+${parts[0]}\\s*=\\s*\\{`)) return []
-    if (reqIdx >= 0) {
+    if (reqIdx >= 0 && !(reqIdx === 0 && this.reqNames.has(`!${parts[0]}`))) {
       const rest = parts.slice(reqIdx + 1).filter((p) => p !== "request" && p !== "nextUrl" && p !== "req")
       // h3: event.context.params.
       if (rest[0] === "context" && rest[1] === "params") return this.fact(t, n)
@@ -1045,6 +1102,13 @@ class Ctx {
   }
 
   expr(n: Node | undefined, env: Env): Value {
+    const v = this.value(n, env)
+    if (!v.length || n!.type !== "MemberExpression") return v
+    // `new URL(x).pathname` has its dots resolved.
+    return this.pinned.has(`path:${text(n)}`) || /\.pathname$/.test(text(n)) && v.every((f) => f.steps.some((s) => /(?:^|[ .])URL\(\)$/.test(s.text))) ? flat(v) : v
+  }
+
+  private value(n: Node | undefined, env: Env): Value {
     if (!n || !this.spend()) return []
     switch (n.type) {
       case "Identifier": return env.get(String(n.name)) ?? []
@@ -1067,7 +1131,8 @@ class Ctx {
         const got = obj.length && obj.some((f) => f.field) && !n.computed ? this.entity(n) : undefined
         if (got?.t === "fn" && got.def.cls && got.def.node.kind === "get") return this.invoke(got.def, [], [], this.step(n, text(n)), { value: obj.filter((f) => f.field) })
         // `.length` and friends carry no text.
-        const prop = !n.computed ? String((n.property as Node)?.name ?? "") : ""
+        const at = n.property as Node
+        const prop = !n.computed ? String(at?.name ?? "") : at?.type === "NumericLiteral" && obj.some((f) => /^\d+$/.test(f.field ?? "")) ? String(at.value) : ""
         if (/^(?:length|size|byteLength)$/.test(prop)) return []
         // An uploaded file's temporary path, bytes and size are the server's; its name is the client's.
         if (TEMP_FILE.test(prop) && obj.some((f) => UPLOADED.test(f.src))) return obj.filter((f) => !UPLOADED.test(f.src))
@@ -1080,7 +1145,8 @@ class Ctx {
         const quasis = (n.quasis as Node[]) ?? []
         const lit = (i: number) => (quasis[i]?.value as { cooked?: string })?.cooked ?? ""
         const v = merge(...((n.expressions as Node[]) ?? []).map((e, i) => {
-          const x = this.expr(e, env)
+          let x = this.expr(e, env)
+          if (x.length && (i ? !this.expr(((n.expressions as Node[]) ?? [])[0], env).length || !!lit(0).trim() : !/^[\s/\\]*$/.test(lit(0)))) x = underOurs(x)
           const out = fixed ? makeSafe(x, ["ssrf", "redirect"]) : after(x, quasis.slice(0, i + 1).map((_q, k) => lit(k)).join("\0"))
           if (i === 0 && !lit(0).trim() && !x.length && !/^:?\/\//.test(lit(1)) && !/^['"]?$/.test(text(e))) fixed = true
           return out
@@ -1099,9 +1165,10 @@ class Ctx {
       }
       case "BinaryExpression": {
         const l = this.expr(n.left as Node, env)
-        const r = this.expr(n.right as Node, env)
+        let r = this.expr(n.right as Node, env)
         if (n.operator !== "+") return []
         const left = n.left as Node
+        if (!l.length && r.length && !(left.type === "StringLiteral" && /^[\s/\\]*$/.test(String(left.value)))) r = underOurs(r)
         const ownBase = !l.length && r.length && !/^:?\/\/$/.test(literalAll(left).trim().slice(-3)) && left.type !== "StringLiteral" && !(literalLead(left) && !/^https?:\/\/[^/]+\//.test(literalLead(left)))
         return this.pasted(merge(l, ownBase ? makeSafe(r, ["ssrf", "redirect"]) : after(r, shape(left))), n)
       }
@@ -1277,7 +1344,7 @@ class Ctx {
     const method = ct.split(".").pop() ?? ""
     const recvNode = callee?.type === "MemberExpression" || callee?.type === "OptionalMemberExpression" ? (callee.object as Node) : undefined
     const recv = ent?.t === "lib" ? ct.split(".").slice(0, -1).join(".") : recvNode ? text(recvNode) : ""
-    const recvVal = recvNode ? this.expr(recvNode, env) : []
+    let recvVal = recvNode ? this.expr(recvNode, env) : []
     // `new Function(x)()`, `_.template(x)(data)`: what is called is made by another call.
     if (/^(?:New|Call|OptionalCall|Await)Expression$/.test(String(callee?.type))) this.expr(callee, env)
     if (callee?.type === "Import") { if (!isData(argNodes[0])) this.sink("code", args[0] ?? [], n, "import()"); return [] }
@@ -1329,6 +1396,8 @@ class Ctx {
     if (method === "matchedData" && this.isReq(argNodes[0])) return this.fact(`${method}(${text(argNodes[0])})`, n)
     // Oak: `await ctx.request.body.json()`, `ctx.request.body({ type: "json" }).value`.
     if (/^(?:json|text|form|formData|value)$/.test(method) && /^(?:ctx|context)\.request\.body$/.test(recv)) return this.fact(`${recv}.${method}()`, n)
+    // Next hands out the segments of the address still encoded: `/${orgId}/tasks` stays on the site.
+    if (/(?:^|\.)useParams$/.test(ct) && /['"]next\/navigation['"]/.test(this.content)) return makeSafe(this.fact(`${method}()`, n, { client: true }), ["redirect"])
     if (/(?:^|\.)useSearchParams$/.test(ct) || /(?:^|\.)useParams$/.test(ct)) return this.fact(`${method}()`, n, { client: true })
 
     if (CLEAN_FUNCS.test(ct)) return []
@@ -1345,7 +1414,9 @@ class Ctx {
       // Ours to read: where an address may go is tried out at the end, the rest is taken on trust.
       if (own?.t === "fn") {
         const asked = (v: Value): Value => makeSafe(v, ["file", "cmd", "xss", "code", "sql", "nosql"]).map((f) => ({ ...f, doubt: true }))
-        return asked(this.invoke(own.def, args.map(asked), [], line))
+        const ret = asked(this.invoke(own.def, args.map(asked), [], line))
+        this.asserted(own.def, argNodes, env, false)
+        return ret
       }
       if (!shape) return withStep(makeSafe(merge(...args, recvVal), ["file", "cmd", "xss", "redirect", ...(/[eE]scape/.test(method) ? ["sql" as Kind] : [])]), line)
       return withStep(merge(...args), line)
@@ -1368,6 +1439,18 @@ class Ctx {
       // get(body, 'a.b'): that field.
       const at = /(?:^|[./])get$/.test(ct) && argNodes[1]?.type === "StringLiteral" ? String(argNodes[1].value).split(".") : undefined
       return withStep(at ? at.reduce((v, k) => pick(v, k), args[0] ?? []) : whole, line)
+    }
+    if (/^(?:decodeURIComponent|decodeURI|unescape|querystring\.unescape)$/.test(ct) && args[0]?.some((f) => f.flat || f.norm)) args[0] = args[0].map((f) => ({ ...f, flat: undefined, norm: undefined }))
+    const pathFn = /^path\.(?:posix\.|win32\.)?(join|resolve|normalize)$/.exec(ct)?.[1]
+    if (pathFn && args.some((a) => a.length)) {
+      const first = argNodes[0], rooted = literalLead(first).startsWith("/") && !(first?.type === "StringLiteral" && args.length < 2)
+      for (const [i, a] of args.entries()) {
+        if (!a?.length) continue
+        // join("/", x), normalize("/" + x): above the root there is nothing to climb to.
+        const settled = rooted && (first?.type === "StringLiteral" ? String(first.value) === "/" : /^\/$/.test(literalLead(first))) || a.every((f) => f.flat)
+        const ours = i > 0 && !args[0]?.length && !(first?.type === "StringLiteral" && /^[/\\]*$/.test(String(first.value)))
+        args[i] = a.map((f) => ({ ...f, under: undefined, norm: pathFn === "normalize" || undefined, flat: settled || undefined, ...(pathFn === "join" && ours && f.flat ? { safe: new Set<Kind>([...f.safe, "file"]) } : {}) }))
+      }
     }
     // path.posix.join(basePath, req.path): ours comes first, and `//` is folded.
     if (/^path\.(?:posix\.)?join$/.test(ct) && argNodes.length > 1 && !args[0]?.length && !(argNodes[0]?.type === "StringLiteral" && argNodes[0].value === "")) return withStep(makeSafe(merge(...args), ["redirect"]), line)
@@ -1437,6 +1520,18 @@ class Ctx {
 
     // ids.split(',').map(Number)
     if (method === "map" && /^(?:Number|parseInt|parseFloat|Boolean|BigInt|encodeURIComponent)$/.test(text(argNodes[0] ?? n))) return []
+    if (/^replace(?:All)?$/.test(method) && recvVal.length && argNodes.length === 2) {
+      const re = argNodes[0].type === "RegExpLiteral" ? String(argNodes[0].pattern) : undefined, every = method === "replaceAll" || /g/.test(String(argNodes[0].flags ?? ""))
+      const what = argNodes[0].type === "StringLiteral" ? String(argNodes[0].value) : undefined, by = argNodes[1].type === "StringLiteral" ? String(argNodes[1].value) : "/"
+      // Without a slash it names something in the folder it is put in.
+      if (every && !/[/\\]/.test(by) && (what === "/" || re !== undefined && /^\[(?!\^)[^\]]*\/[^\]]*\]\+?$|^\\?\/\+?$/.test(re))) return withStep(makeSafe(recvVal, ["file"]), line)
+      // No two dots are left. Of `../` something is: `....//`.
+      if (every && !/[./\\]/.test(by) && (what === ".." || /^\(?(?:\\\.\\\.|\\\.\{2,\}|\\\.\\\.\+)\)?$/.test(re ?? ""))) return withStep(flat(recvVal), line)
+      // path.normalize(x).replace(/^(\.\.[\/\\])+/, ''): the dots stood at the start.
+      if (by === "" && re !== undefined && /^\^?\((?:\?:)?\\\.\\\.[^a-zA-Z0-9]*\)[+*]$/.test(re) && recvVal.every((f) => f.norm)) return withStep(flat(recvVal), line)
+      // Taking something else out can bring two dots together: `.x.`.
+      if (by === "" && !/^\^|\$$/.test(re ?? "^") && recvVal.some((f) => f.flat)) recvVal = recvVal.map((f) => ({ ...f, flat: undefined }))
+    }
     // name.replace(/[^\w.-]/g, '_'): a character allowlist leaves nothing to inject.
     if (/^replace(?:All)?$/.test(method) && recvVal.length && argNodes[0]?.type === "RegExpLiteral") {
       const pat = String(argNodes[0].pattern), all = /g/.test(String(argNodes[0].flags ?? "")) || /\]\+$/.test(pat)
@@ -1455,11 +1550,15 @@ class Ctx {
       const from = method === "exec" ? args[0] ?? [] : recvVal
       const regex = reNode.type === "RegExpLiteral" || reNode.type === "NewExpression" && text(reNode.callee as Node) === "RegExp" || /(?:^|[._])(?:re|rx|regexp?|pattern)$|(?:Re|Regexp?|RegExp|Pattern|RE)$|^[A-Z][A-Z0-9_]+$/.test(text(reNode))
       if (from.length && (regex || method !== "exec")) {
-        const pat = reNode.type === "RegExpLiteral" ? String(reNode.pattern) : ""
-        const groups = pat.match(/\((?!\?[:=!])(?:\?<\w+>)?[^()]*\)/g) ?? []
-        if (groups.length && groups.every((g) => NARROW_GROUP.test(g))) return []
+        const pat = reNode.type === "RegExpLiteral" ? String(reNode.pattern) : reNode.type === "Identifier" ? constPattern(String(reNode.name), this.content) ?? "" : ""
+        const groups = groupsOf(pat), open = groups.map((g, i) => (NARROW_GROUP.test(g) ? -1 : i)).filter((i) => i >= 0)
+        if (groups.length && !open.length) return []
         // `([^/]+)` of the raw URL holds no slash: it names a file in its folder, unless it is decoded afterwards.
         if (groups.length && !/decodeURI/.test(this.content) && groups.every((g) => NARROW_GROUP.test(g) || /^\((?:\?<\w+>)?\[\^[^\]]*\/[^\]]*\][+*]\??\)$/.test(g))) return withStep(makeSafe(from, ["file"]), line)
+        // Each group by its number: `m[1]` of `(\w+):(.*)` carries nothing.
+        const all = method === "match" && reNode.type === "RegExpLiteral" && String(reNode.flags ?? "").includes("g")
+        if (open.length && open.length < groups.length && !all) return merge(...[0, ...open.map((i) => i + 1)].map((i) => under(withStep(pick(from, undefined), line), String(i))),
+          ...open.map((i) => /^\(\?<(\w+)>/.exec(groups[i]!)?.[1]).filter((x) => !!x).map((x) => under(withStep(pick(from, undefined), line), `groups.${x}`)))
         return withStep(from, line)
       }
     }
@@ -1565,20 +1664,22 @@ class Ctx {
     }
     if (!ours && /^(?:where|andWhere|orWhere|having|orderBy|addOrderBy|select|addSelect|leftJoin|innerJoin)$/.test(method) && /createQueryBuilder|(?:^|\.)(?:qb|queryBuilder|query)$/.test(recv) && /^(?:TemplateLiteral|BinaryExpression)$/.test(String(node0?.type))) this.sink("sql", a0, n, `${method}()`)
     const filter = operators(a0, this.listing(n, method, node0))
+    // `Audit.find = async (filter) => …`: a method of the project's own, not the driver's.
+    const ownFind = /^[A-Z]\w*$/.test(recv) && this.project.assigned(`${recv}.${method}`)
     // NoSQL: the whole request object as the filter
-    if (/^(?:find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|deleteOne|deleteMany|countDocuments|exists|where)$/.test(method) &&
+    if (!ownFind && /^(?:find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|deleteOne|deleteMany|countDocuments|exists|where)$/.test(method) &&
       node0 && (node0.type === "MemberExpression" || node0.type === "Identifier") && filter.some((f) => /\.(?:body|query)$/.test(f.src)) &&
       /(?:collection|Collection|model|Model|db\.|^[A-Z]\w*$)/.test(recv))
       this.sink("nosql", filter, n, `${method}()`)
     // A filter object whose field is a raw request value: the client can send { "$ne": null } in its place.
-    if (/^(?:find|findOne|findOneAndUpdate|findOneAndDelete|update|updateOne|updateMany|deleteOne|deleteMany|remove|countDocuments|exists)$/.test(method) &&
+    if (!ownFind && /^(?:find|findOne|findOneAndUpdate|findOneAndDelete|update|updateOne|updateMany|deleteOne|deleteMany|remove|countDocuments|exists)$/.test(method) &&
       node0?.type === "ObjectExpression" && /(?:collection|Collection|model|Model|db\.|\bUser|\bProduct|\bReview)/.test(recv) &&
       ((node0.properties as Node[]) ?? []).some((p) => /^(?:MemberExpression|Identifier)$/.test(String((p.value as Node)?.type)) && /\.(?:body|query)\./.test(text(p.value as Node))))
       this.sink("nosql", filter.filter((f) => /\.(?:body|query)\./.test(f.src)), n, `${recv}.${method}({ field: request value })`)
 
     // The same through a variable: `const { token } = req.body; User.findOne({ token })`. Shown where the operator
     // decides something: a secret that has to match, or everything that gets changed or removed at once.
-    else if (/^(?:find|findOne|findOneAndUpdate|findOneAndDelete|findOneAndRemove|updateMany|deleteMany)$/.test(method) && /^(?:ObjectExpression|Identifier)$/.test(node0?.type ?? "") &&
+    else if (!ownFind && /^(?:find|findOne|findOneAndUpdate|findOneAndDelete|findOneAndRemove|updateMany|deleteMany)$/.test(method) && /^(?:ObjectExpression|Identifier)$/.test(node0?.type ?? "") &&
       /(?:collection|Collection|model|Model|\bdb\.|^[A-Z]\w*$)/.test(recv) && this.project.mongo)
       this.sink("nosql", filter.filter((f) => !f.client && !f.origin && f.field && !/^(?:where|include|attributes)\b/.test(f.field) && /\.(?:body|query)(?:\.\w|$)/.test(f.src) &&
         (/Many$/.test(method) || /(?:token|passw(?:or)?d|pass|otp|secret|pin|api_?key|(?:reset|verif\w*|invite|activation|confirm\w*)_?(?:code|key|hash))$/i.test(f.field))), n, `${recv.length > 30 ? "" : recv}.${method}({ field: request value })`)
@@ -1633,13 +1734,15 @@ class Ctx {
       const target = /^(?:copyFile|copyFileSync|rename|renameSync|move|copy|cp|cpSync)$/.test(method) ? merge(a0, args[1] ?? []) : a0
       if (target.length) this.sink("file", target, n, `${recv}.${method}()`)
     }
-    if (/^(?:sendFile|download|sendfile)$/.test(method) && /^(?:res|response|reply|ctx|this\.res)(?:$|\.)/.test(recv) && a0.length && !this.confined(argNodes)) this.sink("file", a0, n, `${recv}.${method}()`)
+    if (/^(?:sendFile|download|sendfile)$/.test(method) && /^(?:res|response|reply|ctx|this\.res)(?:$|\.)/.test(recv) && a0.length && !this.confined(argNodes))
+      // Express refuses a path with `..` in it: only one that was joined or resolved before gets out of the folder.
+      this.sink("file", method !== "download" && /^(?:res|response|this\.res)$/.test(recv) ? a0.filter((f) => !f.under) : a0, n, `${recv}.${method}()`)
     if (!ent && /^(?:readFile|readFileSync|createReadStream|writeFile|writeFileSync|unlink|unlinkSync)$/.test(ct) && /from\s+['"](?:node:)?fs(?:\/promises)?['"]|require\(\s*['"](?:node:)?fs/.test(this.content) && a0.length)
       this.sink("file", a0, n, `${ct}()`)
     if (/^Bun\.(?:file|write)$|^Deno\.(?:readFile|readTextFile|writeFile|writeTextFile|remove|open)$/.test(ct) && a0.length) this.sink("file", a0, n, `${ct}()`)
 
     if (/^(?:rimraf|rimraf\.sync|del|del\.sync|(?:fs-)?jetpack\.\w+|fs-jetpack\.\w+)$/.test(ct) && !ours) this.sink("file", a0, n, `${ct}()`)
-    if (isNew && /^(?:AdmZip|adm-zip)$/.test(ct)) this.sink("file", a0.filter((f) => !/files?/.test(f.src)), n, `new ${ct}()`)
+    if (isNew && /^(?:AdmZip|adm-zip)$/.test(ct)) this.sink("file", a0.filter((f) => !/files?/.test(f.src) && !f.steps.some((s) => /Buffer\.from\(|[bB]uffer\(\)$/.test(s.text))), n, `new ${ct}()`)
     // A driven browser writes and reads files of the machine it runs on: a saved download, a screenshot, a file put into a form.
     if (method === "saveAs" && /download/i.test(recv) && a0.length) this.sink("file", a0, n, `${recv}.saveAs()`)
     if ((method === "setInputFiles" || (method === "setFiles" && /chooser/i.test(recv))) && args.slice(0, 2).some((a) => a.length)) this.sink("file", merge(...args.slice(0, 2)), n, `${recv.length > 30 ? "locator" : recv}.${method}()`)
@@ -1799,6 +1902,8 @@ class Ctx {
       if (f.origin === "lib" && (!(kind === "cmd" || kind === "code" || kind === "sql") || !f.str)) continue
       // A browser source only matters for browser sinks; the server never sees location.hash.
       if (f.client && !(kind === "xss" || kind === "redirect" || kind === "code")) continue
+      // NextResponse.redirect(request.url): once more to the same address.
+      if (kind === "redirect" && /^(?:req|request)\.url$/.test(f.src) && f.steps.length < 2) continue
       // The page's own URL, whole (request.url, location.href, req.path): forwarding or rebuilding it
       // stays on our site / our upstream. Only a parameter taken out of it chooses a target.
       // Except a redirect that starts with the raw path: `//evil.com/` is a path here and another site to the browser.
@@ -1837,7 +1942,9 @@ function guardedBy(window: string, key: string, kind: Kind, content = window): b
   if (k.length > 1 && kind !== "xss" && new RegExp(`\\b(?:is|has|assert|ensure|check|validate|verify|guard|require|reject|block|match)\\w*(?:Safe|Allow|Valid|Trust|Local|Private|Internal|Public|Within|Inside|Relative|Same|Origin|Host|Domain|Url|URL|Path|Redirect|Ssrf|SSRF|Permitted|Name|Id)\\w*\\s*\\([^;{}]{0,120}\\b${k}\\b`).test(window)) return true
   // `if (typeof req.body.id !== 'string')`: an operator object cannot get past a type check.
   if (kind === "nosql" && key && new RegExp(`typeof\\s+[\\w.]*\\b${key.replace(/[^\w]/g, "")}\\b\\s*!==?\\s*['"]string`).test(window)) return true
-  if ((kind === "file") && /\.startsWith\s*\(|path\.relative\s*\(|includes\s*\(\s*['"]\.\.['"]|isPathInside|isSubPath|realpath/.test(window)) return true
+  // Checked first and decoded afterwards: `..%2f` passes.
+  if (kind === "file" && /includes\s*\(\s*['"]\.\.['"][^]*\bdecodeURI/.test(window) && !/\.startsWith\s*\(|path\.relative\s*\(|isPathInside|isSubPath|realpath/.test(window)) return false
+  if ((kind === "file") && /\.startsWith\s*\(|path\.relative\s*\(|includes\s*\(\s*['"]\.\.['"]|\.indexOf\s*\([^\n]*\)\s*===?\s*0\b|\.indexOf\s*\([^\n]*\)\s*!==?\s*0\b[^}]*?\b(?:return|throw|exit|next|continue|break)\b|\bdirname\s*\([^\n]*\)\s*[!=]==?|isPathInside|isSubPath|realpath/.test(window)) return true
   // The connection goes to an address that was looked up and checked first: `connect: { lookup: pinnedLookup(host, addresses) }`.
   if (kind === "ssrf" && /\blookup\s*:|\b(?:pinned|guarded|safe)\w*Lookup\b|\bvet\w*\s*\(/.test(window)) return true
   if (kind === "redirect" && pinnedSite(window)) return true

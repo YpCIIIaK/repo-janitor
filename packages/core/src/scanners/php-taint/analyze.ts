@@ -1031,7 +1031,7 @@ export class Project {
     for (const defs of this.methods.values()) for (const d of defs) {
       const name = nameOf(d.node.name)
       // Yii: actionShow($id) reads its parameters from the query string.
-      if (/^action[A-Z]/.test(name) && /\b(?:yii|craft)\\/.test(d.content) && /\bextends\s+\\?[\w\\]*Controller\b/.test(d.content))
+      if (/^action[A-Z]/.test(name) && /\b(?:yii|craft)\\/.test(d.content) && !/\b(?:yii|craft)\\console\\Controller\b/.test(d.content) && /\bextends\s+\\?[\w\\]*Controller\b/.test(d.content))
         for (const i of action(d).text) (d.route ??= new Map()).set(i, { name: d.params[i], path: true })
       const whole = controllerArgs(name, String(d.node.visibility ?? ""), d.content)
       if (whole !== null && !d.route) for (const i of action(d).text) (d.route ??= new Map()).set(i, { name: d.params[i], path: whole })
@@ -1669,7 +1669,7 @@ class Ctx {
       const at = test.variables[0]
       const k = /^(?:variable|offsetlookup|propertylookup)$/.test(at.offset?.kind) ? keyOf(this.unwrap(at.offset)) : null
       const base = exprText(at.what)
-      return k && !/^\$_|\[/.test(base) && (at.what?.kind === "staticlookup" || at.what?.kind === "name" || at.what?.kind === "call" && at.what.what?.kind === "name" && !!this.project.lookup(lower(nameOf(at.what.what)), false) || KNOWN_MAP.test(base) || new RegExp(`${base.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\[|array\\()\\s*['"]`).test(this.content)) ? { whenTrue: [k], whenFalse: [] }
+      return k && !/^\$_|\[/.test(base) && (at.what?.kind === "staticlookup" || at.what?.kind === "name" || at.what?.kind === "call" && at.what.what?.kind === "name" && !!this.project.lookup(lower(nameOf(at.what.what)), false) || at.what?.kind === "call" && at.what.what?.kind === "propertylookup" && at.what.what.what?.name === "this" && !at.what.arguments?.length && !/request|input|query|params|post|data/i.test(nameOf(at.what.what.offset)) || KNOWN_MAP.test(base) || new RegExp(`${base.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\[|array\\()\\s*['"]`).test(this.content)) ? { whenTrue: [k], whenFalse: [] }
         // $manifest = $this->getManifest(); isset($manifest[$tag]): a list of theirs or of ours, a doubt.
         : k && /^\$[\w>-]+(?:\[[^\]]*\])?$/.test(base) && !/^\$_|^\$(?:GLOBALS|request|req|input|post|get|params?|args|data)\b/i.test(base) ? { whenTrue: [`vet:${k}`], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
     }
@@ -1677,6 +1677,16 @@ class Ctx {
     if (test.kind === "call" && test.arguments?.length && /^(?:is|has)_?(?:a_?)?(?:supported|allowed|valid|known|whitelisted|permitted|available|existing)_?(?:\w*_?(?:lang\w*|locale|theme|template|module|page|action|type|format|extension|name|key|code))?$/i.test(nameOf(test.what?.offset ?? test.what))) {
       const k = keyOf(this.unwrap(test.arguments[0]))
       if (k) return { whenTrue: [`path:${k}`, `vet:${k}`], whenFalse: [] }
+    }
+    // PathUtil::isInside($real, $dir), string_starts_with($real, $dir): the same as str_starts_with() on a path.
+    const says = test.kind === "call" && test.arguments?.length === 2 ? nameOf(test.what?.offset ?? test.what) : ""
+    if (/^(?:(?:string|str)_?)?starts_?with$/i.test(says) && lower(says) !== "str_starts_with") {
+      const k = this.startPin(test.arguments, test)
+      if (k) return { whenTrue: [k], whenFalse: [] }
+    }
+    if (/^(?:is_?)?(?:path_?)?(?:inside|within|contained_?in)(?:_?(?:dir(?:ectory)?|folder|root|base|path))?$/i.test(says)) {
+      const ks = test.arguments.map((a: Node) => keyOf(this.unwrap(a))).filter((x: string | null): x is string => !!x)
+      if (ks.length) return { whenTrue: ks.flatMap((k: string) => [`path:${k}`, `vet:${k}`]), whenFalse: [] }
     }
     // if (!$this->isValidFilename($name)) return: how good the check is, we do not know; that there is one, we do.
     if (test.kind === "call" && VETS.test(nameOf(test.what?.offset ?? test.what)) && !VALIDATORS.has(lower(nameOf(test.what)))) {
@@ -2102,7 +2112,8 @@ class Ctx {
         // $upload->tmp_name: where PHP put it.
         if (n.kind === "propertylookup" && n.offset?.name === "tmp_name") return []
         if (n.kind !== "staticlookup" && n.what?.kind !== "variable" || (n.what?.kind === "variable" && n.what.name !== "this")) {
-          const inner = this.expr(n.what, env)
+          // $request->route('post')->url: a parameter with properties is a model the router has looked up.
+          const inner = this.expr(n.what, env).filter((f) => !(n.kind !== "staticlookup" && /->route\('/.test(f.src ?? "")))
           const taken = take(inner, typeof n.offset?.name === "string" ? n.offset.name : null)
           if (taken.length) return withStep(taken, this.step(n, exprText(n)))
         }
@@ -2539,6 +2550,8 @@ class Ctx {
       }
       // Request input
       // `$this->files->get($path)` is Laravel's filesystem, not the request's uploads.
+      // Laravel fills `attributes` from its own middleware (Symfony puts the route's parameters there).
+      if (/request(?:\(\))?->attributes$/i.test(recv) && /\bIlluminate\\/.test(this.content)) return []
       if (SOURCE_METHODS.has(method) && REQUEST_RECEIVER.test(recv) && !(/->files$/i.test(recv) && !/req/i.test(recv))) {
         const label = `${recv}->${nameOf(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`
         // phpBB: a number by default gives a number back.
@@ -2552,8 +2565,6 @@ class Ctx {
         // Letters, digits, dots, dashes, underscores; no dot in front. It can still name a class or a function.
         return /^(?:cmd|word|alnum)$/.test(filter) ? makeSafe([fact], [...ALL_SAFE].filter((k) => k !== "code")) : [fact]
       }
-      // Laravel fills `attributes` from its own middleware (Symfony puts the route's parameters there).
-      if (/request->attributes$/i.test(recv) && /\bIlluminate\\/.test(this.content)) return []
       if (SOURCE_METHODS.has(method) && /->(?:query|request|attributes|cookies|headers)$/i.test(recv) && /request/i.test(recv)) {
         const label = `${recv}->${nameOf(what.offset)}()`
         return [{ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: false }]
@@ -2696,6 +2707,8 @@ class Ctx {
         this.sink("ssrf", args[urlArg] ?? [], argNodes[urlArg], n, `${recv}->${method}()`)
         return []
       }
+      // Joomla: ArrayHelper::toInteger($ids) changes the list itself.
+      if (method === "tointeger" && /ArrayHelper$/.test(recv)) { const k = keyOf(argNodes[0]); if (k) this.validate(env, [k]); return [] }
       if (method === "fromshellcommandline") this.sink("cmd", args[0] ?? [], argNodes[0], n, "Process::fromShellCommandline()")
       if (method === "load" && args[0]?.length && (/^domdocument$/i.test(shortName(this.classOf(what.what) ?? "")) || new RegExp(`${recv.replace(/\W/g, "\\$&")}\\s*=\\s*new\\s+\\\\?DOMDocument\\b`, "i").test(this.content))) this.readSink(args[0], argNodes[0], n, `${recv}->load()`)
       // Yii: redirect(['update', 'id' => $id]) names a route of the application.
@@ -2753,15 +2766,15 @@ class Ctx {
     }
     if ((fn === "wp_insert_user" || fn === "wp_update_user" || fn === "wp_insert_post" || fn === "wp_update_post") && argNodes[0]) {
       // The whole request array as the object's fields: the client picks role / post_author / ID.
-      const whole = (args[0] ?? []).filter((f) => f.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f.src))
+      const entries: Node[] | null = argNodes[0].kind === "array" && argNodes[0].items?.length && argNodes[0].items.every((i: Node) => i?.kind === "entry" && i.key?.kind === "string") ? argNodes[0].items : null
+      const whole = (entries ? [] : args[0] ?? []).filter((f) => f.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f.src))
       if (whole.length) this.sink("privesc", whole, argNodes[0], n, `${label} with the whole request`)
       // A role entry chosen by the request.
       const target = keyOf(argNodes[0])
       const roleNode = argNodes[0].kind === "array" ? argNodes[0].items?.find((i: Node) => i?.kind === "entry" && i.key?.kind === "string" && /^(?:role|user_level|wp_capabilities)$/.test(i.key.value))?.value : null
       const role = roleNode ? this.expr(roleNode, env) : target ? env.get(`${target}[role]`) ?? [] : []
       // ['ID' => $own, 'display_name' => $name]: a name changes, not who gets into the account.
-      if (fn === "wp_update_user" && argNodes[0].kind === "array" && argNodes[0].items?.length && argNodes[0].items.every((i: Node) => i?.kind === "entry" && i.key?.kind === "string") &&
-        !argNodes[0].items.some((i: Node) => /^(?:ID|user_login|user_pass|user_email|role|user_activation_key)$/.test(i.key.value) && this.expr(i.value, env).length)) return []
+      if (fn === "wp_update_user" && entries) args[0] = merge(...entries.filter((i) => /^(?:ID|user_login|user_pass|user_email|role|user_activation_key)$/.test(i.key.value)).map((i) => this.expr(i.value, env)))
       if (role.length && fn.includes("user")) this.sink("privesc", role, roleNode ?? argNodes[0], n, `${label} role`)
     }
     if (fn === "define" && argNodes[0]?.kind === "string") {
@@ -2936,7 +2949,7 @@ class Ctx {
     // nv_redirect_decrypt($x) opens only what was sealed here. openssl_decrypt() itself takes any key.
     if (/(?:^|_)decrypt/.test(fn) && !/^(?:openssl|mcrypt|sodium)_/.test(fn)) return withStep(makeSafe(merge(...args), ["vetted"]), { line, text: label, file: this.file })
     if (/^safe(?:_\w*(?:url|redirect|path|file)|[A-Z]\w*(?:Url|Redirect|Path|File))/.test(nameOf(what))) return withStep(makeSafe(merge(...args), ["file", "include", "redirect"]), { line, text: label, file: this.file })
-    if (/^(?:sanitize|resolve|clean|validate|normali[sz]e|whitelist|allowlist)_/i.test(fn) || /^(?:sanitize|validate|normali[sz]e)[A-Z]/.test(nameOf(what))) return withStep(makeSafe(merge(...args), ["xss", "file", "include", "redirect"]), { line, text: label, file: this.file })
+    if (!(fn in SANITIZERS) && (/^(?:sanitize|resolve|clean|validate|normali[sz]e|whitelist|allowlist)_/i.test(fn) || /^(?:sanitize|validate|normali[sz]e)[A-Z]/.test(nameOf(what)))) return withStep(makeSafe(merge(...args), ["xss", "file", "include", "redirect"]), { line, text: label, file: this.file })
     // Project function
     const def = this.project.lookup(fn, false)
     if (def) {

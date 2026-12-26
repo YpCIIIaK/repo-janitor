@@ -44,12 +44,14 @@ export class UrlTable {
   }
 }
 
+/** `@app.command()` of these is typed at a terminal, by whoever runs the program. */
+const TERMINAL = /^\s*(?:import|from)\s+(?:typer|click|cyclopts|rich_click)\b/m
 const EVENT = /^(?:\w*(?:sio|socketio|socket_io)\w*\.(?:on|event)|\w+\.on_message)$/i
 
 /** `@sio.on(...)`, `@frappe.whitelist()`, `@app.callback(...)`: a function the framework calls with outside data. */
 export function isFramed(decorators: string[], content: string): boolean {
   return decorators.some((d) => EVENT.test(d) || /(?:^|\.)(?:whitelist|call_tool)$/.test(d) || (/(?:^|\.)callback$/.test(d) && /\bdash\b/.test(content)) ||
-    (/(?:^|\.)(?:field|mutation|subscription)$/.test(d) && /\bstrawberry\b/.test(content)) || (/(?:^|\.)command$/.test(d) && /\bdiscord\b/.test(content)))
+    (/(?:^|\.)(?:field|mutation|subscription)$/.test(d) && /\bstrawberry\b/.test(content)) || (/(?:^|\.)command$/.test(d) && /\bdiscord\b/.test(content) && !TERMINAL.test(content)))
 }
 
 export function frameworkParam(fn: string, p: Param, decorators: string[], content: string, cls: string | undefined, bases: string, urls: UrlTable): FrameworkSource | undefined {
@@ -70,7 +72,7 @@ export function frameworkParam(fn: string, p: Param, decorators: string[], conte
   if (has(EVENT)) return { src: `socket message ${name}` }
   if (has(/(?:^|\.)(?:field|mutation|subscription)$/) && /\bstrawberry\b/.test(content)) return { src: `graphql arg ${name}` }
   if (has(/(?:^|\.)callback$/) && /\bdash\b/.test(content)) return { src: `app input ${name}`, weak: true }
-  if (has(/(?:^|\.)command$/) && /\bdiscord\b/.test(content) && index > 0) return { src: `chat command ${name}`, weak: true }
+  if (has(/(?:^|\.)command$/) && /\bdiscord\b/.test(content) && !TERMINAL.test(content) && index > 0) return { src: `chat command ${name}`, weak: true }
   // Falcon: on_get(self, req, resp, name) gets the rest from the URL.
   if (/^on_(?:get|post|put|patch|delete|head)(?:_\w+)?$/.test(fn) && /\bfalcon\b/.test(content) && index > 2 && !ID_NAME.test(name)) return { src: `url parameter ${name}`, segment: true }
   // gr.Interface(fn=f), button.click(f): Gradio calls f with what the visitor typed.

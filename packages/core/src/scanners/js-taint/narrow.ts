@@ -54,6 +54,28 @@ const madeFrom = (name: string, content: string, end: number): string[] => {
   return m ? [m[1]!] : []
 }
 
+/** A pattern that finds a `..` wherever it stands: `/\.\./`, `/(^|[\\/])\.\.([\\/]|$)/`. */
+/** The capturing groups of a pattern, outer before inner, each as it is written. */
+export function groupsOf(pattern: string): string[] {
+  const out: string[] = [], open: number[] = []
+  for (let i = 0, cls = false; i < pattern.length; i++) {
+    const c = pattern[i]
+    if (c === "\\") i++
+    else if (cls) cls = c !== "]"
+    else if (c === "[") cls = true
+    else if (c === "(") { const own = pattern[i + 1] !== "?" || /^\(\?<\w/.test(pattern.slice(i, i + 5)); open.push(own ? out.push(String(i)) - 1 : -1) }
+    else if (c === ")") { const at = open.pop(); if (at !== undefined && at >= 0) out[at] = pattern.slice(Number(out[at]), i + 1) }
+  }
+  return open.length ? [] : out
+}
+
+export function findsDots(pattern: string): boolean {
+  const one = /^\(?(?:\((?:\?:)?\^\|(?:\[[\\/]+\]|\\?\/)\))?\(?(?:\\\.\\\.|\\\.\{2,?\}|\[\.\]\{2,?\})(?:\\?\/|\[[\\/]+\]|\\\\|\((?:\?:)?(?:\[[\\/]+\]|\\?\/|\\\\|\||\$)+\))?\)?$/
+  if (one.test(pattern)) return true
+  // `\.\.|\0`: any branch will do, as long as the bar is not inside a group.
+  return !/[()[\]]/.test(pattern) && pattern.split("|").some((x) => one.test(x))
+}
+
 const last = (name: string) => name.split(".").pop()!.replace(/\$/g, "\\$")
 
 /** `const jobs = new Map()`, `private jobs: Map<string, Job>`, `this.jobs = new Map()`. */
@@ -87,7 +109,9 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     e = strip(e)
     if (!e) return false
     if (LITERAL.test(String(e.type))) return e.value !== ""
-    if (e.type === "TemplateLiteral") return !(e.expressions as Node[])?.length
+    // `${c.id}-logo.png`: a name put together from what is ours.
+    if (e.type === "TemplateLiteral") return !(e.expressions as Node[])?.length || ((e.quasis as Node[]) ?? []).some((q) => /\w/.test(String((q.value as { cooked?: string })?.cooked ?? ""))) &&
+      (e.expressions as Node[]).every((x) => /^\w+\.(?:id|key|name|slug|code)$/.test(text(x)) && !/^(?:req|request|ctx|context|params|query|body|input|data|event|args)\./.test(text(x)))
     return /^[A-Z]\w*\.[A-Z]\w*$|^[A-Z][A-Z0-9_]+$/.test(text(e))
   }
   const list = (e: Node | undefined): boolean => {
@@ -96,8 +120,20 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     if (e.type === "ArrayExpression") return ((e.elements as Node[]) ?? []).every((x) => known(x))
     if (e.type === "NewExpression" && text(e.callee as Node) === "Set") return list((e.arguments as Node[])?.[0])
     if (e.type === "CallExpression" && /^(?:Object\.(?:keys|values)|fs\.readdirSync|readdirSync)$/.test(text(e.callee as Node))) return true
+    // `const names = await readdir(DIR)`
+    if (e.type === "Identifier" && new RegExp(`\\b(?:const|let)\\s+${String(e.name).replace(/\$/g, "\\$")}\\s*=\\s*(?:await\\s+)?(?:\\w+\\.)*readdir(?:Sync)?\\(`).test(content)) return true
+    // this.columns = ['id', 'name']: written down in the class.
+    const own = /^this\.(\w+)$/.exec(text(e))?.[1]
+    if (own && new RegExp(`\\b${own}\\s*(?::[^=\\n;]+)?=\\s*(?:new Set\\(\\s*)?\\[\\s*['"][^\\]]*\\]`).test(content)) return true
     return KNOWN_LIST.test(text(e))
   }
+  /** `x` without a `..` that climbs: `path:x`. */
+  const dotless = (e: Node | undefined): string[] => {
+    e = strip(e)
+    const c = e?.type === "CallExpression" ? (e.callee as Node) : undefined
+    return subject(c?.type === "MemberExpression" && text(c.property as Node) === "split" ? (c.object as Node) : e).filter((k) => !k.startsWith("host:")).map((k) => `path:${k}`)
+  }
+  const isDots = (e: Node | undefined) => e?.type === "StringLiteral" && e.value === ".."
 
   // `const model = this.models().find((m) => m.id === id)`: something of ours was found, so id is one of ours.
   const looked = (e: Node | undefined): Node | undefined => (e && /^(?:Optional)?MemberExpression$/.test(String(e.type)) ? looked(strip(e.object as Node)) : e)
@@ -138,9 +174,20 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
         const pattern = re?.type === "RegExpLiteral" ? String(re.pattern) : re?.type === "Identifier" ? constPattern(String(re.name), content) : undefined
         if (pattern && arg?.type === "Identifier" && text(arg) === text(r) && isNarrow(`^(?:${pattern.replace(/^\^|\$$/g, "")})$`)) return op[0] === "!" ? { yes: [], no: subject(arg) } : { yes: subject(arg), no: [] }
       }
+      // x.indexOf('..') !== -1
+      if (lt?.type === "CallExpression" && /\.indexOf$/.test(text(lt.callee as Node)) && isDots(((lt.arguments as Node[]) ?? [])[0]) && strip(r)?.type === "UnaryExpression") {
+        const names = dotless((lt.callee as Node).object as Node)
+        return op[0] === "!" ? { yes: [], no: names } : { yes: names, no: [] }
+      }
+      // path.basename(x) === x
+      for (const [a, b] of [[l, r], [r, l]].map((x) => x.map(strip))) if (a?.type === "CallExpression" && /(?:^|\.)basename$/.test(text(a.callee as Node)) && text(((a.arguments as Node[]) ?? [])[0]) === text(b))
+        return op[0] === "!" ? { yes: [], no: dotless(b) } : { yes: dotless(b), no: [] }
       const names = known(r) ? subject(l) : known(l) ? subject(r) : []
       return op[0] === "!" ? { yes: [], no: names } : { yes: names, no: [] }
     }
+    // x.indexOf('..') >= 0, > -1
+    const found = strip(l)
+    if (/^>=?$/.test(op) && found?.type === "CallExpression" && /\.indexOf$/.test(text(found.callee as Node)) && isDots(((found.arguments as Node[]) ?? [])[0])) return { yes: [], no: dotless((found.callee as Node).object as Node) }
     if (op === "in" && list(r)) return { yes: subject(l), no: [] }
     return NOTHING
   }
@@ -152,6 +199,12 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
   // `x.startsWith("/api/")`, `x.startsWith("https://ours.com/")`: the site is settled.
   if (method === "startsWith" && args.length === 1 && args[0].type === "StringLiteral" && /^(?:https?:\/\/[^/]+)?\/[\w.-]+\/|^https?:\/\/[^/]+\/$/.test(String(args[0].value)))
     return { yes: subject(on).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
+  if (method === "includes" && args.length === 1 && member && isDots(args[0])) return { yes: [], no: dotless(on) }
+  // x.split('/').some((part) => part === '..')
+  if (method === "some" && args.length === 1 && /Function|Arrow/.test(String(args[0].type)) && /\.split$/.test(text(on?.callee as Node | undefined))) {
+    const says = strip(answer(args[0]))
+    if (says?.type === "BinaryExpression" && /^={2,3}$/.test(String(says.operator)) && (isDots(says.left as Node) || isDots(says.right as Node))) return { yes: [], no: dotless(on) }
+  }
   // FILES.some((f) => f === name)
   if (method === "some" && args.length === 1 && list(on) && /Function|Arrow/.test(String(args[0].type))) {
     const one = ((args[0].params as Node[]) ?? [])[0], says = strip(answer(args[0]))
@@ -168,6 +221,7 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     const pattern = re?.type === "RegExpLiteral" ? String(re.pattern) + (/m/.test(String(re.flags ?? "")) ? "m" : "")
       : re?.type === "Identifier" ? constPattern(String(re.name), content) ?? "" : ""
     const names = subject(method === "test" ? args[0] : on)
+    if (findsDots(pattern)) return { yes: [], no: names.filter((k) => !k.startsWith("host:")).map((k) => `path:${k}`) }
     return isNarrow(pattern) ? { yes: names, no: [] } : isNegated(pattern) ? { yes: [], no: names }
       : fixesSite(pattern) && !pattern.endsWith("m") ? { yes: names.filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] } : NOTHING
   }
@@ -194,6 +248,21 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
 }
 
 /** The fields of `z.object({ … })` that hold no free text: numbers, enums, ids. */
+/** Fields of a class whose class-validator decorators leave no free text: `@IsInt() page: number`. */
+export function dtoFields(name: string, contents: Iterable<string>): Set<string> | null {
+  const head = new RegExp(`\\bclass\\s+${name}\\b[^{]*\\{`)
+  for (const c of contents) {
+    const open = c.includes(`class ${name}`) ? head.exec(c) : null
+    if (!open) continue
+    const body = c.slice(open.index + open[0].length, open.index + 8000).split(/\n\}/)[0]!
+    const out = new Set<string>()
+    for (const m of body.matchAll(/((?:@\w+\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*)+)(?:public\s+|readonly\s+)*(\w+)\s*[?!]?\s*:/g))
+      if (/@Is(?:Int|Number|NumberString|Boolean|BooleanString|Enum|UUID|In|Date|DateString|ISO8601|MongoId|IP|Alpha|Alphanumeric|Positive|Hexadecimal|ULID)\(/.test(m[1]!)) out.add(m[2]!)
+    return out.size ? out : null
+  }
+  return null
+}
+
 export function schemaFields(source: string): Set<string> {
   const out = new Set<string>()
   const open = /\b(?:z|zod|yup|Joi|v|t)\s*\.\s*(?:strict)?[oO]bject\s*\(\s*\{/.exec(source)

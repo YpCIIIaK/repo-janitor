@@ -117,7 +117,7 @@ export const phpTaintScanner: Scanner = {
       // http or https, as a proxy says: it picks no host.
       if (f.kind === "ssrf" && /HTTP_X_FORWARDED_(?:PROTO|SSL|PORT)/.test(f.source)) confidence = "low"
       // Sending the browser back where it came from: an attacker's page would only get its own visitor back.
-      if (f.kind === "redirect" && /HTTP_REFERER/.test(f.source)) confidence = "low"
+      if (f.kind === "redirect" && /HTTP_REFERER|\('referer'\)/i.test(f.source)) confidence = "low"
       // The request path ($_SERVER['REQUEST_URI'], PHP_SELF, PATH_INFO) arrives URL-encoded and
       // mostly flows into the app's own links and same-page redirects: 7 of 7 reviewed were noise.
       if (/REQUEST_URI|getRequestUri\(|getPathInfo\(|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = "low"
@@ -129,6 +129,8 @@ export const phpTaintScanner: Scanner = {
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"
       // A model field linked by name only: the read may be another model's field of the same name.
       if (/ stored in field \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"
+      // A tool of a developer's AI agent: it reads the files it is asked to.
+      if ((f.kind === "file" || f.kind === "ssrf") && /\bLaravel\\Mcp\\/.test(contents.get(f.steps[0]?.file ?? f.file) ?? "")) confidence = "low"
       // Commands typed by whoever runs the server.
       if (/(?:^|\/)cli\/|\.cli\.php$/i.test(f.steps[0]?.file ?? f.file)) confidence = "low"
       // The installer runs once, before the application exists, and asks its operator for these very values.

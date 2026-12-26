@@ -1915,6 +1915,8 @@ export const pyTaintScanner: Scanner = {
       if (f.fact.tool) confidence = f.guarded || f.kind === "file" || f.kind === "ssrf" || f.kind === "code" ? "low" : "medium"
       // A visitor of a UI app, a chat member or a socket peer: who may write there is not in the code.
       if (f.fact.weak && confidence === "high") confidence = "medium"
+      // The address of the user's own model provider, given together with their own key; or typed into a Streamlit page.
+      if (f.kind === "ssrf" && (/^app input st\b/.test(f.fact.src) || f.fact.steps.some((s) => /\b(?:api_)?base(?:_url)?$/.test(s.text)) && /\bapi_?key\b/i.test(project.contents.get(f.fact.steps[0]?.file ?? f.file) ?? ""))) confidence = "low"
       if (f.kind === "redirect" && f.prefix && f.guarded && !f.fact.lib && !f.fact.tool) confidence = "medium"
       if (f.kind === "redirect" && f.fact.ownPath && confidence === "high") confidence = "medium"
       // Headers, cookies and the request's own URL are set by the attacker in their own request:

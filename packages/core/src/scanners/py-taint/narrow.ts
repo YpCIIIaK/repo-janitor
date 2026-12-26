@@ -47,6 +47,9 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
     if (/^(?:List|Tuple|Set)$/.test(e.type)) { const l = (e.elts ?? e.elements ?? e.items) as Expr[] | undefined; return !!l?.length && l.every(known) }
     if (e.type === "Call") return /^(?:os\.listdir|set|frozenset|list|tuple)$/.test(text(e.func as Expr)) && (text(e.func as Expr) === "os.listdir" || list(positional(e)[0]))
     // langs = available_languages(); if cookie in langs: a collection of ours, by its name and by what is in it.
+    // `c in "-_."`, `c in string.ascii_letters + "-_"`: a piece of a text of ours.
+    if (e.type === "Str" && !String(e.value).includes("{}") || /^string\.(?:ascii\w*|digits|hexdigits|octdigits)$/.test(text(e))) return true
+    if (e.type === "BinOp" && e.op === "+") return list(e.left as Expr) && list(e.right as Expr)
     return KNOWN_LIST.test(text(e)) || e.type === "Name" && /(?:[^s]s|list|set|map|choices)$/i.test(text(e)) && !!ours?.(e)
   }
 
