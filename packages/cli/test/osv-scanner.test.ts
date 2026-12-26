@@ -6,7 +6,8 @@ describe("OSV-Scanner adapter", () => {
     const pkg = (name: string, more = {}) => ({ package: { name, version: "1.0.0", ecosystem: "PyPI" }, ...more })
     const text = JSON.stringify({ results: [
       { source: { path: "/repo/app/requirements.txt" }, packages: [pkg("a"), pkg("b", { dependency_groups: ["dev"] }), { package: { name: "no-version" } }] },
-      { source: { path: "repo/uv.lock", type: "lockfile" }, packages: [pkg("c")] },
+      // The missing slash is a quirk of the program on Linux and macOS.
+      { source: { path: process.platform === "win32" ? "/repo/uv.lock" : "repo/uv.lock", type: "lockfile" }, packages: [pkg("c")] },
       { source: { path: "/repo/requirements.txt", type: "lockfile" }, packages: [pkg("floor")] },
       { source: { path: "/repo/pom.xml", type: "lockfile" }, packages: [pkg("D"), pkg("e")] },
       { source: { path: "/repo/pom.xml", type: "unknown" }, packages: [{ package: { name: "d", version: "2.0.0", ecosystem: "PyPI" } }] },
