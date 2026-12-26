@@ -3,7 +3,7 @@ import type { Scanner, ScanContext } from "./scanner"
 import { scanReportSchema, SCHEMA_VERSION, type Grade, type Issue, type RepoProfile, type ScanReport } from "./schema"
 import { extToLanguage, detectTools, detectChecklist, summarizeActivity } from "./profile"
 import { ruleOf } from "./rules"
-import { confidenceOf } from "./confidence"
+import { confidenceOf, vouched } from "./confidence"
 import { DEFAULT_WEIGHTS, INLINE_IGNORE_MARKER, INLINE_IGNORE_NEXT_LINE_MARKER, isMuted } from "./config"
 import { envLifecycleScanner } from "./scanners/env-lifecycle"
 import { staleBranchScanner } from "./scanners/stale-branch"
@@ -324,7 +324,7 @@ async function scanAll(
       for (const issue of await scanner.run(ctx)) {
         const stamped = { ...issue, scanner: scanner.id }
         const rule = stamped.rule ?? ruleOf(stamped)
-        issues.push({ ...stamped, rule, confidence: stamped.confidence ?? confidenceOf(rule) })
+        issues.push({ ...stamped, rule, confidence: stamped.confidence ? vouched(rule, stamped.confidence) : confidenceOf(rule) })
       }
       completedScanners.push(scanner.id)
     } catch (err) {

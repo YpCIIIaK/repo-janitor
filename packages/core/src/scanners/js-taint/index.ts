@@ -1,6 +1,7 @@
 import { linesOf, mentions } from "../memo"
 import { accessIssues } from "../access-outlier"
 import { uploadIssues } from "../upload-check"
+import { roles } from "../roles"
 import { knownText } from "../known-text"
 import { MAX_BYTES, worthReading } from "../big-files"
 import { above } from "../failed-check"
@@ -2079,6 +2080,9 @@ export const jsTaintScanner: Scanner = {
       }
     }
 
+    const judge = roles("js", project.contents)
+    const byPlace = new Map<string, Finding[]>()
+    for (const f of project.findings) if (!f.fact.doubt && !(f.fact.origin === "lib")) { const k = `${f.kind}:${f.file}:${f.line}`; byPlace.set(k, [...(byPlace.get(k) ?? []), f]) }
     const issues: Issue[] = []
     const byId = new Map<string, Issue>(), shared = new Map<Issue, string>()
     for (const f of project.findings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || doubts(a) - doubts(b))) {
@@ -2112,13 +2116,15 @@ export const jsTaintScanner: Scanner = {
       if ((f.kind === "xss" || f.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f.fact.src) && confidence !== "low") confidence = "low"
       if (f.kind === "file" && f.prefix && f.guarded && f.fact.origin !== "lib") confidence = "medium"
       if ((hops || hole) && f.fact.origin !== "lib") confidence = "medium"
+      const who = confidence === "low" ? undefined : judge((byPlace.get(`${f.kind}:${f.file}:${f.line}`) ?? []).map((x) => ({ kind: x.kind, steps: x.fact.steps })))
+      if (who) confidence = who.most
       let ageDays = 0
       try { ageDays = await ctx.git.blameAgeDays(f.file, f.line) } catch { /* blame unavailable */ }
       const line = files.find((x) => x.file === f.file)?.content.split(/\r?\n/)[f.line - 1]?.trim().slice(0, 200)
       const trace = f.fact.steps.map((s) => `${s.text} (${s.file === f.file ? `line ${s.line}` : `${s.file}:${s.line}`})`).join(" → ")
       const issue: Issue = {
         id, category: "security", severity: rule.severity, title: rule.title, location: `${f.file}:${f.line}`, ageDays,
-        detail: `${rule.detail}${hole ? holeText(hole) : ""} Data flow: ${trace}.`, ...(line ? { evidence: line } : {}), rule: rule.id, confidence, flow,
+        detail: `${rule.detail}${hole ? holeText(hole) : ""} Data flow: ${trace}.${who?.says ?? ""}`, ...(line ? { evidence: line } : {}), rule: rule.id, confidence, flow,
       }
       byId.set(id, issue)
       issues.push(issue)

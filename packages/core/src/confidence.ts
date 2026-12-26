@@ -41,6 +41,15 @@ export function confidenceOf(rule: string): Confidence {
   return "medium"
 }
 
+/**
+ * The deep engines grade their own findings, and on 151 of them labelled by hand (samples f7 and f8,
+ * 371 applications, Dec 2026) "high" was right no more often than "medium": 14 of 80 against 12 of 71.
+ * "high" promises 80%, so they do not get to say it until a new sample shows they can.
+ */
+export function vouched(rule: string, claimed: Confidence): Confidence {
+  return claimed === "high" && /^(?:js|py|php)-taint-/.test(rule) ? "medium" : claimed
+}
+
 /** Findings worth showing by default: everything but low confidence. */
 export function isConfident(issue: Pick<Issue, "confidence">): boolean {
   return issue.confidence !== "low"

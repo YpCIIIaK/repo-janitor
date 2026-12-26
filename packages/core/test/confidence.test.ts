@@ -22,6 +22,12 @@ describe("confidence", () => {
     expect(report.lowConfidence?.map((i) => i.id)).toEqual(["a"])
     expect(report.score).toBe(computeScore(report.issues))
   })
+
+  it("does not let the deep engines vouch for themselves", async () => {
+    const one = (rule: string) => ({ id: rule, category: "security" as const, severity: "warning" as const, title: "a", location: "x", ageDays: 0, detail: "", rule, confidence: "high" as const })
+    const report = await runScan(makeContext({ files: {} }), [{ id: "fake", category: "security", run: async () => [one("js-taint-ssrf"), one("other")] }])
+    expect(Object.fromEntries(report.issues.map((i) => [i.rule, i.confidence]))).toEqual({ "js-taint-ssrf": "medium", other: "high" })
+  })
 })
 
 describe("size-adjusted score", () => {

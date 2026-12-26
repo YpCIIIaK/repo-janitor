@@ -1072,14 +1072,14 @@ var require_parse = __commonJS({
       };
       if (opts.fastpaths !== false && !/(^[*!]|[/()[\]{}"])/.test(input2)) {
         let backslashes = false;
-        let output2 = input2.replace(REGEX_SPECIAL_CHARS_BACKREF, (m2, esc2, chars3, first, rest, index5) => {
+        let output2 = input2.replace(REGEX_SPECIAL_CHARS_BACKREF, (m2, esc4, chars3, first, rest, index5) => {
           if (first === "\\") {
             backslashes = true;
             return m2;
           }
           if (first === "?") {
-            if (esc2) {
-              return esc2 + first + (rest ? QMARK.repeat(rest.length) : "");
+            if (esc4) {
+              return esc4 + first + (rest ? QMARK.repeat(rest.length) : "");
             }
             if (index5 === 0) {
               return qmarkNoDot + (rest ? QMARK.repeat(rest.length) : "");
@@ -1090,12 +1090,12 @@ var require_parse = __commonJS({
             return DOT_LITERAL.repeat(chars3.length);
           }
           if (first === "*") {
-            if (esc2) {
-              return esc2 + first + (rest ? star : "");
+            if (esc4) {
+              return esc4 + first + (rest ? star : "");
             }
             return star;
           }
-          return esc2 ? m2 : `\\${m2}`;
+          return esc4 ? m2 : `\\${m2}`;
         });
         if (backslashes === true) {
           if (opts.unescape === true) {
@@ -9259,12 +9259,12 @@ var require_lib3 = __commonJS({
               continue;
             }
             ++this.state.pos;
-            const esc2 = this.readCodePoint(true);
-            if (esc2 !== null) {
-              if (!identifierCheck(esc2)) {
+            const esc4 = this.readCodePoint(true);
+            if (esc4 !== null) {
+              if (!identifierCheck(esc4)) {
                 this.raise(Errors.EscapedCharNotAnIdentifier, escStart);
               }
-              word += String.fromCodePoint(esc2);
+              word += String.fromCodePoint(esc4);
             }
             chunkStart = this.state.pos;
           } else {
@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-XHJ3D63X.js
+// ../cli/dist/chunk-M35T47EN.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 var import_promises = require("fs/promises");
@@ -59988,7 +59988,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-XHJ3D63X.js
+// ../cli/dist/chunk-M35T47EN.js
 var import_path4 = require("path");
 var import_promises2 = require("dns/promises");
 var import_net = require("net");
@@ -66606,12 +66606,12 @@ var require_lib = __commonJS2({
               continue;
             }
             ++this.state.pos;
-            const esc2 = this.readCodePoint(true);
-            if (esc2 !== null) {
-              if (!identifierCheck(esc2)) {
+            const esc22 = this.readCodePoint(true);
+            if (esc22 !== null) {
+              if (!identifierCheck(esc22)) {
                 this.raise(Errors.EscapedCharNotAnIdentifier, escStart);
               }
-              word += String.fromCodePoint(esc2);
+              word += String.fromCodePoint(esc22);
             }
             chunkStart = this.state.pos;
           } else {
@@ -93788,6 +93788,9 @@ function confidenceOf(rule) {
   if (precision < LOW) return "low";
   return "medium";
 }
+function vouched(rule, claimed) {
+  return claimed === "high" && /^(?:js|py|php)-taint-/.test(rule) ? "medium" : claimed;
+}
 var CONFIG_FILENAME = ".repo-anti-rot.json";
 var DEFAULT_WEIGHTS = { critical: 10, warning: 3, info: 0.25, infoCap: 10 };
 var INLINE_IGNORE_MARKER = "repo-anti-rot-ignore";
@@ -96583,10 +96586,10 @@ function lineAt(content, index32) {
   return content.slice(0, index32).split("\n").length;
 }
 function maskPython(content) {
-  const blank22 = (m2) => m2.replace(/[^\n]/g, " ");
-  let out = content.replace(/("""|''')[\s\S]*?\1/g, blank22);
+  const blank32 = (m2) => m2.replace(/[^\n]/g, " ");
+  let out = content.replace(/("""|''')[\s\S]*?\1/g, blank32);
   const guard = out.search(/^if\s+__name__\s*==\s*["']__main__["']\s*:/m);
-  if (guard !== -1) out = out.slice(0, guard) + blank22(out.slice(guard));
+  if (guard !== -1) out = out.slice(0, guard) + blank32(out.slice(guard));
   return out;
 }
 function scanRegexDebug(raw, lang) {
@@ -100414,7 +100417,7 @@ function scanWorkflow(content) {
   return findings;
 }
 function everyJobHasPermissions(lines) {
-  const indentOf22 = (l3) => l3.length - l3.trimStart().length;
+  const indentOf32 = (l3) => l3.length - l3.trimStart().length;
   const start = lines.findIndex((l3) => /^jobs:\s*(#.*)?$/.test(l3));
   if (start === -1) return false;
   let jobIndent = -1;
@@ -100425,7 +100428,7 @@ function everyJobHasPermissions(lines) {
   for (let i = start + 1; i < lines.length; i++) {
     const line22 = lines[i];
     if (!line22.trim() || line22.trimStart().startsWith("#")) continue;
-    const ind = indentOf22(line22);
+    const ind = indentOf32(line22);
     if (ind === 0) break;
     if (jobIndent === -1) jobIndent = ind;
     if (ind === jobIndent) {
@@ -102391,10 +102394,10 @@ async function accessIssues(engine, contents, age, config2 = []) {
   return out;
 }
 function stripRanges(content) {
-  const blank22 = (s) => s.replace(/[^\n]/g, " ");
+  const blank32 = (s) => s.replace(/[^\n]/g, " ");
   return content.replace(
     /'(?:\\[\s\S]|[^'\\]){0,4000}'|"(?:\\[\s\S]|[^"\\]){0,4000}"|\/\*[\s\S]*?\*\/|\/\/[^\n]*|(?<![\w$&])#(?!\[)[^\n]*/g,
-    (t2) => t2[0] === "'" || t2[0] === '"' ? t2 : blank22(t2)
+    (t2) => t2[0] === "'" || t2[0] === '"' ? t2 : blank32(t2)
   );
 }
 var CLIENT_NAME = /getClientOriginal(?:Name|Extension)|getClientFilename|\bclientExtension\b|\$_FILES\b[^;]{0,80}\[\s*['"]name['"]\s*\]|\$\w*(?:file|upload|image|photo|img|logo|avatar|attach|doc|pic)\w*(?:\[[^\]]{1,30}\]){0,2}\[\s*['"]name['"]\s*\]/i;
@@ -102659,6 +102662,301 @@ async function uploadIssues(engine, contents, age, told = []) {
     });
   }
   return out;
+}
+var MANAGES = String.raw`['"\x60][\w.:\s-]*(?:admin|root|superuser|manage|settings|system|server|install|backup|config|diagnos)[\w.:\s-]*['"\x60]`;
+var ADMIN = {
+  js: new RegExp([
+    String.raw`\b(?:require|is|ensure|check|verify|assert|only|must\w*|validate|authenticate|authorize)_?\w{0,14}(?:Admin|Super[uU]ser)\w*`,
+    String.raw`\badmin(?:Only|Auth\w*|Required|Guard|Middleware|Procedure|Check|Protect\w*)\b`,
+    String.raw`\b\w*Admin(?:Auth)?Guard\b`,
+    String.raw`\b(?:(?:require|check|has|allow|verify|restrict|authorize)\w*|Roles|roles?)\(\s*\[?\s*(?:\w*[rR]oles?\w*\.(?:SUPER_?)?ADMIN\b|['"\x60](?:super[_-]?)?admin(?:istrator)?['"\x60])`,
+    String.raw`\b(?:require|check|has)Permissions?\(\s*\[?\s*${MANAGES}`
+  ].join("|"), "i"),
+  py: new RegExp([
+    String.raw`\b(?:\w+_)?admin_(?:required|only|user|access|login_required|permission_required)\b`,
+    String.raw`\b(?:require|ensure|check|verify|assert)_\w*(?:admin|superuser)\w*`,
+    String.raw`\b(?:superuser|staff_member|staff)_required\b|\bget_(?:current_)?\w*(?:admin|superuser)\w*`,
+    String.raw`\bIs(?:Admin(?:User)?|SuperUser|Superuser|StaffUser)\b|\b(?:Superuser|Staff|Admin)Required\w*Mixin\b|\bModelAdmin\b`,
+    String.raw`\broles?_(?:required|accepted)\(\s*\[?\s*['"](?:super_?)?admin`,
+    String.raw`\buser_passes_test\([^\n]*(?:is_superuser|is_staff|is_admin)`,
+    String.raw`@(?:commands\.|\w+\.)?is_owner\(`
+  ].join("|")),
+  php: new RegExp([
+    String.raw`\b(?:IsGranted|is_granted|denyAccessUnlessGranted|Security)\([^\n]{0,30}ROLE_(?:SUPER_?)?ADMIN`,
+    String.raw`(?:middleware|->can|authorize)\([^\n]{0,60}['"](?:(?:role|can|permission|auth|ability)\s*:\s*)?(?:is_?)?(?:super[_-]?)?admin(?:istrator)?s?\b`
+  ].join("|"), "i")
+};
+var USER = {
+  js: /\b(?:require|ensure|is|check|verify)_?(?:Auth\w*|Login|LoggedIn|User|Session)\b|\b(?:auth|authenticate|authenticated|protect|protectedProcedure|privateProcedure|authMiddleware|verifyToken|requireAuthed|localOrAuthed)\b|\b(?:JwtAuth|Auth)Guard\b/,
+  py: /\blogin_required\b|\bget_current_(?:active_)?user\b|\bLoginRequiredMixin\b|\bIsAuthenticated\b|\bjwt_required\b/,
+  php: /denyAccessUnlessGranted\(|middleware\([^\n]{0,40}['"]auth\b|ROLE_USER|IS_AUTHENTICATED/
+};
+var TEST = /\bis_?(?:super_?)?admin\b|\bis_?super_?user\b|\bis_staff\b|\brole\b[^\n]{0,20}[!=]==?\s*\[?\s*(?:\w*[rR]ole\w*\.)?['"]?(?:super_?)?admin|['"](?:super_?)?admin(?:istrator)?['"][^\n]{0,30}\.includes\(|is_login\(\s*['"]admin/i;
+var NEGATED = /!\s*[\w$>([.:\\-]|!==?|\bnot\b|\bunless\b|=\s*=\s*false/;
+var ENDS = /\b(?:return|throw|raise|abort|exit|die|redirect|show_404|show_error)\b|\b40[13]\b/;
+var indentOf2 = (l3) => /^\s*/.exec(l3)[0].replace(/\t/g, "    ").length;
+var blank2 = (l3) => !l3.trim();
+function turnsAway(lines, from, to2) {
+  for (let i = Math.max(0, from); i < to2; i++) {
+    const l3 = lines[i];
+    if (/^\s*(?:\/\/|#(?!\[)|\*)/.test(l3) || !/\b(?:if|elif|unless|elseif)\b/.test(l3) || !TEST.test(l3) || !NEGATED.test(l3)) continue;
+    if (/&&|\band\b/.test(l3)) continue;
+    if (ENDS.test(lines.slice(i, Math.min(to2 + 1, i + 5)).join("\n").replace(TEST, ""))) return l3.trim().slice(0, 80);
+  }
+  return void 0;
+}
+var ROUTE = /\.\s*(?:get|post|put|patch|delete|all|route)\s*\(|\b\w*[pP]rocedure\b|^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|const)\b|@(?:Get|Post|Put|Patch|Delete|All)\(/;
+var JS_FN = /\bfunction\b|=>\s*\{?\s*$|^\s*(?:(?:public|private|protected|static|async)\s+)*[\w$]+\s*\([^;]*\)\s*(?::[^{;]+)?\{\s*$/;
+function jsWho(lines, at2) {
+  const own2 = indentOf2(lines[at2] ?? "");
+  let from = at2;
+  for (let i = at2, seen = own2; i >= 0 && at2 - i < 500; i--) {
+    const l3 = lines[i];
+    if (blank2(l3) || i !== at2 && indentOf2(l3) >= seen) continue;
+    if (i !== at2) seen = indentOf2(l3);
+    if (JS_FN.test(l3)) from = i;
+    if (!ROUTE.test(l3)) {
+      if (!seen) break;
+      continue;
+    }
+    const head = [];
+    if (/^\s*@/.test(l3)) for (let k2 = i - 1; k2 >= 0 && /^\s*[@})]/.test(lines[k2]); k2--) head.unshift(lines[k2]);
+    for (let k2 = i; k2 < Math.min(lines.length, i + 14); k2++) {
+      head.push(lines[k2]);
+      if (/=>|\bfunction\b|\{\s*$/.test(lines[k2])) break;
+    }
+    const text42 = head.join("\n").replace(/(?:=>|\bfunction\b)[^]*$/, "").replace(/\/\/[^\n]*/g, "");
+    const m2 = ADMIN.js.exec(text42);
+    if (m2) return { role: "admin", why: m2[0] };
+    const check22 = turnsAway(lines, i, at2);
+    if (check22) return { role: "admin", why: check22 };
+    if (USER.js.test(text42)) return { role: "user", why: USER.js.exec(text42)[0] };
+    if (!seen) break;
+  }
+  const check2 = turnsAway(lines, from, at2);
+  if (check2) return { role: "admin", why: check2 };
+  for (let i = 0; i < at2; i++) {
+    const m2 = /\b\w*(?:[rR]outer|app)\.use\(\s*(?!['"`/])([^\n]*)/.exec(lines[i]);
+    const hit = m2 && ADMIN.js.exec(m2[1]);
+    if (hit) return { role: "admin", why: hit[0] };
+  }
+  for (let i = at2; i >= 0; i--) if (/^\s*(?:export\s+)?(?:default\s+)?class\b/.test(lines[i])) {
+    const deco = [];
+    for (let k2 = i - 1; k2 >= 0 && /^\s*[@})]/.test(lines[k2]); k2--) deco.push(lines[k2]);
+    const hit = ADMIN.js.exec(deco.join("\n"));
+    return hit ? { role: "admin", why: hit[0] } : void 0;
+  }
+  return void 0;
+}
+function pyWho(lines, at2) {
+  let seen = indentOf2(lines[at2] ?? "") + (/^\s*(?:async\s+)?def\b/.test(lines[at2] ?? "") ? 1 : 0), user;
+  for (let i = at2; i >= 0 && at2 - i < 500; i--) {
+    const l3 = lines[i];
+    if (blank2(l3) || indentOf2(l3) >= seen) continue;
+    seen = indentOf2(l3);
+    const def = /^\s*(?:async\s+)?def\b/.test(l3), cls = /^\s*class\b/.test(l3);
+    if (!def && !cls) {
+      if (!seen) break;
+      continue;
+    }
+    const head = [];
+    for (let k2 = i - 1; k2 >= 0 && i - k2 < 40 && !blank2(lines[k2]) && indentOf2(lines[k2]) >= seen; k2--) if (!/^\s*#/.test(lines[k2])) head.unshift(lines[k2]);
+    const start = head.findIndex((x3) => /^\s*@/.test(x3));
+    const deco = start < 0 ? [] : head.slice(start);
+    let body = i;
+    for (; body < Math.min(lines.length, i + 40); body++) {
+      deco.push(lines[body]);
+      if (/:\s*(?:#.*)?$/.test(lines[body])) break;
+    }
+    if (cls) {
+      for (let k2 = body + 1; k2 < at2 && k2 < body + 40; k2++) if (/^\s*(?:permission_classes|permission_required|dispatch|decorators)\b/.test(lines[k2])) deco.push(lines[k2]);
+    }
+    const text42 = deco.join("\n"), hit2 = ADMIN.py.exec(text42);
+    if (hit2) return { role: "admin", why: hit2[0] };
+    if (def) {
+      const check2 = turnsAway(lines, body, at2);
+      if (check2) return { role: "admin", why: check2 };
+      const call = lines.slice(body, at2).find((x3) => /^\s*(?:await\s+)?[\w.]*(?:require|ensure|assert|verify|check)_\w*admin\w*\(/.test(x3));
+      if (call) return { role: "admin", why: call.trim().slice(0, 80) };
+    }
+    if (USER.py.test(text42)) user ??= { role: "user", why: USER.py.exec(text42)[0] };
+    if (!seen) break;
+  }
+  const router = /\bAPIRouter\((?:[^()]|\([^()]*\))*\)/.exec(lines.slice(0, at2).join("\n"));
+  const hit = router && ADMIN.py.exec(router[0]);
+  return hit ? { role: "admin", why: hit[0] } : user;
+}
+function behindAdminRoutes(contents, controller) {
+  let found;
+  for (const [file2, content] of contents) {
+    if (!/(?:^|\/)routes\/.*\.php$/.test(file2) || !content.includes(controller)) continue;
+    const groups = [];
+    let stmt32 = "";
+    for (const l3 of content.split("\n")) {
+      stmt32 += `${l3}
+`;
+      const own2 = ADMIN.php.exec(stmt32)?.[0];
+      if (new RegExp(`\\b${controller}(?:::class|@)`).test(l3) && !/^\s*(?:use|\/\/|\*)/.test(l3)) {
+        const by = groups.find(Boolean) ?? own2;
+        if (!by) return void 0;
+        found = by;
+      }
+      const code32 = l3.replace(/\/\/.*$/, "").replace(/'[^']*'|"[^"]*"/g, "");
+      for (const c3 of code32) if (c3 === "{") groups.push(own2);
+      else if (c3 === "}") groups.pop();
+      if (/[;{}]\s*$/.test(code32)) stmt32 = "";
+    }
+  }
+  return found;
+}
+function phpWho(lines, at2, contents) {
+  const above22 = (i) => {
+    const out = [];
+    for (let k2 = i - 1; k2 >= 0 && i - k2 < 40 && /^\s*(?:#\[|\/?\*|@|\)|\]|['"\w]+\s*[:=(]|'|")/.test(lines[k2]); k2--) out.unshift(lines[k2]);
+    return out.join("\n");
+  };
+  const FN22 = /\bfunction\b\s*&?\s*\w+\s*\(/;
+  let seen = indentOf2(lines[at2] ?? "") + 1, inFn = false, user;
+  for (let i = at2; i >= 0; i--) {
+    const l3 = lines[i];
+    if (blank2(l3) || indentOf2(l3) >= seen) continue;
+    const fn2 = FN22.test(l3), cls = /^\s*(?:(?:abstract|final|readonly)\s+)*class\s+(\w+)/.exec(l3);
+    if (!fn2 && !cls) continue;
+    seen = indentOf2(l3);
+    const hit = ADMIN.php.exec(above22(i));
+    if (hit) return { role: "admin", why: hit[0] };
+    if (USER.php.test(above22(i))) user ??= { role: "user", why: USER.php.exec(above22(i))[0] };
+    if (fn2) {
+      inFn = true;
+      const check2 = turnsAway(lines, i, at2) ?? ADMIN.php.exec(lines.slice(i, at2).join("\n"))?.[0];
+      if (check2) return { role: "admin", why: check2 };
+      const some = USER.php.exec(lines.slice(i, at2).join("\n"));
+      if (some) user ??= { role: "user", why: some[0].replace(/\($/, "") };
+      continue;
+    }
+    inFn = true;
+    const ctor = lines.findIndex((x3, k2) => k2 > i && /\bfunction\s+__construct\s*\(/.test(x3));
+    if (ctor > 0) {
+      const end = lines.findIndex((x3, k2) => k2 > ctor && FN22.test(x3));
+      const stop = end < 0 ? lines.length : end;
+      const line22 = lines.slice(ctor, stop).find((x3) => ADMIN.php.test(x3) && !/->(?:only|except)\(/.test(x3));
+      const check2 = turnsAway(lines, ctor, stop) ?? (line22 && ADMIN.php.exec(line22)[0]);
+      if (check2) return { role: "admin", why: check2 };
+    }
+    const routed = /Controller$/.test(cls[1]) ? behindAdminRoutes(contents, cls[1]) : void 0;
+    return routed ? { role: "admin", why: routed } : user;
+  }
+  if (!inFn) {
+    const check2 = turnsAway(lines, 0, at2);
+    if (check2) return { role: "admin", why: check2 };
+  }
+  return user;
+}
+function whoStarts(lang, contents, linesOf32, steps) {
+  let user;
+  const seen = /* @__PURE__ */ new Set();
+  for (const s of steps) {
+    const key = `${s.file}:${s.line}`;
+    if (seen.has(key) || seen.size > 24 || !s.line) continue;
+    seen.add(key);
+    const lines = linesOf32(s.file);
+    if (s.line > lines.length) continue;
+    const who = lang === "js" ? jsWho(lines, s.line - 1) : lang === "py" ? pyWho(lines, s.line - 1) : phpWho(lines, s.line - 1, contents);
+    if (who?.role === "admin") return who;
+    user ??= who;
+  }
+  return user;
+}
+var HERE = /['"](?:127\.0\.0\.1|localhost|::1)['"]/;
+function servers(contents) {
+  const out = [];
+  for (const [file2, c3] of contents) {
+    if (/(?:^|\/)(?:tests?|__tests__|examples?|docs?|benchmarks?|scripts?)\/|\.(?:test|spec)\./.test(file2)) continue;
+    for (const m2 of c3.matchAll(/\.listen\(([^\n]{0,120})|\b(?:uvicorn\.run|\w*\.?serve)\(([^)]{0,300}\bhost\s*=[^)]{0,80})|\bapp\.run\(([^)]{0,200})/g)) {
+      const args22 = m2[1] ?? m2[2] ?? m2[3] ?? "";
+      if (/^\s*(?:0\s*[,)]|\)|$)/.test(args22)) continue;
+      const name = /\bhost\s*=\s*(\w+)/.exec(args22)?.[1] ?? /^[^,]*,\s*(?:\w+\.)*(\w*(?:[hH]ost|HOST|[bB]ind|BIND|[aA]ddr|ADDR)\w*)/.exec(args22)?.[1];
+      out.push({ file: file2, local: HERE.test(args22) || !!name && startsHere(contents, c3, name, 0) });
+    }
+  }
+  return out;
+}
+function onlyLocal(all, file2) {
+  const dirs = file2.split("/").slice(0, -1);
+  const shared = (f3) => {
+    const d2 = f3.split("/").slice(0, -1);
+    let i = 0;
+    while (i < d2.length && d2[i] === dirs[i]) i++;
+    return i;
+  };
+  const most = Math.max(0, ...all.map((s) => shared(s.file)));
+  const near22 = all.filter((s) => shared(s.file) === most);
+  return near22.length > 0 && near22.every((s) => s.local);
+}
+function startsHere(contents, content, name, depth) {
+  const set2 = new RegExp(`(?<![.\\w])${name}\\s*(?::\\s*\\w+\\s*)?=(?![=>])([^\\n]*)`).exec(content)?.[1];
+  if (!set2 || /0\.0\.0\.0/.test(set2)) return false;
+  if (HERE.test(set2)) return true;
+  const fn2 = /^\s*(?:\w+\.)*(\w+)\(/.exec(set2)?.[1];
+  if (!fn2 || depth) return false;
+  for (const c3 of contents.values()) {
+    const at2 = new RegExp(`\\bfunction\\s+${fn2}\\s*\\(|\\bdef\\s+${fn2}\\s*\\(`).exec(c3)?.index;
+    if (at2 === void 0) continue;
+    const body = c3.slice(at2, at2 + 600).split(/\n(?:\}|(?=\S))/)[0];
+    if (HERE.test(body) && !/0\.0\.0\.0/.test(body.replace(/\/\/[^\n]*|#[^\n]*/g, ""))) return true;
+    const named = /(?:\|\||\?\?|\bor|return)\s+([A-Z][A-Z_]{3,})\b/.exec(body)?.[1];
+    return !!named && startsHere(contents, c3, named, 1);
+  }
+  return false;
+}
+var esc2 = (s) => s.replace(/[$]/g, "\\$&");
+function isWhole(kind, linesOf32, steps) {
+  if (/\bparams\b|\broute\b|\burl parameter\b|\bpath parameter\b/.test(steps[0]?.text ?? "")) return false;
+  let name = "";
+  for (const s of steps) {
+    const line22 = linesOf32(s.file).slice(s.line - 1, s.line + 2).join(" ");
+    if (kind === "sql" && /\b(?:select\b[^]*\bfrom|insert\s+into|update\b[^]*\bset|delete\s+from|where|order\s+by|values\s*\(|table)\b/i.test(linesOf32(s.file).slice(Math.max(0, s.line - 3), s.line + 6).join(" "))) return false;
+    const id = /^(?:.*[.\s>])?\$?([A-Za-z_]\w*)\W*$/.exec(s.text ?? "")?.[1];
+    for (const n of /* @__PURE__ */ new Set([name, id ?? ""])) {
+      if (!n || n.length < 2) continue;
+      const v2 = `(?:[\\w$.]+\\(\\s*|[\\w$]+(?:\\.|->))*\\$?${esc2(n)}\\b`;
+      if (new RegExp(`\\b(?:join|resolve|joinpath|safe_join)\\((?!\\s*${v2})[^;]*,[^;]*\\b${esc2(n)}\\b`).test(line22)) return false;
+      if (new RegExp(`[\`"'][^\`"'\\s][^\`"']*(?:\\$\\{|\\{\\$?|%s|\\$)\\s*${v2}`).test(line22)) return false;
+      if (new RegExp(`(?:\\.format\\(|\\bsprintf\\(|['"]\\s*%\\s*\\(?)[^;]*\\b${esc2(n)}\\b`).test(line22)) return false;
+      if (new RegExp(`(?:\\}|\\$\\w+|\\{\\w+\\})[^\`"'\\s{$]*[/\\\\][^\`"'{$]*(?:\\$\\{|\\{\\$?|\\$)\\s*${v2}`).test(line22)) return false;
+      if (new RegExp(`(?:['"\`)\\]\\w])\\s*(?:\\+|\\.(?=\\s*[$'"])|(?<![/<])/(?=\\s))\\s*${v2}`).test(line22)) return false;
+    }
+    if (id) name = id;
+  }
+  return true;
+}
+var OWN_ACT = /^(?:file|path|include|ssrf|sql|nosql|cmd|arg|code|eval|deser\w*)$/;
+var FOLDER = /(?:^|[.\s'"[{_])(?:cwd|workspace\w*|(?:data|logs?|install|project|root|home|base|work\w*)_?-?(?:dir\w*|path|folder|root))['"\]}]*$/i;
+var ASKED = /\breq(?:uest)?\b|\bctx\b|\bc\.|\bprocedure\b|\bbody\b|\broute\b|\bparam\b|\bquery\b/;
+function roles(lang, contents) {
+  const split22 = /* @__PURE__ */ new Map();
+  const linesOf32 = (file2) => {
+    let l3 = split22.get(file2);
+    if (!l3) split22.set(file2, l3 = (contents.get(file2) ?? "").split(/\r?\n/));
+    return l3;
+  };
+  let started;
+  const one = ({ kind, steps }) => {
+    if (!OWN_ACT.test(kind)) return void 0;
+    const who = whoStarts(lang, contents, linesOf32, steps);
+    const whole22 = isWhole(kind, linesOf32, steps);
+    if (who?.role === "admin") return { most: whole22 || kind === "nosql" ? "low" : "medium", says: ` Only an administrator can send this (${who.why}).` };
+    if (whole22 && kind === "sql" && who) return { most: "low", says: ` A user who logged in (${who.why}) writes the whole query.` };
+    if (!whole22 || !/^(?:file|path|ssrf|cmd|code)$/.test(kind)) return void 0;
+    if (ASKED.test(steps[0]?.text ?? "") && onlyLocal(started ??= servers(contents), steps[0].file)) return { most: "low", says: " The server listens on this machine only: its owner is the one who sends this." };
+    if (who?.role === "user" && steps.some((s) => FOLDER.test(s.text ?? ""))) return { most: "low", says: ` A user who logged in (${who.why}) names a folder of the machine: a tool for its owner works like this.` };
+    return void 0;
+  };
+  return (traces) => {
+    const all = traces.map(one);
+    if (!all.length || all.some((v2) => !v2)) return void 0;
+    return all.find((v2) => v2.most === "medium") ?? all[0];
+  };
 }
 var TEMPLATE = /\.(?:blade\.php|twig|jinja2?|j2|njk|html?|ejs|hbs|handlebars|mustache|pug|jade|latte|volt)$/i;
 var SKIP = /(?:^|\/)(?:node_modules|vendor|bower_components|dist|build|coverage|docs?|tests?|__tests__|spec|fixtures|examples?)\//i;
@@ -104583,8 +104881,8 @@ var Project = class {
         return hits.length === 1 ? hits : [];
       });
     }
-    const esc2 = (t2) => t2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const source = `(?:^|/)${parts.map((p2) => p2 === null ? "[^]*" : esc2(p2.replace(/\\/g, "/").replace(/^(?:\.\.?\/)+/, ""))).join("")}$`;
+    const esc22 = (t2) => t2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const source = `(?:^|/)${parts.map((p2) => p2 === null ? "[^]*" : esc22(p2.replace(/\\/g, "/").replace(/^(?:\.\.?\/)+/, ""))).join("")}$`;
     return this.cachedInclude(`re:${source}`, () => {
       const re2 = new RegExp(source);
       const last22 = parts.at(-1);
@@ -107340,6 +107638,12 @@ var phpTaintScanner = {
     const byId = /* @__PURE__ */ new Map();
     const inside = /* @__PURE__ */ new Map();
     const reach = reachability(project);
+    const judge = roles("php", contents);
+    const places = /* @__PURE__ */ new Map();
+    for (const f3 of project.findings) for (const steps of [f3.steps, ...f3.alt ?? []].map((x3) => Array.isArray(x3) ? x3 : x3.steps)) {
+      const k2 = `${f3.kind}:${f3.file}:${f3.line}`;
+      places.set(k2, [...places.get(k2) ?? [], { kind: f3.kind, steps: steps.map((s) => ({ ...s, file: s.file ?? f3.file })) }]);
+    }
     const CAP = /\b(?:current_user_can|is_super_admin|user_can|check_admin_referer)\s*\(/;
     for (const f3 of project.findings.sort(byPlace)) {
       if (issues.length >= MAX_FINDINGS2) break;
@@ -107381,7 +107685,9 @@ var phpTaintScanner = {
       if (/(?:^|\/)cli\/|\.cli\.php$/i.test(f3.steps[0]?.file ?? f3.file)) confidence = "low";
       if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f3.file) || f3.kind === "xss" && /(?:^|\/)(?:install|installer|setup)\.php$/i.test(f3.file)) confidence = "low";
       if (f3.kind === "redirect" && f3.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low";
-      const where = entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : "";
+      const who = confidence === "low" || entry || adminOnly ? void 0 : judge(places.get(`${f3.kind}:${f3.file}:${f3.line}`) ?? []);
+      if (who) confidence = who.most;
+      const where = who ? who.says : entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : "";
       issues.push({
         id,
         category: "security",
@@ -111615,6 +111921,12 @@ var jsTaintScanner = {
         return void 0;
       }
     };
+    const judge = roles("js", project.contents);
+    const byPlace22 = /* @__PURE__ */ new Map();
+    for (const f3 of project.findings) if (!f3.fact.doubt && !(f3.fact.origin === "lib")) {
+      const k2 = `${f3.kind}:${f3.file}:${f3.line}`;
+      byPlace22.set(k2, [...byPlace22.get(k2) ?? [], f3]);
+    }
     const issues = [];
     const byId = /* @__PURE__ */ new Map(), shared = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line || doubts(a) - doubts(b3))) {
@@ -111643,6 +111955,8 @@ var jsTaintScanner = {
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f3.fact.src) && confidence !== "low") confidence = "low";
       if (f3.kind === "file" && f3.prefix && f3.guarded && f3.fact.origin !== "lib") confidence = "medium";
       if ((hops || hole) && f3.fact.origin !== "lib") confidence = "medium";
+      const who = confidence === "low" ? void 0 : judge((byPlace22.get(`${f3.kind}:${f3.file}:${f3.line}`) ?? []).map((x3) => ({ kind: x3.kind, steps: x3.fact.steps })));
+      if (who) confidence = who.most;
       let ageDays = 0;
       try {
         ageDays = await ctx.git.blameAgeDays(f3.file, f3.line);
@@ -111657,7 +111971,7 @@ var jsTaintScanner = {
         title: rule.title,
         location: `${f3.file}:${f3.line}`,
         ageDays,
-        detail: `${rule.detail}${hole ? holeText(hole) : ""} Data flow: ${trace22}.`,
+        detail: `${rule.detail}${hole ? holeText(hole) : ""} Data flow: ${trace22}.${who?.says ?? ""}`,
         ...line22 ? { evidence: line22 } : {},
         rule: rule.id,
         confidence,
@@ -115289,6 +115603,12 @@ var pyTaintScanner = {
         return void 0;
       }
     };
+    const judge = roles("py", project.contents);
+    const byPlace22 = /* @__PURE__ */ new Map();
+    for (const f3 of project.findings) if (!f3.fact.doubt && !f3.fact.lib) {
+      const k2 = `${f3.kind}:${f3.file}:${f3.line}`;
+      byPlace22.set(k2, [...byPlace22.get(k2) ?? [], f3]);
+    }
     const issues = [];
     const byId = /* @__PURE__ */ new Map(), shared = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line || doubts2(a) - doubts2(b3))) {
@@ -115318,6 +115638,8 @@ var pyTaintScanner = {
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f3.fact.src) && !f3.fact.ownPath && confidence !== "low") confidence = "low";
       if (f3.kind === "file" && f3.prefix && f3.guarded && !f3.fact.segment && !f3.fact.lib) confidence = "medium";
       if ((hops || hole) && !f3.fact.lib) confidence = "medium";
+      const who = confidence === "low" ? void 0 : judge((byPlace22.get(`${f3.kind}:${f3.file}:${f3.line}`) ?? []).map((x3) => ({ kind: x3.kind, steps: x3.fact.steps })));
+      if (who) confidence = who.most;
       let ageDays = 0;
       try {
         ageDays = await ctx.git.blameAgeDays(f3.file, f3.line);
@@ -115332,7 +115654,7 @@ var pyTaintScanner = {
         title: rule.title,
         location: `${f3.file}:${f3.line}`,
         ageDays,
-        detail: `${rule.detail}${hole ? holeText(hole) : ""} Data flow: ${trace22}.`,
+        detail: `${rule.detail}${hole ? holeText(hole) : ""} Data flow: ${trace22}.${who?.says ?? ""}`,
         ...line22 ? { evidence: line22 } : {},
         rule: rule.id,
         confidence,
@@ -115635,7 +115957,7 @@ async function scanAll(ctx, scanners, onProgress) {
       for (const issue2 of await scanner.run(ctx)) {
         const stamped = { ...issue2, scanner: scanner.id };
         const rule = stamped.rule ?? ruleOf(stamped);
-        issues.push({ ...stamped, rule, confidence: stamped.confidence ?? confidenceOf(rule) });
+        issues.push({ ...stamped, rule, confidence: stamped.confidence ? vouched(rule, stamped.confidence) : confidenceOf(rule) });
       }
       completedScanners.push(scanner.id);
     } catch (err) {
@@ -119361,10 +119683,10 @@ function lineAt7(content, index5) {
   return content.slice(0, index5).split("\n").length;
 }
 function maskPython2(content) {
-  const blank3 = (m2) => m2.replace(/[^\n]/g, " ");
-  let out = content.replace(/("""|''')[\s\S]*?\1/g, blank3);
+  const blank5 = (m2) => m2.replace(/[^\n]/g, " ");
+  let out = content.replace(/("""|''')[\s\S]*?\1/g, blank5);
   const guard = out.search(/^if\s+__name__\s*==\s*["']__main__["']\s*:/m);
-  if (guard !== -1) out = out.slice(0, guard) + blank3(out.slice(guard));
+  if (guard !== -1) out = out.slice(0, guard) + blank5(out.slice(guard));
   return out;
 }
 function scanRegexDebug2(raw, lang) {
@@ -123130,7 +123452,7 @@ var INJECTABLE2 = [
   "github.head_ref"
 ];
 var PUBLIC_TRIGGER2 = /^\s*(?:on\s*:.*\b|-\s*|)(?:pull_request(?:_target)?|issue_comment|issues|discussion(?:_comment)?|fork|watch|pull_request_review(?:_comment)?)\b/m;
-function indentOf2(line3) {
+function indentOf3(line3) {
   const match = line3.match(/^[ \t]*/);
   return match ? match[0].length : 0;
 }
@@ -123172,7 +123494,7 @@ function scanWorkflow2(content) {
     const line3 = withoutComment4(raw);
     const trimmed = line3.trim();
     if (!trimmed) continue;
-    const indent = indentOf2(line3);
+    const indent = indentOf3(line3);
     const at2 = i + 1;
     if (/^jobs\s*:/.test(trimmed) && indent === 0) sawJobs = true;
     if (indent === 0 && /^permissions\s*:/.test(trimmed)) hasTopLevelPermissions = true;
@@ -123228,7 +123550,7 @@ function scanWorkflow2(content) {
   return findings;
 }
 function everyJobHasPermissions2(lines) {
-  const indentOf3 = (l3) => l3.length - l3.trimStart().length;
+  const indentOf5 = (l3) => l3.length - l3.trimStart().length;
   const start = lines.findIndex((l3) => /^jobs:\s*(#.*)?$/.test(l3));
   if (start === -1) return false;
   let jobIndent = -1;
@@ -123239,7 +123561,7 @@ function everyJobHasPermissions2(lines) {
   for (let i = start + 1; i < lines.length; i++) {
     const line3 = lines[i];
     if (!line3.trim() || line3.trimStart().startsWith("#")) continue;
-    const ind = indentOf3(line3);
+    const ind = indentOf5(line3);
     if (ind === 0) break;
     if (jobIndent === -1) jobIndent = ind;
     if (ind === jobIndent) {
@@ -124845,7 +125167,7 @@ var CALLER3 = /\bauth\(\)|\b(?:user|account|actor|caller)_?[iI]d\s*=\s*(?:c|ctx|
 var OPEN2 = /log_?(?:in|out)|sign_?(?:in|up|out)|register|registration|forgot|reset|recover|activat|confirm|verif|callback|webhook|hook|health|ping|heartbeat|captcha|csrf|oauth|sso|saml|oidc|public|guest|anonym|unsubscribe|subscribe|contact|feedback|error|not_?found|index_?page|home|landing|token|refresh|install|setup|welcome|locale|language|lang|theme|ipn|payment|checkout|cart|track|metric|robots|sitemap|feed|rss|cron|password|invit|session|share|^(?:options|head|__)/i;
 var WRITES2 = /(?:->|::|\.)(?:save|saveOrFail|delete|destroy|forceDelete|update\w*|insert\w*|create\w*|store\w*|remove\w*|persist|attach|detach|sync|truncate|upsert|findOneAndUpdate|findByIdAnd\w+|deleteOne|deleteMany|bulk_create|commit|add|write\w*|set\w*|put|publish|enable|disable|restore|move|rename|import\w*|execute)\s*\(|\b(?:unlink|file_put_contents|move_uploaded_file|delete_\w+|update_\w+|save_\w+|remove_\w+|create_\w+)\s*\(|\b(?:DELETE\s+FROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET)\b/;
 var WRITE_NAME2 = /(?:^|_|action)(?:save|delete|destroy|update|create|store|remove|edit|add|set|move|reorder|import|upload|enable|disable|restore|duplicate|copy|clone|approve|reject|assign|bulk|publish|toggle|clear|purge|run|execute|send|change|modify|insert|put|patch|post)/i;
-function blank2(src, lang) {
+function blank3(src, lang) {
   const out = src.split("");
   const wipe = (a, b3) => {
     for (let i2 = a; i2 < b3 && i2 < out.length; i2++) if (out[i2] !== "\n") out[i2] = " ";
@@ -124912,7 +125234,7 @@ function checksIn2(text7) {
   return [...out];
 }
 function phpGroups2(file2, src) {
-  const masked = blank2(src, "php"), out = [];
+  const masked = blank3(src, "php"), out = [];
   for (const c3 of masked.matchAll(/\bclass\s+(\w+)([^{;]*)\{/g)) {
     const open2 = c3.index + c3[0].length - 1, end = closing2(masked, open2);
     if (!/Controller|Handler$|Resource$|Api$|Endpoint|Action$|^action[A-Z]/.test(c3[1]) && !/Controller/.test(c3[2]) && !/#\[\\?(?:\w+\\)*Route/.test(masked.slice(open2, end))) continue;
@@ -124941,7 +125263,7 @@ function phpGroups2(file2, src) {
   return out;
 }
 function pyGroups2(file2, src) {
-  const masked = blank2(src, "py"), lines = src.split("\n"), mask = masked.split("\n");
+  const masked = blank3(src, "py"), lines = src.split("\n"), mask = masked.split("\n");
   const helpers = /* @__PURE__ */ new Map(), routes = [], classes = /* @__PURE__ */ new Map();
   let cls;
   for (let i = 0; i < mask.length; i++) {
@@ -125012,7 +125334,7 @@ function args2(src, masked, open2, end) {
 }
 var asCalls2 = (mw) => mw.replace(/(?<![\w$.'"])((?:\w+\.)*)(\w+)(?![\w$('"])/g, (m2, _p, n) => `${n}()`);
 function jsGroups2(file2, src, bodies) {
-  const masked = blank2(src, "js"), out = [], routers = /* @__PURE__ */ new Map();
+  const masked = blank3(src, "js"), out = [], routers = /* @__PURE__ */ new Map();
   const helpers = /* @__PURE__ */ new Map();
   for (const f3 of masked.matchAll(/(?:function\s+(\w+)\s*\(|\b(?:const|let|var)\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:async\s*)?(?:function\s*)?\()/g)) {
     const sig = closing2(masked, f3.index + f3[0].length - 1), b3 = /^[^{;]{0,200}?\{/.exec(masked.slice(sig, sig + 200));
@@ -125058,7 +125380,7 @@ function jsGroups2(file2, src, bodies) {
 }
 function scriptOf2(file2, src) {
   if (!/\$_(?:POST|GET|REQUEST|FILES)\b|\bGETPOST(?:INT)?\s*\(/.test(src) || src.length > 2e5) return void 0;
-  const masked = blank2(src, "php");
+  const masked = blank3(src, "php");
   if (/^\s*(?:abstract\s+|final\s+)?class\s+\w+/m.test(masked) || !/^\s*<\?php/.test(src)) return void 0;
   return { file: file2, line: 1, name: file2.split("/").at(-1), head: "", body: src };
 }
@@ -125082,7 +125404,7 @@ function neighbours2(contents) {
   const bodies = /* @__PURE__ */ new Map();
   for (const [file2, src] of contents) {
     if (!/\.[cm]?[jt]sx?$/.test(file2) || TESTS2.test(file2) || src.length > 3e5 || !/\breq\b|\bctx\b|\brequest\b/.test(src)) continue;
-    const masked = blank2(src, "js");
+    const masked = blank3(src, "js");
     for (const m2 of masked.matchAll(/(?:\bfunction\s+(\w+)|\b(?:const|let|exports\.|static(?:\s+async)?)\s*(\w+)\s*=\s*(?:async\s*)?(?:\w+\s*\(\s*(?:async\s*)?)?(?:function\s*\w*\s*)?|(?:^|\n)\s+(?:static\s+)?(?:async\s+)?(\w+)\s*(?::\s*(?:async\s*)?(?:function\s*)?)?)\s*\(\s*(?:req|ctx|_req|request|_)\b/g)) {
       const name = m2[1] ?? m2[2] ?? m2[3], open2 = masked.indexOf("{", masked.indexOf(")", m2.index + m2[0].length));
       if (open2 < 0) continue;
@@ -125117,7 +125439,7 @@ function routesCovered2(contents) {
   let out = "";
   for (const [file2, src] of contents) {
     if (!/(?:^|\/)routes\/.*\.php$/.test(file2)) continue;
-    const masked = blank2(src, "php");
+    const masked = blank3(src, "php");
     for (const m2 of masked.matchAll(/middleware\w*['"]?\s*(?:=>|\()/g)) {
       const stop = masked.indexOf(";", m2.index), brace = masked.indexOf("{", m2.index), group = brace >= 0 && (stop < 0 || brace < stop);
       if (!RIGHTS2.test(src.slice(m2.index, Math.min(group ? brace : stop < 0 ? src.length : stop, m2.index + 300)))) continue;
@@ -125221,10 +125543,10 @@ async function accessIssues2(engine, contents, age, config2 = []) {
 
 // ../core/src/scanners/upload-text.ts
 function stripRanges2(content) {
-  const blank3 = (s) => s.replace(/[^\n]/g, " ");
+  const blank5 = (s) => s.replace(/[^\n]/g, " ");
   return content.replace(
     /'(?:\\[\s\S]|[^'\\]){0,4000}'|"(?:\\[\s\S]|[^"\\]){0,4000}"|\/\*[\s\S]*?\*\/|\/\/[^\n]*|(?<![\w$&])#(?!\[)[^\n]*/g,
-    (t2) => t2[0] === "'" || t2[0] === '"' ? t2 : blank3(t2)
+    (t2) => t2[0] === "'" || t2[0] === '"' ? t2 : blank5(t2)
   );
 }
 
@@ -125493,6 +125815,303 @@ async function uploadIssues2(engine, contents, age, told = []) {
     });
   }
   return out;
+}
+
+// ../core/src/scanners/roles.ts
+var MANAGES2 = String.raw`['"\x60][\w.:\s-]*(?:admin|root|superuser|manage|settings|system|server|install|backup|config|diagnos)[\w.:\s-]*['"\x60]`;
+var ADMIN2 = {
+  js: new RegExp([
+    String.raw`\b(?:require|is|ensure|check|verify|assert|only|must\w*|validate|authenticate|authorize)_?\w{0,14}(?:Admin|Super[uU]ser)\w*`,
+    String.raw`\badmin(?:Only|Auth\w*|Required|Guard|Middleware|Procedure|Check|Protect\w*)\b`,
+    String.raw`\b\w*Admin(?:Auth)?Guard\b`,
+    String.raw`\b(?:(?:require|check|has|allow|verify|restrict|authorize)\w*|Roles|roles?)\(\s*\[?\s*(?:\w*[rR]oles?\w*\.(?:SUPER_?)?ADMIN\b|['"\x60](?:super[_-]?)?admin(?:istrator)?['"\x60])`,
+    String.raw`\b(?:require|check|has)Permissions?\(\s*\[?\s*${MANAGES2}`
+  ].join("|"), "i"),
+  py: new RegExp([
+    String.raw`\b(?:\w+_)?admin_(?:required|only|user|access|login_required|permission_required)\b`,
+    String.raw`\b(?:require|ensure|check|verify|assert)_\w*(?:admin|superuser)\w*`,
+    String.raw`\b(?:superuser|staff_member|staff)_required\b|\bget_(?:current_)?\w*(?:admin|superuser)\w*`,
+    String.raw`\bIs(?:Admin(?:User)?|SuperUser|Superuser|StaffUser)\b|\b(?:Superuser|Staff|Admin)Required\w*Mixin\b|\bModelAdmin\b`,
+    String.raw`\broles?_(?:required|accepted)\(\s*\[?\s*['"](?:super_?)?admin`,
+    String.raw`\buser_passes_test\([^\n]*(?:is_superuser|is_staff|is_admin)`,
+    String.raw`@(?:commands\.|\w+\.)?is_owner\(`
+  ].join("|")),
+  php: new RegExp([
+    String.raw`\b(?:IsGranted|is_granted|denyAccessUnlessGranted|Security)\([^\n]{0,30}ROLE_(?:SUPER_?)?ADMIN`,
+    String.raw`(?:middleware|->can|authorize)\([^\n]{0,60}['"](?:(?:role|can|permission|auth|ability)\s*:\s*)?(?:is_?)?(?:super[_-]?)?admin(?:istrator)?s?\b`
+  ].join("|"), "i")
+};
+var USER2 = {
+  js: /\b(?:require|ensure|is|check|verify)_?(?:Auth\w*|Login|LoggedIn|User|Session)\b|\b(?:auth|authenticate|authenticated|protect|protectedProcedure|privateProcedure|authMiddleware|verifyToken|requireAuthed|localOrAuthed)\b|\b(?:JwtAuth|Auth)Guard\b/,
+  py: /\blogin_required\b|\bget_current_(?:active_)?user\b|\bLoginRequiredMixin\b|\bIsAuthenticated\b|\bjwt_required\b/,
+  php: /denyAccessUnlessGranted\(|middleware\([^\n]{0,40}['"]auth\b|ROLE_USER|IS_AUTHENTICATED/
+};
+var TEST2 = /\bis_?(?:super_?)?admin\b|\bis_?super_?user\b|\bis_staff\b|\brole\b[^\n]{0,20}[!=]==?\s*\[?\s*(?:\w*[rR]ole\w*\.)?['"]?(?:super_?)?admin|['"](?:super_?)?admin(?:istrator)?['"][^\n]{0,30}\.includes\(|is_login\(\s*['"]admin/i;
+var NEGATED2 = /!\s*[\w$>([.:\\-]|!==?|\bnot\b|\bunless\b|=\s*=\s*false/;
+var ENDS2 = /\b(?:return|throw|raise|abort|exit|die|redirect|show_404|show_error)\b|\b40[13]\b/;
+var indentOf4 = (l3) => /^\s*/.exec(l3)[0].replace(/\t/g, "    ").length;
+var blank4 = (l3) => !l3.trim();
+function turnsAway2(lines, from, to2) {
+  for (let i = Math.max(0, from); i < to2; i++) {
+    const l3 = lines[i];
+    if (/^\s*(?:\/\/|#(?!\[)|\*)/.test(l3) || !/\b(?:if|elif|unless|elseif)\b/.test(l3) || !TEST2.test(l3) || !NEGATED2.test(l3)) continue;
+    if (/&&|\band\b/.test(l3)) continue;
+    if (ENDS2.test(lines.slice(i, Math.min(to2 + 1, i + 5)).join("\n").replace(TEST2, ""))) return l3.trim().slice(0, 80);
+  }
+  return void 0;
+}
+var ROUTE2 = /\.\s*(?:get|post|put|patch|delete|all|route)\s*\(|\b\w*[pP]rocedure\b|^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|const)\b|@(?:Get|Post|Put|Patch|Delete|All)\(/;
+var JS_FN2 = /\bfunction\b|=>\s*\{?\s*$|^\s*(?:(?:public|private|protected|static|async)\s+)*[\w$]+\s*\([^;]*\)\s*(?::[^{;]+)?\{\s*$/;
+function jsWho2(lines, at2) {
+  const own2 = indentOf4(lines[at2] ?? "");
+  let from = at2;
+  for (let i = at2, seen = own2; i >= 0 && at2 - i < 500; i--) {
+    const l3 = lines[i];
+    if (blank4(l3) || i !== at2 && indentOf4(l3) >= seen) continue;
+    if (i !== at2) seen = indentOf4(l3);
+    if (JS_FN2.test(l3)) from = i;
+    if (!ROUTE2.test(l3)) {
+      if (!seen) break;
+      continue;
+    }
+    const head = [];
+    if (/^\s*@/.test(l3)) for (let k2 = i - 1; k2 >= 0 && /^\s*[@})]/.test(lines[k2]); k2--) head.unshift(lines[k2]);
+    for (let k2 = i; k2 < Math.min(lines.length, i + 14); k2++) {
+      head.push(lines[k2]);
+      if (/=>|\bfunction\b|\{\s*$/.test(lines[k2])) break;
+    }
+    const text7 = head.join("\n").replace(/(?:=>|\bfunction\b)[^]*$/, "").replace(/\/\/[^\n]*/g, "");
+    const m2 = ADMIN2.js.exec(text7);
+    if (m2) return { role: "admin", why: m2[0] };
+    const check3 = turnsAway2(lines, i, at2);
+    if (check3) return { role: "admin", why: check3 };
+    if (USER2.js.test(text7)) return { role: "user", why: USER2.js.exec(text7)[0] };
+    if (!seen) break;
+  }
+  const check2 = turnsAway2(lines, from, at2);
+  if (check2) return { role: "admin", why: check2 };
+  for (let i = 0; i < at2; i++) {
+    const m2 = /\b\w*(?:[rR]outer|app)\.use\(\s*(?!['"`/])([^\n]*)/.exec(lines[i]);
+    const hit = m2 && ADMIN2.js.exec(m2[1]);
+    if (hit) return { role: "admin", why: hit[0] };
+  }
+  for (let i = at2; i >= 0; i--) if (/^\s*(?:export\s+)?(?:default\s+)?class\b/.test(lines[i])) {
+    const deco = [];
+    for (let k2 = i - 1; k2 >= 0 && /^\s*[@})]/.test(lines[k2]); k2--) deco.push(lines[k2]);
+    const hit = ADMIN2.js.exec(deco.join("\n"));
+    return hit ? { role: "admin", why: hit[0] } : void 0;
+  }
+  return void 0;
+}
+function pyWho2(lines, at2) {
+  let seen = indentOf4(lines[at2] ?? "") + (/^\s*(?:async\s+)?def\b/.test(lines[at2] ?? "") ? 1 : 0), user;
+  for (let i = at2; i >= 0 && at2 - i < 500; i--) {
+    const l3 = lines[i];
+    if (blank4(l3) || indentOf4(l3) >= seen) continue;
+    seen = indentOf4(l3);
+    const def = /^\s*(?:async\s+)?def\b/.test(l3), cls = /^\s*class\b/.test(l3);
+    if (!def && !cls) {
+      if (!seen) break;
+      continue;
+    }
+    const head = [];
+    for (let k2 = i - 1; k2 >= 0 && i - k2 < 40 && !blank4(lines[k2]) && indentOf4(lines[k2]) >= seen; k2--) if (!/^\s*#/.test(lines[k2])) head.unshift(lines[k2]);
+    const start = head.findIndex((x3) => /^\s*@/.test(x3));
+    const deco = start < 0 ? [] : head.slice(start);
+    let body = i;
+    for (; body < Math.min(lines.length, i + 40); body++) {
+      deco.push(lines[body]);
+      if (/:\s*(?:#.*)?$/.test(lines[body])) break;
+    }
+    if (cls) {
+      for (let k2 = body + 1; k2 < at2 && k2 < body + 40; k2++) if (/^\s*(?:permission_classes|permission_required|dispatch|decorators)\b/.test(lines[k2])) deco.push(lines[k2]);
+    }
+    const text7 = deco.join("\n"), hit2 = ADMIN2.py.exec(text7);
+    if (hit2) return { role: "admin", why: hit2[0] };
+    if (def) {
+      const check2 = turnsAway2(lines, body, at2);
+      if (check2) return { role: "admin", why: check2 };
+      const call = lines.slice(body, at2).find((x3) => /^\s*(?:await\s+)?[\w.]*(?:require|ensure|assert|verify|check)_\w*admin\w*\(/.test(x3));
+      if (call) return { role: "admin", why: call.trim().slice(0, 80) };
+    }
+    if (USER2.py.test(text7)) user ??= { role: "user", why: USER2.py.exec(text7)[0] };
+    if (!seen) break;
+  }
+  const router = /\bAPIRouter\((?:[^()]|\([^()]*\))*\)/.exec(lines.slice(0, at2).join("\n"));
+  const hit = router && ADMIN2.py.exec(router[0]);
+  return hit ? { role: "admin", why: hit[0] } : user;
+}
+function behindAdminRoutes2(contents, controller) {
+  let found;
+  for (const [file2, content] of contents) {
+    if (!/(?:^|\/)routes\/.*\.php$/.test(file2) || !content.includes(controller)) continue;
+    const groups = [];
+    let stmt5 = "";
+    for (const l3 of content.split("\n")) {
+      stmt5 += `${l3}
+`;
+      const own2 = ADMIN2.php.exec(stmt5)?.[0];
+      if (new RegExp(`\\b${controller}(?:::class|@)`).test(l3) && !/^\s*(?:use|\/\/|\*)/.test(l3)) {
+        const by = groups.find(Boolean) ?? own2;
+        if (!by) return void 0;
+        found = by;
+      }
+      const code5 = l3.replace(/\/\/.*$/, "").replace(/'[^']*'|"[^"]*"/g, "");
+      for (const c3 of code5) if (c3 === "{") groups.push(own2);
+      else if (c3 === "}") groups.pop();
+      if (/[;{}]\s*$/.test(code5)) stmt5 = "";
+    }
+  }
+  return found;
+}
+function phpWho2(lines, at2, contents) {
+  const above3 = (i) => {
+    const out = [];
+    for (let k2 = i - 1; k2 >= 0 && i - k2 < 40 && /^\s*(?:#\[|\/?\*|@|\)|\]|['"\w]+\s*[:=(]|'|")/.test(lines[k2]); k2--) out.unshift(lines[k2]);
+    return out.join("\n");
+  };
+  const FN3 = /\bfunction\b\s*&?\s*\w+\s*\(/;
+  let seen = indentOf4(lines[at2] ?? "") + 1, inFn = false, user;
+  for (let i = at2; i >= 0; i--) {
+    const l3 = lines[i];
+    if (blank4(l3) || indentOf4(l3) >= seen) continue;
+    const fn2 = FN3.test(l3), cls = /^\s*(?:(?:abstract|final|readonly)\s+)*class\s+(\w+)/.exec(l3);
+    if (!fn2 && !cls) continue;
+    seen = indentOf4(l3);
+    const hit = ADMIN2.php.exec(above3(i));
+    if (hit) return { role: "admin", why: hit[0] };
+    if (USER2.php.test(above3(i))) user ??= { role: "user", why: USER2.php.exec(above3(i))[0] };
+    if (fn2) {
+      inFn = true;
+      const check2 = turnsAway2(lines, i, at2) ?? ADMIN2.php.exec(lines.slice(i, at2).join("\n"))?.[0];
+      if (check2) return { role: "admin", why: check2 };
+      const some = USER2.php.exec(lines.slice(i, at2).join("\n"));
+      if (some) user ??= { role: "user", why: some[0].replace(/\($/, "") };
+      continue;
+    }
+    inFn = true;
+    const ctor = lines.findIndex((x3, k2) => k2 > i && /\bfunction\s+__construct\s*\(/.test(x3));
+    if (ctor > 0) {
+      const end = lines.findIndex((x3, k2) => k2 > ctor && FN3.test(x3));
+      const stop = end < 0 ? lines.length : end;
+      const line3 = lines.slice(ctor, stop).find((x3) => ADMIN2.php.test(x3) && !/->(?:only|except)\(/.test(x3));
+      const check2 = turnsAway2(lines, ctor, stop) ?? (line3 && ADMIN2.php.exec(line3)[0]);
+      if (check2) return { role: "admin", why: check2 };
+    }
+    const routed = /Controller$/.test(cls[1]) ? behindAdminRoutes2(contents, cls[1]) : void 0;
+    return routed ? { role: "admin", why: routed } : user;
+  }
+  if (!inFn) {
+    const check2 = turnsAway2(lines, 0, at2);
+    if (check2) return { role: "admin", why: check2 };
+  }
+  return user;
+}
+function whoStarts2(lang, contents, linesOf5, steps) {
+  let user;
+  const seen = /* @__PURE__ */ new Set();
+  for (const s of steps) {
+    const key = `${s.file}:${s.line}`;
+    if (seen.has(key) || seen.size > 24 || !s.line) continue;
+    seen.add(key);
+    const lines = linesOf5(s.file);
+    if (s.line > lines.length) continue;
+    const who = lang === "js" ? jsWho2(lines, s.line - 1) : lang === "py" ? pyWho2(lines, s.line - 1) : phpWho2(lines, s.line - 1, contents);
+    if (who?.role === "admin") return who;
+    user ??= who;
+  }
+  return user;
+}
+var HERE2 = /['"](?:127\.0\.0\.1|localhost|::1)['"]/;
+function servers2(contents) {
+  const out = [];
+  for (const [file2, c3] of contents) {
+    if (/(?:^|\/)(?:tests?|__tests__|examples?|docs?|benchmarks?|scripts?)\/|\.(?:test|spec)\./.test(file2)) continue;
+    for (const m2 of c3.matchAll(/\.listen\(([^\n]{0,120})|\b(?:uvicorn\.run|\w*\.?serve)\(([^)]{0,300}\bhost\s*=[^)]{0,80})|\bapp\.run\(([^)]{0,200})/g)) {
+      const args3 = m2[1] ?? m2[2] ?? m2[3] ?? "";
+      if (/^\s*(?:0\s*[,)]|\)|$)/.test(args3)) continue;
+      const name = /\bhost\s*=\s*(\w+)/.exec(args3)?.[1] ?? /^[^,]*,\s*(?:\w+\.)*(\w*(?:[hH]ost|HOST|[bB]ind|BIND|[aA]ddr|ADDR)\w*)/.exec(args3)?.[1];
+      out.push({ file: file2, local: HERE2.test(args3) || !!name && startsHere2(contents, c3, name, 0) });
+    }
+  }
+  return out;
+}
+function onlyLocal2(all, file2) {
+  const dirs = file2.split("/").slice(0, -1);
+  const shared = (f3) => {
+    const d2 = f3.split("/").slice(0, -1);
+    let i = 0;
+    while (i < d2.length && d2[i] === dirs[i]) i++;
+    return i;
+  };
+  const most = Math.max(0, ...all.map((s) => shared(s.file)));
+  const near3 = all.filter((s) => shared(s.file) === most);
+  return near3.length > 0 && near3.every((s) => s.local);
+}
+function startsHere2(contents, content, name, depth) {
+  const set2 = new RegExp(`(?<![.\\w])${name}\\s*(?::\\s*\\w+\\s*)?=(?![=>])([^\\n]*)`).exec(content)?.[1];
+  if (!set2 || /0\.0\.0\.0/.test(set2)) return false;
+  if (HERE2.test(set2)) return true;
+  const fn2 = /^\s*(?:\w+\.)*(\w+)\(/.exec(set2)?.[1];
+  if (!fn2 || depth) return false;
+  for (const c3 of contents.values()) {
+    const at2 = new RegExp(`\\bfunction\\s+${fn2}\\s*\\(|\\bdef\\s+${fn2}\\s*\\(`).exec(c3)?.index;
+    if (at2 === void 0) continue;
+    const body = c3.slice(at2, at2 + 600).split(/\n(?:\}|(?=\S))/)[0];
+    if (HERE2.test(body) && !/0\.0\.0\.0/.test(body.replace(/\/\/[^\n]*|#[^\n]*/g, ""))) return true;
+    const named = /(?:\|\||\?\?|\bor|return)\s+([A-Z][A-Z_]{3,})\b/.exec(body)?.[1];
+    return !!named && startsHere2(contents, c3, named, 1);
+  }
+  return false;
+}
+var esc3 = (s) => s.replace(/[$]/g, "\\$&");
+function isWhole2(kind, linesOf5, steps) {
+  if (/\bparams\b|\broute\b|\burl parameter\b|\bpath parameter\b/.test(steps[0]?.text ?? "")) return false;
+  let name = "";
+  for (const s of steps) {
+    const line3 = linesOf5(s.file).slice(s.line - 1, s.line + 2).join(" ");
+    if (kind === "sql" && /\b(?:select\b[^]*\bfrom|insert\s+into|update\b[^]*\bset|delete\s+from|where|order\s+by|values\s*\(|table)\b/i.test(linesOf5(s.file).slice(Math.max(0, s.line - 3), s.line + 6).join(" "))) return false;
+    const id = /^(?:.*[.\s>])?\$?([A-Za-z_]\w*)\W*$/.exec(s.text ?? "")?.[1];
+    for (const n of /* @__PURE__ */ new Set([name, id ?? ""])) {
+      if (!n || n.length < 2) continue;
+      const v2 = `(?:[\\w$.]+\\(\\s*|[\\w$]+(?:\\.|->))*\\$?${esc3(n)}\\b`;
+      if (new RegExp(`\\b(?:join|resolve|joinpath|safe_join)\\((?!\\s*${v2})[^;]*,[^;]*\\b${esc3(n)}\\b`).test(line3)) return false;
+      if (new RegExp(`[\`"'][^\`"'\\s][^\`"']*(?:\\$\\{|\\{\\$?|%s|\\$)\\s*${v2}`).test(line3)) return false;
+      if (new RegExp(`(?:\\.format\\(|\\bsprintf\\(|['"]\\s*%\\s*\\(?)[^;]*\\b${esc3(n)}\\b`).test(line3)) return false;
+      if (new RegExp(`(?:\\}|\\$\\w+|\\{\\w+\\})[^\`"'\\s{$]*[/\\\\][^\`"'{$]*(?:\\$\\{|\\{\\$?|\\$)\\s*${v2}`).test(line3)) return false;
+      if (new RegExp(`(?:['"\`)\\]\\w])\\s*(?:\\+|\\.(?=\\s*[$'"])|(?<![/<])/(?=\\s))\\s*${v2}`).test(line3)) return false;
+    }
+    if (id) name = id;
+  }
+  return true;
+}
+var OWN_ACT2 = /^(?:file|path|include|ssrf|sql|nosql|cmd|arg|code|eval|deser\w*)$/;
+var FOLDER2 = /(?:^|[.\s'"[{_])(?:cwd|workspace\w*|(?:data|logs?|install|project|root|home|base|work\w*)_?-?(?:dir\w*|path|folder|root))['"\]}]*$/i;
+var ASKED2 = /\breq(?:uest)?\b|\bctx\b|\bc\.|\bprocedure\b|\bbody\b|\broute\b|\bparam\b|\bquery\b/;
+function roles2(lang, contents) {
+  const split3 = /* @__PURE__ */ new Map();
+  const linesOf5 = (file2) => {
+    let l3 = split3.get(file2);
+    if (!l3) split3.set(file2, l3 = (contents.get(file2) ?? "").split(/\r?\n/));
+    return l3;
+  };
+  let started;
+  const one = ({ kind, steps }) => {
+    if (!OWN_ACT2.test(kind)) return void 0;
+    const who = whoStarts2(lang, contents, linesOf5, steps);
+    const whole3 = isWhole2(kind, linesOf5, steps);
+    if (who?.role === "admin") return { most: whole3 || kind === "nosql" ? "low" : "medium", says: ` Only an administrator can send this (${who.why}).` };
+    if (whole3 && kind === "sql" && who) return { most: "low", says: ` A user who logged in (${who.why}) writes the whole query.` };
+    if (!whole3 || !/^(?:file|path|ssrf|cmd|code)$/.test(kind)) return void 0;
+    if (ASKED2.test(steps[0]?.text ?? "") && onlyLocal2(started ??= servers2(contents), steps[0].file)) return { most: "low", says: " The server listens on this machine only: its owner is the one who sends this." };
+    if (who?.role === "user" && steps.some((s) => FOLDER2.test(s.text ?? ""))) return { most: "low", says: ` A user who logged in (${who.why}) names a folder of the machine: a tool for its owner works like this.` };
+    return void 0;
+  };
+  return (traces) => {
+    const all = traces.map(one);
+    if (!all.length || all.some((v2) => !v2)) return void 0;
+    return all.find((v2) => v2.most === "medium") ?? all[0];
+  };
 }
 
 // ../core/src/scanners/views.ts
@@ -127456,8 +128075,8 @@ var Project4 = class {
         return hits.length === 1 ? hits : [];
       });
     }
-    const esc2 = (t2) => t2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const source = `(?:^|/)${parts.map((p2) => p2 === null ? "[^]*" : esc2(p2.replace(/\\/g, "/").replace(/^(?:\.\.?\/)+/, ""))).join("")}$`;
+    const esc4 = (t2) => t2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const source = `(?:^|/)${parts.map((p2) => p2 === null ? "[^]*" : esc4(p2.replace(/\\/g, "/").replace(/^(?:\.\.?\/)+/, ""))).join("")}$`;
     return this.cachedInclude(`re:${source}`, () => {
       const re2 = new RegExp(source);
       const last3 = parts.at(-1);
@@ -130233,6 +130852,12 @@ var phpTaintScanner2 = {
     const byId = /* @__PURE__ */ new Map();
     const inside = /* @__PURE__ */ new Map();
     const reach = reachability2(project);
+    const judge = roles2("php", contents);
+    const places = /* @__PURE__ */ new Map();
+    for (const f3 of project.findings) for (const steps of [f3.steps, ...f3.alt ?? []].map((x3) => Array.isArray(x3) ? x3 : x3.steps)) {
+      const k2 = `${f3.kind}:${f3.file}:${f3.line}`;
+      places.set(k2, [...places.get(k2) ?? [], { kind: f3.kind, steps: steps.map((s) => ({ ...s, file: s.file ?? f3.file })) }]);
+    }
     const CAP = /\b(?:current_user_can|is_super_admin|user_can|check_admin_referer)\s*\(/;
     for (const f3 of project.findings.sort(byPlace2)) {
       if (issues.length >= MAX_FINDINGS6) break;
@@ -130274,7 +130899,9 @@ var phpTaintScanner2 = {
       if (/(?:^|\/)cli\/|\.cli\.php$/i.test(f3.steps[0]?.file ?? f3.file)) confidence = "low";
       if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f3.file) || f3.kind === "xss" && /(?:^|\/)(?:install|installer|setup)\.php$/i.test(f3.file)) confidence = "low";
       if (f3.kind === "redirect" && f3.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low";
-      const where = entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : "";
+      const who = confidence === "low" || entry || adminOnly ? void 0 : judge(places.get(`${f3.kind}:${f3.file}:${f3.line}`) ?? []);
+      if (who) confidence = who.most;
+      const where = who ? who.says : entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : "";
       issues.push({
         id,
         category: "security",
@@ -134559,6 +135186,12 @@ var jsTaintScanner2 = {
         return void 0;
       }
     };
+    const judge = roles2("js", project.contents);
+    const byPlace3 = /* @__PURE__ */ new Map();
+    for (const f3 of project.findings) if (!f3.fact.doubt && !(f3.fact.origin === "lib")) {
+      const k2 = `${f3.kind}:${f3.file}:${f3.line}`;
+      byPlace3.set(k2, [...byPlace3.get(k2) ?? [], f3]);
+    }
     const issues = [];
     const byId = /* @__PURE__ */ new Map(), shared = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line || doubts3(a) - doubts3(b3))) {
@@ -134587,6 +135220,8 @@ var jsTaintScanner2 = {
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|signedCookies)\b|\.(?:get|header)\(/.test(f3.fact.src) && confidence !== "low") confidence = "low";
       if (f3.kind === "file" && f3.prefix && f3.guarded && f3.fact.origin !== "lib") confidence = "medium";
       if ((hops || hole) && f3.fact.origin !== "lib") confidence = "medium";
+      const who = confidence === "low" ? void 0 : judge((byPlace3.get(`${f3.kind}:${f3.file}:${f3.line}`) ?? []).map((x3) => ({ kind: x3.kind, steps: x3.fact.steps })));
+      if (who) confidence = who.most;
       let ageDays = 0;
       try {
         ageDays = await ctx.git.blameAgeDays(f3.file, f3.line);
@@ -134601,7 +135236,7 @@ var jsTaintScanner2 = {
         title: rule.title,
         location: `${f3.file}:${f3.line}`,
         ageDays,
-        detail: `${rule.detail}${hole ? holeText2(hole) : ""} Data flow: ${trace3}.`,
+        detail: `${rule.detail}${hole ? holeText2(hole) : ""} Data flow: ${trace3}.${who?.says ?? ""}`,
         ...line3 ? { evidence: line3 } : {},
         rule: rule.id,
         confidence,
@@ -138175,6 +138810,12 @@ var pyTaintScanner2 = {
         return void 0;
       }
     };
+    const judge = roles2("py", project.contents);
+    const byPlace3 = /* @__PURE__ */ new Map();
+    for (const f3 of project.findings) if (!f3.fact.doubt && !f3.fact.lib) {
+      const k2 = `${f3.kind}:${f3.file}:${f3.line}`;
+      byPlace3.set(k2, [...byPlace3.get(k2) ?? [], f3]);
+    }
     const issues = [];
     const byId = /* @__PURE__ */ new Map(), shared = /* @__PURE__ */ new Map();
     for (const f3 of project.findings.sort((a, b3) => a.file.localeCompare(b3.file) || a.line - b3.line || doubts4(a) - doubts4(b3))) {
@@ -138204,6 +138845,8 @@ var pyTaintScanner2 = {
       if ((f3.kind === "xss" || f3.kind === "redirect") && /\.(?:headers|cookies|COOKIES|META)\b|get_cookie|\.(?:path|url|full_path)$/.test(f3.fact.src) && !f3.fact.ownPath && confidence !== "low") confidence = "low";
       if (f3.kind === "file" && f3.prefix && f3.guarded && !f3.fact.segment && !f3.fact.lib) confidence = "medium";
       if ((hops || hole) && !f3.fact.lib) confidence = "medium";
+      const who = confidence === "low" ? void 0 : judge((byPlace3.get(`${f3.kind}:${f3.file}:${f3.line}`) ?? []).map((x3) => ({ kind: x3.kind, steps: x3.fact.steps })));
+      if (who) confidence = who.most;
       let ageDays = 0;
       try {
         ageDays = await ctx.git.blameAgeDays(f3.file, f3.line);
@@ -138218,7 +138861,7 @@ var pyTaintScanner2 = {
         title: rule.title,
         location: `${f3.file}:${f3.line}`,
         ageDays,
-        detail: `${rule.detail}${hole ? holeText2(hole) : ""} Data flow: ${trace3}.`,
+        detail: `${rule.detail}${hole ? holeText2(hole) : ""} Data flow: ${trace3}.${who?.says ?? ""}`,
         ...line3 ? { evidence: line3 } : {},
         rule: rule.id,
         confidence,

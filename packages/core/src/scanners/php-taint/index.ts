@@ -1,5 +1,6 @@
 import { accessIssues } from "../access-outlier"
 import { uploadIssues } from "../upload-check"
+import { roles } from "../roles"
 import { readViews } from "../views"
 import { redirectRule, redirectsFollowed } from "../ssrf-redirect"
 import { mayGuard } from "../narrow"
@@ -85,6 +86,12 @@ export const phpTaintScanner: Scanner = {
     const byId = new Map<string, Issue>()
     const inside = new Map<Issue, string>()
     const reach = reachability(project)
+    const judge = roles("php", contents)
+    const places = new Map<string, { kind: string; steps: { file: string; line: number; text: string }[] }[]>()
+    for (const f of project.findings) for (const steps of [f.steps, ...(f.alt ?? [])].map((x) => Array.isArray(x) ? x : x.steps)) {
+      const k = `${f.kind}:${f.file}:${f.line}`
+      places.set(k, [...(places.get(k) ?? []), { kind: f.kind, steps: steps.map((s) => ({ ...s, file: s.file ?? f.file })) }])
+    }
     const CAP = /\b(?:current_user_can|is_super_admin|user_can|check_admin_referer)\s*\(/
     for (const f of project.findings.sort(byPlace)) {
       if (issues.length >= MAX_FINDINGS) break
@@ -138,7 +145,9 @@ export const phpTaintScanner: Scanner = {
       // Request values packed into a query string behind a fixed URL (http_build_query) choose
       // parameters, not where the browser goes: 2 of 2 reviewed "open redirects".
       if (f.kind === "redirect" && f.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low"
-      const where = entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : ""
+      const who = confidence === "low" || entry || adminOnly ? undefined : judge(places.get(`${f.kind}:${f.file}:${f.line}`) ?? [])
+      if (who) confidence = who.most
+      const where = who ? who.says : entry ? ` Reachable from ${entry}.` : adminOnly ? " Reachable from admin screens only (or after a capability check): an administrator would have to be the attacker or be tricked into it." : ""
       issues.push({
         id,
         category: "security",
