@@ -465,4 +465,16 @@ describe("py-taint — what 120 unseen apps got wrong (2026-12)", () => {
     expect(await only(src(`f"a = :v{i}"`))).toEqual([])
     expect((await only(src(`f"{k} = :v{i}"`))).length).toBe(1)
   })
+
+  it("a check of the host by a function of theirs", async () => {
+    const src = (body: string) => view(`url = request.args["u"]\nif not _allowed_base(url):\n    return "no"\nreturn requests.get(url).text`, `import requests\nfrom urllib.parse import urlparse\ndef _allowed_base(url):\n    p = urlparse(url)\n    ${body}\n\n`)
+    expect(await only(src(`return (p.hostname or "") in ("a.com", "b.com")`))).toEqual([])
+    expect((await only(src(`return p.scheme == "https"`))).length).toBe(1)
+  })
+
+  it("a list declared as one of tuples, read by place", async () => {
+    const src = (at: number) => view(`filters: list[tuple[str, object]] = []\nfilters.append(("a = %s", request.args["a"]))\nw = " AND ".join(i[${at}] for i in filters)\nreturn db.execute("SELECT * FROM t WHERE " + w).fetchall()`)
+    expect(await only(src(0))).toEqual([])
+    expect((await only(src(1))).length).toBe(1)
+  })
 })

@@ -65,7 +65,20 @@ export function fixesSite(pattern: string): boolean {
 export const patternName = (name: string) => !/^(?:url|link|http|email|mail)/i.test(name.split(".").pop() ?? "")
 
 /** A list the project wrote down: a constant, or one named as such. */
-export const KNOWN_LIST = /(?:^|\.)_?[A-Z][A-Z0-9_]+$|(?:^|[._a-z])(?:[aA]llow|[wW]hite_?[lL]ist|[pP]ermitted|[sS]upported|[vV]alid[A-Z_])/
+/** A function of the project that answers for a site: `isAllowedTarget(url)`, whose body looks at the host. */
+export const SITE_CHECK = /(?:allow|safe|valid|trust|permit|public)/i
+/**
+ * It holds the host against something. "There is no host" (`https:///evil`, `/\\evil`) and Python's `urljoin` with our own
+ * address are answers a browser reads differently: those checks are tried (see probe.ts), not trusted.
+ */
+export const readsHost = (body: string): boolean => {
+  if (!/\.(?:hostname|host|netloc|origin)\b/.test(body) || /\burljoin\(/.test(body)) return false
+  if (/\breturn\b[^\n]*(?:\bnot\s+|!)[\w.()]*\.(?:hostname|host|netloc)\b(?!\s*[.=(])/.test(body)) return false
+  const rest = body.replace(/\b(?:scheme|protocol)\b\s*(?:not\s+)?(?:in\s*[([{][^)\]}]*[)\]}]|[!=]==?\s*['"][^'"]*['"])/g, "").replace(/\[[^\]]*\]\.includes\([^)]*(?:protocol|scheme)\)/g, "")
+  return /\bin\b|[!=]=|\.(?:includes|has|some|every|find|endsWith|endswith|startsWith|startswith|test|match|indexOf)\(|\bany\(|\bre\.\w+\(/.test(rest)
+}
+
+export const KNOWN_LIST = /(?:^|\.)\w*(?:redirect|callback|logout)_?ur[il]s$|(?:^|\.)_?[A-Z][A-Z0-9_]+$|(?:^|[._a-z])(?:[aA]llow|[wW]hite_?[lL]ist|[pP]ermitted|[sS]upported|[vV]alid[A-Z_])/
 const HOST_NAME = /^(?:host(?:_?name)?|origin|domain|netloc)$/i
 const HOST_PART = /^(.+)\.(?:hostname|host|origin|netloc)$/
 

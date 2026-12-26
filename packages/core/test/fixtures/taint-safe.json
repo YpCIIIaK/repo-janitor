@@ -100,9 +100,9 @@
     "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  execFile('ls', ['-la', x])\n})"
    }
   },
-  "spawn('git', ['log', X])": {
+  "spawn('git', ['log', '--', X])": {
    "files": {
-    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  spawn('git', ['log', x])\n})"
+    "a.ts": "import { exec, execFile, spawn } from 'child_process'\nimport fs from 'fs'\nimport path from 'path'\nimport mysql from 'mysql2/promise'\nimport { z } from 'zod'\nconst ALLOWED = ['a.com', 'b.com']\napp.get('/a', async (req, res) => {\n  const x = req.query.x\n  spawn('git', ['log', '--', x])\n})"
    }
   },
   "execFile('ls', [X], { shell: false })": {
@@ -412,9 +412,9 @@
     "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    subprocess.run([\"ls\", \"-la\", x])\n"
    }
   },
-  "subprocess.check_output([\"git\", \"log\", X])": {
+  "subprocess.check_output([\"git\", \"log\", \"--\", X])": {
    "files": {
-    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    subprocess.check_output([\"git\", \"log\", x])\n"
+    "a.py": "import os, re, subprocess, shlex, html, json, yaml, requests, hashlib, uuid\nfrom pathlib import Path\nfrom urllib.parse import quote, urlparse\nfrom flask import request, redirect, send_file, abort\nfrom sqlalchemy import text\nALLOWED_HOSTS = {\"a.com\"}\nHANDLERS = {\"a\": print}\n@app.route(\"/a\")\ndef a():\n    x = request.args.get(\"x\")\n    subprocess.check_output([\"git\", \"log\", \"--\", x])\n"
    }
   },
   "subprocess.run([\"ls\", X], shell=False)": {

@@ -16,7 +16,7 @@ const strip = (n: Expr | undefined): Expr | undefined => {
 export const whole = (method: string, pattern: string): string =>
   method === "fullmatch" ? `^(?:${pattern})$` : method === "match" && !pattern.startsWith("^") ? `^${pattern}` : pattern
 
-export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => string, content: string, ours?: (e: Expr) => boolean): Pins {
+export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => string, content: string, ours?: (e: Expr) => boolean, site?: (name: string) => boolean): Pins {
   const n = strip(test)
   if (!n) return NOTHING
   const positional = (c: Expr): Expr[] => ((c.args as { value?: unknown; name?: unknown }[]) ?? []).filter((a) => !a.name).map((a) => (a.value ?? a) as Expr)
@@ -50,9 +50,9 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
     return KNOWN_LIST.test(text(e)) || e.type === "Name" && /(?:[^s]s|list|set|map|choices)$/i.test(text(e)) && !!ours?.(e)
   }
 
-  if (n.type === "UnaryOp") return n.op === "not" ? not(pinsOf(n.operand as Expr, text, content, ours)) : NOTHING
+  if (n.type === "UnaryOp") return n.op === "not" ? not(pinsOf(n.operand as Expr, text, content, ours, site)) : NOTHING
   if (n.type === "BoolOp") {
-    const parts = ((n.values as Expr[]) ?? []).map((v) => pinsOf(v, text, content, ours))
+    const parts = ((n.values as Expr[]) ?? []).map((v) => pinsOf(v, text, content, ours, site))
     return parts.length ? parts.reduce(n.op === "and" ? both : either) : NOTHING
   }
   if (n.type === "Compare") {
@@ -73,6 +73,8 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
   // path_is_child_of(p, base), is_within(p, root): `path:p` — nothing climbs out by it.
   if (args.length === 2 && /(?:^|[._])(?:path_)?(?:is_)?(?:child_of|sub_?path(?:_of)?|sub_?dir(?:ectory)?(?:_of)?|inside|within(?:_\w+)?|under|contained(?:_in)?|relative_to)$/.test(ct) && /is_|path/.test(ct)) return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).map((k) => `path:${k}`), no: [] }
   if (func?.type === "Attribute" && !args.length && /^(?:isdigit|isnumeric|isdecimal|isalnum|isalpha|isidentifier)$/.test(String(func.attr))) return { yes: subject(func.value as Expr), no: [] }
+  // if not _allowed_base(url): raise
+  if (args.length && func?.type === "Name" && site?.(ct)) return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
   const m = /^(?:(\w+)\.)?(match|fullmatch|search)$/.exec(ct)
   if (m) {
     const own = m[1] !== "re"

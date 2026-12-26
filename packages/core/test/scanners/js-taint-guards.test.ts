@@ -207,4 +207,25 @@ describe("js-taint — maps and methods that throw (102 unseen apps, 2026-12-26)
     expect(await one(src("{ name: `a-${req.query.n}` }"))).toEqual([])
     expect(await one(src("`a-${req.query.n}`"))).toHaveLength(1)
   })
+
+  it("what follows prepare() is bound", async () => {
+    const src = (sql: string, arg: string) => `app.get('/x', (req, res) => {\n  const s = 'SELECT ' + req.query.s\n  db.prepare(${sql}).run(${arg})\n})\n`
+    expect(await one(src("'UPDATE t SET a = ?'", "s"))).toEqual([])
+    expect(await one(src("s", "1"))).toHaveLength(1)
+  })
+
+  it("isAllowedTarget(url) and assertAllowedUrl(url) that look at the host", async () => {
+    const src = (body: string, use: string) => `const HOSTS = ['a.com']\nfunction isAllowedTarget(u) {\n  try {\n    ${body}\n  } catch { return false }\n}\nfunction assertAllowedUrl(u) {\n  const h = u.hostname\n  if (!HOSTS.includes(h)) { throw new Error('no') }\n}\napp.get('/x', async (req, res) => {\n  const target = req.query.u\n  const parsed = new URL(target)\n  ${use}\n})\n`
+    const host = "return HOSTS.includes(new URL(u).hostname)"
+    expect(await one(src(host, "if (!isAllowedTarget(parsed)) return\n  await fetch(target)"))).toEqual([])
+    expect(await one("function isAllowedTarget(u) {\n  return u.length > 3\n}\napp.get('/x', async (req, res) => {\n  const target = req.query.u\n  if (!isAllowedTarget(target)) return\n  await fetch(target)\n})\n")).toHaveLength(1)
+    expect(await one(src(host, "assertAllowedUrl(parsed)\n  await fetch(parsed)"))).toEqual([])
+    expect(await one(src(host, "await fetch(parsed)"))).toHaveLength(1)
+  })
+
+  it("FILES.some((f) => f === name)", async () => {
+    const src = (test: string) => `${fs}const FILES = ['a', 'b']\napp.get('/x', (req, res) => {\n  const n = req.query.n\n  if (!${test}) return\n  fs.readFileSync(path.join(root, n))\n})\n`
+    expect(await one(src("FILES.some((f) => f === n)"))).toEqual([])
+    expect(await one(src("FILES.some((f) => f !== n)"))).toHaveLength(1)
+  })
 })

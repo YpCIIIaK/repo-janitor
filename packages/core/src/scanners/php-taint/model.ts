@@ -147,7 +147,7 @@ export const REQUEST_RECEIVER = /(?:^(?:\\?\w+\\)*\w*(?:Request|Input)$|^\$\w+_r
 
 /** Validators that make a value safe for every sink when they hold. */
 export const VALIDATORS = new Set([
-  "is_numeric", "is_int", "is_integer", "is_float", "is_bool", "ctype_digit", "ctype_alnum", "ctype_alpha",
+  "is_numeric", "is_int", "is_integer", "is_float", "is_bool", "ctype_digit", "ctype_alnum", "ctype_alpha", "ctype_lower", "ctype_upper",
   "ctype_xdigit", "preg_match", "in_array", "array_search", "array_key_exists", "filter_var", "is_uuid", "checkdate",
 ])
 
@@ -197,6 +197,13 @@ export const SANITIZERS: Record<string, readonly SafeKind[]> = {
   mysql_escape_string: ["sqlq"],
   real_escape_string: ["sqlq"],
   escape_string: ["sqlq"],
+  escapestring: ["sqlq"],
+  mysqli_escape_string: ["sqlq"],
+  db2_escape_string: ["sqlq"],
+  pg_escape_bytea: ["sqlq"],
+  // CodeIgniter
+  html_escape: ["xss", "redirect"],
+  xss_clean: ["xss"],
   escape_str: ["sqlq"],
   addslashes: ["sqlq"],
   pg_escape_string: ["sqlq"],
@@ -242,6 +249,8 @@ export const PASSTHROUGH = new Set([
 ])
 
 /** Sinks called as plain functions: argument index → kind. */
+// The older extensions, image, gz and yaml readers and the callback takers were filled in from the models of
+// Psalm and Progpilot (both MIT).
 export const FUNCTION_SINKS: Record<string, { arg: number | "last"; kind: SinkKind }[]> = {
   mysql_query: [{ arg: 0, kind: "sql" }],
   mysql_unbuffered_query: [{ arg: 0, kind: "sql" }],
@@ -253,12 +262,29 @@ export const FUNCTION_SINKS: Record<string, { arg: number | "last"; kind: SinkKi
   pg_query: [{ arg: "last", kind: "sql" }],
   pg_exec: [{ arg: "last", kind: "sql" }],
   pg_send_query: [{ arg: 1, kind: "sql" }],
-  pg_prepare: [{ arg: 2, kind: "sql" }],
+  pg_prepare: [{ arg: "last", kind: "sql" }],
+  // With or without the connection in front; the values that follow are bound.
+  pg_query_params: [{ arg: 0, kind: "sql" }, { arg: 1, kind: "sql" }],
+  pg_send_query_params: [{ arg: 1, kind: "sql" }],
+  mysqli_execute_query: [{ arg: 1, kind: "sql" }],
   sqlite_query: [{ arg: 0, kind: "sql" }, { arg: 1, kind: "sql" }],
   sqlsrv_query: [{ arg: 1, kind: "sql" }],
   oci_parse: [{ arg: 1, kind: "sql" }],
   odbc_exec: [{ arg: 1, kind: "sql" }],
   db2_exec: [{ arg: 1, kind: "sql" }],
+  pg_send_prepare: [{ arg: 2, kind: "sql" }],
+  sqlite_exec: [{ arg: 0, kind: "sql" }],
+  sqlite_single_query: [{ arg: 0, kind: "sql" }],
+  sqlite_array_query: [{ arg: 0, kind: "sql" }],
+  sqlite_unbuffered_query: [{ arg: 0, kind: "sql" }],
+  odbc_prepare: [{ arg: 1, kind: "sql" }],
+  odbc_do: [{ arg: 1, kind: "sql" }],
+  db2_prepare: [{ arg: 1, kind: "sql" }],
+  sqlsrv_prepare: [{ arg: 1, kind: "sql" }],
+  ociparse: [{ arg: 1, kind: "sql" }],
+  mssql_query: [{ arg: 0, kind: "sql" }],
+  maxdb_query: [{ arg: 0, kind: "sql" }],
+  ibase_query: [{ arg: "last", kind: "sql" }],
   system: [{ arg: 0, kind: "cmd" }],
   exec: [{ arg: 0, kind: "cmd" }],
   passthru: [{ arg: 0, kind: "cmd" }],
@@ -268,6 +294,7 @@ export const FUNCTION_SINKS: Record<string, { arg: number | "last"; kind: SinkKi
   pcntl_exec: [{ arg: 0, kind: "cmd" }],
   expect_popen: [{ arg: 0, kind: "cmd" }],
   mail: [{ arg: 4, kind: "cmd" }],
+  mb_send_mail: [{ arg: 4, kind: "cmd" }],
   assert: [{ arg: 0, kind: "code" }],
   create_function: [{ arg: 1, kind: "code" }],
   call_user_func: [{ arg: 0, kind: "code" }],
@@ -276,6 +303,17 @@ export const FUNCTION_SINKS: Record<string, { arg: number | "last"; kind: SinkKi
   forward_static_call: [{ arg: 0, kind: "code" }],
   array_map: [{ arg: 0, kind: "code" }],
   usort: [{ arg: 1, kind: "code" }],
+  uasort: [{ arg: 1, kind: "code" }],
+  uksort: [{ arg: 1, kind: "code" }],
+  array_walk: [{ arg: 1, kind: "code" }],
+  array_walk_recursive: [{ arg: 1, kind: "code" }],
+  array_filter: [{ arg: 1, kind: "code" }],
+  array_reduce: [{ arg: 1, kind: "code" }],
+  preg_replace_callback: [{ arg: 1, kind: "code" }],
+  iterator_apply: [{ arg: 1, kind: "code" }],
+  forward_static_call_array: [{ arg: 0, kind: "code" }],
+  call_user_method_array: [{ arg: 0, kind: "code" }],
+  ob_start: [{ arg: 0, kind: "code" }],
   register_shutdown_function: [{ arg: 0, kind: "code" }],
   fopen: [{ arg: 0, kind: "file" }],
   file_get_contents: [{ arg: 0, kind: "file" }],
@@ -296,11 +334,35 @@ export const FUNCTION_SINKS: Record<string, { arg: number | "last"; kind: SinkKi
   highlight_file: [{ arg: 0, kind: "file" }],
   show_source: [{ arg: 0, kind: "file" }],
   parse_ini_file: [{ arg: 0, kind: "file" }],
+  gzopen: [{ arg: 0, kind: "file" }],
+  gzfile: [{ arg: 0, kind: "file" }],
+  readgzfile: [{ arg: 0, kind: "file" }],
+  bzopen: [{ arg: 0, kind: "file" }],
+  readlink: [{ arg: 0, kind: "file" }],
+  get_meta_tags: [{ arg: 0, kind: "file" }],
+  php_strip_whitespace: [{ arg: 0, kind: "file" }],
+  yaml_parse_file: [{ arg: 0, kind: "file" }],
+  yaml_emit_file: [{ arg: 0, kind: "file" }],
+  symlink: [{ arg: 0, kind: "file" }],
+  link: [{ arg: 0, kind: "file" }],
+  chmod: [{ arg: 0, kind: "file" }],
+  chown: [{ arg: 0, kind: "file" }],
+  chgrp: [{ arg: 0, kind: "file" }],
+  imagecreatefromgd: [{ arg: 0, kind: "file" }],
+  imagecreatefromgif: [{ arg: 0, kind: "file" }],
+  imagecreatefromjpeg: [{ arg: 0, kind: "file" }],
+  imagecreatefrompng: [{ arg: 0, kind: "file" }],
+  imagecreatefromwebp: [{ arg: 0, kind: "file" }],
+  imagecreatefrombmp: [{ arg: 0, kind: "file" }],
+  imagecreatefromavif: [{ arg: 0, kind: "file" }],
+  set_include_path: [{ arg: 0, kind: "include" }],
+  virtual: [{ arg: 0, kind: "include" }],
   simplexml_load_file: [{ arg: 0, kind: "file" }],
   fpassthru: [],
   curl_init: [{ arg: 0, kind: "ssrf" }],
   fsockopen: [{ arg: 0, kind: "ssrf" }],
   pfsockopen: [{ arg: 0, kind: "ssrf" }],
+  stream_socket_client: [{ arg: 0, kind: "ssrf" }],
   get_headers: [{ arg: 0, kind: "ssrf" }],
   wp_remote_get: [{ arg: 0, kind: "ssrf" }],
   wp_remote_post: [{ arg: 0, kind: "ssrf" }],
@@ -327,7 +389,7 @@ export const FUNCTION_SINKS: Record<string, { arg: number | "last"; kind: SinkKi
 
 /** Methods that run SQL when the receiver or the statement looks like a database call. */
 export const SQL_METHODS = new Set([
-  "query", "exec", "execute_query", "prepare", "multi_query", "real_query", "rawquery", "unprepared", "statement",
+  "query", "exec", "execute_query", "querysingle", "simple_query", "prepare", "multi_query", "real_query", "rawquery", "unprepared", "statement",
   "select", "insert", "update", "delete", "get_results", "get_var", "get_row", "get_col", "raw", "whereraw",
   "orwhereraw", "havingraw", "orhavingraw", "orderbyraw", "selectraw", "groupbyraw", "fromraw", "executequery",
   "executestatement", "executeupdate", "fetchall", "fetchassociative", "fetchallassociative", "fetchone",
@@ -340,7 +402,7 @@ export const SQL_METHODS = new Set([
 export const SQL_METHOD_NEEDS_TEXT = new Set(["getone", "getrow", "getall", "getcol", "getassoc", "selectlimit", "cacheexecute"])
 
 /** Methods that need a DB-looking receiver (they are common words elsewhere). */
-export const SQL_METHOD_NEEDS_DB = new Set(["query", "exec", "prepare", "select", "insert", "update", "delete", "raw", "statement", "sql", "fetchall", "fetchone", "fetchcolumn"])
+export const SQL_METHOD_NEEDS_DB = new Set(["query", "querysingle", "simple_query", "exec", "prepare", "select", "insert", "update", "delete", "raw", "statement", "sql", "fetchall", "fetchone", "fetchcolumn"])
 
 const DB_WORDS = new Set(["db", "dbo", "pdo", "conn", "connection", "mysql", "mysqli", "link", "wpdb", "database", "sql", "dbh", "dbc", "sth", "stmt", "adapter", "entitymanager", "em", "doctrine", "capsule"])
 /**

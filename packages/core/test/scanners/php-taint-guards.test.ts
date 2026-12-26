@@ -388,4 +388,23 @@ describe("php-taint — what the shape of the code settles (fresh apps, 2026-12-
     expect((await f("return mysqli_real_escape_string($this->c, $d);", `"SELECT * FROM t WHERE a = $x"`)).length).toBe(1)
     expect((await f("return trim($d);", `"SELECT * FROM t WHERE a = '$x'"`)).length).toBe(1)
   })
+
+  it("PHP's own filters that turn quotes into entities", async () => {
+    const f = (flt: string, q = "'") => run(`$x = filter_input(INPUT_GET, 'x', ${flt});\n$db->query("SELECT * FROM t WHERE a = ${q}$x${q}");`)
+    expect(await f("FILTER_SANITIZE_SPECIAL_CHARS")).toEqual([])
+    expect((await f("FILTER_SANITIZE_SPECIAL_CHARS", "")).length).toBe(1)
+    expect((await f("FILTER_DEFAULT")).length).toBe(1)
+  })
+
+  it("an uploaded file read as a whole, not by the name it came with", async () => {
+    const f = (x: string) => run(`function up($request) { $file = $request->file('logo');\nreturn file_get_contents(${x}); }`)
+    expect(await f("$file")).toEqual([])
+    expect((await f("'/up/' . $request->input('name')")).length).toBe(1)
+  })
+
+  it("a name listed under its kind", async () => {
+    const f = (test: string) => run(`$n = $_POST['n']; $t = $_POST['t'];\n$orphans = find_orphans();\nif (!isset(${test})) { exit; }\nunlink("/media/" . $n);`)
+    expect(await f("$orphans[$t][$n]")).toEqual([])
+    expect((await f("$t")).length).toBe(1)
+  })
 })

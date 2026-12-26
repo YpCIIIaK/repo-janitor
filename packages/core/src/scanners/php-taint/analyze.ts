@@ -166,6 +166,19 @@ interface FnDef {
   busy?: boolean
 }
 
+/** Which arguments of a printf format only ever land in a number: %d, %u, %f, %x…; the first one after the format is 1. */
+function numbersOf(shape: string): Set<number> {
+  const numeric = new Set<number>(), text = new Set<number>()
+  let next = 1
+  for (const m of shape.matchAll(/%(?:(\d+)\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?([bcdeEfFgGosuxX%])/g)) {
+    if (m[2] === "%") continue
+    const i = m[1] ? Number(m[1]) : next++
+    ;(/[bcdeEfFgGouxX]/.test(m[2]) ? numeric : text).add(i)
+  }
+  for (const i of text) numeric.delete(i)
+  return numeric
+}
+
 /** `strpos($url, 'http') === 0`: a start that every address or absolute path has proves nothing about where it leads. */
 const OPEN_START = /^(?:https?(?::\/{0,2})?|\/{1,2}|\.\/)$/i
 /** Functions that open a file or, given an address, make a request. */
@@ -183,6 +196,10 @@ const parser = new Engine({
   ast: { withPositions: true, withSource: false },
   lexer: { short_tags: true, asp_tags: false },
 })
+
+/** FILTER_SANITIZE_SPECIAL_CHARS and its fuller sister turn both quotes into entities; _ENCODED is urlencode(). */
+const QUOTES_OUT: readonly SafeKind[] = ["xss", "sqlq"]
+const ENCODED: readonly SafeKind[] = ["xss", "sqlq", "cmd", "ldap", "ssrf", "redirect", "file", "include"]
 
 /** Variables an expression gives a value to: `!($file = fopen($path))`. */
 function assignedIn(n: Node, out: string[] = [], depth = 0): string[] {
@@ -1221,6 +1238,8 @@ export class Project {
     })
     const end = ctx.block(def.node.body?.children ?? (def.node.body ? [def.node.body] : []), env)
     ctx.saveEnd(end)
+    // `function id(): int` converts what it returns, or fails.
+    if (/^(?:int|float|bool|false|true|void)$/i.test(String(def.node.type?.name ?? def.node.type?.raw ?? ""))) ctx.summary!.returns = []
     def.summary = { returns: ctx.summary!.returns, sinks: distinctUses(ctx.summary!.sinks), refs: ctx.summary!.refs, sets: ctx.summary!.sets, fluent: ctx.summary!.fluent, throws: ctx.thrown, never: !end && !ctx.returned }
     def.busy = false
     return def.summary
@@ -1479,8 +1498,12 @@ class Ctx {
     const { whenTrue, whenFalse } = this.guards(n.test)
     const thenEnv = this.validate(cloneEnv(env), whenTrue)
     const elseEnv = this.validate(cloneEnv(env), whenFalse)
+    const cli = this.cliTest(n.test), was = this.cli
+    this.cli = was || cli === "yes"
     const a = this.body(n.body, thenEnv)
+    this.cli = was || cli === "no"
     const b = n.alternate ? this.body(n.alternate, elseEnv) : elseEnv
+    this.cli = was || cli === "no" && !a
     if (!a && !b) return null
     if (!a) return b
     if (!b) return a
@@ -1541,6 +1564,29 @@ class Ctx {
     return !!name && !!test && this.guards(test).whenTrue.includes(name)
   }
 
+  /** What `str_starts_with($x, 'start')` proves about $x. */
+  private startPin(args: Node[], at: Node): string | null {
+    const named = (k: string) => args.find((a) => a?.kind === "namedargument" && a.name === k)?.value
+    const hay = named("haystack") ?? args[0], start = named("needle") ?? args[1], lead = literalText(start)
+    const k = OPEN_START.test(lead) ? null : keyOf(this.unwrap(hay))
+    if (!k) return null
+    // `/srv/files/../../etc/passwd` starts with `/srv/files/`: only a resolved path stays there.
+    const folder = /^\/[\w.-]+\//.test(lead) || /(?:^|\\)__DIR__$|(?:_DIR|_PATH|_ROOT)$/.test(exprText(start) || nameOf(start))
+    if (!folder || this.aliases.has(k) || hay?.kind === "call" && /realpath/i.test(nameOf(hay.what)) || hay?.kind === "variable" && typeof hay.name === "string" && /real_?path|canonical|normali[sz]e|resolve/i.test(this.lastGiven(hay.name, at))) return k
+    return `lead:${k}`
+  }
+
+  /** The program runs from a terminal where this holds (`yes`) or where it does not (`no`). */
+  private cliTest(test: Node): "yes" | "no" | null {
+    if (test?.kind !== "bin" || !/^[!=]==?$/.test(test.type)) return null
+    const [a, b] = [test.left, test.right]
+    const sapi = (n: Node) => /^\\?PHP_SAPI$/.test(nameOf(n)) || n?.kind === "call" && lower(nameOf(n.what)) === "php_sapi_name"
+    const lit = sapi(a) ? b : sapi(b) ? a : null
+    return lit?.kind === "string" && lit.value === "cli" ? (test.type.startsWith("!") ? "no" : "yes") : null
+  }
+  /** Below a check that this is the command line: no browser reads what is printed, no visitor sends it. */
+  private cli = false
+
   /** Variables a condition proves safe when it holds (and when it fails). */
   private guards(test: Node): { whenTrue: string[]; whenFalse: string[] } {
     if (!test) return { whenTrue: [], whenFalse: [] }
@@ -1568,12 +1614,12 @@ class Ctx {
       const pinned = isLit(test.left) ? keyOf(this.unwrap(test.right)) : isLit(test.right) ? keyOf(this.unwrap(test.left)) : null
       const pinnedLit = isLit(test.left) ? test.left : test.right
       if (pinned && !(pinnedLit?.kind === "boolean" || pinnedLit?.kind === "nullkeyword" || (pinnedLit?.kind === "string" && pinnedLit.value === ""))) {
-        const known = [pinned, ...this.siteOf(pinned)]
+        const known = [pinned, ...this.siteOf(pinned, test)]
         return negated ? { whenTrue: [], whenFalse: known } : { whenTrue: known, whenFalse: [] }
       }
       // Path containment: strpos(realpath($p), $base) === 0 keeps $p inside $base.
       if (call?.kind === "call" && /^(?:strpos|stripos|mb_strpos)$/.test(lower(nameOf(call.what))) && other?.kind === "number" && Number(other.value) === 0) {
-        const k = OPEN_START.test(literalText(call.arguments?.[1])) ? null : keyOf(this.unwrap(call.arguments?.[0]))
+        const k = this.startPin(call.arguments ?? [], test)
         if (k) return negated ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
       }
       // parse_url($x, PHP_URL_HOST) === 'example.com'
@@ -1607,7 +1653,7 @@ class Ctx {
     }
     if (test.kind === "call" && /^(?:str_starts_with|wp_is_stream|validate_file)$/.test(lower(nameOf(test.what)))) {
       const fn = lower(nameOf(test.what))
-      const k = fn === "str_starts_with" && OPEN_START.test(literalText(test.arguments?.[1])) ? null : keyOf(this.unwrap(test.arguments?.[0]))
+      const k = fn === "str_starts_with" ? this.startPin(test.arguments ?? [], test) : keyOf(this.unwrap(test.arguments?.[0]))
       // validate_file() returns 0 when the path is fine: `if (validate_file($p) !== 0) die` / `if (0 === validate_file($p))`.
       if (!k) return { whenTrue: [], whenFalse: [] }
       return fn === "validate_file" ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
@@ -1625,7 +1671,7 @@ class Ctx {
       const base = exprText(at.what)
       return k && !/^\$_|\[/.test(base) && (at.what?.kind === "staticlookup" || at.what?.kind === "name" || at.what?.kind === "call" && at.what.what?.kind === "name" && !!this.project.lookup(lower(nameOf(at.what.what)), false) || KNOWN_MAP.test(base) || new RegExp(`${base.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\[|array\\()\\s*['"]`).test(this.content)) ? { whenTrue: [k], whenFalse: [] }
         // $manifest = $this->getManifest(); isset($manifest[$tag]): a list of theirs or of ours, a doubt.
-        : k && /^\$[\w>-]+$/.test(base) && !/^\$_|^\$(?:GLOBALS|request|req|input|post|get|params?|args|data)\b/i.test(base) ? { whenTrue: [`vet:${k}`], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
+        : k && /^\$[\w>-]+(?:\[[^\]]*\])?$/.test(base) && !/^\$_|^\$(?:GLOBALS|request|req|input|post|get|params?|args|data)\b/i.test(base) ? { whenTrue: [`vet:${k}`], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
     }
     // Language::isSupported($lang), $this->isAllowedModule($m): one of a known set; as a file name it stays put.
     if (test.kind === "call" && test.arguments?.length && /^(?:is|has)_?(?:a_?)?(?:supported|allowed|valid|known|whitelisted|permitted|available|existing)_?(?:\w*_?(?:lang\w*|locale|theme|template|module|page|action|type|format|extension|name|key|code))?$/i.test(nameOf(test.what?.offset ?? test.what))) {
@@ -1671,15 +1717,23 @@ class Ctx {
       }
       if (fn === "filter_var" && !/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP)/i.test(exprText(test.arguments?.[1]) + nameOf(test.arguments?.[1]))) return { whenTrue: [], whenFalse: [] }
       const name = keyOf(this.unwrap(arg))
-      return name ? { whenTrue: [name, ...this.siteOf(name)], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
+      return name ? { whenTrue: [name, ...this.siteOf(name, test)], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
     }
     return { whenTrue: [], whenFalse: [] }
   }
 
   /** `$p = parse_url($url)` and `$p['host']` is pinned: so is the site `$url` leads to. */
-  private siteOf(key: string): string[] {
+  private siteOf(key: string, test: Node): string[] {
     const whole = /^(.*)\[host\]$/.exec(key), url = whole && this.urlParts.get(whole[1])
-    return url ? [`site:${url}`] : []
+    if (url || !/^\w+$/.test(key) || !/parse_url/i.test(this.content)) return url ? [`site:${url}`] : []
+    // `$host = parse_url($url, PHP_URL_HOST)`
+    const set = [...this.content.matchAll(new RegExp(`\\$${key}\\s*=(?!=)\\s*([^;]{1,120})`, "gi"))]
+    const from = new Set(set.map((m) => /^(?:\(string\)\s*)?(?:strtolower\(\s*)?(?:\(string\)\s*)?\\?parse_url\(\s*\$(\w+)\s*,\s*\\?PHP_URL_HOST/i.exec(m[1])?.[1].toLowerCase() ?? ""))
+    if (from.size !== 1 || from.has("")) return []
+    // `$url` given another value since then is another address.
+    const at = Number(test.loc?.start?.offset ?? 0), taken = set.filter((m) => m.index < at).at(-1)
+    if (taken && new RegExp(`\\$${[...from][0]}\\s*\\.?=(?![=>])`, "i").test(this.content.slice(taken.index, at))) return []
+    return [`site:${[...from][0]}`]
   }
 
   /** The text of a constant written in this file: `const NAME_RE = '/…/'`, `self::NAME_RE`, `define('NAME_RE', '/…/')`. */
@@ -1711,12 +1765,12 @@ class Ctx {
 
   private validate(env: Env, names: string[]): Env {
     // A check on the canonical form ($real = realpath($path)) covers the original too.
-    const all = names.filter((n) => !/^(?:path|site|vet):/.test(n))
+    const all = names.filter((n) => !/^(?:path|site|vet|lead):/.test(n))
     for (const n of names) {
-      const part = /^(path|site|vet):(.*)$/.exec(n)
+      const part = /^(path|site|vet|lead):(.*)$/.exec(n)
       const v = part && env.get(part[2])
       // Without a directory in front, a name with no dots can still be an absolute path.
-      if (v) env.set(part[2], part[1] === "vet" ? makeSafe(v, ["vetted"]) : part[1] === "site" ? makeSafe(v, ["ssrf", "redirect", "file"]) : v.map((f) => ({ ...f, noClimb: true })))
+      if (v) env.set(part[2], part[1] === "vet" ? makeSafe(v, ["vetted"]) : part[1] === "site" ? makeSafe(v, ["ssrf", "redirect", "file"]) : part[1] === "lead" ? makeSafe(v, ["ssrf", "redirect"]) : v.map((f) => ({ ...f, noClimb: true })))
     }
     for (const n of names) {
       let a = this.aliases.get(n)
@@ -2439,7 +2493,7 @@ class Ctx {
     if (/^(?:sanitize|quote|escape|validate|check)_?\w*(?:identifier|column|table|field)(?:_?name)?s?$/i.test(nameOf(n.what?.offset ?? n.what))) v = makeSafe(v, ["sql", "sqlq"])
     const filters = (n.arguments ?? []).map((a: Node) => exprText(a) + nameOf(a)).join(" ")
     if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP|EMAIL|MAC)\b|FILTER_SANITIZE_NUMBER_(?:INT|FLOAT)\b/.test(filters)) return []
-    if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)\b/.test(filters)) return makeSafe(v, ["xss"])
+    if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)\b/.test(filters)) return makeSafe(v, /ENCODED/.test(filters) ? ENCODED : QUOTES_OUT)
     return v
   }
 
@@ -2690,7 +2744,7 @@ class Ctx {
     if (fn === "filter_input") {
       const filter = exprText(argNodes[2]) + nameOf(argNodes[2])
       if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP|EMAIL)|FILTER_SANITIZE_NUMBER/i.test(filter)) return []
-      const safe = /FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter) ? ["xss" as const] : []
+      const safe = /FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter) ? /ENCODED/i.test(filter) ? ENCODED : QUOTES_OUT : []
       return [{ src: `filter_input(${nameOf(argNodes[0])}, ${argNodes[1]?.kind === "string" ? `'${argNodes[1].value}'` : "…"})`, safe: new Set(safe), steps: [{ line, text: label, file: this.file }], weak: false }]
     }
     if (SOURCE_FUNCTIONS.has(fn) && (!this.project.lookup(fn, false) || ["getallheaders", "apache_request_headers"].includes(fn))) {
@@ -2751,6 +2805,19 @@ class Ctx {
       for (const it of argNodes[1]?.kind === "array" ? argNodes[1].items ?? [] : []) if (it?.kind === "entry" && /CURLOPT_URL$/i.test(nameOf(it.key) || exprText(it.key))) this.sink("ssrf", this.expr(it.value, env), it.value, n, "curl_setopt_array(CURLOPT_URL)")
       return []
     }
+    // settype($x, 'int') changes the variable itself.
+    if (fn === "settype" && /^(?:int(?:eger)?|float|double|bool(?:ean)?|null)$/i.test(literalText(argNodes[1]))) {
+      const k = keyOf(argNodes[0])
+      if (k) this.validate(env, [k])
+      return []
+    }
+    if (fn === "vsprintf" && argNodes[0]?.kind === "string") {
+      const shape = String(argNodes[0].value), numeric = numbersOf(shape)
+      if (argNodes[1]?.kind === "array") args[1] = merge(...(argNodes[1].items ?? []).map((it: Node, i: number) => (numeric.has(i + 1) ? [] : flat(this.expr(it?.kind === "entry" ? it.value : it, env)))))
+      else if (!/%(?:\d+\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?s/.test(shape)) args[1] = []
+    }
+    // array_map(escapeshellarg(...), $list) is array_map('escapeshellarg', $list).
+    if (fn === "array_map" && argNodes[0]?.kind === "call" && argNodes[0].arguments?.length === 1 && argNodes[0].arguments[0]?.kind === "variadicplaceholder" && nameOf(argNodes[0].what)) argNodes[0] = { ...argNodes[0], kind: "string", value: nameOf(argNodes[0].what) }
     // Callbacks: what they do with the values, and what they return.
     if (/^(?:call_user_func|call_user_func_array|array_map|array_filter|array_walk|array_reduce|usort|uasort|iterator_apply|preg_replace_callback)$/.test(fn)) {
       const at = /^(?:array_filter|array_walk|array_reduce|usort|uasort|preg_replace_callback)$/.test(fn) ? 1 : 0
@@ -2780,7 +2847,12 @@ class Ctx {
         const i = s.arg === "last" ? args.length - 1 : s.arg
         if (i < 0 || i >= args.length) continue
         let kind = s.kind
-        if (fn === "printf" && i > 0 && argNodes[0]?.kind === "string" && !/%(?:\d+\$)?[-+ 0]*(?:'.)?\d*s/.test(String(argNodes[0].value))) continue
+        if (/^v?printf$/.test(fn) && i > 0 && argNodes[0]?.kind === "string") {
+          const shape = String(argNodes[0].value), numeric = numbersOf(shape)
+          if (fn === "printf" ? numeric.has(i) : !/%(?:\d+\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?s/.test(shape)) continue
+        }
+        // pg_query_params($sql, $values): no connection in front, so the second one is the bound values.
+        if (fn === "pg_query_params" && i === 1 && args.length < 3) continue
         if (kind === "code" && fn.startsWith("call_user_func") && this.prefixed(argNodes[i], env)) continue
         if (kind === "code" && fn.startsWith("call_user_func") && /^\[\s*\$this\s*,|^array\s*\(\s*\$this\s*,/.test(this.content.slice(argNodes[i]?.loc?.start?.offset ?? 0, (argNodes[i]?.loc?.start?.offset ?? 0) + 40)) &&
           /method_exists\s*\(\s*\$this\b/.test(this.content.slice(Math.max(0, (n.loc?.start?.offset ?? 0) - 400), n.loc?.start?.offset ?? 0))) continue
@@ -2840,7 +2912,9 @@ class Ctx {
     if (/^(?:str_replace|preg_replace)$/.test(fn) && /^(?:<|\W\\?<\W|\W\[(?:\\?[<>"'&])*<(?:\\?[<>"'&])*\]\+?\W)$/.test(literalText(argNodes[0])) && argNodes[1]?.kind === "string") return withStep(escaped(flat(args[2] ?? []), "strip_tags", ["xss"]), here)
     if (fn === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", args[1] ?? [], argNodes[1], n, "preg_replace /e")
     // preg_replace('/[^a-zA-Z0-9]/', '', $x): a character allowlist leaves nothing dangerous (raspap, freescout).
-    if (fn === "preg_replace" && /^\/\[\^[\w\\.\- ]+\]\+?\/[a-z]*$/i.test(literalText(argNodes[0])) && literalText(argNodes[1]) === "") return []
+    if (fn === "preg_replace" && /^([#~/])\[\^[\w\\.\- ]+\]\+?\1[a-z]*$/i.test(literalText(argNodes[0])) && (literalText(argNodes[1]) === "" || argNodes[1]?.kind === "string" && /^[\w.-]*$/.test(String(argNodes[1].value))))
+      // With spaces left, words can still follow a number in SQL that has no quotes around it.
+      return / |\\s/.test(literalText(argNodes[0])) ? withStep(makeSafe(flat(args[2] ?? []), [...ALL_SAFE.filter((k) => k !== "sql"), "sqlq"]), here) : []
     // With slashes left in it still climbs nowhere once it stands behind a folder of ours.
     if (fn === "preg_replace" && /^([#~/])\[\^(?!.*(?:\.|\\[DWS]))[\w\\/\- ]+\]\+?\1[a-z]*$/i.test(literalText(argNodes[0])) && argNodes[1]?.kind === "string" && !argNodes[1].value)
       return withStep(makeSafe(flat(args[2] ?? []), [...ALL_SAFE.filter((k) => k !== "file" && k !== "include" && k !== "redirect"), "nodots"]), { line, text: label, file: this.file })
@@ -2884,7 +2958,7 @@ class Ctx {
     if (fn === "filter_var") {
       const filter = exprText(argNodes[1]) + nameOf(argNodes[1])
       if (/FILTER_VALIDATE_(?:INT|FLOAT|BOOL|BOOLEAN|IP)|FILTER_SANITIZE_NUMBER/i.test(filter)) return []
-      if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter)) return makeSafe(args[0] ?? [], ["xss"])
+      if (/FILTER_SANITIZE_(?:SPECIAL_CHARS|FULL_SPECIAL_CHARS|ENCODED)/i.test(filter)) return makeSafe(args[0] ?? [], /ENCODED/i.test(filter) ? ENCODED : QUOTES_OUT)
       return withStep(args[0] ?? [], { line, text: label, file: this.file })
     }
     if (fn === "pathinfo" && /PATHINFO_(?:FILENAME|EXTENSION)/.test(nameOf(argNodes[1]))) return makeSafe(args[0] ?? [], ["file", "include"])
@@ -2903,17 +2977,11 @@ class Ctx {
     const shape = fn !== "sprintf" ? undefined : argNodes[0]?.kind === "string" ? String(argNodes[0].value)
       : argNodes[0]?.kind === "variable" && typeof argNodes[0].name === "string" ? knownText(this.content, `$${argNodes[0].name}`, lineOf(n)) : undefined
     if (shape !== undefined) {
-      const numeric = new Set<number>(), text = new Set<number>()
-      let next = 1
-      for (const m of shape.matchAll(/%(?:(\d+)\$)?[-+ 0]*(?:'.)?\d*(?:\.\d+)?([bcdeEfFgGosuxX%])/g)) {
-        if (m[2] === "%") continue
-        const i = m[1] ? Number(m[1]) : next++
-        ;(/[bcdeEfFgGouxX]/.test(m[2]) ? numeric : text).add(i)
-      }
+      const numeric = numbersOf(shape)
       // sprintf('%s/page/%s', $baseUrl, $x), sprintf('https://ours/%s', $x): the site is chosen before $x comes.
       const lead = shape.slice(0, (/%[^%]/.exec(shape) ?? { index: shape.length }).index)
       const ours = siteFixed(lead) || /^(?:\s*location\s*:\s*)?%s[\w/]/i.test(shape) && !!argNodes[1] && argNodes[1].kind !== "string" && !args[1]?.length
-      return withStep(merge(...args.map((a, i) => (i > 0 && numeric.has(i) && !text.has(i) ? [] : ours && i > 0 ? makeSafe(a, ["redirect", "ssrf"]) : a))), { line, text: label, file: this.file })
+      return withStep(merge(...args.map((a, i) => (i > 0 && numeric.has(i) ? [] : ours && i > 0 ? makeSafe(a, ["redirect", "ssrf"]) : a))), { line, text: label, file: this.file })
     }
     // Lists numbered by PHP: nobody else named their elements.
     if (/^(?:explode|preg_split|str_split|mb_str_split|array_values)$/.test(fn)) return withStep(put(fn === "array_values" ? take(args[0] ?? [], null) : flat(args[1] && fn !== "str_split" && fn !== "mb_str_split" ? args[1] : args[0] ?? []), OUR_KEY), { line, text: label, file: this.file })
@@ -3058,8 +3126,11 @@ class Ctx {
   }
 
   private sink(kind: SinkKind, v: Value, argNode: Node, at: Node, sink: string) {
+    if (this.cli) return
     v = v.filter((f) => !f.at?.startsWith("->"))
     if (kind === "file" || kind === "include") v = v.filter((f) => !(f.noClimb && startsInFolder(argNode)))
+    // file_get_contents($request->file('logo')): the object reads as where PHP put the upload.
+    if (kind === "file") v = v.filter((f) => !(/->file\(/.test(f.src ?? "") && !f.steps.some((s) => /getClient|\['?name'?\]|->name\b/.test(s.text))))
     // redirect(['action' => 'view', '?' => $query]): an array is a route of the framework.
     if (kind === "redirect") v = v.filter((f) => f.at === undefined)
     // 'myplugin_' . $screen: a name of theirs behind ours is no role or capability.

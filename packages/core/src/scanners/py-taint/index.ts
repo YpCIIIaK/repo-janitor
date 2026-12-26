@@ -14,7 +14,7 @@ import { siteFixed, weakRedirectCheck } from "../redirect-check"
 import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { Env as EnvMap } from "../php-taint/env"
-import { common, isNarrow, mayGuard, narrow, NOTHING, patternName, type Pins } from "../narrow"
+import { common, isNarrow, mayGuard, narrow, NOTHING, patternName, type Pins, readsHost, SITE_CHECK } from "../narrow"
 import { constPattern, pinsOf, whole } from "./narrow"
 import { parsePython, type PyNode, type Expr, type Stmt } from "./parse"
 import { Modules, type FnDef } from "./modules"
@@ -35,8 +35,8 @@ import { Modules, type FnDef } from "./modules"
  * carries its path (Issue.flow) so it can be checked by reading.
  */
 
-type Kind = "sql" | "cmd" | "code" | "deser" | "file" | "ssrf" | "redirect" | "xss"
-const ALL_KINDS: Kind[] = ["sql", "cmd", "code", "deser", "file", "ssrf", "redirect", "xss"]
+type Kind = "sql" | "cmd" | "arg" | "code" | "deser" | "file" | "ssrf" | "redirect" | "xss" | "ldap" | "xpath" | "nosql"
+const ALL_KINDS: Kind[] = ["sql", "cmd", "arg", "code", "deser", "file", "ssrf", "redirect", "xss", "ldap", "xpath", "nosql"]
 /** What an uploaded file object (not its name) can hurt: only loaders of its bytes. */
 const UPLOAD_SAFE: Kind[] = ["sql", "cmd", "code", "file", "ssrf", "redirect", "xss"]
 /** Parts of a path that cannot hold a separator. */
@@ -144,6 +144,30 @@ const RULES: Record<Kind, { id: string; title: string; detail: string; severity:
     detail: "Request data is written into an HTML response, or marked safe (`Markup`, `mark_safe`), without escaping. Render it through a template with autoescaping, or escape it with `html.escape`/`markupsafe.escape`.",
     severity: "critical",
   },
+  arg: {
+    id: "py-taint-arg-injection",
+    title: "Argument injection: request input can pass as an option of a program",
+    detail: "A request value is an argument of its own, so one that starts with a dash is read as an option (`git clone --upload-pack=…`, `git diff --output=…`, `ssh -oProxyCommand=…`), which can run a command or write a file. Put `'--'` before it, or refuse values that start with `-`.",
+    severity: "warning",
+  },
+  ldap: {
+    id: "py-taint-ldapi",
+    title: "LDAP injection: request input is built into a search filter",
+    detail: "Request data is pasted into an LDAP search filter, so `*` or `)(` changes which entries match. Escape it with `ldap.filter.escape_filter_chars` or `ldap3.utils.conv.escape_filter_chars`.",
+    severity: "critical",
+  },
+  xpath: {
+    id: "py-taint-xpathi",
+    title: "XPath injection: request input is built into an XPath expression",
+    detail: "Request data is pasted into the text of an XPath expression, so a quote changes which nodes match. Pass it as a variable: `tree.xpath('//user[@id=$id]', id=value)`.",
+    severity: "warning",
+  },
+  nosql: {
+    id: "py-taint-nosqli",
+    title: "NoSQL injection: a JSON value from the request is used as a query field",
+    detail: "A value taken from a JSON body goes into a MongoDB filter as it is, so a client can send an operator like `{\"$ne\": null}` in its place. Convert it with `str()` or check its type first.",
+    severity: "critical",
+  },
 }
 
 const PY_FILE = /\.py$/i
@@ -216,6 +240,7 @@ const SANITIZE: [RegExp, Kind[]][] = [
   [/(?:^|\.)(?:escape|html\.escape|cgi\.escape|markupsafe\.escape|conditional_escape|escape_html|bleach\.clean|clean_html|sanitize_html|strip_tags|nh3\.clean|format_html|escapejs|xhtml_escape|html_escape|quoteattr)$/, ["xss"]],
   [/(?:^|\.)(?:quote|quote_plus|urlencode|urllib\.parse\.quote|parse\.quote|urllib\.quote|url_escape)$/, ["xss", "redirect", "cmd", "sql", "file", "code", "ssrf"]],
   [/(?:^|\.)(?:secure_filename|basename|os\.path\.basename|get_valid_filename|safe_join|werkzeug\.utils\.safe_join|werkzeug\.security\.safe_join|sanitize_filename|slugify)$/, ["file", "cmd", "xss", "redirect", "code"]],
+  [/(?:^|\.)(?:escape_filter_chars|escape_rdn|escape_dn_chars|filter_format)$/, ["ldap"]],
   [/(?:^|\.)(?:shlex\.quote|pipes\.quote|quote_cmd|shellquote)$/, ["cmd"]],
   [/(?:^|\.)(?:escape_string|escape_like|literal|mogrify|sql\.Identifier|sql\.Literal|Identifier|quote_ident|quote_identifier)$/, ["sql"]],
 ]
@@ -357,6 +382,18 @@ class Project {
   readonly urls = new UrlTable(() => this.contents.values())
   private typed: Set<string> | undefined
   /** A form field declared as a number, a date or a choice. */
+  private siteChecks = new Map<string, boolean>()
+  /** `def _allowed_base(url)`, whose body looks at the host of what it is given. */
+  checksSite(name: string): boolean {
+    if (!SITE_CHECK.test(name)) return false
+    let known = this.siteChecks.get(name)
+    if (known === undefined) {
+      const def = new RegExp(`^([ \\t]*)(?:async\\s+)?def\\s+${name}\\b[^\\n]*\\n((?:\\1[ \\t]+[^\\n]*\\n|[ \\t]*\\n)*)`, "m")
+      const bodies = [...this.contents.values()].filter((c) => c.includes(`def ${name}`)).map((c) => def.exec(`${c}\n`)?.[2] ?? "")
+      this.siteChecks.set(name, (known = bodies.length > 0 && bodies.every((b) => readsHost(b) && /\breturn\b/.test(b))))
+    }
+    return known
+  }
   isTyped(field: string): boolean { return (this.typed ??= typedFields(this.contents.values())).has(field) }
 
   tornadoPattern(cls: string): string | undefined {
@@ -694,7 +731,7 @@ class Ctx {
     return test
   }
   private pins(test: Expr, env: Env): Pins {
-    return pinsOf(this.matched(test), text, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length)
+    return pinsOf(this.matched(test), text, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length, (name) => this.project.checksSite(name))
   }
   private narrow(env: Env, names: string[]) {
     for (const n of names) if (n.startsWith("path:")) { const v = env.get(n.slice(5)); if (v?.length) env.set(n.slice(5), makeSafe(v, ["file"])) }
@@ -1043,7 +1080,7 @@ class Ctx {
         this.pinned = new Set(before)
         for (const g of (n.gens as PyNode[]) ?? []) {
           const each = elements(this.expr(g.iter as Expr, inner), g.iter as Expr)
-          if (!this.walkPairs(g.target as Expr, g.iter as Expr, inner)) this.bind(g.target as Expr, /^(?:Tuple|List)$/.test((g.target as Expr).type) ? each : pick(each, undefined), inner)
+          if (!this.walkPairs(g.target as Expr, g.iter as Expr, inner)) this.bind(g.target as Expr, /^(?:Tuple|List)$/.test((g.target as Expr).type) || each.some((f) => f.field?.startsWith("#")) ? each : pick(each, undefined), inner)
           // {k: v for k, v in body.items() if k in ALLOWED}: what is kept passed the condition.
           for (const c of (g.ifs as Expr[]) ?? []) { this.expr(c, inner); this.narrow(inner, this.pins(c, env).yes) }
         }
@@ -1121,6 +1158,8 @@ class Ctx {
 
   /** `for sql, params in parts:` and never `parts[0]`: a list of tuples, each place with its own kind of thing. */
   private ofTuples(name: string): boolean {
+    // filters: list[tuple[str, object]] = []
+    if (mentions(this.content, `\\b${name}\\s*:\\s*[Ll]ist\\[\\s*[Tt]uple\\[`)) return true
     return mentions(this.content, `\\bfor\\s+\\(?\\w+\\s*,[^:\\n\\[\\]]*\\bin\\s+${name}\\b(?!\\s*[.\\[(])`) && !mentions(this.content, `\\b${name}\\s*\\[`)
   }
 
@@ -1422,7 +1461,7 @@ class Ctx {
       if ((dbLike && !/^(?:run|command|iterate)$/.test(method) || builtSql) && (!generic || builtSql || dbLike && pasted) && node0 && !/^(?:Dict|List|Tuple)$/.test(node0.type))
         this.sink("sql", a0, n, `${recv ? `${recv.length > 30 ? "…" : recv}.` : ""}${method}()`)
     }
-    if (/^(?:text|sqlalchemy\.text|sa\.text|RawSQL|literal_column|sql\.SQL|SQL|peewee\.SQL)$/.test(ct) && a0.length && /sqlalchemy|RawSQL|psycopg|peewee/.test(this.content)) this.sink("sql", a0, n, `${ct}()`)
+    if (/^(?:text|sqlalchemy\.text|sa\.text|sqlalchemy\.sql\.text|sqlalchemy\.sql\.expression\.text|RawSQL|literal_column|sql\.SQL|SQL|peewee\.SQL)$/.test(ct) && a0.length && /sqlalchemy|RawSQL|psycopg|peewee/.test(this.content)) this.sink("sql", a0, n, `${ct}()`)
     // df.query(x), df.eval(x): an expression that reaches into Python (`@pd.…`).
     if (/^(?:query|eval)$/.test(method) && /(?:^|[._])(?:df|dataframe|frame)\d?$|DataFrame\(\)$/i.test(recv) && /\bpandas\b/.test(this.content) && a0.length) this.sink("code", a0, n, `${recv}.${method}()`)
     // MongoDB runs the text of $where as JavaScript.
@@ -1430,10 +1469,17 @@ class Ctx {
       const at = ((node0.keys as (Expr | undefined)[]) ?? []).findIndex((k) => k?.type === "Str" && k.value === "$where")
       if (at >= 0 && a0.some((f) => f.field === "$where" || f.field === undefined)) this.sink("code", a0.filter((f) => f.field === "$where" || f.field === undefined), n, `${method}({ $where })`)
     }
+    // Only JSON can hold an operator; shown where the match decides something, as in the JS engine.
+    if (/^(?:find|find_one|find_one_and_update|find_one_and_delete|update_many|delete_many)$/.test(method) && a0.length && mentions(this.content, "\\b(?:pymongo|flask_pymongo|motor|mongoengine|MongoClient|mongo)\\b"))
+      this.sink("nosql", a0.filter((f) => !f.model && !f.str && (/\.(?:json|get_json)\b/.test(f.src) || f.steps.some((s) => /json\.loads\(\)$|\.json\(\)$|get_json\(\)$/.test(s.text))) &&
+        !f.steps.some((s) => /^(?:str|ObjectId)\(\)$/.test(s.text)) && (!f.field ? node0?.type === "Name" : /_many$/.test(method) || /(?:token|passw(?:or)?d|otp|secret|pin|api_?key|(?:reset|verif\w*|invite|activation|confirm\w*)_?(?:code|key|hash))$/i.test(f.field))), n, `${method}({ field: JSON value })`)
+    if (/^(?:search|search_s|search_st|search_ext|search_ext_s|paged_search)$/.test(method) && /^\s*(?:import|from)\s+(?:ldap3?|bonsai)\b/m.test(this.content))
+      this.sink("ldap", merge(...args, ...["search_filter", "filterstr", "filter_exp"].map((k) => kwVals.get(k) ?? [])).filter((f) => f.str), n, `${method}(filter)`)
+    if ((method === "xpath" || /^(?:\w+\.)*(?:XPath|ETXPath)$/.test(ct)) && a0.length && mentions(this.content, "\\b(?:lxml|parsel|etree)\\b")) this.sink("xpath", a0, n, `${ct.length > 40 ? method : ct}()`)
     if (method === "extra" && /objects|queryset|qs/i.test(recv)) for (const k of ["where", "select", "tables"]) if (kwVals.get(k)?.length) this.sink("sql", kwVals.get(k)!, n, `.extra(${k}=)`)
 
     // Shell
-    if (/^(?:os\.system|os\.popen|os\.popen2|os\.popen3|commands\.getoutput|commands\.getstatusoutput|subprocess\.getoutput|subprocess\.getstatusoutput|popen2\.popen\d|asyncio\.create_subprocess_shell|create_subprocess_shell)$/.test(ct) && a0.length)
+    if (/^(?:os\.system|os\.popen|os\.popen2|os\.popen3|commands\.getoutput|commands\.getstatusoutput|subprocess\.getoutput|subprocess\.getstatusoutput|popen2\.[pP]open\d|platform\.popen|asyncio\.create_subprocess_shell|create_subprocess_shell)$/.test(ct) && a0.length)
       this.sink("cmd", a0, n, `${ct}()`)
     if (/^(?:subprocess\.)?(?:run|call|check_call|check_output|Popen)$/.test(ct) && (ct.startsWith("subprocess.") || /from\s+subprocess\s+import/.test(this.content))) {
       const shell = kw.get("shell")
@@ -1444,6 +1490,11 @@ class Ctx {
         const first = (node0.elts as Expr[])?.[0]
         const fv = first && first.type !== "Starred" ? this.expr(first, env) : []
         if (fv.length) this.sink("cmd", fv, n, `${ct}([program, …])`)
+        const all = (node0.elts as Expr[]) ?? [], word = (x?: Expr) => (x?.type === "Str" ? String(x.value) : ""), end = all.findIndex((x) => word(x) === "--")
+        if (/^(?:git|hg|ssh|scp|rsync|tar|curl|wget)$/.test(word(all[0]))) all.slice(0, end < 0 ? undefined : end).forEach((x, i) => {
+          if (/^(?:Name|Attribute|Subscript)$/.test(x.type) && !/^-(?:[mbCcunoFfHXdeip]|-(?:message|branch|author|format|output|file|header|data|request|user|depth|origin|config|directory))$/.test(word(all[i - 1])))
+            this.sink("arg", this.expr(x, env).filter((f) => !f.str && !f.lib), n, `${ct}(["${word(all[0])}", … ${text(x)} …])`)
+        })
         // `["sh", "-c", x]` / `["bash", "-c", x]`: a shell after all.
         const els = (node0.elts as Expr[]) ?? []
         if (els[0]?.type === "Str" && /^(?:\/bin\/)?(?:ba|z|da)?sh$|^cmd(?:\.exe)?$|^powershell/.test(String(els[0].value)) && els[1]?.type === "Str" && /^(?:-c|\/c)$/i.test(String(els[1].value)) && a0.length)
@@ -1454,6 +1505,8 @@ class Ctx {
     // The whole command line is the input, split into words: it names the program too.
     if (/^(?:subprocess\.)(?:run|call|check_call|check_output|Popen)$/.test(ct) && node0?.type === "Call" && /(?:^|\.)split$/.test(text(node0.func as Expr))) this.sink("cmd", a0.filter((f) => !f.str), n, `${ct}(split())`)
     if (/^(?:pexpect\.(?:spawn|run|spawnu)|ptyprocess\.PtyProcess\.spawn|plumbum\.local)$/.test(ct)) this.sink("cmd", a0, n, `${ct}()`)
+    if (/^send_(?:command|command_expect|command_timing|config_set|multiline|config|configs|commands)$/.test(method) && mentions(this.content, "\\b(?:netmiko|scrapli)\\b")) this.sink("cmd", merge(a0, kwVals.get("command_string") ?? []), n, `${method}()`)
+    if (method === "run" && /\basyncssh\b/.test(this.content) && /conn/i.test(recv) && a0.length) this.sink("cmd", a0, n, `${recv}.run()`)
     if (method === "exec_command" && /\bparamiko\b|asyncssh/.test(this.content) || method === "exec_run" && /\bdocker\b/.test(this.content) && a0.some((f) => f.str) || /^(?:run|sudo|local)$/.test(method) && !!recv && /^(?:from|import)\s+(?:fabric|invoke)\b/m.test(this.content) && /^(?:c|ctx|conn|connection)$/.test(recv)) this.sink("cmd", a0, n, `${recv}.${method}()`)
     // os.execl("/bin/sh", "sh", "-c", x), os.execv("/bin/sh", ["sh", "-c", x])
     if (/^os\.exec[lv]p?e?$/.test(ct) && !a0.length && node0?.type === "Str" && /(?:^|\/)(?:ba|z|da)?sh$/.test(String(node0.value)) && any) this.sink("cmd", merge(...args.slice(1)), n, `${ct}(shell, -c, …)`)
@@ -1549,6 +1602,8 @@ class Ctx {
       const ctype = literalAll(kw.get("content_type") ?? kw.get("mimetype") ?? kw.get("media_type"))
       const html = /<[a-zA-Z!/][^>]*>/.test(literalAll(node0)) || a0.some((f) => f.html && !f.safe.has("xss"))
       if (html && (!ctype || /html/.test(ctype))) this.sink("xss", a0, n, `${ct}(html)`)
+      // Flask's too, pasted or not; an object built with a type or a list of headers is not asked.
+      else if (/^(?:flask\.)?(?:make_response|Response)$/.test(ct) && !ctype && pos.length < 3 && !kw.get("headers") && /\bflask\b/i.test(this.content) && a0.some((f) => f.str) && !/mimetype|content[_-]type|jsonify\(/i.test(linesOf(this.content).slice(Math.max(0, n.line - 4), n.line + 6).join("\n"))) this.sink("xss", a0.filter((f) => f.str), n, `${ct}(text)`)
       // Django's HttpResponse(user text) is text/html by default.
       else if (ct.startsWith("HttpResponse") && !ctype && a0.some((f) => f.str || f.steps.length <= 3)) this.sink("xss", a0, n, `${ct}(input)`)
     }

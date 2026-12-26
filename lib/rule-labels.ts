@@ -33,6 +33,7 @@ const RU: Record<string, string> = {
   "insecure-py-random-for-secret": "Секрет из модуля random в Python",
   "insecure-sql-builder-interpolated": "Конструктор запросов Go получает отформатированную строку",
   "insecure-go-archive-path-traversal": "Имя записи архива как путь (zip slip)",
+  "insecure-js-archive-path-traversal": "Имя записи архива как путь (zip slip)",
   "insecure-java-code-injection": "Движок выражений вычисляет собранную строку",
   "insecure-weak-password-hash": "Пароль под MD5/SHA-1",
   "insecure-weak-secret-mac": "Подпись секретом через MD5/SHA-1",

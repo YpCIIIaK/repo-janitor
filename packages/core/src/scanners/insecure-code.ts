@@ -679,6 +679,22 @@ const RULES: VulnRule[] = [
     check: (m, content) => goSqlBuilderAllows(m, content),
   },
   {
+    id: "js-archive-path-traversal",
+    lang: "js",
+    // Libraries that hand over the entry's name as the archive has it. yauzl, jszip and node-tar check it themselves.
+    re: /\b(?:path\.)?(?:join|resolve)\s*\([^()\n]*\b(?:\w*[eE]ntry\.(?:path|entryName)|header\.name)\b(?!\s*\()/g,
+    severity: "warning",
+    title: "Archive entry name used as a path",
+    detail:
+      "Entry names in zip and tar archives are chosen by whoever made the archive; `../../etc/x` " +
+      "escapes the target directory (zip slip). Resolve the path and check it still starts with the " +
+      "target directory plus a separator before writing.",
+    check: (_m, content) =>
+      /['"](?:unzipper|unzip|unzip-stream|adm-zip|tar-stream)['"]/.test(content) &&
+      /\b(?:writeFile|createWriteStream|outputFile|pipeline)/.test(content) &&
+      !/\.startsWith\s*\(|\.relative\s*\(|['"]\.\.|\bbasename\s*\(|isPathInside|isSubPath|\\\.\\\./.test(content),
+  },
+  {
     id: "go-archive-path-traversal",
     lang: "go",
     // Zip slip: an archive entry's own name joined onto the extraction directory.
@@ -1074,6 +1090,7 @@ const SKIP_IN_TEST = new Set([
   "py-random-for-secret",
   "sql-builder-interpolated",
   "go-archive-path-traversal",
+  "js-archive-path-traversal",
   "java-code-injection",
 ])
 
@@ -1084,6 +1101,7 @@ const PROVISIONAL_SINK_RULES = new Set([
   "py-random-for-secret",
   "sql-builder-interpolated",
   "go-archive-path-traversal",
+  "js-archive-path-traversal",
   "java-code-injection",
 ])
 

@@ -85,7 +85,7 @@ describe("js-taint — control flow", () => {
   })
   it("spawn('sh', ['-c', text]) is a shell, spawn('git', [arg]) is not", async () => {
     const src = `const { spawn } = require('child_process')\napp.get('/', (req, res) => {\n  spawn('sh', ['-c', 'ls ' + req.query.d])\n  spawn('git', ['log', req.query.d])\n})\n`
-    expect(await rules({ "a.js": src })).toEqual(["js-taint-cmdi@a.js:3"])
+    expect(await rules({ "a.js": src })).toEqual(["js-taint-cmdi@a.js:3", "js-taint-arg-injection@a.js:4"])
   })
   it("a redirect to the raw path can leave the site, a fixed prefix cannot", async () => {
     const bad = `module.exports = (req, res) => {\n  res.redirect(req.url.replace(/\\/$/, ''))\n}\n`

@@ -64,3 +64,12 @@ Currently supported Java mappings are SQL injection → CWE-89, command executio
 
 
 The scorer also reports supported cases excluded by known benchmark directory filters. Current Java/Kotlin production roots (`src/main/java` and `src/main/kotlin`) treat package names such as `org/owasp/benchmark` as namespaces, preserving only outer example/benchmark tree exclusions. For historical scans produced before this source-root fix, pass `--path-filters legacy`: all OWASP cases otherwise skipped by the old package-path filter are excluded from confusion counts and listed under `coverage.excludedSourceCases`. Do not compare historical and current outputs without recording this option.
+
+## The deep engines on other people's labelled cases
+
+`node benchmark/external-cases.mjs --src <dir> --fetch --out now.json` runs `js-taint`, `py-taint` and `php-taint` over the query tests of [CodeQL](https://github.com/github/codeql), the taint tests of [Psalm](https://github.com/vimeo/psalm) and the suite of [Progpilot](https://github.com/designsecurity/progpilot) (all MIT). The cases are cloned into `<dir>`, never into this repository, and only read. It takes seconds, so it fits after every change:
+
+- `--against before.json` lists what became better and worse.
+- `--misses CWE-089` (or `TaintedSql`, `sql_injection`) lists the labelled cases nothing was shown for.
+
+The totals are no target. Many labels are things we leave out on purpose (command-line arguments, parameters of a library, prototype pollution), and a gain here says little about real applications: 108 more cases in the first round came with 11 new findings in 612 applications. Use it to find sinks and sanitizers nobody thought of, then measure on real code.

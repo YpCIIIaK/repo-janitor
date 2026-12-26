@@ -20,6 +20,7 @@ export const PROVISIONAL_RULES = new Set([
   "insecure-py-random-for-secret",
   "insecure-sql-builder-interpolated",
   "insecure-go-archive-path-traversal",
+  "insecure-js-archive-path-traversal",
   "insecure-java-code-injection",
 ])
 

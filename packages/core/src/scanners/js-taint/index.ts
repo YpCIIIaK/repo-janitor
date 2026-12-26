@@ -17,7 +17,7 @@ import type { FlowStep, Issue, Severity } from "../../schema"
 import { parse } from "@babel/parser"
 import { looksGenerated, type Node } from "../../ast"
 import { Env as EnvMap } from "../php-taint/env"
-import { common, mayGuard, narrow, NOTHING, patternName, type Pins } from "../narrow"
+import { common, mayGuard, narrow, NOTHING, patternName, type Pins, readsHost, SITE_CHECK } from "../narrow"
 import { assertedParams, constPattern, getterKey, isMap, pinsOf, schemaFields, type FnOf } from "./narrow"
 import { patternNames, Modules, typeName, type ClassDef, type Entity, type FnDef as ModuleFn, type Scope } from "./modules"
 
@@ -37,7 +37,7 @@ import { patternNames, Modules, typeName, type ClassDef, type Entity, type FnDef
  * carries its path (Issue.flow) so it can be checked by reading.
  */
 
-type Kind = "sql" | "nosql" | "cmd" | "code" | "file" | "ssrf" | "redirect" | "xss"
+type Kind = "sql" | "nosql" | "cmd" | "arg" | "code" | "file" | "ssrf" | "redirect" | "xss"
 
 interface Step { line: number; text: string; file: string }
 interface Fact {
@@ -92,6 +92,12 @@ const RULES: Record<Kind, { id: string; title: string; detail: string; severity:
     title: "NoSQL injection: a request object is used as a query",
     detail: "A request value reaches a MongoDB query as an object or a `$where` script, so a client can send operators like `{ \"$ne\": null }`. Cast fields to strings or validate the shape first.",
     severity: "critical",
+  },
+  arg: {
+    id: "js-taint-arg-injection",
+    title: "Argument injection: request input can pass as an option of a program",
+    detail: "A request value is an argument of its own, so one that starts with a dash is read as an option (`git clone --upload-pack=…`, `git diff --output=…`, `ssh -oProxyCommand=…`), which can run a command or write a file. Put `'--'` before it, or refuse values that start with `-`.",
+    severity: "warning",
   },
   cmd: {
     id: "js-taint-cmdi",
@@ -190,7 +196,7 @@ const PASS_FUNCS = new Set([
   "path.posix.join", "path.posix.resolve", "path.posix.normalize", "path.win32.join", "path.dirname", "path.relative", "path.format", "path.parse", "url.resolve", "fileURLToPath", "url.fileURLToPath", "URLSearchParams", "URL", "url.parse", "format",
 ])
 /** Libraries that hand on (part of) what they are given, by package and member. */
-const PASS_LIBS = /^(?:lodash|lodash-es|underscore|radash|remeda|es-toolkit|ramda)(?:\/|\.)?(?!template)[\w./]*$|^(?:js-yaml|yaml|yamljs)\.(?:load|safeLoad|loadAll|parse|parseDocument)$|^(?:json5|jsonc-parser|toml|smol-toml|@iarna\/toml|ini|papaparse|csv-parse(?:\/sync)?|destr|secure-json-parse|fast-xml-parser|deepmerge|clone-deep|flat|object-path|dot-prop)(?:\.\w+)?$/
+const PASS_LIBS = /^(?:lodash|lodash-es|underscore|radash|remeda|es-toolkit|ramda)(?:\/|\.)?(?!template)[\w./]*$|^(?:js-yaml|yaml|yamljs)\.(?:load|safeLoad|loadAll|parse|parseDocument)$|^(?:json5|jsonc-parser|toml|smol-toml|@iarna\/toml|ini|papaparse|csv-parse(?:\/sync)?|destr|secure-json-parse|fast-xml-parser|query-string|querystringify|deepmerge|clone-deep|flat|object-path|dot-prop)(?:\.\w+)?$/
 const CLEAN_FUNCS = /^(?:parseInt|parseFloat|Number|Boolean|isNaN|Math\.\w+|Date\.\w+|crypto\.\w+|bcrypt\.\w+|uuid\w*|validator\.is\w+|Number\.\w+|\w+\.length)$/
 const SANITIZE: [RegExp, Kind[]][] = [
   [/^(?:encodeURIComponent|encodeURI|escape|querystring\.escape)$/, ["xss", "redirect", "cmd", "sql", "file", "ssrf"]],
@@ -295,6 +301,21 @@ function merge(...vals: Value[]): Value {
 }
 
 /** `client.delete(key)` may be any client: of a store, a cache, an API. */
+/** Programs an option can turn into a way to run a command or write a file. */
+const OPTION_PROGRAM = /^(?:git|hg|ssh|scp|rsync|tar|curl|wget)$/
+/** The next argument is this option's value, whatever it starts with. */
+const OPTION_VALUE = /^-(?:[mbCcunoFfHXdeip]|-(?:message|branch|author|format|output|file|header|data|request|user|depth|origin|config|directory))$/
+
+/**
+ * `location.hash.substring(1)`, `/next=([^&]*)/.exec(location.href)[1]`: a piece the link's author wrote.
+ * Of the whole address only a pattern takes one out: `location.href.split('?')[0]` is still our own page.
+ */
+function taken(f: Fact): boolean {
+  const steps = f.steps.map((s) => s.text).join("\n")
+  if (/(?:^|\.)(?:search|hash)$/.test(f.src)) return /\.(?:match|matchAll|exec|substring|substr|slice|split|parse|extract)\(\)$/m.test(steps)
+  return /\.(?:match|matchAll|exec)\(\)$/m.test(steps)
+}
+
 const HTTP_LIB = /\b(?:axios|got|undici|fetch|superagent|needle|ky|https?)\b['"(.]|https?:\/\/|HttpClient/
 /** An uploaded file, and what of it the server decides. */
 const UPLOADED = /\.files?$|^@Uploaded\w+\(/
@@ -340,6 +361,16 @@ class Project {
   views = new Views()
   private schemas: Map<string, string[]> | null = null
   private made: boolean | undefined
+  /** MongoDB is in use and nothing strips operators from every request. */
+  get mongo(): boolean {
+    if (this.usesMongo === undefined) {
+      const all = [...this.contents.values()]
+      this.usesMongo = all.some((c) => /['"](?:mongoose|mongodb|mongojs|monk|mongoist)['"]/.test(c)) && !all.some((c) => /['"](?:express-mongo-sanitize|mongo-sanitize|@exortek\/express-mongo-sanitize)['"]|\bsanitizeFilter['"]?\s*[:,]\s*true/.test(c))
+    }
+    return this.usesMongo
+  }
+  private usesMongo?: boolean
+
   /** Uploads go through multer, and no file of the project looks at the name the client gave. */
   get ownUploadNames(): boolean {
     return (this.made ??= [...this.contents.values()].some((c) => /['"]multer['"]/.test(c)) && ![...this.contents.values()].some((c) => /\boriginalname\b/i.test(c)))
@@ -657,6 +688,12 @@ class Ctx {
     const at = this.project.asserts.get(def.node) ?? assertedParams(def.node, text, this.project.contents.get(def.file) ?? "", this.fnOf)
     this.project.asserts.set(def.node, at)
     for (const i of at) if (argNodes[i]?.type === "Identifier" && env.has(String(argNodes[i].name))) env.set(String(argNodes[i].name), [])
+    // assertAllowedRemoteUrl(url): throws after a look at the host.
+    const name = String((def.node.id as Node | undefined)?.name ?? "")
+    if (/^(?:assert|ensure|validate|check|verify|require)/i.test(name) && (SITE_CHECK.test(name) || /url|host|origin/i.test(name)) && argNodes[0]?.type === "Identifier" && env.get(String(argNodes[0].name))?.length) {
+      const body = (this.project.contents.get(def.file) ?? "").slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))
+      if (readsHost(body) && /\bthrow\b/.test(body)) { const k = String(argNodes[0].name); env.set(k, makeSafe(env.get(k)!, ["ssrf", "redirect"])) }
+    }
   }
 
   /** An expression evaluated where a condition holds. */
@@ -997,6 +1034,8 @@ class Ctx {
     if (CLIENT_SOURCE.test(t)) return this.fact(t, n, { client: true })
     // Angular's router: this.route.snapshot.queryParams.q, activatedRoute.snapshot.params.id.
     if (/(?:^|\.)(?:route|activatedRoute|router\.routerState)\.snapshot\.(?:queryParams|params|fragment|queryParamMap|paramMap)(?:\.|$)/.test(t)) return this.fact(t, n, { client: true })
+    // Next's pages router: `const { id } = router.query`.
+    if (/^(?:router|props\.router|this\.props\.router|useRouter\(\))\.query(?:\.|$)/.test(t) && /['"]next\/router['"]/.test(this.content)) return this.fact(t, n, { client: true })
     // Vue router: this.$route.query.q, route.query.q after useRoute().
     if (/(?:^|\.)\$route\.(?:query|params|hash)(?:\.|$)/.test(t) || (/^route\.(?:query|params|hash)(?:\.|$)/.test(t) && /\buseRoute\s*\(/.test(this.content))) return this.fact(t, n, { client: true })
     if (/^(?:event|e|evt|msg|message)\.data$/.test(t) && /addEventListener\s*\(\s*['"]message['"]|onmessage/.test(this.content) &&
@@ -1259,7 +1298,7 @@ class Ctx {
       if (ct === "Object.fromEntries") return withStep(args[0].map((f) => (f.field === NAME ? { ...f, field: undefined } : f)), line)
     }
 
-    this.sinks(n, ct, method, recv, args, argNodes, isNew, ent)
+    this.sinks(n, ct, method, recv, args, argNodes, isNew, ent, env)
     if (/^(?:node:)?util\.format$/.test(ct) && argNodes[0]) return this.pasted(withStep(merge(...args), line), this.known(argNodes[0], n))
 
     // Meteor.methods({ rename(id, name) { … } }): the arguments come from the client.
@@ -1332,6 +1371,12 @@ class Ctx {
     }
     // path.posix.join(basePath, req.path): ours comes first, and `//` is folded.
     if (/^path\.(?:posix\.)?join$/.test(ct) && argNodes.length > 1 && !args[0]?.length && !(argNodes[0]?.type === "StringLiteral" && argNodes[0].value === "")) return withStep(makeSafe(merge(...args), ["redirect"]), line)
+    // const [html, setHtml] = useState(initial); setHtml(value)
+    if (/^(?:React\.)?useState$/.test(ct)) return withStep(args[0] ?? [], line)
+    if (!recv && /^set[A-Z]\w*$/.test(ct) && args[0]?.length) {
+      const state = new RegExp(`\\[\\s*(\\w+)\\s*,\\s*${ct}\\s*\\]\\s*=\\s*(?:React\\.)?useState\\b`).exec(this.content)?.[1]
+      if (state) env.set(state, merge(env.get(state) ?? [], withStep(args[0], line)))
+    }
     if (PASS_FUNCS.has(ct) || PASS_FUNCS.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep(merge(...args), line)
 
     // An argument checked against an allowlist just before the call (`if (CLIENT_FILES.has(f)) serve(f)`).
@@ -1452,6 +1497,8 @@ class Ctx {
     // Form parsers: bb.on("field", (name, value) => …), bb.on("file", (field, stream, info) => …).
     if (method === "on" && /^(?:field|file)$/.test(event) && /busboy|formidable|multiparty/i.test(this.content))
       return event === "field" ? [this.fact("form field name", cb), this.fact("form field", cb)] : [[], [], this.fact("uploaded file name", cb)]
+    // form.parse(req, (err, fields, files) => …)
+    if (method === "parse" && argNodes.length === 2 && /['"](?:formidable|multiparty|connect-multiparty)['"/]/.test(this.content)) return [[], this.fact("form fields", cb), this.fact("uploaded files", cb).map((f) => ({ ...f, safe: new Set<Kind>(["file"]) }))]
     if (/^(?:query|mutation|subscription)$/.test(method) && /[pP]rocedure|\.input\(\)/.test(recv) && argNodes.length === 1)
       return [this.fact("procedure input", cb).map((f) => ({ ...f, field: "input" }))]
     if (/^(?:tool|registerTool)$/.test(method) && /server|mcp/i.test(recv) && argNodes.length >= 2) return [this.fact("tool arguments", cb, { origin: "tool" })]
@@ -1476,7 +1523,7 @@ class Ctx {
     this.sink("xss", v.filter((f) => f.html || (defaultsToHtml && f.str)), n, label)
   }
 
-  private sinks(n: Node, ct: string, method: string, recv: string, args: Value[], argNodes: Node[], isNew: boolean, ent: Entity | undefined) {
+  private sinks(n: Node, ct: string, method: string, recv: string, args: Value[], argNodes: Node[], isNew: boolean, ent: Entity | undefined, env: Env) {
     const a0 = args[0] ?? []
     const any = args.some((a) => a.length)
     if (!any) return
@@ -1489,8 +1536,10 @@ class Ctx {
     const regExec = method === "exec" && /(?:^|[._$]|[a-z0-9])(?:[mM]atch(?:er)?|[rR]eg[eE]xp?|[pP]attern)$|(?:^|[._$])(?:re|rx|RE|RX)$|[a-z0-9]R[ex]$/.test(recv)
     // `apps.get(slug)` of a `new Map()` in this file.
     const ofMap = method === "get" && isMap(recv, this.content)
-    if (!ours && !regExec && !ofMap && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
-      const generic = /^(?:exec|run|all|get|prepare|each|execute|query|raw|executeQuery|runAnd\w+|streamAnd\w+)$/.test(method)
+    // db.prepare("… ?").run(x): what comes after prepare() is bound.
+    const bound = /^(?:run|all|get|each|iterate|execute)$/.test(method) && /\.prepare\b[^.]*$/.test(recv)
+    if (!ours && !regExec && !ofMap && !bound && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal|any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement)$/.test(method) && a0.length) {
+      const generic = /^(?:any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement|exec|run|all|get|prepare|each|execute|query|raw|executeQuery|runAnd\w+|streamAnd\w+)$/.test(method)
       const sqlLike = SQL_TEXT.test(literalAll(node0))
       // A generic name (execute, query, run) on a DB-looking receiver still needs SQL in sight: a worker
       // pool's execute(key) is not a query. The text is the literal, or the literal the variable was built from.
@@ -1502,6 +1551,11 @@ class Ctx {
     }
     // Prisma.raw(x), sql.raw(x) inside a tagged query: the one part of it that is not bound.
     if (method === "raw" && a0.length && !a0.some((f) => f.sql) && /^(?:Prisma|sql)$/.test(text(((n.callee as Node)?.object ?? n) as Node)) && /['"](?:@prisma\/client|drizzle-orm|kysely)['"/]/.test(this.content)) this.sink("sql", a0, n, `${recv}.raw()`)
+    // AWS: the text of an Athena, RDS Data, Redshift or DynamoDB (PartiQL) statement.
+    if (isNew && /^(?:[\w$]+\.)?(?:StartQueryExecution|ExecuteStatement|BatchExecuteStatement|ExecuteSql|SelectObjectContent)Command$/.test(ct)) {
+      const own = a0.filter((f) => /^(?:sql|Sql|sqlStatements|QueryString|Statement|Expression)$/.test(f.field ?? "") && f.str)
+      if (own.length) this.sink("sql", own, n, `new ${ct}()`)
+    }
     // Supabase: .or('a.eq.' + x) is a filter language of its own.
     if (method === "or" && /\.from\(|supabase/.test(recv) && /supabase|postgrest/i.test(this.content) && a0.some((f) => f.str)) this.sink("nosql", a0.filter((f) => f.str), n, ".or(filter)")
     // pool.query({ text: "… " + x }), query builders given a pasted condition.
@@ -1522,6 +1576,13 @@ class Ctx {
       ((node0.properties as Node[]) ?? []).some((p) => /^(?:MemberExpression|Identifier)$/.test(String((p.value as Node)?.type)) && /\.(?:body|query)\./.test(text(p.value as Node))))
       this.sink("nosql", filter.filter((f) => /\.(?:body|query)\./.test(f.src)), n, `${recv}.${method}({ field: request value })`)
 
+    // The same through a variable: `const { token } = req.body; User.findOne({ token })`. Shown where the operator
+    // decides something: a secret that has to match, or everything that gets changed or removed at once.
+    else if (/^(?:find|findOne|findOneAndUpdate|findOneAndDelete|findOneAndRemove|updateMany|deleteMany)$/.test(method) && /^(?:ObjectExpression|Identifier)$/.test(node0?.type ?? "") &&
+      /(?:collection|Collection|model|Model|\bdb\.|^[A-Z]\w*$)/.test(recv) && this.project.mongo)
+      this.sink("nosql", filter.filter((f) => !f.client && !f.origin && f.field && !/^(?:where|include|attributes)\b/.test(f.field) && /\.(?:body|query)(?:\.\w|$)/.test(f.src) &&
+        (/Many$/.test(method) || /(?:token|passw(?:or)?d|pass|otp|secret|pin|api_?key|(?:reset|verif\w*|invite|activation|confirm\w*)_?(?:code|key|hash))$/i.test(f.field))), n, `${recv.length > 30 ? "" : recv}.${method}({ field: request value })`)
+
     // Shell
     const cp = ent?.t === "lib" ? /^child_process\./.test(ct) : !ours && (/child_process|\bcp\b|childProcess/.test(recv) || (!recv && /child_process/.test(this.content)))
     if (/^(?:exec|execSync)$/.test(method) && cp && a0.length) this.sink("cmd", a0, n, `${method}()`)
@@ -1534,6 +1595,13 @@ class Ctx {
       // spawn('sh', ['-c', text]), spawn('cmd', ['/c', text])
       if (/^(?:(?:\/usr)?(?:\/bin\/)?(?:sh|bash|zsh|dash)|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)$/i.test(literalAll(node0)) && args[1]?.length)
         this.sink("cmd", argNodes[1]?.type === "ArrayExpression" ? ((argNodes[1].elements as Node[]) ?? []).some((e) => /^(?:-c|-lc|-ic|-Command|\/c)$/i.test(literalAll(e))) ? args[1] : args[1].filter((f) => f.str) : args[1], n, `${method}('${literalAll(node0)}', …)`)
+    }
+    if ((/^(?:spawn|spawnSync|execFile|execFileSync)$/.test(method) && cp || /^(?:execa|execa\.execa|execaSync|execa\.(?:sync|execaSync))$/.test(ct) || /^cross-spawn(?:\.sync)?$/.test(ct)) && OPTION_PROGRAM.test(literalAll(node0!)) && argNodes[1]?.type === "ArrayExpression" && args[1]?.length) {
+      const els = (argNodes[1].elements as Node[]) ?? [], end = els.findIndex((e) => literalAll(e) === "--" && e?.type === "StringLiteral")
+      els.slice(0, end < 0 ? undefined : end).forEach((e, i) => {
+        if (!e || !/^(?:Identifier|MemberExpression|OptionalMemberExpression)$/.test(String(e.type)) || i > 0 && OPTION_VALUE.test(literalAll(els[i - 1]!))) return
+        this.sink("arg", this.expr(e, env).filter((f) => !f.mid && f.origin !== "lib"), n, `${method}('${literalAll(node0)}', [… ${text(e)} …])`)
+      })
     }
     if (/^(?:shell\.exec|shelljs\.exec|execa|execaCommand|execaCommandSync|execa\.(?:command|commandSync|execaCommand|execaCommandSync|execaSync|sync))$/.test(ct) && a0.length) this.sink("cmd", a0, n, ct)
 
@@ -1631,7 +1699,9 @@ class Ctx {
       this.sink("redirect", a0, n, `${ct}()`)
 
     // Next's router leaves the site for an absolute URL.
-    if (/^(?:push|replace)$/.test(method) && /^(?:router|Router|this\.\$router)$/.test(recv) && a0.some((f) => f.client) && /next\/(?:navigation|router)/.test(this.content) && this.leavesSite(node0)) this.sink("redirect", a0, n, `${recv}.${method}()`)
+    if (/^(?:push|replace)$/.test(method) && /^(?:router|Router|this\.\$router)$/.test(recv) && a0.some((f) => f.client) && /next\/(?:navigation|router)/.test(this.content) && this.leavesSite(node0))
+      // push({ pathname: "/done", query: { next } }): only the pathname leads anywhere. `/${id}/edit` is a page of ours.
+      this.sink("redirect", a0.filter((f) => (node0?.type !== "ObjectExpression" || /^(?:pathname|href|url)$/.test(f.field ?? "")) && !(/router(?:\(\))?\.query/i.test(f.src) && literalLead(node0!))), n, `${recv}.${method}()`)
 
     // HTML
     // Angular: marking a value as trusted HTML/script/URL turns off its sanitiser.
@@ -1639,6 +1709,10 @@ class Ctx {
     if (/^(?:document\.write|document\.writeln)$/.test(ct) && any) this.sink("xss", merge(...args), n, ct)
     if (/^(?:insertAdjacentHTML|setHTMLUnsafe|createContextualFragment)$/.test(method)) { const v = method === "insertAdjacentHTML" ? args[1] ?? [] : a0; if (v.length) this.sink("xss", v, n, `${method}()`) }
     if (method === "html" && /^\$|jQuery/.test(recv) && a0.length) this.sink("xss", a0, n, "$().html()")
+    // $(location.hash.substring(1)): with the `#` gone the whole text is theirs, and `<img …>` is markup.
+    if (/^(?:\$|jQuery)$/.test(ct) && argNodes.length === 1 && !literalLead(node0!)) this.sink("xss", a0.filter((f) => f.client && !f.mid && !f.str && /(?:^|\.)(?:hash|search)$|^window\.name$/.test(f.src) && (f.src === "window.name" || /\.(?:substring|substr|slice)\(\)$/m.test(f.steps.map((s) => s.text).join("\n")))), n, "$(html)")
+    // $("<div>" + x): text that starts with a tag is markup, not a selector.
+    if (/^(?:\$|jQuery|window\.\$|window\.jQuery)$/.test(ct) && a0.length && /^\s*<\w/.test(literalLead(node0!))) this.sink("xss", a0, n, "$(html)")
     if (/^(?:append|prepend|after|before|replaceWith)$/.test(method) && /^\$|jQuery/.test(recv) && a0.some((f) => f.html)) this.sink("xss", a0.filter((f) => f.html), n, `$().${method}()`)
     if (/^(?:send|write|end)$/.test(method) && /^(?:res|response|reply|rep|ctx\.res|this\.res)(?:$|\.)/.test(recv) && a0.length) {
       // `res.type('text').send(…)`: the type is set in the same chain, and no browser makes a page of it.
@@ -1648,6 +1722,8 @@ class Ctx {
       if (/^(?:ObjectExpression|ArrayExpression)$/.test(node0?.type ?? "")) return
       if (/<[a-zA-Z!/]/.test(literalAll(node0))) this.sink("xss", a0, n, `${recv}.${method}(html)`)
       // Express serves a string as text/html unless told otherwise; Fastify and bare Node do not.
+      // res.send(req.query.name): sent back as it came. (A webhook's challenge has to be; its caller is no browser.)
+      else if (method === "send" && /['"]express['"]/.test(this.content) && a0.some((f) => !f.str && !f.html && /\.(?:query|params)\.\w+$/.test(f.src) && !/challenge|echostr|nonce/i.test(f.src) && !f.field)) this.html(a0.map((f) => (/\.(?:query|params)\.\w+$/.test(f.src) && !f.field ? { ...f, str: true } : f)), n, `${recv}.send(input)`, true)
       else this.html(a0, n, `${recv}.${method}(text)`, method === "send" && /\bexpress\b|\bres\b/.test(this.content) && !/fastify/i.test(this.content))
     }
     if (method === "html" && /^(?:c|ctx|context)$/.test(recv) && a0.length) this.sink("xss", a0.filter((f) => f.html || f.str), n, `${recv}.html()`)
@@ -1708,6 +1784,13 @@ class Ctx {
     return !siteFixed(lead) && !(lead.startsWith("/") && !lead.startsWith("//") && !lead.startsWith("/\\")) && !/^\?|^#/.test(lead) && !/^https?:\/\/[^/$]/.test(lead)
   }
 
+  /** `url.parse(req.url, true).query.next`: one parameter of the address, not the address. */
+  private fromQuery(f: Fact): boolean {
+    if (!f.steps.some((s) => /\bparse\(\)$/.test(s.text))) return false
+    const lines = linesOf(this.content), said = f.steps.filter((s) => (s.file ?? this.file) === this.file).map((s) => lines[s.line - 1] ?? "").join("\n")
+    return /\bparse\([^\n]*,\s*true\s*\)/.test(said) && /\.query\b|\{[^}\n]*\bquery\b[^}\n]*\}\s*=/.test(said) && !/\.(?:pathname|path|href)\b/.test(said)
+  }
+
   sink(kind: Kind, v: Value, at: Node, label: string) {
     const line = lineOf(at)
     for (const f of v) {
@@ -1719,7 +1802,7 @@ class Ctx {
       // The page's own URL, whole (request.url, location.href, req.path): forwarding or rebuilding it
       // stays on our site / our upstream. Only a parameter taken out of it chooses a target.
       // Except a redirect that starts with the raw path: `//evil.com/` is a path here and another site to the browser.
-      if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL.test(f.src) && !f.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text) || (kind === "ssrf" && /\.(?:match|matchAll|exec|substring|substr|slice|split)\(\)$/.test(s.text))) &&
+      if ((kind === "redirect" || kind === "ssrf") && WHOLE_URL.test(f.src) && !f.steps.some((s) => /\.get\(\)$|\.getAll\(\)$|\[\]$/.test(s.text) || (kind === "ssrf" && /\.(?:match|matchAll|exec|substring|substr|slice|split)\(\)$/.test(s.text))) && !this.fromQuery(f) && !(kind === "redirect" && f.client && !f.mid && taken(f)) &&
         !(kind === "redirect" && !f.client && !f.mid && RAW_PATH.test(f.src) && !f.steps.some((s) => /\bURL\(\)$|location/i.test(s.text) && s.text !== label))) continue
       this.project.report({ kind, file: this.file, line, sink: label, fact: { ...f, steps: [...f.steps, { line, text: label, file: this.file }] }, guarded: !!f.doubt || (kind === "file" && this.project.confines(this.content, this.file, line, f.steps)) || guardedNear(this.content, line, f.src, kind, f.steps[0]?.file === this.file ? f.steps[0].line : undefined, f.steps.filter((x) => x.file === this.file).map((x) => x.text)), ...((kind === "file" && this.weakPrefix(line, f)) || (kind === "redirect" && !/^(?:.*\.)?(?:push|replace)\(\)$/.test(label) && this.weakRedirect(line, f)) ? { prefix: true } : {}) })
     }
@@ -1826,7 +1909,7 @@ export const jsTaintScanner: Scanner = {
       files.push({ file: norm, content, ast })
     }
     project.views = await readViews(ctx, project.contents.values(), /\.(?:render|view|renderFile)\(\s*['"`]/)
-    const ROOT = /\b(?:_?req|request|ctx|event|c)\b|@(?:Query|Body|Param|Headers|Args)\b|\b(?:registerTool|addTool|bodyParams|urlParams|Meteor\.methods|searchParams|publicProcedure|protectedProcedure)\b|\.input\(|\.tool\s*\(|\b(?:socket|ws|client|conn|connection)\.on\s*\(|\}\s*(?::\s*\w+)?\s*,\s*(?:res|reply|response)\b|\.on\s*\(\s*['"](?:message|data)|location\.|document\.(?:URL|referrer|write)|searchParams|useSearchParams|addEventListener\s*\(\s*['"]message|innerHTML|dangerouslySetInnerHTML|\.snapshot\.|bypassSecurityTrust/
+    const ROOT = /\b(?:_?req|request|ctx|event|c)\b|@(?:Query|Body|Param|Headers|Args)\b|\b(?:registerTool|addTool|bodyParams|urlParams|Meteor\.methods|searchParams|publicProcedure|protectedProcedure)\b|\.input\(|\.tool\s*\(|\b(?:socket|ws|client|conn|connection)\.on\s*\(|\}\s*(?::\s*\w+)?\s*,\s*(?:res|reply|response)\b|\.on\s*\(\s*['"](?:message|data)|location\.|document\.(?:URL|referrer|write)|searchParams|useSearchParams|\brouter\.query\b|addEventListener\s*\(\s*['"]message|innerHTML|dangerouslySetInnerHTML|\.snapshot\.|bypassSecurityTrust/
     // Middleware that leaves something on the request runs before the handlers that read it.
     const LEAVES = /\b(?:(?:_?req|request)|(?:res|response)\.locals|(?:ctx|context)\.state)\.[\w$]+\s*=[^=]/
     const first = files.filter((f) => LEAVES.test(f.content))

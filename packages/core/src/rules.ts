@@ -58,6 +58,7 @@ const INSECURE: Record<string, string> = {
   "py-random-for-secret": "Security value from Python's random module",
   "sql-builder-interpolated": "Go query builder handed a formatted string",
   "go-archive-path-traversal": "Archive entry name used as a path (zip slip)",
+  "js-archive-path-traversal": "Archive entry name used as a path (zip slip)",
   "java-code-injection": "Expression engine evaluates a computed string",
 }
 

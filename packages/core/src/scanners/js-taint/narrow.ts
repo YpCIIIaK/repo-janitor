@@ -1,6 +1,6 @@
 /** What a JavaScript condition proves, and which fields a schema leaves without free text. */
 import type { Node } from "../../ast"
-import { both, either, fixesSite, isNarrow, isNegated, KNOWN_LIST, not, NOTHING, pin, type Pins } from "../narrow"
+import { both, either, fixesSite, isNarrow, isNegated, KNOWN_LIST, not, NOTHING, pin, type Pins, readsHost, SITE_CHECK } from "../narrow"
 
 
 /** The pattern of `const SAFE = /^\w+$/`, when this file holds it. */
@@ -46,6 +46,12 @@ export function assertedParams(fn: Node, text: (n: Node | undefined) => string, 
     for (const k of pinsOf(s.test as Node, text, content, fnOf).no) if (params.includes(k)) out.add(params.indexOf(k))
   }
   return [...out]
+}
+
+/** `const parsed = new URL(target)`: a check of `parsed` is one of `target`. */
+const madeFrom = (name: string, content: string, end: number): string[] => {
+  const m = /^\w+$/.test(name) ? [...content.slice(Math.max(0, end - 2000), end).matchAll(new RegExp(`\\b${name}\\s*=\\s*new URL\\(\\s*(\\w+)\\s*\\)`, "g"))].pop() : undefined
+  return m ? [m[1]!] : []
 }
 
 const last = (name: string) => name.split(".").pop()!.replace(/\$/g, "\\$")
@@ -146,6 +152,14 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
   // `x.startsWith("/api/")`, `x.startsWith("https://ours.com/")`: the site is settled.
   if (method === "startsWith" && args.length === 1 && args[0].type === "StringLiteral" && /^(?:https?:\/\/[^/]+)?\/[\w.-]+\/|^https?:\/\/[^/]+\/$/.test(String(args[0].value)))
     return { yes: subject(on).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
+  // FILES.some((f) => f === name)
+  if (method === "some" && args.length === 1 && list(on) && /Function|Arrow/.test(String(args[0].type))) {
+    const one = ((args[0].params as Node[]) ?? [])[0], says = strip(answer(args[0]))
+    if (one?.type === "Identifier" && says?.type === "BinaryExpression" && /^={2,3}$/.test(String(says.operator))) {
+      const l = says.left as Node, r = says.right as Node
+      return { yes: text(l) === one.name ? subject(r) : text(r) === one.name ? subject(l) : [], no: [] }
+    }
+  }
   if (/^(?:includes|has)$/.test(method) && args.length === 1 && list(on)) return { yes: subject(args[0]), no: [] }
   if (ct === "Object.hasOwn" && args.length === 2 && list(args[0])) return { yes: subject(args[1]), no: [] }
   if (method === "hasOwnProperty" && args.length === 1 && list(on)) return { yes: subject(args[0]), no: [] }
@@ -168,6 +182,8 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
   const def = callee?.type === "Identifier" ? fnOf?.(callee) : undefined
   if (def) {
     const says = answer(def.node)
+    if (args.length && SITE_CHECK.test(ct) && readsHost(def.content.slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))))
+      return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).flatMap((k) => [k, ...madeFrom(k, content, Number(n.start ?? 0))]).map((k) => `host:${k}`), no: [] }
     if (!says || says.type === "BlockStatement") return NOTHING
     const p = pinsOf(says, text, def.content), at = ((def.node.params as Node[]) ?? []).map((x) => (x.type === "Identifier" ? String(x.name) : ""))
     const back = (names: string[]) => names.flatMap((k) => (at.includes(k) ? subject(args[at.indexOf(k)]) : []))
