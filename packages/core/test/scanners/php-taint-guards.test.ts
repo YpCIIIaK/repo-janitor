@@ -179,3 +179,213 @@ describe("php-taint — checks that hold (120 unseen apps, 2026-12)", () => {
     expect(await run(`add_action('wp_ajax_x', 'x');\nfunction x() { foreach ($_POST['ids'] as $i) { del($i); } }\nfunction del($id) { global $wpdb; $wpdb->delete('t', array('id' => $id)); }`)).toEqual(["missing-authz@4"])
   })
 })
+
+describe("php-taint — third sample of unseen apps (2026-12)", () => {
+  const run = async (src: string) => (await (await import("../../src/scanners/php-taint")).phpTaintScanner.run((await import("../helpers")).makeContext({ files: { "a.php": `<?php\n${src}` } }))).filter((i) => i.confidence !== "low").map((i) => `${i.rule!.replace("php-taint-", "")}@${i.location!.split(":")[1]}`)
+  const far = "\n".repeat(12)
+  it("an uploaded file's name has no folders; the name in another field has", async () => {
+    expect(await run(`unlink('d/' . $_FILES['f']['name']);`)).toEqual([])
+    expect(await run(`unlink('d/' . $_POST['name']);`)).toEqual(["path-traversal@2"])
+    expect(await run(`$f = $_FILES['f'];\nunlink('d/' . $f['full_path']);`)).toEqual(["path-traversal@3"])
+  })
+
+  it("a class of a known family", async () => {
+    expect(await run(`$c = $_GET['c'];\nif (is_a($c, Form::class, true)) {${far} new $c(); }`)).toEqual([])
+    expect(await run(`$c = $_GET['c'];\nif (class_exists($c)) {${far} new $c(); }`)).toHaveLength(1)
+  })
+
+  it("numbers told by writing them back, also inside array_filter", async () => {
+    const q = (cb: string) => run(`$ids = array_filter($_POST['ids'], ${cb});\nmysqli_query($c, "SELECT * FROM t WHERE id IN (" . implode(',', $ids) . ")");`)
+    expect(await q(`function ($e) { return ((string) (int) $e === (string) $e && 0 < $e) ? true : false; }`)).toEqual([])
+    expect(await q(`fn($e) => is_numeric($e)`)).toEqual([])
+    expect(await q(`'is_numeric'`)).toEqual([])
+    expect(await q(`fn($e) => strlen($e) > 2`)).toEqual(["sqli@3"])
+  })
+
+  it("a path put behind a host of ours elsewhere", async () => {
+    const src = (lead: string) => run(`function api($end) { global $base; $ch = curl_init($base . $end); }\napi(${lead} . $_GET['id']);`)
+    expect(await src(`'/restore?id='`)).toEqual([])
+    expect(await src(`'lists/'`)).toEqual([])
+  })
+
+  it("an escaper handed over by name", async () => {
+    const src = (cb: string) => run(`function each_of($in, $f) { return is_array($in) ? array_map($f, $in) : $f($in); }\nfunction esc($s) { global $c; return mysqli_real_escape_string($c, $s); }\n$n = each_of($_POST['n'], '${cb}');\nmysqli_query($c, "SELECT * FROM t WHERE n = '" . $n . "'");`)
+    expect(await src("esc")).toEqual([])
+    expect(await src("trim")).toEqual(["sqli@5"])
+  })
+
+  it("an option under a name of ours grants nothing", async () => {
+    const src = (key: string) => run(`add_action('wp_ajax_x', 'f');\nfunction f() { save($_POST['k']); }\nfunction save($k) {\n $field = ${key};\n update_user_option(get_current_user_id(), $field, $_POST['v']);\n}`)
+    expect((await src("'my_' . $k . '_layout'")).filter((x) => x.startsWith("privilege"))).toEqual([])
+    expect((await src("$k")).filter((x) => x.startsWith("privilege")).length).toBe(1)
+  })
+
+  it("a value fetched as a number", async () => {
+    const src = (type: string) => run(`class P { static function importGPC($v, $type = '') { if (is_array($v)) return $v; return $v; } }\n$id = P::importGPC($_POST['id'], '${type}');\nmysqli_query($c, "SELECT * FROM t WHERE id = " . $id);`)
+    expect(await src("integer")).toEqual([])
+    expect((await src("string")).length).toBe(1)
+  })
+
+  it("mailto: leaves for no other site", async () => {
+    expect(await run(`header("Location: mailto:" . $_GET['u']);`)).toEqual([])
+    expect(await run(`header("Location: " . $_GET['u']);`)).toEqual(["open-redirect@2"])
+  })
+
+  it("an insert() of a model is not the insert() of some other class", async () => {
+    const f = (call: string) => run(`class Rel extends BaseModel {}\nclass Setup { static function insert($t) { global $pdo; $pdo->query("SELECT * FROM " . $t); } }\n${call}($_POST['r']);`)
+    expect(await f("Rel::insert")).toEqual([])
+    expect((await f("Setup::insert")).length).toBe(1)
+  })
+
+  it("names of jobs are no secrets, tokens are", async () => {
+    expect(await run(`$token = uniqid('upload_', true);`)).toEqual([])
+    expect(await run(`$token = uniqid();`)).toEqual(["predictable-token@2"])
+    expect(await run(`$token = uniqid('reset_token_');`)).toEqual(["predictable-token@2"])
+  })
+
+  it("the project's own is_admin() may well ask who it is", async () => {
+    const src = (c: string) => run(`add_action('admin_init', 'f');\nfunction f() { if (${c}) { wp_delete_user($_GET['u']); } }`)
+    expect((await src("is_admin()")).some((x) => x.startsWith("is-admin"))).toBe(true)
+    expect((await src("Utility::is_admin()")).some((x) => x.startsWith("is-admin"))).toBe(false)
+  })
+})
+
+describe("php-taint — frameworks' own filters (102 unseen apps, 2026-12-26)", () => {
+  const run = async (src: string) => (await (await import("../../src/scanners/php-taint")).phpTaintScanner.run((await import("../helpers")).makeContext({ files: { "a.php": `<?php\n${src}` } }))).filter((i) => i.confidence !== "low").map((i) => `${i.rule!.replace("php-taint-", "")}@${i.location!.split(":")[1]}`)
+
+  it("Joomla's input filters by default; raw and string do not", async () => {
+    const f = (args: string) => run(`defined('_JEXEC') or die;\n$input = JFactory::getApplication()->input;\necho $input->get(${args});`)
+    expect(await f("'a'")).toEqual([])
+    expect(await f("'a', '', 'cmd'")).toEqual([])
+    expect(await f("'a', 0, 'INT'")).toEqual([])
+    expect(await f("'a', '', 'raw'")).toEqual(["xss@4"])
+    expect(await f("'a', '', $how")).toEqual(["xss@4"])
+    expect(await run(`echo $input->get('a');`)).toEqual(["xss@2"])
+  })
+
+  it("a filtered word still names a function", async () => {
+    expect((await run(`defined('_JEXEC') or die;\n$f = $input->get('a');\n$f();`)).length).toBe(1)
+  })
+
+  it("an array read as numbers", async () => {
+    const f = (type: string) => run(`$q = $nv_Request->get_typed_array('q', 'post', '${type}', []);\n$db->query('UPDATE t SET q = ' . $q[1]);`)
+    expect(await f("int")).toEqual([])
+    expect((await f("string")).length).toBe(1)
+  })
+
+  it("update() of a model takes columns, update() of a database takes text", async () => {
+    const f = (from: string) => run(`$input = ${from};\n$link->update($input);`)
+    expect(await f("$request->only(['a', 'b'])")).toEqual([])
+    expect(await f("array_merge($request->validated(), ['s' => 1])")).toEqual([])
+    expect((await f("$_POST['q']")).length).toBe(1)
+  })
+
+  it("//host/ fixes the site as https://host/ does", async () => {
+    const f = (at: string) => run(`$url = '${at}' . $_POST['token'];\n$c = curl_init();\ncurl_setopt($c, CURLOPT_URL, $url);`)
+    expect(await f("//id.example.org/api?token=")).toEqual([])
+    expect((await f("//")).length).toBe(1)
+  })
+
+  it("a pattern from their settings is a check we do not see", async () => {
+    const f = (re: string) => run(`$m = $_POST['m'];\nif (!preg_match(${re}, $m)) { exit; }\nunlink('/data/' . $m);`)
+    expect(await f("$config['check_module']")).toEqual([])
+    expect((await f("'/a/'")).length).toBe(1)
+  })
+
+  it("a token for systems without a random source, and a check run for its time", async () => {
+    expect(await run(`try {\n  $token = bin2hex(random_bytes(16));\n} catch (\\Exception $e) {\n  $token = md5(uniqid('', true));\n}`)).toEqual([])
+    expect(await run(`function dummy_password_verify($p) {\n  password_verify($p, $hash);\n  return false;\n}`)).toEqual([])
+    expect(await run(`function login($p) {\n  password_verify($p, $hash);\n  return true;\n}`)).toEqual(["ignored-check@3"])
+  })
+})
+
+describe("php-taint — what the shape of the code settles (fresh apps, 2026-12-26)", () => {
+  const files = async (f: Record<string, string>) => (await (await import("../../src/scanners/php-taint")).phpTaintScanner.run((await import("../helpers")).makeContext({ files: f }))).filter((i) => i.confidence !== "low").map((i) => `${i.rule!.replace("php-taint-", "")}@${i.location!.split(":")[1]}`)
+  const run = (src: string) => files({ "a.php": `<?php\n${src}` })
+
+  it("|| and && settle the value for what stands to their right", async () => {
+    const f = (re: string) => run(`$id = $_COOKIE['s'];\nif (!\\preg_match('${re}', $id) || !($h = @\\fopen('/d/' . $id, 'r+'))) { exit; }`)
+    expect(await f("#^\\w{10}\\z#i")).toEqual([])
+    expect((await f("#\\w{10}#i")).length).toBe(1)
+    // What the right side assigns lives on.
+    expect(await run(`if (isset($_GET['a']) && ($x = $_GET['a'])) { echo $x; }`)).toEqual(["xss@2"])
+  })
+
+  it("isset(NAMES[$_COOKIE['lang']]) knows the name, alone or after another isset", async () => {
+    const f = (test: string) => run(`const NAMES = ['en' => 1];\nif (isset(${test})) { include 'lang/' . $_COOKIE['l'] . '.php'; }`)
+    expect(await f("NAMES[$_COOKIE['l']]")).toEqual([])
+    expect(await f("$_COOKIE['l'], NAMES[$_COOKIE['l']]")).toEqual([])
+    expect((await f("$_COOKIE['l']")).length).toBe(1)
+  })
+
+  it("a pattern kept in another file, unless two files disagree", async () => {
+    const a = `<?php\n$n = $_GET['n'];\nif (!preg_match(LOG_NAME, $n)) { exit; }\n${"\n".repeat(12)}readfile('/logs/' . $n);`
+    expect(await files({ "a.php": a, "b.php": `<?php\nconst LOG_NAME = '/^[a-z0-9]+$/';` })).toEqual([])
+    expect((await files({ "a.php": a, "b.php": `<?php\nconst LOG_NAME = '/[a-z]/';` })).length).toBe(1)
+    expect((await files({ "a.php": a, "b.php": `<?php\nconst LOG_NAME = '/^[a-z0-9]+$/';`, "c.php": `<?php\nconst LOG_NAME = '/x/';` })).length).toBe(1)
+  })
+
+  it("a command given as a list meets no shell", async () => {
+    const f = (cmd: string) => run(`$cmd = ${cmd};\nproc_open($cmd, [], $pipes);`)
+    expect(await f("array_merge(['/usr/bin/sudo'], $_POST['a'])")).toEqual([])
+    expect(await f("['tar', '-xf', $_POST['a']]")).toEqual([])
+    expect((await f("'tar -xf ' . $_POST['a']")).length).toBe(1)
+  })
+
+  it("a name put into an LDAP filter, not a filter set as a whole", async () => {
+    expect((await run(`ldap_search($d, $b, '(uid=' . $_POST['u'] . ')');`)).length).toBe(1)
+    expect((await run(`ldap_search($d, $b, "(uid={$_POST['u']})");`)).length).toBe(1)
+    expect((await run(`ldap_search($d, $b, sprintf('(uid=%s)', $_POST['u']));`)).length).toBe(1)
+    expect(await run(`$f = trim($_POST['filter']);\nldap_search($d, $b, $f);`)).toEqual([])
+  })
+
+  it("keys of a split string are numbers, keys of a request are names", async () => {
+    const f = (from: string) => run(`$w = ${from};\nforeach ($w as $i => $v) { $db->query("SELECT * FROM t WHERE a{$i} = 1"); }`)
+    expect(await f("explode(' ', $_GET['q'])")).toEqual([])
+    expect(await f("array_values($_GET['q'])")).toEqual([])
+    expect((await f("$_GET['q']")).length).toBe(1)
+  })
+
+  it("$this->$name() behind method_exists() by call_user_func too", async () => {
+    const f = (test: string) => run(`class F { function go() { $n = $_GET['n'];\nif (${test}) {\ncall_user_func([$this, $n], 1); } } }`)
+    expect(await f("method_exists($this, $n)")).toEqual([])
+    expect((await f("$n")).length).toBe(1)
+  })
+
+  it("commands typed on the server, and the page's own address", async () => {
+    const src = `<?php\necho $_GET['a'];`
+    expect(await files({ "lib/cli/gen.cli.php": src })).toEqual([])
+    expect(await files({ "lib/gen.php": src })).toEqual(["xss@2"])
+    expect(await run(`$r = $this->redirect($request->getRequestUri());`)).toEqual([])
+  })
+
+  it("isPathInResults($p) or nothing: a check of theirs, a doubt", async () => {
+    const f = (c: string) => run(`$p = $_POST['p'];\nif (!self::${c}($p, $r)) { throw new Exception(); }\necho 1;\nreadfile($p);`)
+    expect(await f("isPathInResults")).toEqual([])
+    expect((await f("isPathLong")).length).toBe(1)
+  })
+
+  it("letters and slashes behind a folder of ours", async () => {
+    const f = (re: string, to: string) => run(`$r = preg_replace('${re}', '', $_POST['r']);\ninclude ${to};`)
+    expect(await f("/[^a-z0-9\\/_]/", "$base . $r . '.php'")).toEqual([])
+    expect((await f("/[^a-z0-9\\/_]/", "$r")).length).toBe(1)
+    expect((await f("/[^a-z0-9.\\/_]/", "$base . $r")).length).toBe(1)
+  })
+
+  it("array_slice() by a number of theirs, a class of one family, a method on the list", async () => {
+    expect(await run(`foreach (array_slice(glob('a/*'), 0, $_GET['n']) as $f) { echo 1; readfile($f); }`)).toEqual([])
+    expect((await run(`foreach (array_slice($_GET['f'], 0, 5) as $f) { readfile($f); }`)).length).toBe(1)
+    expect(await run(`$c = 'Import' . ucfirst($_GET['c']) . 'Transport';\n$t = new $c();`)).toEqual([])
+    expect((await run(`$c = ucfirst($_GET['c']) . 'Transport';\n$t = new $c();`)).length).toBe(1)
+    const call = (test: string) => run(`$p = (object) $_POST;\n$methods = ['a' => 1];\nif (!isset(${test})) { exit; }\ncall_user_func([$api, $p->method]);`)
+    expect(await call("$methods[$p->method]")).toEqual([])
+    expect((await call("$p->method")).length).toBe(1)
+  })
+
+  it("their own escape() that also takes arrays", async () => {
+    const f = (body: string, sql: string) => run(`class M { function escape($d) { if (is_array($d)) { foreach ($d as $k => $v) { $d[$k] = $this->escape($v); } return $d; } ${body} }\nfunction get($x) { $x = $this->escape($x); return $this->db->query(${sql}); } }\n$m = new M(); $m->get($_GET['x']);`)
+    expect(await f("return mysqli_real_escape_string($this->c, $d);", `"SELECT * FROM t WHERE a = '$x'"`)).toEqual([])
+    expect((await f("return mysqli_real_escape_string($this->c, $d);", `"SELECT * FROM t WHERE a = $x"`)).length).toBe(1)
+    expect((await f("return trim($d);", `"SELECT * FROM t WHERE a = '$x'"`)).length).toBe(1)
+  })
+})

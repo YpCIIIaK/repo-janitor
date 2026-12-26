@@ -1,3 +1,4 @@
+import { mentions } from "../memo"
 /**
  * Where a function's own parameters come from the outside: URL tables, event decorators, UI callbacks and
  * controller methods. A request object is one way to receive data; in most Python frameworks it is not the only one.
@@ -73,7 +74,7 @@ export function frameworkParam(fn: string, p: Param, decorators: string[], conte
   // Falcon: on_get(self, req, resp, name) gets the rest from the URL.
   if (/^on_(?:get|post|put|patch|delete|head)(?:_\w+)?$/.test(fn) && /\bfalcon\b/.test(content) && index > 2 && !ID_NAME.test(name)) return { src: `url parameter ${name}`, segment: true }
   // gr.Interface(fn=f), button.click(f): Gradio calls f with what the visitor typed.
-  if (!cls && /\bgradio\b/.test(content) && fn.length > 1 && new RegExp(`(?:\\bfn\\s*=\\s*|\\.(?:click|submit|change|upload|select|input|blur|release)\\(\\s*|(?:Chat)?Interface\\(\\s*)${fn}\\b`).test(content)) return { src: `app input ${name}`, weak: true, path: true }
+  if (!cls && mentions(content, /\bgradio\b/) && fn.length > 1 && new RegExp(`(?:\\bfn\\s*=\\s*|\\.(?:click|submit|change|upload|select|input|blur|release)\\(\\s*|(?:Chat)?Interface\\(\\s*)${fn}\\b`).test(content)) return { src: `app input ${name}`, weak: true, path: true }
   // Django and Flask name the view in a table of URLs.
   if (!decorators.some((d) => /(?:^|\.)route$/.test(d)) && (cls === undefined || /^(?:get|post|put|patch|delete|head|options|dispatch)$/.test(fn))) {
     const conv = urls.converter(cls ?? fn, name)

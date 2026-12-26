@@ -27,6 +27,57 @@ describe("js-taint — checks that hold (120 unseen apps, 2026-12)", () => {
     expect(await one(src("/[a-z]+/"))).toHaveLength(1)
   })
 
+  it("an id found among our own things is one of ours", async () => {
+    const src = (from: string) => `${fs}app.get('/x', (req, res) => {\n  const id = req.query.id\n  const m = ${from}.find((x) => x.id === id)\n  if (!m?.ready) throw new Error('no')\n${far}  fs.readFileSync(path.join(dir, id))\n})\n`
+    expect(await one(src("models()"))).toEqual([])
+    expect(await one(src("req.body.items"))).toHaveLength(1)
+  })
+
+  it("a quoted word for the shell", async () => {
+    const src = (f: string) => `const { exec } = require('child_process')\napp.get('/x', (req, res) => {\n  exec(\`cat \${${f}(req.query.f)}\`)\n})\n`
+    expect(await one(src("shQuote"))).toEqual([])
+    expect(await one(src("decodeURIComponent"))).toHaveLength(1)
+  })
+
+  it("an address whose beginning is settled", async () => {
+    const src = (cond: string) => `app.get('/x', async (req, res) => {\n  const u = req.query.u\n  if (!${cond}) return res.end()\n${far}  res.json(await fetch(new URL(u, base)))\n})\n`
+    expect(await one(src("u.startsWith('/api/')"))).toEqual([])
+    expect(await one(src("u.startsWith('/')"))).toHaveLength(1)
+    expect(await one(src("/^https:\\/\\/([a-z]+)\\.ours\\.com\\/.*/.test(u)"))).toEqual([])
+    expect(await one(src("/^https:\\/\\/.*ours\\.com/.test(u)"))).toHaveLength(1)
+    expect(await one(src("/^https:\\/\\/ours\\.com/.test(u)"))).toHaveLength(1)
+  })
+
+  it("an object of ours that happens to be called context", async () => {
+    const src = (d: string) => `app.get('*', (req, res) => {\n  ${d}\n  render(context)\n  if (context.url) return res.redirect(303, context.url)\n  return res.redirect(req.query.to)\n})\n`
+    expect(await one(src("const context = {}"))).toEqual(["open-redirect@a.js:5"])
+  })
+
+  it("our base first, then their path", async () => {
+    const src = (a: string) => `const path = require('path')\napp.get('*', (req, res) => {\n  res.redirect(path.posix.join(${a}, req.query.p))\n})\n`
+    expect(await one(src("base"))).toEqual([])
+    expect(await one(src("''"))).toHaveLength(1)
+  })
+
+  it("pairs written in the loop keep names and values apart", async () => {
+    const src = (pair: string) => `app.post('/x', async (req, res) => {\n  const set = []\n  for (const [column, value] of [["name", req.body.name], ${pair}]) {\n    set.push(\`\${column} = $1\`)\n  }\n  await pool.query(\`UPDATE t SET \${set.join(', ')} WHERE id = 1\`)\n})\n`
+    expect(await one(src(`["slug", req.body.slug]`))).toEqual([])
+    expect(await one(src(`[req.body.column, 1]`))).toHaveLength(1)
+  })
+
+  it("a schema that ran before the query keeps operators out", async () => {
+    const src = (check: string) => `app.post('/x', async (req, res) => {\n  ${check}\n  res.json(await User.findOne({ email: req.body.email }))\n})\n`
+    expect(await one(src("const { error } = login.validate(req.body)\n  if (error) return res.end()"))).toEqual([])
+    expect(await one(src("req.body = matchedData(req)"))).toEqual([])
+    expect(await one(src("log(req.body)"))).toHaveLength(1)
+  })
+
+  it("a socket file of the machine is no network client", async () => {
+    const src = (at: string) => `const fs = require('fs')\nconst net = require('net')\nconst server = net.createServer((conn) => {\n  conn.on('data', (chunk) => { fs.writeFileSync(String(chunk), 'x') })\n})\nserver.listen(${at})\n`
+    expect(await one(src("sockPath"))).toEqual([])
+    expect(await one(src("8080"))).toHaveLength(1)
+  })
+
   it("a wrapper that returns a handler is read like any other function", async () => {
     const src = `${fs}const wrap = (fn) => (req, res, next) => {\n  Promise.resolve(fn(req, res, next)).catch(next)\n}\napp.get('/x', wrap(async (req, res) => {\n  const f = req.query.f\n  const g = wrap(f)\n  fs.readFileSync(path.join(dir, f))\n}))\n`
     expect(await one(src)).toHaveLength(1)
@@ -128,5 +179,32 @@ describe("js-taint — routes their author calls open", () => {
     expect(saidOpen("// Public key upload\nrouter.post('/key', f)", 2)).toBe(false)
     expect(saidOpen("// TODO: no auth here\nrouter.post('/key', f)", 2)).toBe(false)
     expect(saidOpen("// no auth check yet\nrouter.post('/key', f)", 2)).toBe(false)
+  })
+})
+
+describe("js-taint — maps and methods that throw (102 unseen apps, 2026-12-26)", () => {
+  it("a key of our own Map is one of ours, unless the request fills it", async () => {
+    const src = (set: string, map = "new Map()") => `${fs}const jobs = ${map}\napp.post('/n', (req, res) => { jobs.set(${set}, 1) })\napp.get('/x', (req, res) => {\n  const id = req.query.id\n  const job = jobs.get(id)\n  if (!job) return res.end()\n${far}  fs.readFile(path.join(dir, id), cb)\n})\n`
+    expect(await one(src("uuid()"))).toEqual([])
+    expect(await one(src("req.body.id"))).toHaveLength(1)
+    expect(await one(src("uuid()", "remote()"))).toHaveLength(1)
+  })
+
+  it("get() of a Map runs no SQL", async () => {
+    const src = (map: string) => `const db = ${map}\napp.get('/x', (req, res) => {\n  const s = 'SELECT * FROM t WHERE a = ' + req.query.a\n  db.get(s)\n})\n`
+    expect(await one(src("new Map()"))).toEqual([])
+    expect(await one(src("new sqlite3.Database('a')"))).toHaveLength(1)
+  })
+
+  it("this.dir(id) that throws for a bad id vouches for it", async () => {
+    const src = (re: string) => `${fs}class S {\n  dir(id) {\n    if (!${re}.test(id)) throw new Error('no')\n    return path.join(root, id)\n  }\n  meta(id) { return path.join(root, id, 'meta') }\n  drop(id) {\n    const d = path.join(this.dir(id), 'x')\n    log(d)\n    fs.rmSync(this.meta(id))\n  }\n}\nconst s = new S()\napp.get('/x', (req, res) => { s.drop(req.query.id) })\n`
+    expect(await one(src("/^[a-z]+$/"))).toEqual([])
+    expect((await one(src("/[a-z]+/"))).length).toBeGreaterThan(0)
+  })
+
+  it("res.send({…}) goes out as JSON", async () => {
+    const src = (body: string) => `const express = require('express')\nconst app = express()\napp.get('/x', (req, res) => {\n  res.send(${body})\n})\n`
+    expect(await one(src("{ name: `a-${req.query.n}` }"))).toEqual([])
+    expect(await one(src("`a-${req.query.n}`"))).toHaveLength(1)
   })
 })

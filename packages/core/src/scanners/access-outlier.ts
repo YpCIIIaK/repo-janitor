@@ -325,6 +325,8 @@ export function accessOutliers(contents: Map<string, string>, config: Iterable<[
     for (const m of [...all.matchAll(/(?<![\w$])(\w+)\s*\(/g)].slice(0, 60)) { const b = g.helpers.get(m[1]!.toLowerCase()); if (b && all.length < 60_000) all += code(b) }
     const said = `${h.head}\n${h.body.slice(0, 1500)}`, notes = said.match(/\/\*[\s\S]*?\*\/|(?<![:'"\w])\/\/[^\n]*|(?<=^|\s)#(?!\[)[^\n]*|"{3}[\s\S]*?"{3}/g)?.join("\n") ?? ""
     if (MEANT.test(notes) || h.file.endsWith(".php") && covered && routed(g.key.split("#")[1] ?? "", h)) return false
+    // Said to callers, in the route's own description or its address.
+    if (/(?:not|n't) require (?:any )?(?:auth|login)|\bpublic endpoint\b|['"`]\/?(?:[\w-]+\/)*public\//i.test(h.head)) return false
     if (OPEN.test(h.name) || REFUSES.test(all) || CALLER.test(all)) return false
     const form = [...h.head.matchAll(/\b(\w+Request)\s+\$/g)].map((m) => m[1]!).filter((n) => !/^(?:Request|ServerRequest|HttpRequest|WebRequest)$/.test(n))
     // A page is shown, a constant is returned: nothing happens here.

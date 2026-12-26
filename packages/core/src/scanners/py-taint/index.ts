@@ -2,6 +2,7 @@ import { accessIssues } from "../access-outlier"
 import { uploadIssues } from "../upload-check"
 import { MAX_BYTES, worthReading } from "../big-files"
 import { above } from "../failed-check"
+import { linesOf, mentions } from "../memo"
 import { readViews, Views } from "../views"
 import { pathHelpers } from "../path-helpers"
 import { builtAt, mergeSamePath } from "../merge-paths"
@@ -52,6 +53,8 @@ interface Fact {
   /** Set while the value sits under a key of a dict literal: reading another key does not get it. */
   /** `*`: under some key of a dict whose keys are all known ones. */
   field?: string
+  /** Where in that field's value: `{"meta": {"media": x}}` is `media` in `meta`. */
+  deep?: string
   /** One URL path segment (`<name>`, `{name}`): it cannot hold a `/`, so it climbs one level at most. */
   segment?: boolean
   /** Its leading slashes were cut off: after a `/` of ours it stays on the site. */
@@ -285,7 +288,7 @@ function merge(...vals: Value[]): Value {
   for (const v of vals) for (const f of v) {
     // A fact safe for every sink can never be reported: do not let it crowd out the others.
     if (f.safe.size >= ALL_KINDS.length) continue
-    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.noSlash ? "|/" : ""}`
+    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.deep ? `.${f.deep}` : ""}${f.noSlash ? "|/" : ""}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(f)
@@ -298,7 +301,14 @@ function merge(...vals: Value[]): Value {
  * count for a positional read; a key or attribute read of a tuple-built container sees all of it. */
 const pick = (v: Value, key: string | undefined): Value =>
   v.filter((f) => f.field === undefined || key === undefined || f.field === key || (f.field === "*" && !key.startsWith("#")) || (f.field.startsWith("#") && !key.startsWith("#")))
-    .map((f) => (f.field === undefined ? f : { ...f, field: undefined }))
+    .map((f) => {
+      if (f.field === undefined) return f
+      const [next, ...rest] = f.deep !== undefined && f.field === key ? f.deep.split("\0") : []
+      return { ...f, field: next, deep: rest.length ? rest.join("\0") : undefined }
+    })
+/** The same value, kept under a name of something larger. */
+const under = (f: Fact, key: string): Fact =>
+  ({ ...f, field: key, deep: f.field === undefined || f.field === "*" || f.field.startsWith("#") || (f.deep?.split("\0").length ?? 0) > 2 ? undefined : [f.field, ...(f.deep === undefined ? [] : [f.deep])].join("\0") })
 const withStep = (v: Value, s: Step): Value => v.map((f) => ({ ...f, steps: f.steps.length > 24 ? [...f.steps.slice(0, 6), ...f.steps.slice(-15), s] : [...f.steps, s] }))
 const makeSafe = (v: Value, kinds: Kind[]): Value => v.map((f) => ({ ...f, safe: new Set([...f.safe, ...kinds]) }))
 
@@ -439,6 +449,7 @@ function routeOf(fn: Stmt): { path: string } | undefined {
 
 /** FastAPI / Pydantic-style annotations that cannot carry text. */
 const NON_TEXT_TYPE = /^(?:int|float|bool|UUID|uuid\.UUID|datetime|date|time|Decimal|conint|confloat|PositiveInt|NonNegativeInt|Literal|Enum|IntEnum|Optional\[(?:int|float|bool|UUID)\]|(?:int|float|bool|UUID)\s*\|\s*None)$/
+const HTTP_LIBRARY = /\b(?:requests|httpx|aiohttp|urllib3|niquests|curl_cffi|requests_html|cloudscraper|treq|authlib)\b/
 const FIRST_ARG = ["path", "path_or_file", "filename_or_fp", "file", "filepath", "statement", "sql", "query", "args", "cmd", "command", "source", "template_string"]
 const INJECTED = /^(?:Depends|Security|BackgroundTasks|Request|Response|WebSocket|Session|AsyncSession|HTTPConnection|SecurityScopes|OAuth2PasswordRequestForm)\b/
 
@@ -527,10 +538,12 @@ class Ctx {
       let v: Value = []
       const own = annText(p.annotation as Expr).replace(/^Optional\[(.*)\]$/, "$1")
       this.types.set(name, own && this.project.modules.isClass(own) ? own : this.project.modules.classOfParam(node, name, this.file, this.cls) ?? "")
-      if (p.kind === "pos") v = args[pos++] ?? kwargs.get(name) ?? (NON_TEXT_TYPE.test(own) ? [] : kwargs.get("**")) ?? []
-      else if (p.kind === "kwonly") v = kwargs.get(name) ?? (NON_TEXT_TYPE.test(own) ? [] : kwargs.get("**")) ?? []
+      // f(**body.model_dump()): only the fields the model declares, as what they are.
+      const loose = () => NON_TEXT_TYPE.test(own) ? [] : (kwargs.get("**") ?? []).filter((f) => !f.model || !this.project.modules.lacks(f.model, name) && !NON_TEXT_TYPE.test(this.project.modules.fieldType(f.model, name)))
+      if (p.kind === "pos") v = args[pos++] ?? kwargs.get(name) ?? loose()
+      else if (p.kind === "kwonly") v = kwargs.get(name) ?? loose()
       else if (p.kind === "varargs") v = merge(...args.slice(pos))
-      else if (p.kind === "kwargs") v = merge(...[...kwargs].map(([k, x]) => (k === "**" || names.includes(k) ? x : x.map((f) => ({ ...f, field: k })))))
+      else if (p.kind === "kwargs") v = merge(...[...kwargs].map(([k, x]) => (k === "**" || names.includes(k) ? x : x.map((f) => under(f, k)))))
       if (!v.length && route && this.depth === 0) v = this.routeParam(node, p, route.path)
       if (!v.length && this.depth === 0) {
         const f = frameworkParam(this.name, { name, kind: String(p.kind), index: names.indexOf(name), names }, decos, this.content, this.cls, this.clsBases, this.project.urls)
@@ -603,6 +616,28 @@ class Ctx {
     return []
   }
 
+  /** `for col, v in (("a", x), ("b", y))` and `for i, v in enumerate(xs)`: what each name of the target gets. False when the loop is not one of these. */
+  private walkPairs(target: Expr | undefined, over: Expr | undefined, env: Env): boolean {
+    while (over?.type === "Paren") over = over.value as Expr
+    const names = /^(?:Tuple|List)$/.test(target?.type ?? "") ? (target!.elts as Expr[]) ?? [] : []
+    if (!over || names.length < 2 || names.some((e) => e.type === "Starred")) return false
+    if (over.type === "Call" && text(over.func as Expr) === "enumerate" && names.length === 2) {
+      const list = ((over.args as PyNode[]) ?? [])[0]
+      if (!list || list.name || list.star) return false
+      this.bind(names[0], [], env)
+      if (!this.walkPairs(names[1], list.value as Expr, env)) {
+        const v = elements(this.expr(list.value as Expr, env), list.value as Expr)
+        this.bind(names[1], /^(?:Tuple|List)$/.test(names[1]!.type) ? v : pick(v, undefined), env)
+      }
+      return true
+    }
+    if (!/^(?:Tuple|List)$/.test(over.type)) return false
+    const rows = ((over.elts as Expr[]) ?? []).map((r) => { while (r.type === "Paren") r = r.value as Expr; return r })
+    if (!rows.length || rows.some((r) => !/^(?:Tuple|List)$/.test(r.type) || (r.elts as Expr[]).length !== names.length || (r.elts as Expr[]).some((e) => e.type === "Starred"))) return false
+    names.forEach((e, i) => this.bind(e, merge(...rows.map((r) => this.expr((r.elts as Expr[])[i]!, env))), env))
+    return true
+  }
+
   private bind(t: Expr | undefined, v: Value, env: Env) {
     if (!t) return
     switch (t.type) {
@@ -618,6 +653,8 @@ class Ctx {
         // response.headers["Location"] = x
         if (t.type === "Subscript" && v.length && (t.index as Expr)?.type === "Str" && /^location$/i.test(String((t.index as Expr).value)) && /(?:^|\.)headers$|^(?:response|resp|res|r)$/.test(text(t.value as Expr)))
           this.sink("redirect", v, t, `headers["Location"]`)
+        // Another header of the answer is not its body.
+        if (t.type === "Subscript" && /(?:^|\.)(?:response|resp|res|r)\.headers$/.test(text(t.value as Expr))) return
         // Django's RedirectView goes to self.url.
         if (t.type === "Attribute" && t.attr === "url" && v.length && text(t.value as Expr) === "self" && /RedirectView/.test(this.clsBases ?? "") && this.leavesSite(this.value)) this.sink("redirect", v, t, "self.url")
         if (t.type === "Attribute" && v.length && LEFT_ON.test(text(t.value as Expr)) && !NOT_INPUT.test(String(t.attr))) this.project.left.set(text(t), merge(this.project.left.get(text(t)) ?? [], withStep(v, this.step(t, text(t)))))
@@ -628,7 +665,9 @@ class Ctx {
         if (root.type === "Name" && v.length) {
           const k = String(root.id)
           const key = (t.value as Expr) !== root ? undefined : t.type === "Attribute" ? String(t.attr) : (t.index as Expr)?.type === "Str" ? String((t.index as Expr).value) : undefined
-          const tagged = key ? v.map((f) => ({ ...f, field: key })) : v
+          // d[name] = x with a name of ours: x is a value, the names stay ours.
+          const place = key ?? (t.type === "Subscript" && (t.value as Expr) === root && !this.expr(t.index as Expr, env).length && this.isDict(k) ? "*" : undefined)
+          const tagged = place ? v.map((f) => under(f, place)) : v
           env.set(k, merge(env.get(k) ?? [], withStep(tagged, this.step(t, text(t)))))
         }
         return
@@ -642,8 +681,20 @@ class Ctx {
 
   /** Members of a request (`body.kind`) a condition around or above has pinned. */
   private pinned = new Set<string>()
+  /** `m = SITE.match(url)`, by the name it was given: `if not m` asks what the match asked. */
+  private readonly matches = new Map<string, Expr>()
+  private matched(test: Expr): Expr {
+    if (test?.type === "Name") return this.matches.get(String(test.id)) ?? test
+    if (test?.type === "UnaryOp" || test?.type === "Paren") { const k = test.type === "Paren" ? "value" : "operand"; return { ...test, [k]: this.matched(test[k] as Expr) } }
+    if (test?.type === "BoolOp") return { ...test, values: ((test.values as Expr[]) ?? []).map((v) => this.matched(v)) }
+    if (test?.type === "Compare" && /^is(?: not)?$/.test((test.ops as string[])[0] ?? "") && (test.left as Expr)?.type === "Name" && (test.comparators as Expr[])[0]?.value === "None" && this.matches.has(String((test.left as Expr).id))) {
+      const m = this.matches.get(String((test.left as Expr).id))!
+      return (test.ops as string[])[0] === "is not" ? m : { type: "UnaryOp", line: test.line, op: "not", operand: m }
+    }
+    return test
+  }
   private pins(test: Expr, env: Env): Pins {
-    return pinsOf(test, text, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length)
+    return pinsOf(this.matched(test), text, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length)
   }
   private narrow(env: Env, names: string[]) {
     for (const n of names) if (n.startsWith("path:")) { const v = env.get(n.slice(5)); if (v?.length) env.set(n.slice(5), makeSafe(v, ["file"])) }
@@ -693,6 +744,7 @@ class Ctx {
         for (const t of (s.targets as Expr[]) ?? []) {
           this.bind(t, v, env)
           if (t.type === "Name") { if ((s.value as Expr)?.type === "Lambda") this.lambdas.set(String(t.id), s.value as Expr); else this.lambdas.delete(String(t.id)) }
+          if (t.type === "Name") { if ((s.value as Expr)?.type === "Call" && /(?:^|\.)(?:match|fullmatch|search)$/.test(text((s.value as Expr).func as Expr))) this.matches.set(String(t.id), s.value as Expr); else this.matches.delete(String(t.id)) }
           if (t.type === "Name") { this.types.set(String(t.id), made ?? "") }
         }
         return
@@ -714,7 +766,8 @@ class Ctx {
         const over = s.iter as Expr | undefined, target = s.target as Expr | undefined
         const lists = over?.type === "Call" && /^(?:itertools\.)?zip(?:_longest)?$/.test(text(over.func as Expr)) ? ((over.args as PyNode[]) ?? []).filter((a) => !a.name) : []
         const names = /^(?:Tuple|List)$/.test(target?.type ?? "") ? (target!.elts as Expr[]) ?? [] : []
-        if (lists.length > 1 && lists.length === names.length && !lists.some((a) => a.star) && !names.some((e) => e.type === "Starred"))
+        if (this.walkPairs(target, over, env)) { /* each name has its own column */ }
+        else if (lists.length > 1 && lists.length === names.length && !lists.some((a) => a.star) && !names.some((e) => e.type === "Starred"))
           names.forEach((e, i) => this.bind(e, elements(this.expr(lists[i]!.value as Expr, env), lists[i]!.value as Expr), env))
         else this.bind(target, it, env)
         this.block((s.body as Stmt[]) ?? [], env)
@@ -794,7 +847,7 @@ class Ctx {
     if (this.route && this.depth === 0 && v.length) {
       if (/<[a-zA-Z!/][^>]*>/.test(literalAll(e))) this.sink("xss", v, e, "return html")
       // Flask and Bottle send a returned string as text/html.
-      else if (/\b(?:flask|bottle)\b/i.test(this.content) && !/mimetype|content[_-]type|jsonify\(/i.test(this.content.split(/\r?\n/).slice(Math.max(0, e.line - 6), e.line + 2).join("\n")))
+      else if (/\b(?:flask|bottle)\b/i.test(this.content) && !/mimetype|content[_-]type|jsonify\(/i.test(linesOf(this.content).slice(Math.max(0, e.line - 6), e.line + 2).join("\n")))
         this.sink("xss", v.filter((f) => (f.html || f.str) && (f.field === undefined || f.field === "#0")), e, "return text")
     }
     return v
@@ -981,7 +1034,7 @@ class Ctx {
           const val = this.expr(v, env)
           const k = keys[i]
           if (k) this.expr(k, env)
-          out.push(k?.type === "Str" && !(k.parts as Expr[])?.length ? val.map((f) => ({ ...f, field: String(k.value) })) : val)
+          out.push(k?.type === "Str" && !(k.parts as Expr[])?.length ? val.map((f) => under(f, String(k.value))) : val)
         }
         return merge(...out)
       }
@@ -990,7 +1043,7 @@ class Ctx {
         this.pinned = new Set(before)
         for (const g of (n.gens as PyNode[]) ?? []) {
           const each = elements(this.expr(g.iter as Expr, inner), g.iter as Expr)
-          this.bind(g.target as Expr, /^(?:Tuple|List)$/.test((g.target as Expr).type) ? each : pick(each, undefined), inner)
+          if (!this.walkPairs(g.target as Expr, g.iter as Expr, inner)) this.bind(g.target as Expr, /^(?:Tuple|List)$/.test((g.target as Expr).type) ? each : pick(each, undefined), inner)
           // {k: v for k, v in body.items() if k in ALLOWED}: what is kept passed the condition.
           for (const c of (g.ifs as Expr[]) ?? []) { this.expr(c, inner); this.narrow(inner, this.pins(c, env).yes) }
         }
@@ -1015,7 +1068,7 @@ class Ctx {
    * `obj` is told what the object holds afterwards. */
   private invoke(def: FnDef, args: Value[], kwVals: Map<string, Value>, line: Step, on?: string, obj?: { self: Value }): Value {
     if (this.depth >= MAX_DEPTH || this.callStack.has(def.node)) return []
-    const sig = (a: Value) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.str ? 1 : 0}${f.html ? 1 : 0}${f.upload ? 1 : 0}${f.doubt ? "?" : ""}`).join(",")
+    const sig = (a: Value) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}.${f.deep ?? ""}/${[...f.safe].sort().join("+")}/${f.str ? 1 : 0}${f.html ? 1 : 0}${f.upload ? 1 : 0}${f.doubt ? "?" : ""}`).join(",")
     const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k, v]) => `${k}=${sig(v)}`).join("|")}~${on ?? ""}`
     const seen = this.project.memo.get(def.node) ?? new Map<string, { ret: Value; self: Value; thrown?: Value }>()
     this.project.memo.set(def.node, seen)
@@ -1062,6 +1115,15 @@ class Ctx {
   }
 
   /** `parts = []`, `opts = {}`, `q = dict(…)` in this file: a plain container, not an object with a method of that name. */
+  private isDict(name: string): boolean {
+    return mentions(this.content, `\\b${name}\\s*(?::[^=\\n]+)?=\\s*(?:\\{\\s*\\}|(?:dict|defaultdict|OrderedDict)\\()`)
+  }
+
+  /** `for sql, params in parts:` and never `parts[0]`: a list of tuples, each place with its own kind of thing. */
+  private ofTuples(name: string): boolean {
+    return mentions(this.content, `\\bfor\\s+\\(?\\w+\\s*,[^:\\n\\[\\]]*\\bin\\s+${name}\\b(?!\\s*[.\\[(])`) && !mentions(this.content, `\\b${name}\\s*\\[`)
+  }
+
   private isContainer(name: string): boolean {
     return new RegExp(`\\b${name}\\s*(?::[^=\\n]+)?=\\s*(?:\\[|\\{|(?:dict|list|set|deque|defaultdict|OrderedDict|Queue)\\()`).test(this.content)
   }
@@ -1127,7 +1189,8 @@ class Ctx {
       const root = recvNode.type === "Name" ? String(recvNode.id) : ""
       if (root && /^[a-z_]\w*$/.test(root) && !env.get(root)?.some((f) => f.upload) && this.isContainer(root)) {
         const key = method === "setdefault" && pos[0]?.type === "Str" ? String(pos[0].value) : undefined
-        const put = method === "update" ? merge(...args, ...starVals, ...[...kwVals].map(([k, v]) => v.map((f) => ({ ...f, field: k }))))
+        const put = method === "update" ? merge(...args, ...starVals, ...[...kwVals].map(([k, v]) => v.map((f) => under(f, k))))
+          : method === "append" && pos[0]?.type === "Tuple" && this.ofTuples(root) ? allArgs
           : pick(allArgs, undefined).map((f) => ({ ...f, field: key }))
         env.set(root, merge(env.get(root) ?? [], withStep(put, this.step(n, `${root}.${method}()`))))
         if (method === "setdefault") return withStep(allArgs, line)
@@ -1241,7 +1304,7 @@ class Ctx {
     if (!recvVal.length && method === "joinpath" && allArgs.length) return withStep(allArgs, line)
 
     // An argument checked against an allowlist just before the call.
-    const lines = this.content.split(/\r?\n/).slice(Math.max(0, n.line - 9), n.line).join("\n")
+    const lines = linesOf(this.content).slice(Math.max(0, n.line - 9), n.line).join("\n")
     for (const [i, a] of pos.entries()) {
       if (a?.type !== "Name" || !args[i]?.length) continue
       const id = String(a.id)
@@ -1272,7 +1335,7 @@ class Ctx {
         return withStep(obj.self, line)
       }
       const model = mods.isModel(known.on) ? known.on : undefined
-      return withStep(merge(...args, ...[...kwVals].filter(([k]) => !model || !NON_TEXT_TYPE.test(mods.fieldType(model, k))).map(([k, v]) => v.map((f) => ({ ...f, field: k }))), loose.map((f) => ({ ...f, model }))), line)
+      return withStep(merge(...args, ...[...kwVals].filter(([k]) => !model || !NON_TEXT_TYPE.test(mods.fieldType(model, k))).map(([k, v]) => v.map((f) => under(f, k))), loose.map((f) => ({ ...f, model }))), line)
     }
     const qualified = recv === "self" || recv === "cls" ? (this.cls ? `${this.cls}.${method}` : "") : /^[A-Z]\w*$/.test(recv) ? `${recv}.${method}` : ""
     const def = known?.fn ?? (recvVal.length ? undefined : (qualified ? this.project.lookup(qualified) : undefined) ??
@@ -1294,7 +1357,7 @@ class Ctx {
     }
     // Model.model_validate(data), Model.parse_raw(body)
     if (/^(?:model_validate|model_validate_json|parse_obj|parse_raw)$/.test(method) && args[0]?.length && mods.isModel(recv.split(".").pop() ?? "")) return withStep(args[0].map((f) => ({ ...f, model: recv.split(".").pop() })), line)
-    if (/^(?:SimpleNamespace|types\.SimpleNamespace|dict|OrderedDict|collections\.OrderedDict)$/.test(ct) && allArgs.length) return withStep(merge(...args, loose, ...[...kwVals].map(([k, v]) => v.map((f) => ({ ...f, field: k })))), line)
+    if (/^(?:SimpleNamespace|types\.SimpleNamespace|dict|OrderedDict|collections\.OrderedDict)$/.test(ct) && allArgs.length) return withStep(merge(...args, loose, ...[...kwVals].map(([k, v]) => v.map((f) => under(f, k)))), line)
     if (method === "partial" && args.length > 1) return withStep(merge(...args.slice(1)), line)
     // Value wrappers whose instance is still the text it was built from.
     if (/^(?:PurePosixPath|PureWindowsPath|SafeText|Template|Popen|Request)$/.test(method) && allArgs.length) {
@@ -1315,7 +1378,9 @@ class Ctx {
       if (/^(?:\{\{|\}\}|%%)$/.test(m[0])) { before += m[0][0]; continue }
       const v = /^%.*[dfiegxc]$/.test(m[0]) ? [] : pick(value(m[1] ?? "", i), undefined)
       i++
-      out.push(before === "" || SCHEME_ONLY.test(before) ? v : after(makeSafe(v, ["ssrf"]), before, siteFixed(before)))
+      // Glued to a name ("%s.%s"), as in an f-string: no folder of its own.
+      const glued = /[^/\\\0]$/.test(before) && !SCHEME_ONLY.test(before) ? makeSafe(v, ["file"]) : v
+      out.push(before === "" || SCHEME_ONLY.test(before) ? v : after(makeSafe(glued, ["ssrf"]), before, siteFixed(before)))
       before += "\0"
     }
     return merge(...out)
@@ -1323,14 +1388,14 @@ class Ctx {
 
   /** A function handed in as a parameter: another file's function of the same name is not it. */
   private isParam(name: string): boolean {
-    return new RegExp(`\\bdef\\s+\\w+\\s*\\([^)]*\\b${name.replace(/\W/g, "")}\\b\\s*[,:=)]`).test(this.content)
+    return mentions(this.content, `\\bdef\\s+\\w+\\s*\\([^)]*\\b${name.replace(/\W/g, "")}\\b\\s*[,:=)]`)
   }
 
   /** The object a method is called on was made by one of these: `c = httpx.Client()`, `with Session() as s`, `client: httpx.AsyncClient`. */
   private madeBy(recv: string, makers: string): boolean {
     if (!/^[\w.]+$/.test(recv)) return new RegExp(`(?:^|\\.)(?:${makers})\\(\\)$`).test(recv)
     const name = recv.replace(/\./g, "\\.")
-    return new RegExp(`(?<![\\w.])${name}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:[\\w.]+\\.)?(?:${makers})\\(|(?:[\\w.]+\\.)?\\b(?:${makers})\\([^\\n]*\\)\\s+as\\s+${name}\\b|(?<![\\w.])${name}\\s*:\\s*(?:Optional\\[)?(?:httpx|requests|aiohttp)\\.(?:${makers})\\b`).test(this.content)
+    return mentions(this.content, `(?<![\\w.])${name}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:[\\w.]+\\.)?(?:${makers})\\(|(?:[\\w.]+\\.)?\\b(?:${makers})\\([^\\n]*\\)\\s+as\\s+${name}\\b|(?<![\\w.])${name}\\s*:\\s*(?:Optional\\[)?(?:httpx|requests|aiohttp)\\.(?:${makers})\\b`)
   }
 
   private sinks(n: Expr, ct: string, method: string, recv: string, args: Value[], pos: Expr[], kw: Map<string, Expr>, kwVals: Map<string, Value>, env: Env) {
@@ -1397,7 +1462,7 @@ class Ctx {
     // Code
     if (/^(?:eval|exec|compile|builtins\.eval|builtins\.exec|__import__|importlib\.import_module|import_module)$/.test(ct) && a0.length &&
       // compile(source, path, "exec") on a line of its own: a syntax check, nothing runs.
-      !(/^(?:builtins\.)?compile$/.test(ct) && /^\s*compile\(/.test(this.content.split(/\r?\n/)[n.line - 1] ?? ""))) this.sink("code", a0, n, `${ct}()`)
+      !(/^(?:builtins\.)?compile$/.test(ct) && /^\s*compile\(/.test(linesOf(this.content)[n.line - 1] ?? ""))) this.sink("code", a0, n, `${ct}()`)
     if (/^(?:render_template_string|flask\.render_template_string|Template|jinja2\.Template|Environment\(\)\.from_string|from_string|mako\.template\.Template|Engine\(\)\.from_string)$/.test(ct) && a0.length) {
       if (ct === "Template" && !/\bjinja2\b|\bmako\b|from\s+django\.template\s+import|from\s+string\s+import\s+Template/.test(this.content)) { /* unknown Template class */ }
       else if (ct === "Template" && /from\s+string\s+import\s+Template/.test(this.content) && !/\bjinja2\b|\bmako\b/.test(this.content)) { /* string.Template does not run code */ }
@@ -1413,7 +1478,7 @@ class Ctx {
       const loader = text(kw.get("Loader") ?? pos[1])
       if (ct === "yaml.unsafe_load" || ct === "yaml.full_load" || !/Safe|CSafe|BaseLoader/.test(loader)) this.sink("deser", a0, n, `${ct}()`)
     }
-    if (/^(?:torch\.load|numpy\.load|np\.load|pandas\.read_pickle|pd\.read_pickle)$/.test(ct) && a0.length && !/weights_only\s*=\s*True|allow_pickle\s*=\s*False/.test(this.content.split(/\r?\n/)[n.line - 1] ?? "")) this.sink("deser", a0, n, `${ct}()`)
+    if (/^(?:torch\.load|numpy\.load|np\.load|pandas\.read_pickle|pd\.read_pickle)$/.test(ct) && a0.length && !/weights_only\s*=\s*True|allow_pickle\s*=\s*False/.test(linesOf(this.content)[n.line - 1] ?? "")) this.sink("deser", a0, n, `${ct}()`)
 
     // Files
     if (/^(?:open|io\.open|codecs\.open|os\.open|builtins\.open|aiofiles\.open|send_file|flask\.send_file|FileResponse|(?:web|responses|fastapi\.responses|starlette\.responses)\.FileResponse|static_file|os\.remove|os\.unlink|os\.rmdir|os\.removedirs|os\.listdir|os\.scandir|os\.makedirs|os\.mkdir|os\.rename|os\.replace|os\.chmod|os\.stat|shutil\.rmtree|shutil\.copy|shutil\.copyfile|shutil\.copy2|shutil\.move|shutil\.copytree|tarfile\.open|zipfile\.ZipFile|np\.load|numpy\.load|pd\.read_csv|pandas\.read_csv|Image\.open|PIL\.Image\.open)$/.test(ct) && a0.length) {
@@ -1431,7 +1496,7 @@ class Ctx {
 
     // Outgoing requests
     // `s.get(session)` is a request only where an HTTP library is in use.
-    const http = /^(?:requests|httpx|urllib3|aiohttp)\b/.test(recv) || /\b(?:requests|httpx|aiohttp|urllib3|niquests|curl_cffi|requests_html|cloudscraper|treq|authlib)\b/.test(this.content) && !(/^(?:s|sess|session)$/.test(recv) && !this.madeBy(recv, "[sS]ession|(?:Async)?Client|ClientSession|create_scraper|\\w*[sS]ession\\w*") && new RegExp(`(?<![\\w.])${recv}\\s*=(?!=)`).test(this.content))
+    const http = /^(?:requests|httpx|urllib3|aiohttp)\b/.test(recv) || mentions(this.content, HTTP_LIBRARY) && !(/^(?:s|sess|session)$/.test(recv) && !this.madeBy(recv, "[sS]ession|(?:Async)?Client|ClientSession|create_scraper|\\w*[sS]ession\\w*") && mentions(this.content, `(?<![\\w.])${recv}\\s*=(?!=)`))
     const urlCall = http && /^(?:requests|httpx|urllib3|aiohttp|session|client|http|self\.session|self\.client|s|sess|http_client|async_client|self\.http|self\._(?:session|client|http)|_?(?:session|client)|requests\.[sS]ession\(\)|httpx\.(?:Async)?Client\(\))$/.test(recv) && /^(?:get|post|put|patch|delete|head|options|request|stream|urlopen)$/.test(method) ||
       (/^(?:get|post|put|patch|delete|head|options|request|stream|ws_connect)$/.test(method) && !!recv && this.madeBy(recv, "[sS]ession|(?:Async)?Client|ClientSession|PoolManager|create_scraper")) ||
       (method === "fetch" && !!recv && this.madeBy(recv, "(?:Async)?HTTPClient")) || /^(?:wget\.download|(?:git\.)?Repo\.clone_from|cloudscraper\.get)$/.test(ct) ||
@@ -1472,7 +1537,7 @@ class Ctx {
       const file = name?.type === "Str" ? String(name.value) : loaded
       if (file) {
         const at = name ? pos.indexOf(name) : -1
-        const named = [...kwVals].filter(([k]) => !/^(?:context|request|name|template_name|status|status_code|content_type|\*\*)$/.test(k)).flatMap(([k, v]) => v.map((f) => ({ ...f, field: k })))
+        const named = [...kwVals].filter(([k]) => !/^(?:context|request|name|template_name|status|status_code|content_type|\*\*)$/.test(k)).flatMap(([k, v]) => v.map((f) => under(f, k)))
         this.view(file, merge(...args.slice(at + 1), kwVals.get("context") ?? [], kwVals.get("**") ?? [], named), n, `${ct}("${file}")`, !!loaded && this.project.bareJinja)
       }
     }
@@ -1516,7 +1581,7 @@ class Ctx {
     }
     // A variable: what it was last assigned above (url = f"https://api.example.com/{q}").
     if (node.type === "Name") {
-      const lines = this.content.split(/\r?\n/)
+      const lines = linesOf(this.content)
       const re = new RegExp(`^\\s*${String(node.id)}\\s*(?::[^=]+)?=\\s*(.+)$`)
       for (let i = line - 2; i >= Math.max(0, line - 80); i--) {
         const m = re.exec(lines[i] ?? "")
@@ -1544,13 +1609,13 @@ class Ctx {
   /** The only check on the redirect target is one that `//evil.com` passes. */
   private weakRedirect(line: number, f: Fact): boolean {
     const first = f.steps.find((x) => x.file === this.file && x.line > 0)?.line ?? line
-    return weakRedirectCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"))
+    return weakRedirectCheck(linesOf(this.content).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"))
   }
 
   /** The only thing between the input and the file is a prefix comparison that a sibling directory passes. */
   private weakPrefix(line: number, f: Fact): boolean {
     const first = f.steps.find((x) => x.file === this.file && x.line > 0)?.line ?? line
-    return weakPrefixCheck(this.content.split(/\r?\n/).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"), this.content)
+    return weakPrefixCheck(linesOf(this.content).slice(first <= line && line - first <= 200 ? first - 1 : Math.max(0, line - 41), line).join("\n"), this.content)
   }
 
   private texts = new Map<string, { line: number; value: string }[]>()
@@ -1586,7 +1651,7 @@ class Ctx {
     }
     if (of?.type !== "Name" && of?.type !== "Attribute") return undefined
     const made = new RegExp(`(?<![\\w.])${text(of).replace(/\W/g, "\\$&")}\\s*=\\s*[\\w.]*get_template\\(\\s*['"]([^'"]+)['"]`)
-    const lines = this.content.split(/\r?\n/)
+    const lines = linesOf(this.content)
     for (let i = Math.min(line, lines.length) - 1; i >= 0; i--) { const m = made.exec(lines[i]!); if (m) return m[1] }
     return undefined
   }

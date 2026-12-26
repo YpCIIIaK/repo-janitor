@@ -1,6 +1,6 @@
 /** What a Python condition proves about the values it tests. */
 import type { Expr } from "./parse"
-import { both, either, isNarrow, KNOWN_LIST, not, NOTHING, pin, type Pins } from "../narrow"
+import { both, either, fixesSite, isNarrow, KNOWN_LIST, not, NOTHING, pin, type Pins } from "../narrow"
 
 
 /** The pattern of `SAFE = re.compile(r"^\w+$")`, when this file holds it. */
@@ -78,6 +78,7 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
     const own = m[1] !== "re"
     const pattern = own ? constPattern(m[1] ?? "", content) ?? "" : strip(args[0])?.type === "Str" ? String(strip(args[0])!.value) : ""
     if (isNarrow(whole(m[2], pattern))) return { yes: subject(args[own ? 0 : 1]), no: [] }
+    if (m[2] !== "search" && fixesSite(whole(m[2]!, pattern).replace(/^\^\(\?:\^/, "^"))) return { yes: subject(args[own ? 0 : 1]).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
   }
   return NOTHING
 }

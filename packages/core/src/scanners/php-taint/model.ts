@@ -24,7 +24,7 @@ export type SinkKind =
 /** `esc:*` say how a value was escaped for HTML, `mid` that literal text stands before it: marks, not kinds of sink. */
 /** `inq` = a parameter its function puts between quotes: a value escaped by the caller is fine there. */
 /** `vetted` = the project's own check said yes to it (`isValidCallback($x)`): safe for nothing by itself, shown as a doubt. */
-export type SafeKind = SinkKind | "sqlq" | "inq" | "vetted" | "esc:html" | "esc:tags" | "mid"
+export type SafeKind = SinkKind | "sqlq" | "inq" | "vetted" | "esc:html" | "esc:tags" | "mid" | "nodots"
 
 export const ALL_SAFE: readonly SafeKind[] = ["sql", "sqlq", "cmd", "code", "include", "file", "ssrf", "xss", "redirect", "deser", "ldap", "upload", "account", "privesc"]
 

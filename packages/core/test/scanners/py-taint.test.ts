@@ -404,4 +404,65 @@ describe("py-taint — what 120 unseen apps got wrong (2026-12)", () => {
     expect((await only(src(`request.args.getlist("l")`))).length).toBe(1)
     expect((await only(src("available()", "text"))).length).toBe(1)
   })
+
+  it("a model's dump fills only the parameters the model has", async () => {
+    const f = (fields: string, base = "BaseModel") => ({ "a.py": `from fastapi import FastAPI\nfrom pydantic import BaseModel\nimport sqlite3\napp = FastAPI()\nclass P(${base}):\n${fields}\ndef save(n, db_path=None, name=None):\n    log(name)\n    log(n)\n    return open(db_path).read()\n@app.post("/x")\nasync def x(body: P):\n    save(1, **body.model_dump())\n` })
+    expect(await only(f("    name: str"))).toEqual([])
+    expect((await only(f("    name: str\n    db_path: str"))).length).toBe(1)
+    expect((await only(f(`    model_config = ConfigDict(extra="allow")\n    name: str`))).length).toBe(1)
+  })
+
+  it("a header of the answer is not its body", async () => {
+    expect(await only(view(`resp = make_page()\nresp.headers["Content-Disposition"] = "inline; filename=" + request.args["f"]\nreturn resp`))).toEqual([])
+    expect((await only(view(`resp = make_page()\nresp.headers["Location"] = request.args["f"]\nreturn resp`))).length).toBe(1)
+  })
+
+  it("a dict filled under names of ours has no column of theirs", async () => {
+    const src = (key: string) => view(`up = {}\nfor k in ("a", "b"):\n    up[${key}] = request.json.get(k)\nconn.execute("UPDATE t SET %s" % ",".join("%s=?" % k for k in up))`)
+    expect(await only(src("k"))).toEqual([])
+    expect((await only(src(`request.args["n"]`))).length).toBe(1)
+    expect((await only(view(`up = {}\nfor k in ("a", "b"):\n    up[k] = request.json.get(k)\nconn.execute("SELECT * FROM t WHERE a = '" + up["a"] + "'")`))).length).toBe(1)
+  })
+
+  it("a list of (text, values) pairs keeps the two apart", async () => {
+    const src = (pair: string) => view(`parts = []\nparts.append(${pair})\nconn.execute("SELECT * FROM t WHERE " + " AND ".join([s for s, _ in parts]))`)
+    expect(await only(src(`("a = ?", request.args["a"])`))).toEqual([])
+    expect((await only(src(`("a = " + request.args["a"], 1)`))).length).toBe(1)
+  })
+
+  it("an extension after a name of ours climbs nowhere", async () => {
+    const src = (tpl: string) => view(`n = "${tpl}" % (uid, request.args["e"])\nreturn open("d/" + n).read()`, "import os\n")
+    expect(await only(src("%s.%s"))).toEqual([])
+    expect((await only(src("%s/%s"))).length).toBe(1)
+  })
+
+  it("an address matched against a site of ours, by way of a variable", async () => {
+    const src = (re: string) => view(`url = request.args["u"]\nm = SITE.match(url)\nif not m:\n    return "no"\nreturn requests.get(url).text`, `import re, requests\nSITE = re.compile(\n    r"${re}",\n    re.IGNORECASE,\n)\n`)
+    expect(await only(src("^https?://([a-z0-9-]+)\\.bandcamp\\.com/(album|track)/([a-z0-9-]+)/?$"))).toEqual([])
+    expect((await only(src("^https?://.+"))).length).toBe(1)
+  })
+
+  it("a field of a field is not its neighbour", async () => {
+    const src = (read: string, make = `{"meta": {"media": request.args["m"], "iso": iso}}`) => view(`job = ${make}\nreturn open(${read}).read()`)
+    expect(await only(src(`job["meta"]["iso"]`))).toEqual([])
+    expect((await only(src(`job["meta"]["media"]`))).length).toBe(1)
+    expect((await only(src(`job["meta"][k]`))).length).toBe(1)
+    expect((await only(view(`m = {"media": request.args["m"]}\njob = Job(meta=m)\nlog(job)\nx = job.meta.get("media")\nreturn open(x).read()`, "from dataclasses import dataclass\n@dataclass\nclass Job:\n    meta: dict\n"))).length).toBe(1)
+    expect(await only(view(`m = {"media": request.args["m"]}\njob = Job(meta=m)\nx = job.meta.get("iso")\nreturn open(x).read()`, "from dataclasses import dataclass\n@dataclass\nclass Job:\n    meta: dict\n"))).toEqual([])
+  })
+
+  it("pairs written in the loop: each name has its own column", async () => {
+    const src = (use: string) => view(`v = request.args["v"]\nparts = []\nfor col, val in (("a", v), ("b", 1)):\n    parts.append(${use})\nreturn db.execute("SELECT * FROM t WHERE " + " AND ".join(parts)).fetchall()`)
+    expect(await only(src(`f"{col} = ?"`))).toEqual([])
+    expect((await only(src(`f"a = '{val}'"`))).length).toBe(1)
+    const comp = (use: string) => view(`v = request.args["v"]\nf = {col: val for col, val in (("a", v), ("b", 1)) if val}\nreturn db.execute("UPDATE t SET " + ", ".join(${use})).fetchall()`)
+    expect(await only(comp(`f"{c} = ?" for c in f`))).toEqual([])
+    expect((await only(comp(`f"{c} = '{x}'" for c, x in f.items()`))).length).toBe(1)
+  })
+
+  it("the number enumerate() gives is a number", async () => {
+    const src = (use: string) => view(`parts = []\nfor i, (k, v) in enumerate(request.args.items()):\n    parts.append(${use})\nreturn db.execute("SELECT * FROM t WHERE " + " AND ".join(parts)).fetchall()`)
+    expect(await only(src(`f"a = :v{i}"`))).toEqual([])
+    expect((await only(src(`f"{k} = :v{i}"`))).length).toBe(1)
+  })
 })

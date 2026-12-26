@@ -1,3 +1,4 @@
+import { linesOf, mentions } from "../memo"
 import { accessIssues } from "../access-outlier"
 import { uploadIssues } from "../upload-check"
 import { knownText } from "../known-text"
@@ -17,7 +18,7 @@ import { parse } from "@babel/parser"
 import { looksGenerated, type Node } from "../../ast"
 import { Env as EnvMap } from "../php-taint/env"
 import { common, mayGuard, narrow, NOTHING, patternName, type Pins } from "../narrow"
-import { assertedParams, constPattern, getterKey, pinsOf, schemaFields, type FnOf } from "./narrow"
+import { assertedParams, constPattern, getterKey, isMap, pinsOf, schemaFields, type FnOf } from "./narrow"
 import { patternNames, Modules, typeName, type ClassDef, type Entity, type FnDef as ModuleFn, type Scope } from "./modules"
 
 /**
@@ -136,7 +137,7 @@ const WHOLE_URL = /(?:^|\.)(?:req|request|ctx|context|c|r|event)\.(?:url|origina
 const RAW_PATH = /\.(?:url|originalUrl|path)$/
 
 const JS_FILE = /\.(?:[cm]?[jt]sx?)$/i
-const SKIP_PATH = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i
+const SKIP_PATH = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts|evals)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i
 const WEAK_REDIRECT_RULE = {
   id: "js-taint-open-redirect-weak-check",
   title: "Redirect check lets another site through",
@@ -196,7 +197,7 @@ const SANITIZE: [RegExp, Kind[]][] = [
   [/(?:^|\.)(?:escapeHtml|escapeHTML|htmlEscape|encodeHTML|sanitizeHtml|sanitize|purify|xss|filterXSS|he\.encode|he\.escape|_\.escape|validator\.escape|DOMPurify\.sanitize|escape_html)$/, ["xss"]],
   [/^path\.basename$/, ["file"]],
   [/(?:^|\.)(?:escape|escapeId|escapeLiteral|escapeIdentifier|format)$/, ["sql"]],
-  [/^(?:shellEscape|shellescape|shellQuote\.quote|quote)$/, ["cmd"]],
+  [/^(?:shellEscape|shellescape|shellQuote\.quote|quote)$|(?:^|\.)(?:sh(?:ell)?_?(?:[qQ]uote|[eE]sc(?:ape)?)(?:Arg)?|(?:quote|escape)(?:Sh(?:ell)?|Posix)(?:Arg)?)$/, ["cmd"]],
 ]
 
 const DB_WORDS = /(?:^|\.)(?:db|database|conn|connection|pool|client|knex|sequelize|prisma|sql|sqlite|mysql|pg|tx|trx|query|models\.sequelize|this\.db|dataSource|manager|repository|em)$/i
@@ -727,6 +728,16 @@ class Ctx {
       case "ForInStatement":
       case "ForOfStatement": {
         // for await (const chunk of req)
+        // for (const [column, value] of [["name", body.name], …]): each place of the pairs on its own.
+        let over = s.right as Node
+        while (/^(?:TSAsExpression|TSSatisfiesExpression|ParenthesizedExpression)$/.test(String(over?.type))) over = over.expression as Node
+        const pairs = over?.type === "ArrayExpression" ? ((over.elements as Node[]) ?? []) : [], decl = s.left as Node
+        const names = decl.type === "VariableDeclaration" ? (decl.declarations as Node[])[0]?.id as Node | undefined : undefined
+        if (names?.type === "ArrayPattern" && pairs.length && pairs.every((p) => p?.type === "ArrayExpression" && ((p.elements as Node[]) ?? []).every((e) => e && e.type !== "SpreadElement"))) {
+          for (const [i, e] of ((names.elements as (Node | null)[]) ?? []).entries()) if (e) this.bind(e, merge(...pairs.map((p) => this.expr((p.elements as Node[])[i], env))), env, (decl.declarations as Node[])[0]!)
+          this.stmt(s.body as Node, env)
+          return
+        }
         const rt = s.await ? text(s.right as Node) : ""
         const right = rt && (/^(?:req|request)$/.test(rt) || this.reqNames.has(rt)) ? this.fact(`${rt} body`, s) : this.expr(s.right as Node, env)
         const left = s.left as Node
@@ -965,6 +976,8 @@ class Ctx {
     const parts = t.split(".")
     // req.query, req.body.x, ctx.request.body, request.nextUrl.searchParams, event.queryStringParameters
     const reqIdx = parts.findIndex((p, i) => (REQ_NAME.test(p) && i <= 1) || (i === 0 && this.reqNames.has(p)) || (i === 1 && parts[0] === "this" && /^(?:ctx|request|req)$/.test(p)))
+    // `const context = {}`: ours, whatever it is called.
+    if (reqIdx === 0 && /^(?:ctx|context)$/.test(parts[0]!) && mentions(this.content, `\\b(?:const|let|var)\\s+${parts[0]}\\s*=\\s*\\{`)) return []
     if (reqIdx >= 0) {
       const rest = parts.slice(reqIdx + 1).filter((p) => p !== "request" && p !== "nextUrl" && p !== "req")
       // h3: event.context.params.
@@ -1317,6 +1330,8 @@ class Ctx {
       const at = /(?:^|[./])get$/.test(ct) && argNodes[1]?.type === "StringLiteral" ? String(argNodes[1].value).split(".") : undefined
       return withStep(at ? at.reduce((v, k) => pick(v, k), args[0] ?? []) : whole, line)
     }
+    // path.posix.join(basePath, req.path): ours comes first, and `//` is folded.
+    if (/^path\.(?:posix\.)?join$/.test(ct) && argNodes.length > 1 && !args[0]?.length && !(argNodes[0]?.type === "StringLiteral" && argNodes[0].value === "")) return withStep(makeSafe(merge(...args), ["redirect"]), line)
     if (PASS_FUNCS.has(ct) || PASS_FUNCS.has(method) && /^(?:path|util|JSON|Buffer|Object|Array|querystring|qs|url)$/.test(recv)) return withStep(merge(...args), line)
 
     // An argument checked against an allowlist just before the call (`if (CLIENT_FILES.has(f)) serve(f)`).
@@ -1342,6 +1357,7 @@ class Ctx {
       if (args.some((a) => a.length) || before.length) {
         const ret = this.invoke(mine, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on, this.requestArgs(mine, argNodes))
         this.store(env, before, on.value, line)
+        this.asserted(mine, argNodes, env)
         return ret
       }
     }
@@ -1427,7 +1443,9 @@ class Ctx {
     const params = (cb.params as Node[]) ?? []
     if (!params.length) return undefined
     const event = argNodes[0]?.type === "StringLiteral" ? String(argNodes[0].value) : ""
-    if (method === "on" && event && /^(?:socket|ws|client|conn|connection|sock|webSocket|websocket)$/i.test(recv.split(".").pop() ?? "") && !/^(?:close|error|open|connect|disconnect|connection|end|timeout|drain|finish|ping|pong)$/.test(event))
+    if (method === "on" && event && /^(?:socket|ws|client|conn|connection|sock|webSocket|websocket)$/i.test(recv.split(".").pop() ?? "") && !/^(?:close|error|open|connect|disconnect|connection|end|timeout|drain|finish|ping|pong)$/.test(event) &&
+      // net.createServer(…).listen(socketPath): programs of the same machine, by file permissions.
+      !(event === "data" && /\bnet\.createServer\(/.test(this.content) && /\.listen\(\s*\w*(?:[sS]ock\w*|[pP]ipe\w*|[pP]ath)\b/.test(this.content)))
       return [this.fact(`${recv}.on('${event}') message`, cb)]
     // Bare Node: req.on("data", (chunk) => …) is the body.
     if (method === "on" && event === "data" && (/^(?:req|request)$/.test(recv) || this.reqNames.has(recv))) return [this.fact(`${recv}.on('data') body`, cb)]
@@ -1469,7 +1487,9 @@ class Ctx {
     // SQL text
     // rule.match.exec(w), DATE_RE.exec(s): a regular expression, whatever the text it reads looks like.
     const regExec = method === "exec" && /(?:^|[._$]|[a-z0-9])(?:[mM]atch(?:er)?|[rR]eg[eE]xp?|[pP]attern)$|(?:^|[._$])(?:re|rx|RE|RX)$|[a-z0-9]R[ex]$/.test(recv)
-    if (!ours && !regExec && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
+    // `apps.get(slug)` of a `new Map()` in this file.
+    const ofMap = method === "get" && isMap(recv, this.content)
+    if (!ours && !regExec && !ofMap && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal)$/.test(method) && a0.length) {
       const generic = /^(?:exec|run|all|get|prepare|each|execute|query|raw|executeQuery|runAnd\w+|streamAnd\w+)$/.test(method)
       const sqlLike = SQL_TEXT.test(literalAll(node0))
       // A generic name (execute, query, run) on a DB-looking receiver still needs SQL in sight: a worker
@@ -1624,6 +1644,8 @@ class Ctx {
       // `res.type('text').send(…)`: the type is set in the same chain, and no browser makes a page of it.
       const typed = /\.(?:type|contentType|set|header|setHeader)\(\s*(?:['"]content-type['"]\s*,\s*)?['"](?:text|txt|json|csv|text\/(?:plain|csv)|application\/json)\b[^)]*\)/i.test(this.content.slice(Number(n.start ?? 0), Number(node0?.start ?? 0)))
       if (typed) return []
+      // An object goes out as JSON.
+      if (/^(?:ObjectExpression|ArrayExpression)$/.test(node0?.type ?? "")) return
       if (/<[a-zA-Z!/]/.test(literalAll(node0))) this.sink("xss", a0, n, `${recv}.${method}(html)`)
       // Express serves a string as text/html unless told otherwise; Fastify and bare Node do not.
       else this.html(a0, n, `${recv}.${method}(text)`, method === "send" && /\bexpress\b|\bres\b/.test(this.content) && !/fastify/i.test(this.content))
@@ -1704,12 +1726,22 @@ class Ctx {
   }
 }
 
+const CHECKED_WHOLE = /\.validate(?:Async)?\(\s*req\.(?:body|query)\b[^]*?\bif\s*\(\s*!?\w*\.?(?:error|err|success|valid)\w*|\breq\.(?:body|query)\s*=\s*matchedData\(/
+
 /** A check just above the sink on the same value: allowlist, prefix check, path containment, host check. */
 export function guardedNear(content: string, line: number, src: string, kind: Kind, from?: number, names: string[] = []): boolean {
   // Up to 40 lines: handlers validate first and use the value further down (thelounge's name regex).
   // From where the value was read (same file, up to 200 lines), else the 40 lines above.
   const start = from && from <= line && line - from <= 200 ? from - 1 : Math.max(0, line - 41)
   const window = above(content, start, line)
+  // Joi, express-validator: `schema.validate(req.body); if (error) return`, `req.body = matchedData(req)` — the request as a whole, before its fields are read.
+  if (kind === "nosql") {
+    const lines = linesOf(content)
+    let from = line - 1
+    while (from > 0 && line - from < 41 && !/\b(?:req|request)\b[^)]*\)\s*(?::[^=]*)?(?:=>)?\s*\{/.test(lines[from] ?? "")) from--
+    const own = lines.slice(from, line).join("\n")
+    if (CHECKED_WHOLE.test(own)) return true
+  }
   const srcKey = src.split(".").pop()?.replace(/\(.*$/, "") ?? ""
   // The value's names along the way in this file (remixId, name), not only the request key.
   const keys = [...new Set([srcKey, ...names.filter((n) => /^[A-Za-z_$][\w$]{2,}$/.test(n))])]

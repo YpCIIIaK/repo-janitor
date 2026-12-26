@@ -69,8 +69,12 @@ const CHECKS = new Set(["wp_verify_nonce", "current_user_can", "user_can", "chec
 const AUTH_ACTIONS = new Set(["wp_set_auth_cookie", "wp_set_current_user", "wp_create_user", "wp_insert_user", "set_role", "add_role", "add_cap", "grant_super_admin", "wp_set_password"])
 const VERIFY_HINT = /verify|valid|check|auth|oauth|token|signature|hash_equals|password|login|nonce|can_|capab/i
 const WEAK_RANDOM = /\b(?:rand|mt_rand|uniqid|lcg_value|str_shuffle|array_rand)\s*\(|\b(?:md5|sha1|hash|base64_encode)\s*\([^;]*\b(?:time|microtime)\s*\(/i
+/** uniqid('upload_'): the name of a job or an element, not something to keep secret. */
+const LABEL = /^\s*uniqid\s*\(\s*(['"])(?!\w*(?:tok|key|secret|pass|auth|reset|code))[#\w]\S*\1/i
 const TOKEN_NAME = /(?:token|secret|reset_?key|activation_?key|api_?key|otp|password|passw|nonce|verif\w*_?code|pin_?code|auth_?code|confirm\w*_?(?:key|code)|invite_?code|magic_?link)/i
-const STRONG_RANDOM = /\b(?:random_bytes|random_int|wp_generate_password|openssl_random_pseudo_bytes|wp_generate_uuid4|bin2hex\s*\(\s*random_bytes|sodium_|wp_hash_password|wp_rand)\s*\(/i
+/** try { random_bytes(16) } catch { … }: what is left for a system without a random source. */
+const FALLBACK = /\b(?:random_bytes|random_int|openssl_random_pseudo_bytes)\s*\([^{}]*\}\s*catch\s*\([^()]*\)\s*\{[^{}]*$/
+const STRONG_RANDOM = /\b(?:random_bytes|random_int|wp_generate_password|openssl_random_pseudo_bytes|wp_generate_uuid4|bin2hex\s*\(\s*random_bytes|sodium_|wp_hash_password|wp_rand|random_?(?:string|bytes|hex))\s*\(/i
 
 const lower = (n: Node) => (typeof n === "string" ? n : typeof n?.name === "string" ? n.name : "").toLowerCase().replace(/^\\/, "")
 
@@ -143,7 +147,8 @@ export function auditLogic(project: Project): LogicFinding[] {
         const softAjax = (name === "check_ajax_referer" || name === "check_admin_referer") && args[2]?.kind === "boolean" && !args[2].value
         // `wp_check_password($password, self::absentHash())`: run only to take as long as a real check.
         const forTime = /password/.test(name) && /dummy|fake|absent|missing|placeholder|decoy|timing|['"]\$(?:P|2y|argon2)/i.test(args.map((a: Node) => text(content, a)).join(" "))
-        if (CHECKS.has(name) && name !== "is_user_logged_in" && !forTime || softAjax) push({ kind: "ignored-check", file, line, what: `${name}()`, weak: name === "hash_equals" })
+        const forShow = /password/.test(name) && /dummy|fake|decoy|timing/i.test([...content.slice(0, n.loc?.start?.offset ?? 0).matchAll(/\bfunction\s+(\w+)/g)].pop()?.[1] ?? "")
+        if (CHECKS.has(name) && name !== "is_user_logged_in" && !forTime && !forShow || softAjax) push({ kind: "ignored-check", file, line, what: `${name}()`, weak: name === "hash_equals" })
       }
       // 2. Failed check that only redirects.
       if (n.kind === "if") {
@@ -178,7 +183,7 @@ export function auditLogic(project: Project): LogicFinding[] {
       // 7. is_admin() as the only gate in front of a privileged action.
       if (n.kind === "if" && n.test) {
         const t = text(content, n.test)
-        if (/\bis_admin\s*\(\s*\)/.test(t) && !/current_user_can|user_can|is_super_admin|check_admin_referer|check_ajax_referer|wp_verify_nonce|is_user_logged_in|wp_doing_ajax|DOING_AJAX|is_network_admin/.test(t)) {
+        if (/(?<!::|->|\w)is_admin\s*\(\s*\)/.test(t) && !/current_user_can|user_can|is_super_admin|check_admin_referer|check_ajax_referer|wp_verify_nonce|is_user_logged_in|wp_doing_ajax|DOING_AJAX|is_network_admin/.test(t)) {
           const negated = /!\s*is_admin\s*\(\s*\)/.test(t)
           // The branch that runs for "admin" requests: the body for is_admin(), what follows / else for !is_admin() + exit.
           const guarded = negated ? (stops(n.body) ? null : n.alternate) : n.body
@@ -238,7 +243,7 @@ export function auditLogic(project: Project): LogicFinding[] {
       if (n.kind === "assign" && n.operator === "=") {
         const target = text(content, n.left)
         const value = text(content, n.right)
-        if (TOKEN_NAME.test(target) && WEAK_RANDOM.test(value) && !STRONG_RANDOM.test(value) && !/nonce_?life|time_?out|expir|timestamp|created|_at\b|date/i.test(target)) {
+        if (TOKEN_NAME.test(target) && WEAK_RANDOM.test(value) && !LABEL.test(value) && !STRONG_RANDOM.test(value) && !FALLBACK.test(content.slice(Math.max(0, (n.loc?.start?.offset ?? 0) - 600), n.loc?.start?.offset ?? 0)) && !/nonce_?life|time_?out|expir|timestamp|created|_at\b|date/i.test(target)) {
           push({ kind: "predictable-token", file, line, what: target.slice(0, 60), weak: !/reset|activation|otp|password|passw|api_?key|secret/i.test(target) })
         }
       }

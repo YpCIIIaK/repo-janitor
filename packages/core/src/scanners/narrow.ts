@@ -56,6 +56,11 @@ export function mayGuard(pattern: string, kind: string): boolean {
   if (kind === "xss") return /[<>]/.test(pattern)
   return new Set(pattern.match(/[;|&`<>'"]|\\\$|\\n/g) ?? []).size >= 3
 }
+/** `^https?://([a-z-]+)\.ours\.com/`: whatever follows, the address is on that site. */
+export function fixesSite(pattern: string): boolean {
+  const m = /^\^(?:https\?|https?|\(\?:https\?\)|\(https\?\)):(?:\\?\/){2}((?:\[[^\]^][^\]]*\]|\\[^/]|[^\\/[\].])*)\\?\//.exec(pattern)
+  return !!m && /(?:^|[^\w-])[a-z0-9-]+\\\.[a-z]{2,}\)?$/i.test(m[1]!) && !/\\[SDW]|\|/.test(m[1]!) && !/\][+*]?[^)]*[/@]/.test(m[1]!)
+}
 /** A pattern kept elsewhere is judged by its name: BAD_CHARS.test(x) guards when it leaves, URL_RE says little about a shell. */
 export const patternName = (name: string) => !/^(?:url|link|http|email|mail)/i.test(name.split(".").pop() ?? "")
 

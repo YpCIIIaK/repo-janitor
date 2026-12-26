@@ -507,6 +507,13 @@ export class Modules {
     return body
   }
 
+  /** A model of ours that declares its fields has no such field: `f(**body.model_dump())` never passes it. */
+  lacks(model: string, field: string, hops = 0): boolean {
+    if (/^(?:pydantic\.)?(?:BaseModel|SQLModel)$/.test(model)) return true
+    const l = this.classes.get(model) ?? [], body = this.classText(model)
+    return hops < 5 && l.length === 1 && l[0].bases.length > 0 && !/\bextra\b/.test(body) && !new RegExp(`^\\s+${field}\\s*[:=]`, "m").test(body) && l[0].bases.every((x) => this.lacks(x, field, hops + 1))
+  }
+
   /** The declared type of a model's field (`pid: int`), looked up through its base classes. */
   fieldType(model: string, field: string, hops = 0): string {
     const own = new RegExp(`^\\s+${field}\\s*:\\s*([^=#\\n]+)`, "m").exec(this.classText(model))?.[1]?.trim()

@@ -184,6 +184,22 @@ const parser = new Engine({
   lexer: { short_tags: true, asp_tags: false },
 })
 
+/** Variables an expression gives a value to: `!($file = fopen($path))`. */
+function assignedIn(n: Node, out: string[] = [], depth = 0): string[] {
+  if (!n || typeof n !== "object" || depth > 12) return out
+  if (n.kind === "assign") { const k = keyOf(n.left); if (k) out.push(k) }
+  if (n.kind === "closure") return out
+  for (const k of Object.keys(n)) if (k !== "loc" && n[k] && typeof n[k] === "object") assignedIn(n[k], out, depth + 1)
+  return out
+}
+
+/** What Joomla's input lets through: `$input->get('x')` is 'cmd' unless told otherwise, getCmd() and getWord() are always. */
+function joomlaFilter(method: string, args: Node[], content: string): string {
+  if (method === "getcmd" || method === "getword") return method.slice(3)
+  if (method !== "get" || !/\bJFactory\b|\bJoomla\\|\b_JEXEC\b/.test(content)) return ""
+  return args.length > 2 ? literalText(args[2]).toLowerCase() || "?" : "cmd"
+}
+
 /** Where a node stands, as four numbers. The parser keeps three objects per node for it: half the memory of a large app's trees. */
 class Place {
   constructor(private line: number, private offset: number, private endLine: number, private endOffset: number) {}
@@ -560,7 +576,7 @@ function literalText(n: Node): string {
 
 /** Literal text a string expression starts with. */
 /** A check of the project's own on one value, by its name. */
-const VETS = /^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/
+const VETS = /^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:is|has)_?(?:[Pp]ath|[Ff]ile|[Dd]ir|[Uu]rl|[Hh]ost|[Nn]ame)_?(?:[Ii]n|[Ww]ithin|[Ii]nside|[Uu]nder)(?:[A-Z_]\w*)?$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/
 
 /** `'pages/' . $x`, `LANG_DIR . '/lang_' . $x`: the name begins in a folder of ours. */
 function startsInFolder(n: Node): boolean {
@@ -1100,6 +1116,9 @@ export class Project {
     this.findings.push(f)
   }
 
+  /** Texts of constants found project-wide ("" when there is none, or more than one). */
+  readonly patterns = new Map<string, string>()
+
   allFiles() {
     return this.files
   }
@@ -1279,6 +1298,11 @@ class Ctx {
     switch (n.kind) {
       case "expressionstatement":
         this.expr(n.expression, env)
+        // $this->validateUrl($url); — it throws, or it is fine: a check of theirs, a doubt.
+        if (n.expression?.kind === "call" && VETS.test(nameOf(n.expression.what?.offset ?? n.expression.what))) {
+          const k = keyOf(this.unwrap(n.expression.arguments?.[0]))
+          if (k) env = this.validate(cloneEnv(env), [`vet:${k}`])
+        }
         return this.exits(n.expression) || this.neverReturns(n.expression) ? null : env
       case "echo":
       case "print":
@@ -1327,7 +1351,7 @@ class Ctx {
         const cur = cloneEnv(env)
         const line = lineOf(n)
         // The keys of an array written here are ours; of a request array they are the client's.
-        if (n.key) this.assignTo(n.key, withStep(namesIn(src), { line, text: `foreach key`, file: this.file }), cur)
+        if (n.key) this.assignTo(n.key, this.isNumbered(n.source, n) ? [] : withStep(namesIn(src), { line, text: `foreach key`, file: this.file }), cur)
         if (n.value) this.assignTo(n.value, withStep(take(src, null), { line, text: `foreach value`, file: this.file }), cur)
         return this.loop(n.body, cur)
       }
@@ -1463,6 +1487,60 @@ class Ctx {
     return mergeEnvs([a, b])
   }
 
+  /** The last thing a variable was given before here, as written. */
+  private lastGiven(name: string, at: Node): string {
+    const end = at.loc?.start?.offset ?? 0
+    return [...this.content.slice(Math.max(0, end - 3000), end).matchAll(new RegExp(`\\$${name}\\s*=(?!=)\\s*([^;]{1,80})`, "g"))].pop()?.[1] ?? ""
+  }
+
+  /** `$words = explode(' ', $q)`, `array_values(…)`: its keys are 0, 1, 2. */
+  private isNumbered(list: Node, at: Node): boolean {
+    const text = list?.kind === "call" ? `${nameOf(list.what)}(` : list?.kind === "variable" && typeof list.name === "string" ? this.lastGiven(list.name, at) : ""
+    const m = /^\\?(?:(array_slice|array_unique|array_filter|array_map)\s*\(\s*(?:['"]\w+['"]\s*,\s*)?)?\\?(?:explode|preg_split|str_split|mb_str_split|array_values|range|(\$\w+))\s*[(,)]/.exec(text)
+    return !!m && (!m[2] || !!m[1] && list?.kind === "variable" && m[2] === `$${list.name}` && /^\\?(?:explode|preg_split|str_split|array_values)\s*\(/.test(this.firstGiven(m[2].slice(1), at)))
+  }
+
+  private firstGiven(name: string, at: Node): string {
+    const end = at.loc?.start?.offset ?? 0
+    return [...this.content.slice(Math.max(0, end - 3000), end).matchAll(new RegExp(`\\$${name}\\s*=(?!=)\\s*([^;]{1,80})`, "g"))].at(-2)?.[1] ?? ""
+  }
+
+  /** proc_open(['tar', '-xf', $x]): no shell reads it. */
+  private isList(arg: Node, at: Node): boolean {
+    return arg?.kind === "array" || arg?.kind === "variable" && typeof arg.name === "string" && /^(?:\[|\\?array(?:_merge|_map|_values|_filter)?\s*\()/.test(this.lastGiven(arg.name, at))
+  }
+
+  /** `$request->only([…])`, `array_merge($request->validated(), […])`, or a variable that was given one: columns by name. */
+  private isColumns(arg: Node, at: Node): boolean {
+    if (arg?.kind === "call") {
+      if (/^(?:validated|safe|only|except|all)$/i.test(nameOf(arg.what?.offset))) return true
+      return /^array_(?:merge|filter|intersect_key|diff_key)$/.test(lower(nameOf(arg.what)))
+    }
+    if (arg?.kind !== "variable" || typeof arg.name !== "string") return false
+    const given = this.lastGiven(arg.name, at)
+    return /^(?:\[|array\s*\(|array_(?:merge|filter|intersect_key|diff_key)\s*\(|(?:\$\w+|\$this->request|request\(\))->(?:validated|validate|safe|only|except|all)\s*\()/.test(given)
+  }
+
+  /** Does this function call what its i-th parameter names, and hand every value to it? */
+  private callsParam(def: FnDef, i: number): boolean {
+    const p = def.params?.[i]
+    if (!p) return false
+    const body = JSON.stringify(def.node?.body ?? null, (k, v) => (k === "loc" ? undefined : v))
+    const v = `"kind":"variable","name":"${String(p)}"`
+    return body.length < 20_000 && (body.includes(`"kind":"call","what":{${v}`) || new RegExp(`"name":"(?:array_map|call_user_func)"[^\\]]{0,80}"arguments":\\[\\{${v}`).test(body))
+  }
+
+  /** The callback of array_filter() lets through only what a check of ours pins: numbers, members of a list. */
+  private filtersAll(cb: Node): boolean {
+    if (cb?.kind === "string") return VALIDATORS.has(String(cb.value).toLowerCase())
+    if (cb?.kind !== "closure" && cb?.kind !== "arrowfunc") return false
+    const p = cb.arguments?.[0]?.name, name = String(p?.name ?? p ?? "").toLowerCase()
+    const only = cb.kind === "arrowfunc" ? cb.body : cb.body?.children?.length === 1 && cb.body.children[0].kind === "return" ? cb.body.children[0].expr : null
+    // `check($e) ? true : false`
+    const test = only?.kind === "retif" && only.trueExpr?.kind === "boolean" && only.trueExpr.value && only.falseExpr?.kind === "boolean" && !only.falseExpr.value ? only.test : only
+    return !!name && !!test && this.guards(test).whenTrue.includes(name)
+  }
+
   /** Variables a condition proves safe when it holds (and when it fails). */
   private guards(test: Node): { whenTrue: string[]; whenFalse: string[] } {
     if (!test) return { whenTrue: [], whenFalse: [] }
@@ -1503,6 +1581,13 @@ class Ctx {
         const k = keyOf(this.unwrap(call.arguments?.[0]))
         if (k) return negated ? { whenTrue: [], whenFalse: [`site:${k}`] } : { whenTrue: [`site:${k}`], whenFalse: [] }
       }
+      // (string) (int) $x === (string) $x: a number.
+      const bare = (s: Node): Node => (s?.kind === "cast" || s?.kind === "parenthesis" ? bare(s.expr ?? s.inner ?? s.expression ?? s.what) : s)
+      const toInt = (s: Node): boolean => s?.kind === "cast" && (/^int(?:eger)?$/i.test(String(s.type)) || toInt(s.expr ?? s.what))
+      if ((toInt(test.left) || toInt(test.right)) && bare(test.left)?.kind === "variable" && exprText(bare(test.left)) === exprText(bare(test.right))) {
+        const k = keyOf(bare(test.left))
+        if (k) return negated ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
+      }
       // `$d->format('Y-m-d') === $x`: a date, written back the way it came.
       if (call?.kind === "call" && lower(nameOf(call.what?.offset)) === "format" && /^[\w :\-/.,]+$/.test(literalText(call.arguments?.[0]))) {
         const k = keyOf(this.unwrap(other))
@@ -1527,10 +1612,16 @@ class Ctx {
       if (!k) return { whenTrue: [], whenFalse: [] }
       return fn === "validate_file" ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
     }
+    // is_a($class, Form::class, true), is_subclass_of($class, Form::class): one of our own classes.
+    if (test.kind === "call" && /^(?:is_a|is_subclass_of)$/.test(lower(nameOf(test.what))) && test.arguments?.length >= 2) {
+      const k = keyOf(this.unwrap(test.arguments[0]))
+      if (k) return { whenTrue: [k], whenFalse: [] }
+    }
+    if (test.kind === "isset" && test.variables?.length > 1) return { whenTrue: test.variables.flatMap((v: Node) => this.guards({ ...test, variables: [v] }).whenTrue), whenFalse: [] }
     // isset($map[$x]): x is one of the keys written down (or loaded) there.
     if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "offsetlookup") {
       const at = test.variables[0]
-      const k = at.offset?.kind === "variable" ? keyOf(at.offset) : null
+      const k = /^(?:variable|offsetlookup|propertylookup)$/.test(at.offset?.kind) ? keyOf(this.unwrap(at.offset)) : null
       const base = exprText(at.what)
       return k && !/^\$_|\[/.test(base) && (at.what?.kind === "staticlookup" || at.what?.kind === "name" || at.what?.kind === "call" && at.what.what?.kind === "name" && !!this.project.lookup(lower(nameOf(at.what.what)), false) || KNOWN_MAP.test(base) || new RegExp(`${base.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\[|array\\()\\s*['"]`).test(this.content)) ? { whenTrue: [k], whenFalse: [] }
         // $manifest = $this->getManifest(); isset($manifest[$tag]): a list of theirs or of ours, a doubt.
@@ -1564,6 +1655,11 @@ class Ctx {
       const arg = fn === "preg_match" ? test.arguments?.[1] : test.arguments?.[0]
       if (fn === "preg_match") {
         const pattern = literalText(test.arguments?.[0]) || this.constantText(test.arguments?.[0])
+        // preg_match($config['check_module'], $x): a pattern of theirs we do not see.
+        if (!pattern && /^\$(?!_)|::|->/.test(exprText(test.arguments?.[0]))) {
+          const k = keyOf(this.unwrap(arg))
+          return k ? { whenTrue: [`vet:${k}`], whenFalse: [] } : { whenTrue: [], whenFalse: [] }
+        }
         // preg_match('/[^a-z0-9_]/', $x): a match means a character we do not want.
         if (/^(\W)\[\^(?:\\[wd-]|[\w ,-])+\]\+?\1[iDu]*$/.test(pattern)) {
           const k = keyOf(this.unwrap(arg))
@@ -1590,7 +1686,27 @@ class Ctx {
   private constantText(n: Node): string {
     const name = nameOf(n?.kind === "staticlookup" ? n.offset : n).split("\\").pop()!.replace(/\W/g, "")
     if (!name) return ""
-    return new RegExp(`(?:\\bconst\\s+(?:\\w+\\s+)?${name}\\s*=|\\bdefine\\s*\\(\\s*['"]${name}['"]\\s*,)\\s*(['"])(.*?)\\1\\s*[;)]`).exec(this.content)?.[2] ?? ""
+    const own = this.constantIn(name, this.content)
+    if (own || !/[A-Z]/.test(name) || /[a-z]/.test(name)) return own
+    let known = this.project.patterns.get(name)
+    if (known === undefined) {
+      const all = new Set(this.project.allFiles().filter((f) => f.content.includes(name)).map((f) => this.constantIn(name, f.content)).filter(Boolean))
+      this.project.patterns.set(name, (known = all.size === 1 ? [...all][0]! : ""))
+    }
+    return known
+  }
+
+  private constantIn(name: string, content: string): string {
+    return new RegExp(`(?:\\bconst\\s+(?:\\w+\\s+)?${name}\\s*=|\\bdefine\\s*\\(\\s*['"]${name}['"]\\s*,)\\s*(['"])(.*?)\\1\\s*[;)]`).exec(content)?.[2] ?? ""
+  }
+
+  /** Elements and properties followed on their own, by the variable they belong to: a new value of that one ends them. */
+  private parts = new Map<string, Set<string>>()
+  private partOf(key: string) {
+    const root = /^\$?(\w+)/.exec(key)?.[1]
+    if (!root || root === "this" || root.startsWith("_")) return
+    const own = this.parts.get(root)
+    if (own) own.add(key); else this.parts.set(root, new Set([key]))
   }
 
   private validate(env: Env, names: string[]): Env {
@@ -1609,8 +1725,10 @@ class Ctx {
     for (const n of all) {
       // An element is validated on its own; read it from its base when not yet tracked.
       const base = n.replace(/\[[^\]]*\]$|->[^>]*$/, "")
-      const v = env.get(n) ?? (base !== n ? env.get(base) : undefined)
-      if (v) env.set(n, makeSafe(v, ALL_SAFE))
+      // A property is kept under its written form: `$p->method`.
+      const key = n.includes("->") && !n.endsWith("]") ? `$${n}` : n
+      const v = env.get(key) ?? env.get(n) ?? (base !== n ? env.get(base) : undefined)
+      if (v) { env.set(key, makeSafe(v, ALL_SAFE)); if (base !== n) this.partOf(key) }
       // `in_array($_GET['a'], ['x', 'y'])`: read again, it is one of those.
       else if (/^_(?:get|post|request|cookie)\[/.test(n)) env.set(n, [])
       // Values derived only from the validated variable are covered too ($name = $ext . '.jpg').
@@ -1813,6 +1931,7 @@ class Ctx {
       const key = target.name.toLowerCase()
       this.prefixedVars.set(key, false)
       const val = withStep(v, this.step(target, `$${target.name}`))
+      if (!append) for (const k of this.parts.get(key) ?? []) env.delete(k)
       env.set(key, append ? merge(env.get(key) ?? [], val) : val)
     } else if (target.kind === "offsetlookup" && target.what?.kind === "variable" && String(target.what.name).toLowerCase() === "_session" && target.offset?.kind === "string") {
       const src = v.find((f) => f.src)
@@ -1897,7 +2016,10 @@ class Ctx {
           const label = `$${base.name}['${n.offset.value}']`
           return v.map((f) => ({ ...f, src: label, steps: [this.step(n, label)] }))
         }
-        return take(v, litKey(n.offset))
+        // Of an uploaded file, only these two are as the client sent them.
+        const part = litKey(n.offset)
+        if (part === "full_path" || part === "type") return withStep(take(v, part), this.step(n, `['${part}']`))
+        return take(v, part)
       }
       case "propertylookup":
       case "nullsafepropertylookup":
@@ -1923,13 +2045,17 @@ class Ctx {
           if (read.length) return read
         }
         // `$obj->a` of a tainted object (`$data = (object) $_POST; $data->name`).
+        // $upload->tmp_name: where PHP put it.
+        if (n.kind === "propertylookup" && n.offset?.name === "tmp_name") return []
         if (n.kind !== "staticlookup" && n.what?.kind !== "variable" || (n.what?.kind === "variable" && n.what.name !== "this")) {
           const inner = this.expr(n.what, env)
           const taken = take(inner, typeof n.offset?.name === "string" ? n.offset.name : null)
           if (taken.length) return withStep(taken, this.step(n, exprText(n)))
         }
         // `$request->name` on a Laravel/Symfony request is input too.
-        if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && !/^(?:query|request|attributes|cookies|headers|files|server)$/i.test(nameOf(n.offset))) {
+        if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && !/^(?:query|request|attributes|cookies|headers|files|server)$/i.test(nameOf(n.offset)) &&
+          // $request = wp_remote_get(…): the answer of another server, by an unlucky name.
+          !/\$request\s*=\s*(?:wp_(?:safe_)?remote_\w+|json_decode|curl_\w+)\s*\(/.test(this.content)) {
           return [{ src: exprText(n), safe: new Set(), steps: [this.step(n, exprText(n))], weak: true }]
         }
         return []
@@ -1960,7 +2086,17 @@ class Ctx {
         return this.expr(n.expression, env)
       case "bin": {
         if (n.type === ".") return this.concat(flattenConcat(n), env, n)
-        const l = this.expr(n.left, env), r = this.expr(n.right, env)
+        const l = this.expr(n.left, env)
+        // `!preg_match(RE, $x) || !($f = fopen($x))`: the right side runs only where the left one let it.
+        const logic = n.type === "&&" || n.type === "and" ? "whenTrue" : n.type === "||" || n.type === "or" ? "whenFalse" : null
+        const settled = logic ? this.guards(n.left)[logic] : []
+        if (settled.length) {
+          const inner = this.validate(cloneEnv(env), settled)
+          this.expr(n.right, inner)
+          for (const k of assignedIn(n.right)) { const v = inner.get(k); if (v) env.set(k, v); else env.delete(k) }
+          return []
+        }
+        const r = this.expr(n.right, env)
         // Arithmetic and comparisons produce numbers/booleans.
         if (["??", "?:"].includes(n.type)) return merge(l, r)
         // $_POST + ['page' => 1]: arrays put together.
@@ -2169,8 +2305,14 @@ class Ctx {
       if (v.length) {
         // $adminBase . $back: our own address comes first, so the value no longer chooses the site.
         if (ownBase) v = v.map((f) => ({ ...f, safe: new Set<SafeKind>([...f.safe, "redirect", "ssrf"]) }))
-        if (siteFixed(before)) v = makeSafe(v, /^https?:/i.test(before) ? ["redirect", "ssrf"] : ["redirect"])
-        else if (/^(?:\s*location\s*:\s*)?\/$/i.test(before)) v = v.map((f) => (f.noSlash ? { ...f, safe: new Set<SafeKind>([...f.safe, "redirect"]) } : f))
+        if (before) v = v.map((f) => (f.safe.has("nodots") ? { ...f, safe: new Set<SafeKind>([...f.safe, "file", "include"]) } : f))
+        if (/^\s*location\s*:\s*(?:mailto|tel|sms):/i.test(before)) v = makeSafe(v, ["redirect"])
+        // $config->item('api_url') . $x is an address, whatever opens it.
+        if (i === 1 && /url|uri|endpoint/i.test(exprText(parts[0]) + literalText(parts[0]?.arguments?.[0]))) v = makeSafe(v, ["file"])
+        if (siteFixed(before)) v = makeSafe(v, /^(?:https?:)?\/\//i.test(before) ? ["redirect", "ssrf"] : ["redirect"])
+        // $endpoint = '/restore?id=' . $id, 'lists/' . $id: whatever comes before it names the host.
+        if (/^(?!\/\/)[^:\0]*\/(?!\/)/.test(before)) v = makeSafe(v, ["ssrf"])
+        if (/^(?:\s*location\s*:\s*)?\/$/i.test(before)) v = v.map((f) => (f.noSlash ? { ...f, safe: new Set<SafeKind>([...f.safe, "redirect"]) } : f))
         const quoted = open(sqlSoFar, "'") || open(sqlSoFar, '"')
         // Escaped and between quotes: done, however the piece is glued into the query later.
         if (quoted) v = v.map((f) => (f.safe.has("sqlq") && !f.safe.has("sql") ? { ...f, safe: new Set<SafeKind>([...f.safe, "sql"]) } : f.param !== undefined && !f.safe.has("sql") ? { ...f, safe: new Set<SafeKind>([...f.safe, "inq"]) } : f))
@@ -2269,7 +2411,8 @@ class Ctx {
   private newExpr(n: Node, env: Env): Value {
     const cls = lower(nameOf(n.what))
     const args = this.args(n, env)
-    if (n.what?.kind === "variable") this.sink("code", this.expr(n.what, env), n.what, n, "new $class")
+    // $class = 'photosImport' . $id . 'Transport': one of the family, as with $this->{'show' . $x}().
+    if (n.what?.kind === "variable" && !this.prefixed(n.what, env)) this.sink("code", this.expr(n.what, env), n.what, n, "new $class")
     if (/(?:^|\\)(?:redirectresponse|redirect)$/.test(cls)) this.sink("redirect", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
     if (/(?:^|\\)response$/.test(cls) && args[0]?.length && /<[a-z][^>]*>/i.test(literalText(n.arguments?.[0])) && !/json|text\/plain/i.test(this.content.slice(n.loc?.start?.offset ?? 0, n.loc?.end?.offset ?? 0))) this.sink("xss", args[0], n.arguments[0], n, `new ${nameOf(n.what)}`)
     if (/(?:^|\\)(?:splfileobject|splfileinfo|directoryiterator|ziparchive|binaryfileresponse)$/.test(cls)) this.sink("file", args[0] ?? [], n.arguments?.[0], n, `new ${nameOf(n.what)}`)
@@ -2348,8 +2491,15 @@ class Ctx {
         if (method === "variable" && argNodes[1]?.kind === "number") return []
         // NukeViet: get_string('x', 'session') reads what the site itself has stored.
         if (method.startsWith("get_") && argNodes[1]?.kind === "string" && argNodes[1].value === "session") return []
-        return [{ src: label, safe: new Set<SafeKind>(/^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line, text: label, file: this.file }], weak: false }]
+        if (method === "get_typed_array" && /^(?:int|float|bool)$/i.test(literalText(argNodes[2]))) return []
+        const fact: Fact = { src: label, safe: new Set<SafeKind>(/^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line, text: label, file: this.file }], weak: false }
+        const filter = joomlaFilter(method, argNodes, this.content)
+        if (/^u?int(?:eger)?$|^(?:float|double|bool(?:ean)?)$/.test(filter)) return []
+        // Letters, digits, dots, dashes, underscores; no dot in front. It can still name a class or a function.
+        return /^(?:cmd|word|alnum)$/.test(filter) ? makeSafe([fact], [...ALL_SAFE].filter((k) => k !== "code")) : [fact]
       }
+      // Laravel fills `attributes` from its own middleware (Symfony puts the route's parameters there).
+      if (/request->attributes$/i.test(recv) && /\bIlluminate\\/.test(this.content)) return []
       if (SOURCE_METHODS.has(method) && /->(?:query|request|attributes|cookies|headers)$/i.test(recv) && /request/i.test(recv)) {
         const label = `${recv}->${nameOf(what.offset)}()`
         return [{ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: false }]
@@ -2409,7 +2559,7 @@ class Ctx {
       if (SQL_METHODS.has(method)) {
         const sqlLike = SQL_TEXT.test(literalText(argNodes[0]))
         // $socialLink->update($request->validated()): columns of a model, not a query.
-        if (method === "update" && argNodes[0]?.kind === "call" && /^(?:validated|safe|only|except|all)$/i.test(nameOf(argNodes[0].what?.offset))) return []
+        if (method === "update" && this.isColumns(argNodes[0], n)) return []
         const dbLike = DB_RECEIVER.test(recv) || what.what?.kind === "offsetlookup" && DB_RECEIVER.test(literalText(what.what.offset)) || /^(?:DB|\\?Illuminate\\Support\\Facades\\DB)$/i.test(recv)
         // whereRaw(), orderByRaw()…: the name says that what follows is SQL.
         if ((sqlLike || dbLike || method.endsWith("raw") && method !== "raw") && (!SQL_METHOD_NEEDS_DB.has(method) || dbLike || sqlLike) && (!SQL_METHOD_NEEDS_TEXT.has(method) || sqlLike || built(args[0] ?? []))) {
@@ -2488,7 +2638,7 @@ class Ctx {
         }
       }
       if (/^(?:request|get|post|put|delete|head|patch|getasync|postasync)$/.test(method) && (/(?:client|guzzle|http)$/i.test(recv) || /^\\?(?:Illuminate\\Support\\Facades\\)?Http::/.test(recv) || this.isHttpClient(what.what))) {
-        const urlArg = method === "request" ? 1 : 0
+        const urlArg = method === "request" && !/url|uri|endpoint/i.test(exprText(argNodes[0]) || nameOf(argNodes[0])) && !/^https?:/i.test(leadingLiteral(argNodes[0])) ? 1 : 0
         this.sink("ssrf", args[urlArg] ?? [], argNodes[urlArg], n, `${recv}->${method}()`)
         return []
       }
@@ -2497,6 +2647,8 @@ class Ctx {
       // Yii: redirect(['update', 'id' => $id]) names a route of the application.
       if (/^(?:redirect|redirectto|to|away)$/.test(method) && argNodes[0]?.kind !== "array" && /redirect|response|\$this$/i.test(recv)) this.sink("redirect", args[0] ?? [], argNodes[0], n, `${recv}->${method}()`)
       if (method === "loadxml" || method === "load") return []
+      // Platform::importGPC($_POST['id'], 'integer', 0): made a number, by the type it was given.
+      if (/^(?:import|get|param|request|input|post|query|cast|filter|clean|fetch|read|to)/.test(method) && argNodes.length > 1 && argNodes.slice(1).some((a: Node) => a?.kind === "string" && /^(?:int|integer|float|double|bool|boolean|bit)$/i.test(String(a.value)))) return []
       // Project method with a unique name
       // The project's own checked versions of a value: Kernel::safeReturn($url), $this->validateRedirectUrl($url).
       if (/^(?:safe|sanitize|clean|validate[d]?|normali[sz]e|whitelist|allowlist|allowed|ensure)[A-Z_]/.test(nameOf(what.offset)) && args.some((a) => a.length))
@@ -2510,7 +2662,8 @@ class Ctx {
       const only = this.project.lookup(method, true)
       // `Yii::log()` is not the one `log()` this project wrote in some other class; `Cart::add()` may stand for CartService.
       const named = what.kind === "staticlookup" && what.what?.kind === "name" ? shortName(what.what.name) : ""
-      const foreign = named && only?.cls && !this.project.classInfo(named) && !only.cls.includes(named) && !named.includes(only.cls)
+      // `Rel::insert()` of a model whose parent is the framework's is not the insert() of an installer either.
+      const foreign = named && only?.cls && !only.cls.includes(named) && !named.includes(only.cls)
       const def = (cls && this.project.methodOf(cls, method)) || (foreign ? null : only)
       if (def) return this.applyCallee(def, args, n, `${recv}->${nameOf(what.offset)}()`, recvAll)
       return []
@@ -2629,10 +2782,15 @@ class Ctx {
         let kind = s.kind
         if (fn === "printf" && i > 0 && argNodes[0]?.kind === "string" && !/%(?:\d+\$)?[-+ 0]*(?:'.)?\d*s/.test(String(argNodes[0].value))) continue
         if (kind === "code" && fn.startsWith("call_user_func") && this.prefixed(argNodes[i], env)) continue
+        if (kind === "code" && fn.startsWith("call_user_func") && /^\[\s*\$this\s*,|^array\s*\(\s*\$this\s*,/.test(this.content.slice(argNodes[i]?.loc?.start?.offset ?? 0, (argNodes[i]?.loc?.start?.offset ?? 0) + 40)) &&
+          /method_exists\s*\(\s*\$this\b/.test(this.content.slice(Math.max(0, (n.loc?.start?.offset ?? 0) - 400), n.loc?.start?.offset ?? 0))) continue
         // A tainted callback in array_map/usort only matters as the callable.
         if ((fn === "array_map" || fn === "usort") && argNodes[i]?.kind !== "variable") continue
         if (fn === "unserialize" && argNodes[1] && /allowed_classes/.test(literalText(argNodes[1]) + JSON.stringify(argNodes[1]).slice(0, 4000))) continue
         if (fn === "mail" && i === 4) kind = "cmd"
+        if (fn === "proc_open" && this.isList(argNodes[0], n)) continue
+        // The whole filter from a settings form is what the form is for; a name pasted into ours is not.
+        if (kind === "ldap" && !args[i].some((f) => f.safe.has("mid") || f.steps.some((s) => /^(?:string|(?:\w*sprintf|implode|join|str_replace)\(\))$/.test(s.text)))) continue
         // Opening a URL chosen by the request is SSRF rather than path traversal.
         if (kind === "file" && /^(?:https?|ftp):\/\/[^/]+\//i.test(leadingLiteral(argNodes[i]))) continue
         if (kind === "file" && /^(?:https?|ftp):\/\//i.test(leadingLiteral(argNodes[i]))) kind = "ssrf"
@@ -2683,6 +2841,11 @@ class Ctx {
     if (fn === "preg_replace" && /\/[a-z]*e[a-z]*$/i.test(literalText(argNodes[0]))) this.sink("code", args[1] ?? [], argNodes[1], n, "preg_replace /e")
     // preg_replace('/[^a-zA-Z0-9]/', '', $x): a character allowlist leaves nothing dangerous (raspap, freescout).
     if (fn === "preg_replace" && /^\/\[\^[\w\\.\- ]+\]\+?\/[a-z]*$/i.test(literalText(argNodes[0])) && literalText(argNodes[1]) === "") return []
+    // With slashes left in it still climbs nowhere once it stands behind a folder of ours.
+    if (fn === "preg_replace" && /^([#~/])\[\^(?!.*(?:\.|\\[DWS]))[\w\\/\- ]+\]\+?\1[a-z]*$/i.test(literalText(argNodes[0])) && argNodes[1]?.kind === "string" && !argNodes[1].value)
+      return withStep(makeSafe(flat(args[2] ?? []), [...ALL_SAFE.filter((k) => k !== "file" && k !== "include" && k !== "redirect"), "nodots"]), { line, text: label, file: this.file })
+    // array_slice($files, 0, $limit): how many, not which.
+    if (fn === "array_slice") return withStep(args[0] ?? [], { line, text: label, file: this.file })
 
     // array_map('intval', $ids), array_map(fn($x) => (int) $x, $ids): what the callback returns.
     if (fn === "array_map" && argNodes[1]) {
@@ -2696,10 +2859,27 @@ class Ctx {
     if (fn === "http_build_query") return withStep(makeSafe(merge(...args), ["ssrf", "redirect", "file", "include", "xss", "cmd"]), { line, text: label, file: this.file })
 
     // The project's own cleaners: sanitize_resolved_theme(), resolve_language(), clean_path().
-    if (/^(?:sanitize|resolve|clean|validate|normali[sz]e|whitelist|allowlist)_/i.test(fn)) return withStep(makeSafe(merge(...args), ["xss", "file", "include", "redirect"]), { line, text: label, file: this.file })
+    // nv_redirect_decrypt($x) opens only what was sealed here. openssl_decrypt() itself takes any key.
+    if (/(?:^|_)decrypt/.test(fn) && !/^(?:openssl|mcrypt|sodium)_/.test(fn)) return withStep(makeSafe(merge(...args), ["vetted"]), { line, text: label, file: this.file })
+    if (/^safe(?:_\w*(?:url|redirect|path|file)|[A-Z]\w*(?:Url|Redirect|Path|File))/.test(nameOf(what))) return withStep(makeSafe(merge(...args), ["file", "include", "redirect"]), { line, text: label, file: this.file })
+    if (/^(?:sanitize|resolve|clean|validate|normali[sz]e|whitelist|allowlist)_/i.test(fn) || /^(?:sanitize|validate|normali[sz]e)[A-Z]/.test(nameOf(what))) return withStep(makeSafe(merge(...args), ["xss", "file", "include", "redirect"]), { line, text: label, file: this.file })
     // Project function
     const def = this.project.lookup(fn, false)
-    if (def) return this.applyCallee(def, args, n, label)
+    if (def) {
+      const out = this.applyCallee(def, args, n, label)
+      // doArray($in, 'safe_escape', true): the value comes back from the function named there.
+      const cb = out.length ? argNodes.findIndex((a, i) => i > 0 && a?.kind === "string" && /^\w{3,}$/.test(String(a.value)) && !args[i]?.length) : -1
+      const named = cb > 0 ? lower(String(argNodes[cb].value)) : ""
+      if (named && args[0]?.length && this.callsParam(def, cb)) {
+        if (CLEAN_FUNCTIONS.has(named)) return []
+        if (named in SANITIZERS) return escaped(out, named, SANITIZERS[named])
+        const back = this.callBack(argNodes[cb], [args[0]], env, n)
+        if (back && !back.length) return []
+        const kept = back ? [...back[0].safe].filter((k) => back.every((f) => f.safe.has(k))) : []
+        if (kept.length) return makeSafe(out, kept)
+      }
+      return out
+    }
 
     if (fn === "filter_var") {
       const filter = exprText(argNodes[1]) + nameOf(argNodes[1])
@@ -2742,6 +2922,8 @@ class Ctx {
     if (/^l?trim$/.test(fn) && literalText(argNodes[1]).includes("/")) return withStep(flat(args[0] ?? []), { line: lineOf(n), text: `${fn}()` }).map((f) => ({ ...f, noSlash: true }))
     // array_intersect_key($input, FIELDS): only the names written down are left.
     if (fn === "array_intersect_key" && args[0]?.length && argNodes[1] && !args[1]?.some((f) => f.src)) return withStep(args[0].map((f) => (f.at === undefined ? { ...f, at: OUR_KEY } : f)), { line, text: label, file: this.file })
+    // array_filter($ids, fn ($e) => is_numeric($e)): what is left passed the check.
+    if (fn === "array_filter" && args[0]?.length && this.filtersAll(argNodes[1])) return []
     if (PASSTHROUGH.has(fn)) return withStep(KEEPS_KEYS.has(fn) ? merge(...args) : fn === "array_merge" ? merge(...args.map((a) => a.map((f) => (/^\d/.test(f.at ?? "") ? { ...f, at: undefined } : f)))) : flat(merge(...args)), { line, text: label, file: this.file })
     return []
   }
@@ -2847,7 +3029,9 @@ class Ctx {
       const target = call.arguments?.[i]
       if (target && v.length && /^(?:variable|offsetlookup|propertylookup)$/.test(target.kind)) this.assignTo(target, resolve(v), env)
     }
-    return resolve(s.returns)
+    const back = resolve(s.returns)
+    // Their own escape() hands arrays back too, element by element; the string branch is the one that counts.
+    return /^(?:db_?|sql_?)?escape(?:_?(?:string|value|sql))?$/i.test(nameOf(def.node.name)) && s.returns.some((r) => r.param !== undefined && r.safe.has("sqlq")) ? makeSafe(back, ["sqlq"]) : back
   }
 
   /** Reach a sink: report request data, or record a parameter use for the summary. */
@@ -2878,6 +3062,8 @@ class Ctx {
     if (kind === "file" || kind === "include") v = v.filter((f) => !(f.noClimb && startsInFolder(argNode)))
     // redirect(['action' => 'view', '?' => $query]): an array is a route of the framework.
     if (kind === "redirect") v = v.filter((f) => f.at === undefined)
+    // 'myplugin_' . $screen: a name of theirs behind ours is no role or capability.
+    if (kind === "privesc") v = v.filter((f) => !f.safe.has("mid"))
     if (!v.length) return
     // redirect('invoices/view/' . $id): a path of our own comes first.
     if (kind === "redirect" && /^(?!https?$|\/|\\)[\w-]+\/|^\/[\w-]+/i.test(leadingLiteral(argNode))) return
@@ -2932,6 +3118,8 @@ class Ctx {
   private emit(kind: SinkKind, f: Fact, file: string, line: number, sink: string) {
     // $zip->open($request->file('archive')): the uploaded file itself, not a name of theirs.
     if (kind === "file" && (/->open\(\)$/.test(sink) || /->open\(\)$/.test(f.steps.at(-1)?.text ?? "")) && /->file(?:\(|$)/.test(f.src ?? "") && !f.steps.some((x) => /^string$|getclientoriginal|sprintf/i.test(x.text))) return
+    // PHP itself cuts the folders off an uploaded file's name; only full_path and type are taken as sent.
+    if (kind === "file" && /^\$_FILES/.test(f.src ?? "") && !f.steps.some((x) => /'(?:full_path|type)'/.test(x.text))) return
     // Headers and cookies are set by the attacker in their own request: reflected
     // XSS or a redirect from them needs another bug (cache, header injection) to hit a victim.
     const selfOnly = (kind === "xss" || kind === "redirect") && /^\$_COOKIE|^\$_SERVER\['HTTP_|->(?:cookie|header)\(/i.test(f.src ?? "")

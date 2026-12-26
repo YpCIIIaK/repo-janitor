@@ -40,6 +40,9 @@ export const phpTaintScanner: Scanner = {
     // A framework copied into the app next to its own code: CodeIgniter's system/, ThinkPHP/. Not theirs to fix.
     const copied = ctx.files.flatMap((f) => /^(.*(?:^|\/)(?:system|ThinkPHP)\/)(?:core\/CodeIgniter|ThinkPHP)\.php$/.exec(f.replace(/\\/g, "/"))?.[1] ?? [])
       .filter((dir) => !ctx.files.some((f) => f.startsWith("user_guide_src/")) && ctx.files.some((f) => !f.startsWith(dir) && PHP_FILE.test(f)))
+    // PHPMailer copied by hand: its debug output is the library's business.
+    const mailer = ctx.files.map((f) => /^(.*(?:^|\/)PHPMailer[^/]*\/(?:src\/)?)(?:class\.)?(?:phpmailer|smtp)\.php$/i.exec(f.replace(/\\/g, "/"))?.[1]).filter((d): d is string => !!d)
+    for (const d of new Set(mailer)) if (ctx.files.some((f) => !f.startsWith(d) && PHP_FILE.test(f) && !/(?:^|\/)(?:tests?|examples?|language|get_oauth_token)/i.test(f))) copied.push(d)
     for (const file of ctx.files) {
       const norm = file.replace(/\\/g, "/")
       if (!PHP_FILE.test(norm) || SKIP_PATH.test(norm) || copied.some((d) => norm.startsWith(d))) continue
@@ -117,7 +120,7 @@ export const phpTaintScanner: Scanner = {
       if (f.kind === "redirect" && /HTTP_REFERER/.test(f.source)) confidence = "low"
       // The request path ($_SERVER['REQUEST_URI'], PHP_SELF, PATH_INFO) arrives URL-encoded and
       // mostly flows into the app's own links and same-page redirects: 7 of 7 reviewed were noise.
-      if (/REQUEST_URI|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = "low"
+      if (/REQUEST_URI|getRequestUri\(|getPathInfo\(|PHP_SELF|PATH_INFO|QUERY_STRING|DOCUMENT_ROOT|SCRIPT_NAME/.test(f.source) && f.kind !== "sql" && f.kind !== "cmd") confidence = "low"
       // A guard on the same value just above the sink: an allowlist, a pattern check, a same-host check.
       if (guardedNearby(contents.get(f.file) ?? "", f.line, f.source, f.kind)) confidence = "low"
       if (f.vetted && !hops) confidence = "low"
@@ -126,6 +129,8 @@ export const phpTaintScanner: Scanner = {
       if (/ stored in \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"
       // A model field linked by name only: the read may be another model's field of the same name.
       if (/ stored in field \w+ at (?:[^ ]*\/)?(?:admin|administrator|backend|dashboard)\//i.test(f.source)) confidence = "low"
+      // Commands typed by whoever runs the server.
+      if (/(?:^|\/)cli\/|\.cli\.php$/i.test(f.steps[0]?.file ?? f.file)) confidence = "low"
       // The installer runs once, before the application exists, and asks its operator for these very values.
       if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f.file) || f.kind === "xss" && /(?:^|\/)(?:install|installer|setup)\.php$/i.test(f.file)) confidence = "low"
       // Request values packed into a query string behind a fixed URL (http_build_query) choose

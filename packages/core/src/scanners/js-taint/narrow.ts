@@ -1,6 +1,6 @@
 /** What a JavaScript condition proves, and which fields a schema leaves without free text. */
 import type { Node } from "../../ast"
-import { both, either, isNarrow, isNegated, KNOWN_LIST, not, NOTHING, pin, type Pins } from "../narrow"
+import { both, either, fixesSite, isNarrow, isNegated, KNOWN_LIST, not, NOTHING, pin, type Pins } from "../narrow"
 
 
 /** The pattern of `const SAFE = /^\w+$/`, when this file holds it. */
@@ -48,6 +48,11 @@ export function assertedParams(fn: Node, text: (n: Node | undefined) => string, 
   return [...out]
 }
 
+const last = (name: string) => name.split(".").pop()!.replace(/\$/g, "\\$")
+
+/** `const jobs = new Map()`, `private jobs: Map<string, Job>`, `this.jobs = new Map()`. */
+export const isMap = (name: string, content: string): boolean => !!name && new RegExp(`(?:^|[^\\w$])${last(name)}\\??\\s*(?:[:=]\\s*(?:new\\s+|Readonly)?Map\\b|:[^=\\n]*=\\s*new\\s+Map\\b)`, "m").test(content)
+
 export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => string, content: string, fnOf?: FnOf): Pins {
   const n = strip(test)
   if (!n) return NOTHING
@@ -88,6 +93,18 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     return KNOWN_LIST.test(text(e))
   }
 
+  // `const model = this.models().find((m) => m.id === id)`: something of ours was found, so id is one of ours.
+  const looked = (e: Node | undefined): Node | undefined => (e && /^(?:Optional)?MemberExpression$/.test(String(e.type)) ? looked(strip(e.object as Node)) : e)
+  const held = /^(?:Identifier|(?:Optional)?MemberExpression)$/.test(String(n.type)) ? looked(n) : undefined
+  if (held?.type === "Identifier" && typeof held.start === "number") {
+    const before = content.slice(Math.max(0, held.start - 3000), held.start)
+    const at = [...before.matchAll(new RegExp(`\\b(?:const|let)\\s+${String(held.name).replace(/\$/g, "\\$")}\\s*=\\s*([^;\\n]{1,160})`, "g"))].pop()
+    // `const job = this.jobs.get(id)`: a key of a Map we fill ourselves.
+    const kept = at && /^([\w$.]+)\.get\(\s*([\w$.]+)\s*\)$/.exec(at[1]!.trim())
+    if (kept && isMap(kept[1]!, content) && ![...content.matchAll(new RegExp(`\\b${last(kept[1]!)}\\.set\\(\\s*([^,]{1,80}),`, "g"))].some((m) => /\b(?:req|request|body|query|params|input|payload|ctx)\b/.test(m[1]!))) return { yes: pin(kept[2]!), no: [] }
+    const found = at && /^([\w$.()]+)\.find\(\s*\(?(\w+)\)?\s*=>\s*\2\.\w+\s*===\s*([\w$.]+)\s*\)$/.exec(at[1]!.trim())
+    if (found && !/\b(?:req|request|body|query|params|input|payload|ctx)\b/.test(found[1]!)) return { yes: pin(found[3]!), no: [] }
+  }
   if (n.type === "UnaryExpression" && n.operator === "!") return not(pinsOf(n.argument as Node, text, content, fnOf))
   if (n.type === "LogicalExpression" && n.operator !== "??") {
     const l = pinsOf(n.left as Node, text, content, fnOf), r = pinsOf(n.right as Node, text, content, fnOf)
@@ -126,6 +143,9 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
   const member = callee?.type === "MemberExpression" || callee?.type === "OptionalMemberExpression"
   const method = member ? text(callee!.property as Node) : ct
   const on = member ? strip(callee!.object as Node) : undefined
+  // `x.startsWith("/api/")`, `x.startsWith("https://ours.com/")`: the site is settled.
+  if (method === "startsWith" && args.length === 1 && args[0].type === "StringLiteral" && /^(?:https?:\/\/[^/]+)?\/[\w.-]+\/|^https?:\/\/[^/]+\/$/.test(String(args[0].value)))
+    return { yes: subject(on).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
   if (/^(?:includes|has)$/.test(method) && args.length === 1 && list(on)) return { yes: subject(args[0]), no: [] }
   if (ct === "Object.hasOwn" && args.length === 2 && list(args[0])) return { yes: subject(args[1]), no: [] }
   if (method === "hasOwnProperty" && args.length === 1 && list(on)) return { yes: subject(args[0]), no: [] }
@@ -134,7 +154,8 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     const pattern = re?.type === "RegExpLiteral" ? String(re.pattern) + (/m/.test(String(re.flags ?? "")) ? "m" : "")
       : re?.type === "Identifier" ? constPattern(String(re.name), content) ?? "" : ""
     const names = subject(method === "test" ? args[0] : on)
-    return isNarrow(pattern) ? { yes: names, no: [] } : isNegated(pattern) ? { yes: [], no: names } : NOTHING
+    return isNarrow(pattern) ? { yes: names, no: [] } : isNegated(pattern) ? { yes: [], no: names }
+      : fixesSite(pattern) && !pattern.endsWith("m") ? { yes: names.filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] } : NOTHING
   }
   if (/^validator\.is(?:Alphanumeric|Alpha|Int|Numeric|UUID|Hexadecimal|MongoId|IP|Decimal|Float|Boolean|Port|Slug)$/.test(ct) || /^(?:isUUID|isUuid|uuidValidate|isValidUUID|validateUuid|(?:mongoose\.)?(?:Types\.)?ObjectId\.isValid|(?:mongoose\.)?(?:isValidObjectId|isObjectIdOrHexString)|Number\.isInteger|Number\.isFinite|net\.isIP|isIP)$/.test(ct)
     || ct === "validate" && /\bvalidate\b[^;\n]*from\s+['"]uuid['"]/.test(content)) return { yes: subject(args[0]), no: [] }
