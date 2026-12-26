@@ -408,3 +408,21 @@ describe("php-taint — what the shape of the code settles (fresh apps, 2026-12-
     expect((await f("$t")).length).toBe(1)
   })
 })
+
+describe("php-taint — checks that hold (185 unseen apps, 2026-12-26)", () => {
+  const rules = async (src: string) => {
+    const { phpTaintScanner } = await import("../../src/scanners/php-taint")
+    const { makeContext } = await import("../helpers")
+    return (await phpTaintScanner.run(makeContext({ files: { "a.php": `<?php\n${src}` } }))).filter((i) => i.confidence !== "low").map((i) => i.rule)
+  }
+  it("an arm of match() that lists its values; the default arm lists nothing", async () => {
+    const src = (arm: string) => `$s = $_GET['sort'];\n${"\n".repeat(20)}match ($s) {\n  'x' => 1,\n  ${arm} => $mysqli->query("SELECT * FROM t ORDER BY " . $s),\n};\n`
+    expect(await rules(src("'name', 'date'"))).toEqual([])
+    expect(await rules(src("default"))).toEqual(["php-taint-sqli"])
+  })
+  it("CodeIgniter's show_error() ends the request; a function of that name in the project may not", async () => {
+    const src = (own = "") => `${own}$t = $_GET['t'];\n$list = array('a', 'b');\nif (!in_array($t, $list, TRUE))\n  show_error('no', 400);\n${"\n".repeat(20)}$mysqli->query("DELETE FROM " . $t);\n`
+    expect(await rules(src())).toEqual([])
+    expect(await rules(src("function show_error($m, $c) { echo 'x'; }\n"))).toEqual(["php-taint-sqli"])
+  })
+})

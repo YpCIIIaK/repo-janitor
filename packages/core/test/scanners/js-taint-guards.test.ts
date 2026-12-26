@@ -229,3 +229,18 @@ describe("js-taint — maps and methods that throw (102 unseen apps, 2026-12-26)
     expect(await one(src("FILES.some((f) => f !== n)"))).toHaveLength(1)
   })
 })
+
+describe("js-taint — 185 unseen apps, 2026-12-26", () => {
+  it("a query value in Next.js or Fastify cannot be an operator; in Express it can, and a body always", async () => {
+    const next = (from: string) => `export default async function handler(req, res) {\n  await Model.deleteOne({ _id: req.${from}.id })\n}\n`
+    expect(await run({ "pages/api/t.js": next("query") })).toEqual([])
+    expect(await run({ "pages/api/t.js": next("body") })).toEqual(["nosqli@pages/api/t.js:2"])
+    const app = (lib: string) => `const app = require('${lib}')()\napp.get('/x', async (req, res) => {\n  await Model.deleteOne({ _id: req.query.id })\n})\n`
+    expect(await one(app("fastify"))).toEqual([])
+    expect(await one(app("express"))).toEqual(["nosqli@a.js:3"])
+  })
+  it("a shell command that looks like SQL is still a shell command", async () => {
+    const src = `import { exec } from 'child_process'\napp.post('/x', (req, res) => {\n  const c = \`tool "select from where \${req.body.k}"\`\n  exec(c, () => res.end())\n})\n`
+    expect(await one(src)).toEqual(["cmdi@a.js:4"])
+  })
+})

@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-FSV4IRLX.js
+// ../cli/dist/chunk-XHJ3D63X.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 var import_promises = require("fs/promises");
@@ -59988,7 +59988,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-FSV4IRLX.js
+// ../cli/dist/chunk-XHJ3D63X.js
 var import_path4 = require("path");
 var import_promises2 = require("dns/promises");
 var import_net = require("net");
@@ -102569,7 +102569,7 @@ function denylists(content, php) {
     if (tested && /!\s*in_array\s*\([^;]*$|\bnot\s+in\s*$|!\s*$/.test(before)) continue;
     add(m2.index, missed((e) => list.includes(e)), "The list");
   }
-  for (const m2 of content.matchAll(/preg_match(?:_all)?\s*\(\s*(['"])([/#~@%])((?:\\.|(?!\1).){3,300}?)\2([a-z]*)\1/g)) {
+  for (const m2 of content.matchAll(/preg_match(?:_all)?\s*\(\s*(['"])([/#~@%])((?:\\.|(?!\1)[^\\\n]){3,300}?)\2([a-z]*)\1/g)) {
     if (/!\s*$/.test(near22(m2.index)) || !inUpload(m2.index)) continue;
     const holes = patternHoles(m2[3], m2[4]);
     if (holes) add(m2.index, holes, "The pattern");
@@ -105226,6 +105226,7 @@ var Ctx = class _Ctx {
   neverReturns(e) {
     if (e?.kind !== "call") return false;
     const w2 = e.what;
+    if (w2?.kind === "name" && /^show_(?:404|error)$/.test(lower(nameOf(w2))) && !this.project.lookup(lower(nameOf(w2)), false)) return true;
     const def = w2?.kind === "name" ? this.project.lookup(lower(nameOf(w2)).split("\\").pop(), false) : w2?.kind === "staticlookup" || w2?.kind === "propertylookup" && w2.what?.kind === "variable" && w2.what.name === "this" ? this.project.methodOf(this.classOf(w2.what), lower(nameOf(w2.offset))) : null;
     return !!def && !!this.project.summary(def)?.never;
   }
@@ -105983,7 +105984,11 @@ var Ctx = class _Ctx {
       case "match": {
         this.expr(n.cond, env);
         let out = [];
-        for (const arm of n.arms ?? []) out = merge2(out, this.expr(arm.body, env));
+        const on2 = keyOf(this.unwrap(n.cond));
+        for (const arm of n.arms ?? []) {
+          const listed = on2 && arm.conds?.length && arm.conds.every((c3) => c3.kind === "string" || c3.kind === "number");
+          out = merge2(out, this.expr(arm.body, listed ? this.validate(cloneEnv(env), [on2]) : env));
+        }
         return out;
       }
       case "new":
@@ -111267,7 +111272,8 @@ var Ctx2 = class _Ctx2 {
     const regExec = method === "exec" && /(?:^|[._$]|[a-z0-9])(?:[mM]atch(?:er)?|[rR]eg[eE]xp?|[pP]attern)$|(?:^|[._$])(?:re|rx|RE|RX)$|[a-z0-9]R[ex]$/.test(recv);
     const ofMap = method === "get" && isMap(recv, this.content);
     const bound = /^(?:run|all|get|each|iterate|execute)$/.test(method) && /\.prepare\b[^.]*$/.test(recv);
-    if (!ours && !regExec && !ofMap && !bound && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal|any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement)$/.test(method) && a0.length) {
+    const shell = ent?.t === "lib" && /^child_process\./.test(ct2);
+    if (!ours && !regExec && !ofMap && !bound && !shell && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal|any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement)$/.test(method) && a0.length) {
       const generic = /^(?:any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement|exec|run|all|get|prepare|each|execute|query|raw|executeQuery|runAnd\w+|streamAnd\w+)$/.test(method);
       const sqlLike = SQL_TEXT2.test(literalAll(node0));
       const builtSql = sqlLike || node0?.type === "Identifier" && new RegExp(`\\b${String(node0.name).replace(/[^\w$]/g, "")}\\s*\\+?=\\s*[\`'"][^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE)\\b`, "i").test(this.content) || a0.some((f3) => f3.sql);
@@ -111286,7 +111292,8 @@ var Ctx2 = class _Ctx2 {
       if (t2 && SQL_TEXT2.test(literalAll(t2.value))) this.sink("sql", a0.filter((f3) => f3.field === void 0 || /^(?:text|sql|query)$/.test(f3.field)), n, `${recv}.query({ ${String(t2.key?.name)} })`);
     }
     if (!ours && /^(?:where|andWhere|orWhere|having|orderBy|addOrderBy|select|addSelect|leftJoin|innerJoin)$/.test(method) && /createQueryBuilder|(?:^|\.)(?:qb|queryBuilder|query)$/.test(recv) && /^(?:TemplateLiteral|BinaryExpression)$/.test(String(node0?.type))) this.sink("sql", a0, n, `${method}()`);
-    const filter = operators(a0, this.listing(n, method, node0));
+    const flat32 = /(?:^|\/)pages\/api\//.test(this.file) || /['"](?:fastify|@fastify\/[\w-]+)['"]/.test(this.content) && !/querystringParser/.test(this.content);
+    const filter = operators(a0, this.listing(n, method, node0)).filter((f3) => !flat32 || !/\.query(?:\.|$)/.test(f3.src));
     const ownFind = /^[A-Z]\w*$/.test(recv) && this.project.assigned(`${recv}.${method}`);
     if (!ownFind && /^(?:find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|deleteOne|deleteMany|countDocuments|exists|where)$/.test(method) && node0 && (node0.type === "MemberExpression" || node0.type === "Identifier") && filter.some((f3) => /\.(?:body|query)$/.test(f3.src)) && /(?:collection|Collection|model|Model|db\.|^[A-Z]\w*$)/.test(recv))
       this.sink("nosql", filter, n, `${method}()`);
@@ -111300,8 +111307,8 @@ var Ctx2 = class _Ctx2 {
     if (/^(?:spawn|spawnSync|execFile|execFileSync|fork)$/.test(method) && cp) {
       if (a0.length) this.sink("cmd", a0, n, `${method}() program`);
       const opts = argNodes.find((a, i) => i > 0 && a.type === "ObjectExpression");
-      const shell = !!opts && (opts.properties ?? []).some((p2) => p2.key?.name === "shell" && !(p2.value?.type === "BooleanLiteral" && !p2.value.value));
-      if (shell && args22[1]?.length) this.sink("cmd", args22[1], n, `${method}({ shell })`);
+      const shell2 = !!opts && (opts.properties ?? []).some((p2) => p2.key?.name === "shell" && !(p2.value?.type === "BooleanLiteral" && !p2.value.value));
+      if (shell2 && args22[1]?.length) this.sink("cmd", args22[1], n, `${method}({ shell })`);
       if (/^(?:(?:\/usr)?(?:\/bin\/)?(?:sh|bash|zsh|dash)|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)$/i.test(literalAll(node0)) && args22[1]?.length)
         this.sink("cmd", argNodes[1]?.type === "ArrayExpression" ? (argNodes[1].elements ?? []).some((e) => /^(?:-c|-lc|-ic|-Command|\/c)$/i.test(literalAll(e))) ? args22[1] : args22[1].filter((f3) => f3.str) : args22[1], n, `${method}('${literalAll(node0)}', \u2026)`);
     }
@@ -125396,7 +125403,7 @@ function denylists2(content, php) {
     if (tested && /!\s*in_array\s*\([^;]*$|\bnot\s+in\s*$|!\s*$/.test(before)) continue;
     add(m2.index, missed2((e) => list.includes(e)), "The list");
   }
-  for (const m2 of content.matchAll(/preg_match(?:_all)?\s*\(\s*(['"])([/#~@%])((?:\\.|(?!\1).){3,300}?)\2([a-z]*)\1/g)) {
+  for (const m2 of content.matchAll(/preg_match(?:_all)?\s*\(\s*(['"])([/#~@%])((?:\\.|(?!\1)[^\\\n]){3,300}?)\2([a-z]*)\1/g)) {
     if (/!\s*$/.test(near3(m2.index)) || !inUpload(m2.index)) continue;
     const holes = patternHoles2(m2[3], m2[4]);
     if (holes) add(m2.index, holes, "The pattern");
@@ -128106,6 +128113,7 @@ var Ctx4 = class _Ctx4 {
   neverReturns(e) {
     if (e?.kind !== "call") return false;
     const w2 = e.what;
+    if (w2?.kind === "name" && /^show_(?:404|error)$/.test(lower4(nameOf3(w2))) && !this.project.lookup(lower4(nameOf3(w2)), false)) return true;
     const def = w2?.kind === "name" ? this.project.lookup(lower4(nameOf3(w2)).split("\\").pop(), false) : w2?.kind === "staticlookup" || w2?.kind === "propertylookup" && w2.what?.kind === "variable" && w2.what.name === "this" ? this.project.methodOf(this.classOf(w2.what), lower4(nameOf3(w2.offset))) : null;
     return !!def && !!this.project.summary(def)?.never;
   }
@@ -128863,7 +128871,11 @@ var Ctx4 = class _Ctx4 {
       case "match": {
         this.expr(n.cond, env);
         let out = [];
-        for (const arm of n.arms ?? []) out = merge4(out, this.expr(arm.body, env));
+        const on2 = keyOf2(this.unwrap(n.cond));
+        for (const arm of n.arms ?? []) {
+          const listed = on2 && arm.conds?.length && arm.conds.every((c3) => c3.kind === "string" || c3.kind === "number");
+          out = merge4(out, this.expr(arm.body, listed ? this.validate(cloneEnv2(env), [on2]) : env));
+        }
         return out;
       }
       case "new":
@@ -134204,7 +134216,8 @@ var Ctx5 = class _Ctx4 {
     const regExec = method === "exec" && /(?:^|[._$]|[a-z0-9])(?:[mM]atch(?:er)?|[rR]eg[eE]xp?|[pP]attern)$|(?:^|[._$])(?:re|rx|RE|RX)$|[a-z0-9]R[ex]$/.test(recv);
     const ofMap = method === "get" && isMap2(recv, this.content);
     const bound = /^(?:run|all|get|each|iterate|execute)$/.test(method) && /\.prepare\b[^.]*$/.test(recv);
-    if (!ours && !regExec && !ofMap && !bound && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal|any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement)$/.test(method) && a0.length) {
+    const shell = ent?.t === "lib" && /^child_process\./.test(ct2);
+    if (!ours && !regExec && !ofMap && !bound && !shell && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal|any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement)$/.test(method) && a0.length) {
       const generic = /^(?:any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement|exec|run|all|get|prepare|each|execute|query|raw|executeQuery|runAnd\w+|streamAnd\w+)$/.test(method);
       const sqlLike = SQL_TEXT5.test(literalAll3(node0));
       const builtSql = sqlLike || node0?.type === "Identifier" && new RegExp(`\\b${String(node0.name).replace(/[^\w$]/g, "")}\\s*\\+?=\\s*[\`'"][^\\n]*\\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE)\\b`, "i").test(this.content) || a0.some((f3) => f3.sql);
@@ -134223,7 +134236,8 @@ var Ctx5 = class _Ctx4 {
       if (t2 && SQL_TEXT5.test(literalAll3(t2.value))) this.sink("sql", a0.filter((f3) => f3.field === void 0 || /^(?:text|sql|query)$/.test(f3.field)), n, `${recv}.query({ ${String(t2.key?.name)} })`);
     }
     if (!ours && /^(?:where|andWhere|orWhere|having|orderBy|addOrderBy|select|addSelect|leftJoin|innerJoin)$/.test(method) && /createQueryBuilder|(?:^|\.)(?:qb|queryBuilder|query)$/.test(recv) && /^(?:TemplateLiteral|BinaryExpression)$/.test(String(node0?.type))) this.sink("sql", a0, n, `${method}()`);
-    const filter = operators2(a0, this.listing(n, method, node0));
+    const flat5 = /(?:^|\/)pages\/api\//.test(this.file) || /['"](?:fastify|@fastify\/[\w-]+)['"]/.test(this.content) && !/querystringParser/.test(this.content);
+    const filter = operators2(a0, this.listing(n, method, node0)).filter((f3) => !flat5 || !/\.query(?:\.|$)/.test(f3.src));
     const ownFind = /^[A-Z]\w*$/.test(recv) && this.project.assigned(`${recv}.${method}`);
     if (!ownFind && /^(?:find|findOne|findOneAndUpdate|findOneAndDelete|updateOne|updateMany|deleteOne|deleteMany|countDocuments|exists|where)$/.test(method) && node0 && (node0.type === "MemberExpression" || node0.type === "Identifier") && filter.some((f3) => /\.(?:body|query)$/.test(f3.src)) && /(?:collection|Collection|model|Model|db\.|^[A-Z]\w*$)/.test(recv))
       this.sink("nosql", filter, n, `${method}()`);
@@ -134237,8 +134251,8 @@ var Ctx5 = class _Ctx4 {
     if (/^(?:spawn|spawnSync|execFile|execFileSync|fork)$/.test(method) && cp) {
       if (a0.length) this.sink("cmd", a0, n, `${method}() program`);
       const opts = argNodes.find((a, i) => i > 0 && a.type === "ObjectExpression");
-      const shell = !!opts && (opts.properties ?? []).some((p2) => p2.key?.name === "shell" && !(p2.value?.type === "BooleanLiteral" && !p2.value.value));
-      if (shell && args3[1]?.length) this.sink("cmd", args3[1], n, `${method}({ shell })`);
+      const shell2 = !!opts && (opts.properties ?? []).some((p2) => p2.key?.name === "shell" && !(p2.value?.type === "BooleanLiteral" && !p2.value.value));
+      if (shell2 && args3[1]?.length) this.sink("cmd", args3[1], n, `${method}({ shell })`);
       if (/^(?:(?:\/usr)?(?:\/bin\/)?(?:sh|bash|zsh|dash)|cmd(?:\.exe)?|powershell(?:\.exe)?|pwsh)$/i.test(literalAll3(node0)) && args3[1]?.length)
         this.sink("cmd", argNodes[1]?.type === "ArrayExpression" ? (argNodes[1].elements ?? []).some((e) => /^(?:-c|-lc|-ic|-Command|\/c)$/i.test(literalAll3(e))) ? args3[1] : args3[1].filter((f3) => f3.str) : args3[1], n, `${method}('${literalAll3(node0)}', \u2026)`);
     }

@@ -18,6 +18,8 @@ Notable changes. Format follows [Keep a Changelog](https://keepachangelog.com/en
 - Calibration: fewer false positives in `commented-code` and `insecure-sql-interpolated`.
 
 ### Fixed
+- Deep engines: a pattern full of backslashes could hang the upload check; one application took over 10 minutes, now 8 seconds.
+- Deep engines, fewer false positives: `match` arms and CodeIgniter's `show_error()` in PHP, query values in Next.js and Fastify, shell commands reported as SQL.
 - CLI: lockfiles over 2 MB were skipped without a word; the limit for them is now 32 MB.
 - `vulnerable-deps`: scoped packages in some pnpm lockfiles were skipped; a range that also allows the fixed version is a note, not a finding; versions such as `1.55` no longer read as "no fix published"; indirect Go modules are not called direct.
 - Java diagnostic-string SQL, prose/maths comment, read-only Docker socket and PHP provenance false positives/negatives.

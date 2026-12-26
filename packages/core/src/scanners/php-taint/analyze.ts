@@ -1498,6 +1498,8 @@ class Ctx {
   private neverReturns(e: Node): boolean {
     if (e?.kind !== "call") return false
     const w = e.what
+    // CodeIgniter's own two, unless the project has a function of that name.
+    if (w?.kind === "name" && /^show_(?:404|error)$/.test(lower(nameOf(w))) && !this.project.lookup(lower(nameOf(w)), false)) return true
     const def = w?.kind === "name" ? this.project.lookup(lower(nameOf(w)).split("\\").pop()!, false)
       : w?.kind === "staticlookup" || w?.kind === "propertylookup" && w.what?.kind === "variable" && w.what.name === "this" ? this.project.methodOf(this.classOf(w.what), lower(nameOf(w.offset))) : null
     return !!def && !!this.project.summary(def)?.never
@@ -2352,7 +2354,12 @@ class Ctx {
       case "match": {
         this.expr(n.cond, env)
         let out: Value = []
-        for (const arm of n.arms ?? []) out = merge(out, this.expr(arm.body, env))
+        // `match ($sort) { 'name', 'date' => … }`: in that arm the value is one of those.
+        const on = keyOf(this.unwrap(n.cond))
+        for (const arm of n.arms ?? []) {
+          const listed = on && arm.conds?.length && arm.conds.every((c: Node) => c.kind === "string" || c.kind === "number")
+          out = merge(out, this.expr(arm.body, listed ? this.validate(cloneEnv(env), [on]) : env))
+        }
         return out
       }
       case "new":

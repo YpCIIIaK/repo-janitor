@@ -93,3 +93,12 @@ class FilesController {
     expect(kinds("a.py", code("'static/img'", "    if not allowed_file(f.filename): abort(400)\n"))).toEqual([])
   })
 })
+
+describe("time", () => {
+  it("a long pattern full of backslashes is read once, not in every way there is", () => {
+    const src = `<?php\nfunction up() { $_FILES['f']; preg_match('/${"\\\\w\\\\.".repeat(40)} ', $x); }\n`
+    const t = performance.now()
+    uploadHoles("a.php", src)
+    expect(performance.now() - t).toBeLessThan(1000)
+  })
+})

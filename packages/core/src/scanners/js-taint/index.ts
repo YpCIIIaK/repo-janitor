@@ -1640,7 +1640,8 @@ class Ctx {
     const ofMap = method === "get" && isMap(recv, this.content)
     // db.prepare("… ?").run(x): what comes after prepare() is bound.
     const bound = /^(?:run|all|get|each|iterate|execute)$/.test(method) && /\.prepare\b[^.]*$/.test(recv)
-    if (!ours && !regExec && !ofMap && !bound && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal|any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement)$/.test(method) && a0.length) {
+    const shell = ent?.t === "lib" && /^child_process\./.test(ct)
+    if (!ours && !regExec && !ofMap && !bound && !shell && /^(?:query|execute|raw|exec|run|all|get|prepare|each|unsafe|executeQuery|runAndRead|runAndReadAll|runAndReadUntil|streamAndReadAll|\$queryRawUnsafe|\$executeRawUnsafe|whereRaw|orWhereRaw|havingRaw|orderByRaw|joinRaw|fromRaw|selectRaw|literal|any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement)$/.test(method) && a0.length) {
       const generic = /^(?:any|one|oneOrNone|none|many|manyOrNone|multi|multiResult|result|map|createProcStatement|exec|run|all|get|prepare|each|execute|query|raw|executeQuery|runAnd\w+|streamAnd\w+)$/.test(method)
       const sqlLike = SQL_TEXT.test(literalAll(node0))
       // A generic name (execute, query, run) on a DB-looking receiver still needs SQL in sight: a worker
@@ -1666,7 +1667,9 @@ class Ctx {
       if (t && SQL_TEXT.test(literalAll(t.value as Node))) this.sink("sql", a0.filter((f) => f.field === undefined || /^(?:text|sql|query)$/.test(f.field)), n, `${recv}.query({ ${String((t.key as Node)?.name)} })`)
     }
     if (!ours && /^(?:where|andWhere|orWhere|having|orderBy|addOrderBy|select|addSelect|leftJoin|innerJoin)$/.test(method) && /createQueryBuilder|(?:^|\.)(?:qb|queryBuilder|query)$/.test(recv) && /^(?:TemplateLiteral|BinaryExpression)$/.test(String(node0?.type))) this.sink("sql", a0, n, `${method}()`)
-    const filter = operators(a0, this.listing(n, method, node0))
+    // Next.js and Fastify read `?id[$ne]=` as a key called "id[$ne]": a query value there is text, never an operator.
+    const flat = /(?:^|\/)pages\/api\//.test(this.file) || /['"](?:fastify|@fastify\/[\w-]+)['"]/.test(this.content) && !/querystringParser/.test(this.content)
+    const filter = operators(a0, this.listing(n, method, node0)).filter((f) => !flat || !/\.query(?:\.|$)/.test(f.src))
     // `Audit.find = async (filter) => …`: a method of the project's own, not the driver's.
     const ownFind = /^[A-Z]\w*$/.test(recv) && this.project.assigned(`${recv}.${method}`)
     // NoSQL: the whole request object as the filter

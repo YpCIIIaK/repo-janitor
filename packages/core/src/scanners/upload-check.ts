@@ -89,7 +89,7 @@ function denylists(content: string, php: boolean): UploadHole[] {
     if (tested && /!\s*in_array\s*\([^;]*$|\bnot\s+in\s*$|!\s*$/.test(before)) continue
     add(m.index, missed((e) => list.includes(e)), "The list")
   }
-  for (const m of content.matchAll(/preg_match(?:_all)?\s*\(\s*(['"])([/#~@%])((?:\\.|(?!\1).){3,300}?)\2([a-z]*)\1/g)) {
+  for (const m of content.matchAll(/preg_match(?:_all)?\s*\(\s*(['"])([/#~@%])((?:\\.|(?!\1)[^\\\n]){3,300}?)\2([a-z]*)\1/g)) {
     if (/!\s*$/.test(near(m.index)) || !inUpload(m.index)) continue
     const holes = patternHoles(m[3]!, m[4]!)
     if (holes) add(m.index, holes, "The pattern")
