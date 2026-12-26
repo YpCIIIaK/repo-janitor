@@ -36022,14 +36022,14 @@ var require_src4 = __commonJS({
       this.lexer.all_tokens = true;
       buffer = getStringBuffer(buffer);
       const EOF = this.lexer.EOF;
-      const names3 = this.tokens.values;
+      const names5 = this.tokens.values;
       this.lexer.setInput(buffer);
       let token = this.lexer.lex() || EOF;
       const result = [];
       while (token != EOF) {
         let entry = this.lexer.yytext;
-        if (Object.prototype.hasOwnProperty.call(names3, token)) {
-          entry = [names3[token], entry, this.lexer.yylloc.first_line];
+        if (Object.prototype.hasOwnProperty.call(names5, token)) {
+          entry = [names5[token], entry, this.lexer.yylloc.first_line];
         }
         result.push(entry);
         token = this.lexer.lex() || EOF;
@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-M35T47EN.js
+// ../cli/dist/chunk-CIKMGGOI.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 var import_promises = require("fs/promises");
@@ -56926,12 +56926,12 @@ function rewriteKeyNames(ctx) {
   const rewrites = /* @__PURE__ */ new Map();
   for (const record2 of pendingRecords.get(ctx) ?? []) {
     const seen = ctx.seen.get(record2);
-    const names3 = (seen?.def ?? seen?.schema)?.propertyNames;
-    if (!names3 || names3 === true || rewrites.has(names3))
+    const names5 = (seen?.def ?? seen?.schema)?.propertyNames;
+    if (!names5 || names5 === true || rewrites.has(names5))
       continue;
-    const rewritten = stringifyKeyNames(bySchema, names3, /* @__PURE__ */ new Set());
-    if (rewritten !== names3)
-      rewrites.set(names3, rewritten);
+    const rewritten = stringifyKeyNames(bySchema, names5, /* @__PURE__ */ new Set());
+    if (rewritten !== names5)
+      rewrites.set(names5, rewritten);
   }
   if (!rewrites.size)
     return;
@@ -59988,7 +59988,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-M35T47EN.js
+// ../cli/dist/chunk-CIKMGGOI.js
 var import_path4 = require("path");
 var import_promises2 = require("dns/promises");
 var import_net = require("net");
@@ -93061,14 +93061,14 @@ var require_src3 = __commonJS2({
       this.lexer.all_tokens = true;
       buffer = getStringBuffer(buffer);
       const EOF = this.lexer.EOF;
-      const names22 = this.tokens.values;
+      const names32 = this.tokens.values;
       this.lexer.setInput(buffer);
       let token = this.lexer.lex() || EOF;
       const result = [];
       while (token != EOF) {
         let entry = this.lexer.yytext;
-        if (Object.prototype.hasOwnProperty.call(names22, token)) {
-          entry = [names22[token], entry, this.lexer.yylloc.first_line];
+        if (Object.prototype.hasOwnProperty.call(names32, token)) {
+          entry = [names32[token], entry, this.lexer.yylloc.first_line];
         }
         result.push(entry);
         token = this.lexer.lex() || EOF;
@@ -94567,14 +94567,14 @@ var dependencyFuneralScanner = {
       return [];
     }
     const deps = pkgJson.dependencies ?? {};
-    const names22 = Object.keys(deps);
-    if (names22.length === 0) return [];
+    const names32 = Object.keys(deps);
+    if (names32.length === 0) return [];
     const issues = [];
     const used = await collectImports(ctx);
     const toolingText = await collectToolingText(ctx, pkgJson.scripts ?? {});
     const monorepoRoot = pkgJson.private === true && (!!pkgJson.workspaces || ctx.files.includes("pnpm-workspace.yaml"));
     const isUsed = (name) => monorepoRoot || used.has(name) || FRAMEWORK_IMPLICIT.has(name) || toolingText.includes(name);
-    for (const name of names22) {
+    for (const name of names32) {
       if (!isUsed(name) && !name.startsWith("@types/")) {
         issues.push({
           id: `dep-unused-${name}`,
@@ -95688,7 +95688,7 @@ function escapeRe(s) {
 }
 async function resolveVersions(ctx, declared) {
   const resolved = /* @__PURE__ */ new Map();
-  const names22 = Object.keys(declared);
+  const names32 = Object.keys(declared);
   const fileSet = new Set(ctx.files);
   for (const lf of ["package-lock.json", "npm-shrinkwrap.json"]) {
     if (!fileSet.has(lf)) continue;
@@ -95713,7 +95713,7 @@ async function resolveVersions(ctx, declared) {
   if (fileSet.has("pnpm-lock.yaml")) {
     const txt = await ctx.readFile("pnpm-lock.yaml");
     if (txt) {
-      for (const name of names22) {
+      for (const name of names32) {
         if (resolved.has(name)) continue;
         const re2 = new RegExp(`(?:^|\\n)\\s*['"]?/?${escapeRe(name)}[@/](\\d+\\.\\d+\\.\\d+[^\\s:'"()]*)`);
         const m2 = txt.match(re2);
@@ -95724,7 +95724,7 @@ async function resolveVersions(ctx, declared) {
   if (fileSet.has("yarn.lock")) {
     const txt = await ctx.readFile("yarn.lock");
     if (txt) {
-      for (const name of names22) {
+      for (const name of names32) {
         if (resolved.has(name)) continue;
         const re2 = new RegExp(
           `(?:^|\\n)"?${escapeRe(name)}@[^\\n]*\\n(?:[^\\n]*\\n)*?\\s+version:?\\s+"?(\\d+\\.\\d+\\.\\d+[^\\s"]*)`
@@ -95734,7 +95734,7 @@ async function resolveVersions(ctx, declared) {
       }
     }
   }
-  for (const name of names22) {
+  for (const name of names32) {
     if (resolved.has(name)) continue;
     const floor = rangeFloor(declared[name]);
     if (floor) resolved.set(name, floor);
@@ -96313,12 +96313,12 @@ var lockfileDriftScanner = {
       } catch {
         pkgJson = null;
       }
-      const names22 = pkgJson ? [
+      const names32 = pkgJson ? [
         ...Object.keys(pkgJson.dependencies ?? {}),
         ...Object.keys(pkgJson.devDependencies ?? {}),
         ...Object.keys(pkgJson.optionalDependencies ?? {})
       ] : [];
-      if (names22.length > 0) {
+      if (names32.length > 0) {
         const present = LOCKFILES.filter((f3) => fileSet.has(f3));
         const npmrc = fileSet.has(".npmrc") ? await ctx.readFile(".npmrc") ?? "" : "";
         const optedOut = /^\s*package-lock\s*=\s*false\s*$/m.test(npmrc);
@@ -96336,7 +96336,7 @@ var lockfileDriftScanner = {
           const lockName = present[0];
           const lockText = await ctx.readFile(lockName);
           if (lockText) {
-            for (const name of names22) {
+            for (const name of names32) {
               if (!lockText.includes(name)) {
                 issues.push({
                   id: `lockfile-drift-${name}`,
@@ -98428,8 +98428,8 @@ function scanKotlinSource(content) {
       const outside = v2.replace(/"(?:\\.|[^"\\])*"/g, "");
       if (/^\s*[\w.]+\s*\(/.test(v2) && !/^\s*(?:request\.getParameter|call\.receiveText)\s*\(/.test(v2)) return false;
       if (/\b(?:call\.(?:parameters|request\.queryParameters)\s*\[|request\.getParameter\s*\(|call\.receiveText\s*\()/.test(outside)) return true;
-      const names22 = [...v2.matchAll(/(?<!\\)\$(?:([A-Za-z_]\w*)|\{\s*([A-Za-z_]\w*)\s*\})/g)].map((m2) => m2[1] ?? m2[2]);
-      return [...input2].some((n) => new RegExp(`\\b${n}\\b`).test(outside) || names22.includes(n));
+      const names32 = [...v2.matchAll(/(?<!\\)\$(?:([A-Za-z_]\w*)|\{\s*([A-Za-z_]\w*)\s*\})/g)].map((m2) => m2[1] ?? m2[2]);
+      return [...input2].some((n) => new RegExp(`\\b${n}\\b`).test(outside) || names32.includes(n));
     };
     const assignment = /^\s*(?:(?:val|var)\s+)?([A-Za-z_]\w*)(?:\s*:\s*[^=]+)?\s*=\s*(?!=)(.*)/.exec(code32);
     if (assignment) {
@@ -98448,9 +98448,9 @@ function scanKotlinSource(content) {
     const command = /\bRuntime\s*\.\s*getRuntime\s*\(\s*\)\s*\.\s*exec\s*\(/.exec(executable);
     const builder = /\bProcessBuilder\s*\(/.exec(executable);
     const unknownCommand = (argument) => {
-      const names22 = [...argument.matchAll(/(?<!\\)\$(?:([A-Za-z_]\w*)|\{\s*([A-Za-z_]\w*)\s*\})/g)].map((m2) => m2[1] ?? m2[2]);
-      if (/^[A-Za-z_]\w*$/.test(argument)) names22.push(argument);
-      return names22.some((name) => !safeValues.has(name));
+      const names32 = [...argument.matchAll(/(?<!\\)\$(?:([A-Za-z_]\w*)|\{\s*([A-Za-z_]\w*)\s*\})/g)].map((m2) => m2[1] ?? m2[2]);
+      if (/^[A-Za-z_]\w*$/.test(argument)) names32.push(argument);
+      return names32.some((name) => !safeValues.has(name));
     };
     let unsafeCommand = false, uncertainCommand = false;
     if (command) {
@@ -99675,7 +99675,7 @@ function pyXmlNames(content) {
   const lxml = /* @__PURE__ */ new Set();
   const functions = /* @__PURE__ */ new Set();
   const defused = /* @__PURE__ */ new Set();
-  const names22 = (list) => list.replace(/[()\\]/g, " ").split(",").map((n) => n.trim()).filter(Boolean).map((n) => {
+  const names32 = (list) => list.replace(/[()\\]/g, " ").split(",").map((n) => n.trim()).filter(Boolean).map((n) => {
     const [orig, alias] = n.split(/\s+as\s+/);
     return { orig: orig.trim(), bound: (alias ?? orig).trim() };
   });
@@ -99692,7 +99692,7 @@ function pyXmlNames(content) {
   }
   for (const m2 of content.matchAll(/^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n#]+)/gm)) {
     const from = m2[1];
-    for (const { orig, bound } of names22(m2[2])) {
+    for (const { orig, bound } of names32(m2[2])) {
       if (/^defusedxml\b/.test(from)) {
         defused.add(bound);
         continue;
@@ -101496,8 +101496,8 @@ var licenseRiskScanner = {
     const projectClass = classifyLicense(projectLicense);
     const prod = Object.keys(pkgJson.dependencies ?? {});
     const dev = Object.keys(pkgJson.devDependencies ?? {});
-    const names22 = [...prod, ...new Set(dev.filter((d2) => !prod.includes(d2)))];
-    if (names22.length === 0) return [];
+    const names32 = [...prod, ...new Set(dev.filter((d2) => !prod.includes(d2)))];
+    if (names32.length === 0) return [];
     const separateProcess = /* @__PURE__ */ new Set(["pm2", "@sentry/cli", "nodemon", "forever"]);
     const docsSite = /(^|[-_./])(docs?|website|site)([-_./]|$)/i.test(`${ctx.repo.name} ${pkgJson.name ?? ""}`);
     const shippedSet = new Set(docsSite ? [] : prod.filter((d2) => !separateProcess.has(d2)));
@@ -101507,7 +101507,7 @@ var licenseRiskScanner = {
     const ranges = { ...pkgJson.devDependencies ?? {}, ...pkgJson.dependencies ?? {} };
     const issues = [];
     let lookups = 0;
-    for (const name of names22.slice(0, 300)) {
+    for (const name of names32.slice(0, 300)) {
       if (issues.length >= MAX_ISSUES6) break;
       const scope = /^@([^/]+)\//.exec(name)?.[1]?.toLowerCase();
       if (scope && ownScopes.has(scope)) continue;
@@ -102286,7 +102286,7 @@ function neighbours(contents) {
   return { groups, forms };
 }
 var LOGIN = /^(?:auth|authenticated?|authenticate\w*|login\w*|isAuth\w*|isLogged\w*|get\w*[sS]ession|get_?current\w*|getSessionUser|require_?(?:login|auth|session)|current_\w+|protect(?:ed)?|jwt\w*|loggedIn|token_required|validateRequest)$/i;
-var RIGHTS = /['"\s](?:can|role|permission|admin|is_?admin|authorize|superuser|ability|abilities)\b/i;
+var RIGHTS = /\bEnsure\w*(?:Can|Role|Permission|Admin|Owner|Member)|['"\s](?:can|role|permission|admin|is_?admin|authorize|superuser|ability|abilities)\b/i;
 var byAddress = (file2, src) => /security\.ya?ml$/.test(file2) && /access_control:[\s\S]*ROLE_/.test(src);
 function routesCovered(contents) {
   let out = "";
@@ -102317,6 +102317,7 @@ ${h3.body}`);
 ${h3.body.slice(0, 1500)}`, notes = said.match(/\/\*[\s\S]*?\*\/|(?<![:'"\w])\/\/[^\n]*|(?<=^|\s)#(?!\[)[^\n]*|"{3}[\s\S]*?"{3}/g)?.join("\n") ?? "";
     if (MEANT.test(notes) || h3.file.endsWith(".php") && covered && routed(g2.key.split("#")[1] ?? "", h3)) return false;
     if (/(?:not|n't) require (?:any )?(?:auth|login)|\bpublic endpoint\b|['"`]\/?(?:[\w-]+\/)*public\//i.test(h3.head)) return false;
+    if (/['"]\/?%\w*admin\w*%\//i.test(h3.head)) return false;
     if (OPEN.test(h3.name) || REFUSES.test(all) || CALLER.test(all)) return false;
     const form = [...h3.head.matchAll(/\b(\w+Request)\s+\$/g)].map((m2) => m2[1]).filter((n) => !/^(?:Request|ServerRequest|HttpRequest|WebRequest)$/.test(n));
     return !form.some((n) => forms.get(n) ?? true) && h3.body.replace(/\s+/g, " ").length >= 60;
@@ -103199,7 +103200,12 @@ function redirectsFollowed(engine, contents, steps, at2) {
 }
 var NOTHING = { yes: [], no: [] };
 var not = (p2) => ({ yes: p2.no, no: p2.yes });
-var both = (a, b3) => ({ yes: [...a.yes, ...b3.yes], no: a.no.filter((k2) => b3.no.includes(k2)) });
+function meet(a, b3) {
+  const bare = (k2) => k2.replace(/^(?:host|site|path|vet|lead|array):/, "");
+  const weaker = (from, than) => from.filter((k2) => bare(k2) !== k2 && than.includes(bare(k2)));
+  return [.../* @__PURE__ */ new Set([...a.filter((k2) => b3.includes(k2)), ...weaker(a, b3), ...weaker(b3, a)])];
+}
+var both = (a, b3) => ({ yes: [...a.yes, ...b3.yes], no: meet(a.no, b3.no) });
 var either = (a, b3) => not(both(not(a), not(b3)));
 var NARROW_RE = /^\^(?!.*(?:\.[*+{]|\[\^|\\[SDW]|\(\?s\))).*(?:\$|\\[Zz])$/;
 function isNarrow(pattern22) {
@@ -103248,8 +103254,8 @@ var pin = (name) => {
   const host22 = HOST_PART.exec(name);
   return host22 ? [name, `host:${host22[1]}`] : HOST_NAME.test(name) ? [name, `host:${name}`] : [name];
 };
-function narrow(env, names22, members2, siteKnown) {
-  for (const n of names22) {
+function narrow(env, names32, members2, siteKnown) {
+  for (const n of names32) {
     if (!n.startsWith("host:")) continue;
     const of = n.slice(5);
     const srcs = new Set((env.get(of) ?? []).map((f3) => f3.src));
@@ -103259,7 +103265,7 @@ function narrow(env, names22, members2, siteKnown) {
     }
     for (const [k2, v2] of env) if (v2.some((f3) => srcs.has(f3.src))) env.set(k2, v2.flatMap((f3) => srcs.has(f3.src) ? siteKnown([f3]) : [f3]));
   }
-  for (const n of names22) {
+  for (const n of names32) {
     if (n.startsWith("host:")) continue;
     if (env.has(n)) env.set(n, []);
     else if (/[.[]/.test(n)) members2.add(n);
@@ -104499,6 +104505,7 @@ function take(v2, key) {
   const k2 = key?.toLowerCase();
   const out = [];
   for (const f3 of v2) {
+    if (k2 !== void 0 && f3.held?.has(k2)) continue;
     if (f3.at !== void 0) {
       const [head, ...rest] = f3.at.split(SEP);
       if (k2 === void 0 ? !head.startsWith("->") : head === k2 || head === OUR_KEY || head === `->${k2}`) out.push({ ...f3, at: rest.length ? rest.join(SEP) : void 0 });
@@ -104601,7 +104608,7 @@ function onlyFrom(v2) {
   return out;
 }
 function namesRead(ast) {
-  const names22 = /* @__PURE__ */ new Set(["this"]), targets = [], stack = [ast];
+  const names32 = /* @__PURE__ */ new Set(["this"]), targets = [], stack = [ast];
   while (stack.length) {
     const n = stack.pop();
     if (Array.isArray(n)) {
@@ -104611,14 +104618,14 @@ function namesRead(ast) {
     if (n.kind === "function" || n.kind === "class" || n.kind === "trait" || n.kind === "interface") continue;
     if (n.kind === "variable") {
       if (typeof n.name !== "string" || n.name === "GLOBALS") return null;
-      names22.add(n.name.toLowerCase());
+      names32.add(n.name.toLowerCase());
     }
     if (n.kind === "call" && /^(?:extract|compact|parse_str|get_defined_vars)$/.test(lower(nameOf(n.what)))) return null;
     if (n.kind === "eval") return null;
     if (n.kind === "include") targets.push(n.target);
     for (const k2 in n) if (k2 !== "loc" && n[k2] && typeof n[k2] === "object") stack.push(n[k2]);
   }
-  return { names: names22, targets };
+  return { names: names32, targets };
 }
 var FactIds = class {
   constructor() {
@@ -104711,7 +104718,7 @@ function literalText(n) {
   if (n.kind === "bin" && n.type === ".") return literalText(n.left) + " " + literalText(n.right);
   return "";
 }
-var VETS = /^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:is|has)_?(?:[Pp]ath|[Ff]ile|[Dd]ir|[Uu]rl|[Hh]ost|[Nn]ame)_?(?:[Ii]n|[Ww]ithin|[Ii]nside|[Uu]nder)(?:[A-Z_]\w*)?$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/;
+var VETS = /^is_?[Ss]ame_?(?:[Ss]ite|[Hh]ost|[Oo]rigin|[Dd]omain)$|^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:is|has)_?(?:[Pp]ath|[Ff]ile|[Dd]ir|[Uu]rl|[Hh]ost|[Nn]ame)_?(?:[Ii]n|[Ww]ithin|[Ii]nside|[Uu]nder)(?:[A-Z_]\w*)?$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/;
 function startsInFolder(n) {
   if (leadingLiteral(n).includes("/")) return true;
   let first = n;
@@ -105276,7 +105283,17 @@ var Project = class {
   returnedArray(cls, method) {
     const d2 = cls ? this.methodOf(cls, method) : null;
     const ret = (d2?.node.body?.children ?? []).filter((c3) => c3?.kind === "return");
-    return ret?.length === 1 && ret[0].expr?.kind === "array" ? ret[0].expr : null;
+    const of = (e2) => {
+      if (e2?.kind === "array") return e2;
+      if (e2?.kind === "variable") {
+        const set2 = (d2.node.body.children ?? []).map((c3) => c3?.kind === "expressionstatement" ? c3.expression : null).filter((x3) => x3?.kind === "assign" && x3.left?.kind === "variable" && x3.left.name === e2.name);
+        return set2.length === 1 && set2[0].operator === "=" && set2[0].right?.kind === "array" ? set2[0].right : null;
+      }
+      return null;
+    };
+    const e = ret?.length === 1 ? ret[0].expr : null;
+    const first = e?.kind === "call" && lower(nameOf(e.what)) === "array_merge" ? of(e.arguments?.[0]) : null;
+    return e ? first ? { ...first, partial: true } : of(e) : null;
   }
   summary(def) {
     if (def.summary) return def.summary;
@@ -105628,11 +105645,11 @@ var Ctx = class _Ctx {
     }
     if (test.kind === "bin" && (test.type === "&&" || test.type === "and")) {
       const l3 = this.guards(test.left), r2 = this.guards(test.right);
-      return { whenTrue: [...l3.whenTrue, ...r2.whenTrue], whenFalse: l3.whenFalse.filter((k2) => r2.whenFalse.includes(k2)) };
+      return { whenTrue: [...l3.whenTrue, ...r2.whenTrue], whenFalse: meet(l3.whenFalse, r2.whenFalse) };
     }
     if (test.kind === "bin" && (test.type === "||" || test.type === "or")) {
       const l3 = this.guards(test.left), r2 = this.guards(test.right);
-      return { whenTrue: l3.whenTrue.filter((k2) => r2.whenTrue.includes(k2)), whenFalse: [...l3.whenFalse, ...r2.whenFalse] };
+      return { whenTrue: meet(l3.whenTrue, r2.whenTrue), whenFalse: [...l3.whenFalse, ...r2.whenFalse] };
     }
     if (test.kind === "bin" && ["===", "==", "!==", "!=", "<>"].includes(test.type)) {
       const negated = test.type.startsWith("!") || test.type === "<>";
@@ -105644,6 +105661,7 @@ var Ctx = class _Ctx {
         const known = [pinned, ...this.siteOf(pinned, test)];
         return negated ? { whenTrue: [], whenFalse: known } : { whenTrue: known, whenFalse: [] };
       }
+      if (pinned && (pinnedLit?.kind === "nullkeyword" || pinnedLit?.kind === "string") && !/^_/.test(pinned)) return negated ? { whenTrue: [], whenFalse: [pinned] } : { whenTrue: [pinned], whenFalse: [] };
       if (call?.kind === "call" && /^(?:strpos|stripos|mb_strpos)$/.test(lower(nameOf(call.what))) && other?.kind === "number" && Number(other.value) === 0) {
         const k2 = this.startPin(call.arguments ?? [], test);
         if (k2) return negated ? { whenTrue: [], whenFalse: [k2] } : { whenTrue: [k2], whenFalse: [] };
@@ -105683,6 +105701,10 @@ var Ctx = class _Ctx {
       const k2 = keyOf(this.unwrap(test.arguments[0]));
       if (k2) return { whenTrue: [k2], whenFalse: [] };
     }
+    if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "variable") {
+      const k2 = keyOf(test.variables[0]);
+      return { whenTrue: [], whenFalse: k2 ? [k2] : [] };
+    }
     if (test.kind === "isset" && test.variables?.length > 1) return { whenTrue: test.variables.flatMap((v2) => this.guards({ ...test, variables: [v2] }).whenTrue), whenFalse: [] };
     if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "offsetlookup") {
       const at2 = test.variables[0];
@@ -105704,8 +105726,8 @@ var Ctx = class _Ctx {
       if (ks2.length) return { whenTrue: ks2.flatMap((k2) => [`path:${k2}`, `vet:${k2}`]), whenFalse: [] };
     }
     if (test.kind === "call" && VETS.test(nameOf(test.what?.offset ?? test.what)) && !VALIDATORS.has(lower(nameOf(test.what)))) {
-      const k2 = (test.arguments ?? []).map((a) => keyOf(this.unwrap(a))).find((x3) => x3);
-      if (k2) return { whenTrue: [`vet:${k2}`], whenFalse: [] };
+      const ks2 = (test.arguments ?? []).map((a) => keyOf(this.unwrap(a))).filter((x3) => !!x3);
+      if (ks2.length) return { whenTrue: ks2.map((k2) => `vet:${k2}`), whenFalse: [] };
     }
     if (test.kind === "call") {
       const fn2 = lower(nameOf(test.what));
@@ -105777,14 +105799,14 @@ var Ctx = class _Ctx {
     if (own2) own2.add(key);
     else this.parts.set(root, /* @__PURE__ */ new Set([key]));
   }
-  validate(env, names22) {
-    const all = names22.filter((n) => !/^(?:path|site|vet|lead|array):/.test(n));
-    for (const n of names22) {
+  validate(env, names32) {
+    const all = names32.filter((n) => !/^(?:path|site|vet|lead|array):/.test(n));
+    for (const n of names32) {
       const part = /^(path|site|vet|lead|array):(.*)$/.exec(n);
       const v2 = part && env.get(part[2]);
       if (v2) env.set(part[2], part[1] === "array" ? makeSafe(v2.filter((f3) => f3.at !== void 0 || !f3.safe.has("scalar")), ["array"]) : part[1] === "vet" ? makeSafe(v2, ["vetted"]) : part[1] === "site" ? makeSafe(v2, ["ssrf", "redirect", "file"]) : part[1] === "lead" ? makeSafe(v2, ["ssrf", "redirect"]) : v2.map((f3) => ({ ...f3, noClimb: true })));
     }
-    for (const n of names22) {
+    for (const n of names32) {
       let a = this.aliases.get(n);
       for (let i = 0; a && i < 3; i++, a = this.aliases.get(a)) all.push(a);
     }
@@ -105941,6 +105963,7 @@ var Ctx = class _Ctx {
     const ctx = new _Ctx(this.project, this.file, this.content, { returns: [], sinks: this.summary?.sinks ?? [] });
     ctx.cls = this.cls;
     ctx.guarded = this.guarded;
+    ctx.checkedInput = this.checkedInput;
     let out;
     if (fn2.kind === "arrowfunc") out = ctx.expr(fn2.body, inner);
     else {
@@ -106011,8 +106034,8 @@ var Ctx = class _Ctx {
   }
   /** `$list[key] = v`: the value sits under its key; what the key itself is made of is a name in the list, not a value's. */
   under(v2, offset, env) {
-    const k2 = litKey(offset), names22 = k2 === null && offset ? this.expr(offset, env) : [];
-    return names22.length ? merge2(put(v2, OUR_KEY), v2.length ? flat(names22) : []) : put(v2, k2 ?? OUR_KEY);
+    const k2 = litKey(offset), names32 = k2 === null && offset ? this.expr(offset, env) : [];
+    return names32.length ? merge2(put(v2, OUR_KEY), v2.length ? flat(names32) : []) : put(v2, k2 ?? OUR_KEY);
   }
   /** Request data in `n`, after evaluating any sinks inside it. */
   expr(n, env) {
@@ -106144,9 +106167,9 @@ var Ctx = class _Ctx {
       case "ternary": {
         this.expr(n.test, env);
         const { whenTrue, whenFalse } = this.guards(n.test);
-        const where = (e, names22) => {
-          if (!names22.length) return this.expr(e, env);
-          const arm = this.validate(cloneEnv(env), names22);
+        const where = (e, names32) => {
+          if (!names32.length) return this.expr(e, env);
+          const arm = this.validate(cloneEnv(env), names32);
           if (!assignedIn(e).length) return this.expr(e, arm);
           const start = cloneEnv(arm), v2 = this.expr(e, arm);
           for (const [k2, x3] of arm.delta(start) ?? []) if (x3) env.set(k2, merge2(env.get(k2) ?? [], x3));
@@ -106275,6 +106298,7 @@ var Ctx = class _Ctx {
         if (n.kind === "arrowfunc") for (const [k2, v2] of env) inner.set(k2, v2);
         for (const [i, v2] of (this.project.routeClosures.get(n) ?? []).entries()) if (v2.length) inner.set(lower(String(n.arguments?.[i]?.name?.name ?? n.arguments?.[i]?.name ?? "")), v2);
         const ctx = new _Ctx(this.project, this.file, this.content, null);
+        ctx.checkedInput = this.checkedInput;
         if (n.kind === "arrowfunc") ctx.expr(n.body, inner);
         else ctx.block(n.body?.children ?? [], inner);
         return [];
@@ -106403,6 +106427,12 @@ var Ctx = class _Ctx {
     }
     return false;
   }
+  /** Symfony: `->add('name', TextType::class, ['constraints' => [new Assert\\Regex(…)]])` in the function that reads the form. */
+  constrained(field, at2) {
+    if (!field) return false;
+    const own2 = this.content.slice(Math.max(0, this.content.lastIndexOf("function ", at2)), at2), add = own2.search(new RegExp(`->add\\(\\s*['"]${field.replace(/\W/g, "\\$&")}['"]`));
+    return add >= 0 && /\bnew\s+(?:\w+\\)*(?:Regex|Choice|Uuid|Ulid|Ip|Type|Date|Range|Positive|Digits)\s*\(/.test(own2.slice(add + 5).split(/->(?:add|getForm)\(/)[0]);
+  }
   /** Whether this function checks the type of an uploaded file (Laravel rules here or in its form request, or by hand). */
   checksUpload(at2) {
     const end = at2?.loc?.start?.offset ?? 0;
@@ -106410,9 +106440,19 @@ var Ctx = class _Ctx {
     const rules = /mimes:|mimetypes:|extensions:|['"|]image['"|]|File::(?:types|image)|Rule::(?:file|imageFile)|(?:allowed|valid|white|permitted|accepted|supported)\w*(?:ext|type|mime)|(?:ext|type|mime)\w*(?:allowed|valid)|in_array\s*\([^;]*ext/i;
     if (rules.test(this.content.slice(start, end))) return true;
     const form = /function\s+\w+\s*\([^)]*?\b(\w+Request)\s+\$/.exec(this.content.slice(start, start + 600))?.[1];
-    if (!form || /^(?:Http|Server|Symfony)?Request$/.test(form)) return false;
-    const info = this.project.methodOf(shortName(form), "rules");
-    return !info || rules.test(info.content);
+    const held = (name) => {
+      const info = this.project.methodOf(shortName(name), "rules");
+      return !info || rules.test(info.content);
+    };
+    if (form) return !/^(?:Http|Server|Symfony)?Request$/.test(form) && held(form);
+    const cls = /\bRequest\b/.test(this.content) ? void 0 : /\bclass\s+(\w+)/.exec(this.content)?.[1];
+    if (!cls) return false;
+    const users = this.project.allFiles().filter((f3) => f3.content !== this.content && new RegExp(`\\b${cls}(?:\\s+\\$|::)|new\\s+${cls}\\b`).test(f3.content));
+    const forms = (c3) => [...c3.matchAll(new RegExp(`function\\s+\\w+\\s*\\(([^)]*\\b${cls}\\s+\\$[^)]*)\\)`, "g"))].map((m2) => /\b(\w+Request)\s+\$/.exec(m2[1])?.[1]);
+    return users.length > 0 && users.every((u2) => {
+      const fs22 = forms(u2.content);
+      return fs22.length > 0 && fs22.every((f3) => !!f3 && held(f3));
+    });
   }
   args(n, env) {
     this.currentEnv = env;
@@ -106473,6 +106513,10 @@ var Ctx = class _Ctx {
         }
         const fact = (at2) => ({ src: label2, safe: /* @__PURE__ */ new Set(), steps: [{ line: line22, text: label2, file: this.file }], weak: false, ...at2 === void 0 ? {} : { at: at2 } });
         if (own2?.kind !== "array") return /validate/.test(method) || method === "safe" ? [fact()] : [];
+        if (own2.partial) {
+          const held = this.rulesOf(own2).filter(([, r2]) => ruleHolds(r2)).map(([k2]) => k2);
+          return held.length ? [{ ...fact(), held: new Set(held.map((k2) => k2.toLowerCase())) }] : [fact()];
+        }
         return this.rulesOf(own2).flatMap(([key, rules]) => /[.*]/.test(key) || TYPED_RULE.test(rules) || ruleHolds(rules) ? [] : [fact(key)]);
       }
       if (recv === "$request" && argNodes[0]?.kind === "string" && this.checked(String(argNodes[0].value), what.what)) return [];
@@ -106481,7 +106525,8 @@ var Ctx = class _Ctx {
         const label2 = `${recv}->${nameOf(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`;
         if (method === "variable" && argNodes[1]?.kind === "number") return [];
         if (method.startsWith("get_") && argNodes[1]?.kind === "string" && argNodes[1].value === "session") return [];
-        return [{ src: label2, safe: new Set(/^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line: line22, text: label2, file: this.file }], weak: fw.weak }];
+        const vetted = method === "getdata" && this.constrained(literalText(what.what?.arguments?.[0]), Number(n.loc?.start?.offset ?? 0));
+        return [{ src: label2, safe: new Set(vetted ? ["vetted"] : /^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line: line22, text: label2, file: this.file }], weak: fw.weak }];
       }
       if (/request(?:\(\))?->attributes$/i.test(recv) && /\bIlluminate\\/.test(this.content)) return [];
       if (SOURCE_METHODS.has(method) && REQUEST_RECEIVER.test(recv) && !(recv === "$request" && /\$request\s*=\s*\\?(?:Illuminate\\Support\\Facades\\)?Http::/.test(this.content)) && !(/->files$/i.test(recv) && !/req/i.test(recv))) {
@@ -106701,8 +106746,8 @@ var Ctx = class _Ctx {
     }
     if (/^(?:view|render_template|render)$/.test(fn2) && argNodes[0]?.kind === "string" && args22[1]?.length) this.view(String(argNodes[0].value), args22[1], argNodes[1], n, `${fn2}('${argNodes[0].value}')`);
     if (fn2 === "compact") {
-      const names22 = argNodes.map((a) => a?.kind === "string" ? String(a.value).toLowerCase() : "").filter(Boolean);
-      return withStep(merge2(...names22.map((x3) => put(env.get(x3) ?? [], x3))), here);
+      const names32 = argNodes.map((a) => a?.kind === "string" ? String(a.value).toLowerCase() : "").filter(Boolean);
+      return withStep(merge2(...names32.map((x3) => put(env.get(x3) ?? [], x3))), here);
     }
     if (fn2 === "extract" && args22[0]?.length) {
       const known = args22[0].filter((f3) => f3.at !== void 0);
@@ -107899,26 +107944,26 @@ function above(content, start, line22) {
   return out.join("\n");
 }
 var PY_CHECK = /os\.path\.commonpath|commonprefix|is_relative_to\s*\(|\.relative_to\s*\(|\.startswith\s*\([^)\n]*(?:\bsep\b|['"][/\\]{1,2}['"])/;
-var JS_CHECK = /path\.relative\s*\(|\.startsWith\s*\([^;\n]*(?:\bsep\b|['"`][/\\]{1,2}['"`]|\/`)/;
+var JS_CHECK = /path\.relative\s*\(|\b\w+\s*\+\s*(?:path\.)?sep\b[^]{0,300}\.startsWith\s*\(\s*\w+\s*\)|\.startsWith\s*\([^;\n]*(?:\bsep\b|['"`][/\\]{1,2}['"`]|\/`)/;
 var PY_DEF = /^([ \t]*)(?:async[ \t]+)?def[ \t]+(\w+)[ \t]*\([^)]*\)[^:\n]*:[^\n]*\n((?:\1[ \t]+[^\n]*\n|[ \t]*\r?\n){1,40})/gm;
 var JS_DEF = /(?:function\s+(\w+)\s*\([^)]*\)[^{;]{0,80}\{|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:function\s*)?\([^)]*\)[^{;=]{0,80}(?:=>\s*)?\{?|^\s+(?:(?:private|public|protected|static|async)\s+)*(\w+)\s*\([^)]*\)[^{;]{0,80}\{)/gm;
 function pathHelpers(contents, lang) {
-  const names22 = /* @__PURE__ */ new Set();
+  const names32 = /* @__PURE__ */ new Set();
   for (const text42 of contents) {
     if (!(lang === "py" ? PY_CHECK : JS_CHECK).test(text42)) continue;
     if (lang === "py") {
-      for (const m2 of text42.matchAll(PY_DEF)) if (PY_CHECK.test(m2[3]) && /\breturn\b|\braise\b/.test(m2[3]) && !/\bopen\s*\(|@\w+\.(?:route|get|post)/.test(m2[3])) names22.add(m2[2]);
+      for (const m2 of text42.matchAll(PY_DEF)) if (PY_CHECK.test(m2[3]) && /\breturn\b|\braise\b/.test(m2[3]) && !/\bopen\s*\(|@\w+\.(?:route|get|post)/.test(m2[3])) names32.add(m2[2]);
     } else {
       for (const m2 of text42.matchAll(JS_DEF)) {
         const name = m2[1] ?? m2[2] ?? m2[3];
         if (!name || /^(?:if|for|while|switch|catch|function)$/.test(name)) continue;
         const from = (m2.index ?? 0) + m2[0].length;
         const body = text42.slice(from, from + 900).split(/\n(?:\}|\s{0,2}\}\s*\n)/)[0];
-        if (JS_CHECK.test(body) && /\breturn\b|\bthrow\b|=>\s*$/.test(m2[0] + body) && !/\b(?:readFile|createReadStream|sendFile|writeFile|unlink|rm)\w*\s*\(/.test(body)) names22.add(name);
+        if (JS_CHECK.test(body) && /\breturn\b|\bthrow\b|=>\s*$/.test(m2[0] + body) && !/\b(?:readFile|createReadStream|sendFile|writeFile|unlink|rm)\w*\s*\(/.test(body)) names32.add(name);
       }
     }
   }
-  const usable = [...names22].filter((n) => n.length > 3);
+  const usable = [...names32].filter((n) => n.length > 3);
   return usable.length ? new RegExp(`\\b(?:${usable.join("|")})\\s*\\(`) : null;
 }
 function weakPrefixCheck(window2, content) {
@@ -109254,7 +109299,16 @@ function handlerParams(program, file2, content) {
 var import_parser2 = __toESM2(require_lib(), 1);
 function constPattern(name, content) {
   const m2 = new RegExp(`\\b${name.replace(/\W/g, "\\$&")}\\s*(?::\\s*RegExp\\s*)?=\\s*/((?:[^/\\\\\\n[]|\\\\.|\\[(?:[^\\]\\\\\\n]|\\\\.)*\\])+)/([a-z]*)`).exec(content);
-  return m2 ? m2[1] + (m2[2].includes("m") ? "m" : "") : void 0;
+  if (m2) return m2[1] + (m2[2].includes("m") ? "m" : "");
+  const made = new RegExp(`\\b${name.replace(/\W/g, "\\$&")}\\s*(?::\\s*RegExp\\s*)?=\\s*new\\s+RegExp\\(\\s*(["'\`])((?:(?!\\1)[^\\\\\\n]|\\\\.)+)\\1\\s*\\)`).exec(content);
+  if (!made) return void 0;
+  let whole22 = true;
+  const filled = made[2].replace(/\$\{(\w+)\}/g, (_3, k2) => {
+    const v2 = made[1] === "`" ? new RegExp(`\\bconst\\s+${k2}\\s*=\\s*(["'\`])((?:(?!\\1)[^\\\\\\n$]|\\\\.)+)\\1`).exec(content)?.[2] : void 0;
+    if (v2 === void 0) whole22 = false;
+    return v2 ?? "";
+  });
+  return whole22 && !filled.includes("${") ? filled.replace(/\\\\/g, "\\") : void 0;
 }
 var LITERAL = /^(?:StringLiteral|NumericLiteral)$/;
 var strip = (n) => {
@@ -109271,6 +109325,75 @@ function answer(fn2) {
   if (body?.type !== "BlockStatement") return body;
   const only = body.body ?? [];
   return only.length === 1 && only[0].type === "ReturnStatement" ? only[0].argument : void 0;
+}
+var names = (fn2) => (fn2.params ?? []).map((p2) => {
+  const id = p2.type === "AssignmentPattern" ? p2.left : p2;
+  return id.type === "Identifier" ? String(id.name) : "";
+});
+var leavesWith = (n) => {
+  const l3 = n?.type === "BlockStatement" ? n.body.at(-1) : n;
+  return l3 && /^(?:Return|Throw)Statement$/.test(String(l3.type)) ? l3 : void 0;
+};
+function provedBy(fn2, text42, content, fnOf, depth) {
+  if (fn2.body?.type !== "BlockStatement") return [];
+  const ways = [], from = /* @__PURE__ */ new Map();
+  const pins = (n) => pinsOf(n, text42, content, fnOf, depth + 1);
+  const says = (n) => {
+    n = strip(n);
+    return !n || n.type === "NullLiteral" || n.type === "Identifier" && n.name === "undefined" || n.type === "BooleanLiteral" && !n.value ? "no" : n.type === "BooleanLiteral" ? "yes" : "maybe";
+  };
+  const way = (known, n) => {
+    const s = says(n);
+    if (s !== "no") ways.push(s === "yes" ? known : [...known, ...pins(n).yes]);
+  };
+  const read = (stmts, known) => {
+    for (const s of stmts) {
+      if (s.type === "ReturnStatement") {
+        way(known, s.argument);
+        return null;
+      }
+      if (s.type === "ThrowStatement") return null;
+      if (s.type === "VariableDeclaration") {
+        for (const d2 of s.declarations ?? []) {
+          const init = strip(d2.init), id = d2.id;
+          if (id?.type !== "Identifier" || !init) continue;
+          const arg = init.type === "NewExpression" && text42(init.callee) === "URL" || init.type === "CallExpression" && text42(init.callee) === "String" ? strip((init.arguments ?? [])[0]) : init.type === "CallExpression" && init.callee?.type === "MemberExpression" && !(init.arguments ?? []).length && /\.(?:trim|toLowerCase|toUpperCase|toString)$/.test(text42(init.callee)) ? strip(init.callee.object) : init;
+          if (arg?.type === "Identifier") from.set(String(id.name), String(arg.name));
+        }
+        continue;
+      }
+      if (s.type === "IfStatement") {
+        const p2 = pins(s.test), then = s.consequent, other = s.alternate;
+        if (other || !leavesWith(then)) {
+          if (/\breturn\b/.test(content.slice(Number(s.start), Number(s.end)))) return false;
+          continue;
+        }
+        if (read(then.type === "BlockStatement" ? then.body : [then], [...known, ...p2.yes]) === false) return false;
+        known = [...known, ...p2.no];
+        continue;
+      }
+      if (s.type === "TryStatement") {
+        const caught = s.handler?.body?.body;
+        if (caught && read(caught, known) === false || s.finalizer) return false;
+        const after32 = read(s.block.body ?? [], known);
+        if (after32 === false || after32 === null) return after32;
+        known = leavesWith({ type: "BlockStatement", body: caught ?? [] }) ? after32 : known;
+        continue;
+      }
+      if (s.type === "ExpressionStatement" && !/^AssignmentExpression$/.test(String(s.expression.type))) continue;
+      return false;
+    }
+    return known;
+  };
+  if (read(fn2.body.body ?? [], []) === false || !ways.length) return [];
+  const own2 = names(fn2);
+  const back = (k2) => {
+    const m2 = /^(host:|path:)?(.*)$/.exec(k2);
+    let n = m2[2];
+    for (let i = 0; i < 4 && from.has(n) && !own2.includes(n); i++) n = from.get(n);
+    return own2.includes(n) ? [(m2[1] ?? "") + n] : [];
+  };
+  return ways.map((w2) => w2.flatMap(back)).reduce((a, b3) => meet(a, b3));
 }
 function assertedParams(fn2, text42, content, fnOf) {
   const params = (fn2.params ?? []).map((p2) => p2.type === "Identifier" ? String(p2.name) : "");
@@ -109312,7 +109435,7 @@ function findsDots(pattern22) {
 }
 var last = (name) => name.split(".").pop().replace(/\$/g, "\\$");
 var isMap = (name, content) => !!name && new RegExp(`(?:^|[^\\w$])${last(name)}\\??\\s*(?:[:=]\\s*(?:new\\s+|Readonly)?Map\\b|:[^=\\n]*=\\s*new\\s+Map\\b)`, "m").test(content);
-function pinsOf(test, text42, content, fnOf) {
+function pinsOf(test, text42, content, fnOf, depth = 0) {
   const n = strip(test);
   if (!n) return NOTHING;
   const subject = (e) => {
@@ -109368,9 +109491,12 @@ function pinsOf(test, text42, content, fnOf) {
     const found = at2 && /^([\w$.()]+)\.find\(\s*\(?(\w+)\)?\s*=>\s*\2\.\w+\s*===\s*([\w$.]+)\s*\)$/.exec(at2[1].trim());
     if (found && !/\b(?:req|request|body|query|params|input|payload|ctx)\b/.test(found[1])) return { yes: pin(found[3]), no: [] };
   }
-  if (n.type === "UnaryExpression" && n.operator === "!") return not(pinsOf(n.argument, text42, content, fnOf));
+  const named = n.type === "Identifier" && depth < 4 ? fnOf?.cond?.(n) : void 0;
+  if (named) return pinsOf(named, text42, content, fnOf, depth + 1);
+  if (/^(?:Identifier|(?:Optional)?MemberExpression)$/.test(String(n.type))) return { yes: [], no: subject(n).filter((k2) => !k2.startsWith("host:")) };
+  if (n.type === "UnaryExpression" && n.operator === "!") return not(pinsOf(n.argument, text42, content, fnOf, depth));
   if (n.type === "LogicalExpression" && n.operator !== "??") {
-    const l3 = pinsOf(n.left, text42, content, fnOf), r2 = pinsOf(n.right, text42, content, fnOf);
+    const l3 = pinsOf(n.left, text42, content, fnOf, depth), r2 = pinsOf(n.right, text42, content, fnOf, depth);
     return n.operator === "&&" ? both(l3, r2) : either(l3, r2);
   }
   if (n.type === "BinaryExpression") {
@@ -109382,24 +109508,30 @@ function pinsOf(test, text42, content, fnOf) {
         return op[0] === "!" ? { yes: [], no: yes } : { yes, no: [] };
       }
       if (strip(r2)?.type === "UnaryExpression" && lt2?.type === "CallExpression" && /\.indexOf$/.test(text42(lt2.callee)) && list(lt2.callee.object)) {
-        const names3 = subject(lt2.arguments?.[0]);
-        return op[0] === "!" ? { yes: names3, no: [] } : { yes: [], no: names3 };
+        const names42 = subject(lt2.arguments?.[0]);
+        return op[0] === "!" ? { yes: names42, no: [] } : { yes: [], no: names42 };
       }
       const got = strip(l3);
       if (/^(?:Optional)?MemberExpression$/.test(String(got?.type)) && got.computed && got.property?.value === 0) {
         const c3 = strip(got.object), re2 = c3?.type === "CallExpression" && /\.exec$/.test(text42(c3.callee)) ? strip(c3.callee.object) : void 0;
         const arg = (c3?.arguments ?? [])[0];
-        const pattern22 = re2?.type === "RegExpLiteral" ? String(re2.pattern) : re2?.type === "Identifier" ? constPattern(String(re2.name), content) : void 0;
+        const pattern22 = re2?.type === "RegExpLiteral" ? String(re2.pattern) : re2?.type === "Identifier" ? constPattern(String(re2.name), content) ?? fnOf?.pattern?.(String(re2.name)) : void 0;
         if (pattern22 && arg?.type === "Identifier" && text42(arg) === text42(r2) && isNarrow(`^(?:${pattern22.replace(/^\^|\$$/g, "")})$`)) return op[0] === "!" ? { yes: [], no: subject(arg) } : { yes: subject(arg), no: [] };
       }
       if (lt2?.type === "CallExpression" && /\.indexOf$/.test(text42(lt2.callee)) && isDots((lt2.arguments ?? [])[0]) && strip(r2)?.type === "UnaryExpression") {
-        const names3 = dotless(lt2.callee.object);
-        return op[0] === "!" ? { yes: [], no: names3 } : { yes: names3, no: [] };
+        const names42 = dotless(lt2.callee.object);
+        return op[0] === "!" ? { yes: [], no: names42 } : { yes: names42, no: [] };
       }
       for (const [a, b3] of [[l3, r2], [r2, l3]].map((x3) => x3.map(strip))) if (a?.type === "CallExpression" && /(?:^|\.)basename$/.test(text42(a.callee)) && text42((a.arguments ?? [])[0]) === text42(b3))
         return op[0] === "!" ? { yes: [], no: dotless(b3) } : { yes: dotless(b3), no: [] };
-      const names22 = known(r2) ? subject(l3) : known(l3) ? subject(r2) : [];
-      return op[0] === "!" ? { yes: [], no: names22 } : { yes: names22, no: [] };
+      const sender = [l3, r2].map((x3) => /^(\w+)\.origin$/.exec(text42(strip(x3)))?.[1]).find((x3) => x3 && /^(?:e|ev|evt|event|msg|message)$/.test(x3));
+      if (sender && ![l3, r2].some((x3) => /^(?:NullLiteral|StringLiteral)$/.test(String(strip(x3)?.type)) && !/^https?:/.test(String(strip(x3)?.value ?? "")))) return op[0] === "!" ? { yes: [], no: [`${sender}.data`] } : { yes: [`${sender}.data`], no: [] };
+      const none = (e) => {
+        e = strip(e);
+        return e?.type === "NullLiteral" || e?.type === "Identifier" && e.name === "undefined" || e?.type === "StringLiteral" && e.value === "";
+      };
+      const names32 = known(r2) ? subject(l3) : known(l3) ? subject(r2) : none(r2) ? subject(l3).filter((k2) => !k2.startsWith("host:")) : [];
+      return op[0] === "!" ? { yes: [], no: names32 } : { yes: names32, no: [] };
     }
     const found = strip(l3);
     if (/^>=?$/.test(op) && found?.type === "CallExpression" && /\.indexOf$/.test(text42(found.callee)) && isDots((found.arguments ?? [])[0])) return { yes: [], no: dotless(found.callee.object) };
@@ -109430,24 +109562,26 @@ function pinsOf(test, text42, content, fnOf) {
   if (method === "hasOwnProperty" && args22.length === 1 && list(on2)) return { yes: subject(args22[0]), no: [] };
   if (method === "test" && args22.length === 1 || method === "match" && args22.length === 1 && member) {
     const re2 = method === "test" ? on2 : strip(args22[0]);
-    const pattern22 = re2?.type === "RegExpLiteral" ? String(re2.pattern) + (/m/.test(String(re2.flags ?? "")) ? "m" : "") : re2?.type === "Identifier" ? constPattern(String(re2.name), content) ?? "" : "";
-    const names22 = subject(method === "test" ? args22[0] : on2);
-    if (findsDots(pattern22)) return { yes: [], no: names22.filter((k2) => !k2.startsWith("host:")).map((k2) => `path:${k2}`) };
-    return isNarrow(pattern22) ? { yes: names22, no: [] } : isNegated(pattern22) ? { yes: [], no: names22 } : fixesSite(pattern22) && !pattern22.endsWith("m") ? { yes: names22.filter((k2) => !k2.startsWith("host:")).map((k2) => `host:${k2}`), no: [] } : NOTHING;
+    const pattern22 = re2?.type === "RegExpLiteral" ? String(re2.pattern) + (/m/.test(String(re2.flags ?? "")) ? "m" : "") : re2?.type === "Identifier" || re2?.type === "MemberExpression" ? constPattern(last(text42(re2)), content) ?? fnOf?.pattern?.(last(text42(re2))) ?? "" : "";
+    const names32 = subject(method === "test" ? args22[0] : on2);
+    if (findsDots(pattern22)) return { yes: [], no: names32.filter((k2) => !k2.startsWith("host:")).map((k2) => `path:${k2}`) };
+    return isNarrow(pattern22) ? { yes: names32, no: [] } : isNegated(pattern22) ? { yes: [], no: names32 } : fixesSite(pattern22) && !pattern22.endsWith("m") ? { yes: names32.filter((k2) => !k2.startsWith("host:")).map((k2) => `host:${k2}`), no: [] } : NOTHING;
   }
   if (/^validator\.is(?:Alphanumeric|Alpha|Int|Numeric|UUID|Hexadecimal|MongoId|IP|Decimal|Float|Boolean|Port|Slug)$/.test(ct2) || /^(?:isUUID|isUuid|uuidValidate|isValidUUID|validateUuid|(?:mongoose\.)?(?:Types\.)?ObjectId\.isValid|(?:mongoose\.)?(?:isValidObjectId|isObjectIdOrHexString)|Number\.isInteger|Number\.isFinite|net\.isIP|isIP)$/.test(ct2) || ct2 === "validate" && /\bvalidate\b[^;\n]*from\s+['"]uuid['"]/.test(content)) return { yes: subject(args22[0]), no: [] };
   if (method === "every" && args22.length === 1 && member && /Function|Arrow/.test(String(args22[0].type)) && (args22[0].params ?? [])[0]?.type === "Identifier") {
     const one = String(args22[0].params[0].name), says = answer(args22[0]);
-    return says && pinsOf(says, text42, content, fnOf).yes.includes(one) ? { yes: subject(on2), no: [] } : NOTHING;
+    return says && pinsOf(says, text42, content, fnOf, depth + 1).yes.includes(one) ? { yes: subject(on2), no: [] } : NOTHING;
   }
-  const def = callee22?.type === "Identifier" ? fnOf?.(callee22) : void 0;
+  const def = callee22 && depth < 4 ? fnOf?.(callee22) : void 0;
   if (def) {
     const says = answer(def.node);
-    if (args22.length && SITE_CHECK.test(ct2) && readsHost(def.content.slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))))
+    if (args22.length && SITE_CHECK.test(method) && readsHost(def.content.slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))))
       return { yes: subject(args22[0]).filter((k2) => !k2.startsWith("host:")).flatMap((k2) => [k2, ...madeFrom(k2, content, Number(n.start ?? 0))]).map((k2) => `host:${k2}`), no: [] };
-    if (!says || says.type === "BlockStatement") return NOTHING;
-    const p2 = pinsOf(says, text42, def.content), at2 = (def.node.params ?? []).map((x3) => x3.type === "Identifier" ? String(x3.name) : "");
-    const back = (names22) => names22.flatMap((k2) => at2.includes(k2) ? subject(args22[at2.indexOf(k2)]) : []);
+    const p2 = says && says.type !== "BlockStatement" ? pinsOf(says, text42, def.content, def.fnOf, depth + 1) : { yes: provedBy(def.node, text42, def.content, def.fnOf, depth), no: [] }, at2 = names(def.node);
+    const back = (ks2) => ks2.flatMap((k2) => {
+      const m2 = /^(host:|path:)?(.*)$/.exec(k2);
+      return at2.includes(m2[2]) ? subject(args22[at2.indexOf(m2[2])]).filter((x3) => !m2[1] || !x3.startsWith("host:")).map((x3) => (m2[1] ?? "") + x3) : [];
+    });
     return { yes: back(p2.yes), no: back(p2.no) };
   }
   if (/^(?:Number\.)?isNaN$/.test(ct2) && ct2 === "isNaN") return { yes: [], no: subject(args22[0]) };
@@ -109697,14 +109831,14 @@ var Modules = class {
       mod.names.set(name, { ...b3, cls });
     }
   }
-  declare(names22, d2) {
+  declare(names32, d2) {
     const id = d2.id, init = unwrap(d2.init);
-    if (id?.type === "Identifier" && init) names22.set(String(id.name), { node: init });
+    if (id?.type === "Identifier" && init) names32.set(String(id.name), { node: init });
     else if (id?.type === "ObjectPattern" && init)
       for (const p2 of id.properties ?? []) {
         const local = p2.type === "ObjectProperty" ? keyName(p2.value?.type === "AssignmentPattern" ? p2.value.left : p2.value) : void 0;
         const key = keyName(p2.key);
-        if (local && key) names22.set(local, { node: { type: "MemberExpression", object: init, property: p2.key, computed: false } });
+        if (local && key) names32.set(local, { node: { type: "MemberExpression", object: init, property: p2.key, computed: false } });
       }
   }
   defineClass(n, file2) {
@@ -110385,7 +110519,7 @@ var UPLOADED = /\.files?(?:\.[\w$[\]]+){0,2}$|^@Uploaded\w+\(/;
 var TEMP_FILE = /^(?:filepath|tempFilePath|buffer|mimetype|destination|path)$/;
 var NAME3 = "#k";
 var HELD = "#v";
-var names = (v2) => v2.filter((f3) => f3.field === void 0 || f3.field === NAME3);
+var names2 = (v2) => v2.filter((f3) => f3.field === void 0 || f3.field === NAME3);
 var pick2 = (v2, prop) => v2.filter((f3) => !(prop !== void 0 && f3.typed?.has(prop.split(".")[0])) && (f3.field === void 0 || prop === void 0 || f3.field === prop || f3.field.startsWith("#") || f3.field.startsWith(`${prop}.`))).map((f3) => f3.field === void 0 ? f3.typed && prop !== void 0 ? { ...f3, typed: void 0 } : f3 : { ...f3, field: f3.field.includes(".") ? f3.field.slice(f3.field.indexOf(".") + 1) : void 0 });
 var under = (v2, key) => v2.map((f3) => ({ ...f3, field: f3.field === void 0 ? key : [key, ...f3.field.split(".")].slice(0, 3).join(".") }));
 var withStep2 = (v2, s) => v2.map((f3) => ({ ...f3, steps: f3.steps.length > 12 ? [...f3.steps.slice(0, 4), ...f3.steps.slice(-7), s] : [...f3.steps, s] }));
@@ -110425,6 +110559,7 @@ var Project2 = class {
     this.budget = ROOT_WORK;
     this.work = 0;
     this.memo = /* @__PURE__ */ new Map();
+    this.patterns = /* @__PURE__ */ new Map();
     this.memoSelf = /* @__PURE__ */ new Map();
     this.resolvers = /* @__PURE__ */ new Map();
     this.analysed = /* @__PURE__ */ new WeakSet();
@@ -110484,6 +110619,22 @@ var Project2 = class {
     const fields = source ? schemaFields(source) : null;
     return fields?.size ? fields : null;
   }
+  /** A function called by name from another file than the one being read. */
+  fnIn(file2) {
+    return Object.assign((callee22) => {
+      const ent = this.modules.entity(callee22, file2), content = ent?.t === "fn" ? this.contents.get(ent.def.file) : void 0;
+      return ent?.t === "fn" && content !== void 0 ? { node: ent.def.node, content, fnOf: this.fnIn(ent.def.file) } : void 0;
+    }, { pattern: (name) => this.patternOf(name) });
+  }
+  /** `NAME_RE` imported from a file of constants: its pattern, when every file that has one by this name agrees. */
+  patternOf(name) {
+    if (!/^(?:[A-Z][A-Z0-9_]+|\w*(?:[rR]e|[rR]egexp?|[pP]attern))$/.test(name)) return void 0;
+    if (!this.patterns.has(name)) {
+      const all = new Set([...this.contents.values()].filter((c3) => c3.includes(name)).map((c3) => constPattern(name, c3)).filter((x3) => x3 !== void 0));
+      this.patterns.set(name, all.size === 1 ? [...all][0] : void 0);
+    }
+    return this.patterns.get(name);
+  }
   /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
   confines(content, file2, line22, steps) {
     if (this.helpers === void 0) this.helpers = pathHelpers(this.contents.values(), "js");
@@ -110491,9 +110642,9 @@ var Project2 = class {
     const lines = content.split("\n"), own2 = steps.filter((x3) => x3.file === file2 && x3.line > 0);
     const first = Math.min(line22, ...own2.map((x3) => x3.line)), last22 = Math.max(line22, ...own2.map((x3) => x3.line));
     if (own2.length && this.helpers.test(lines.slice(Math.max(0, Math.max(line22 - 60, Math.min(first, line22)) - 1), line22).join("\n"))) return true;
-    const names22 = own2.map((x3) => /^[\w$]+$/.exec(x3.text)?.[0]).filter((x3) => !!x3 && x3.length > 1);
-    if (!names22.length) return false;
-    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names22)].join("|").replace(/\$/g, "\\$")})\\b`);
+    const names32 = own2.map((x3) => /^[\w$]+$/.exec(x3.text)?.[0]).filter((x3) => !!x3 && x3.length > 1);
+    if (!names32.length) return false;
+    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names32)].join("|").replace(/\$/g, "\\$")})\\b`);
     return lines.slice(Math.max(0, first - 1), last22).some((l3) => passed.test(l3));
   }
   define(name, node2, file2, content) {
@@ -110564,11 +110715,18 @@ var Ctx2 = class _Ctx2 {
     this.pairs = false;
     this.begun = /* @__PURE__ */ new Map();
     this.pinned = /* @__PURE__ */ new Set();
-    this.fnOf = (callee22) => {
+    this.fnOf = Object.assign((callee22) => {
       const ent = this.entity(callee22);
       const content2 = ent?.t === "fn" ? this.project.contents.get(ent.def.file) : void 0;
-      return ent?.t === "fn" && content2 !== void 0 ? { node: ent.def.node, content: content2 } : void 0;
-    };
+      return ent?.t === "fn" && content2 !== void 0 ? { node: ent.def.node, content: content2, fnOf: this.project.fnIn(ent.def.file) } : void 0;
+    }, {
+      pattern: (name) => this.project.patternOf(name),
+      cond: (n) => {
+        const c3 = this.conds.get(String(n.name));
+        return c3 && typeof c3.end === "number" && typeof n.start === "number" && c3.end < n.start && n.start - c3.end < 4e3 ? c3 : void 0;
+      }
+    });
+    this.conds = /* @__PURE__ */ new Map();
     this.scope = new Map(scope ?? []);
     this.reqNames = new Set(reqNames ?? []);
   }
@@ -110722,10 +110880,10 @@ var Ctx2 = class _Ctx2 {
     for (const s of stmts ?? []) if (s?.type === "FunctionDeclaration" && s.id && this.nest) this.scope.set(String(s.id.name), { t: "fn", def: { node: s, file: this.file, cls: this.cls } });
     for (const s of stmts ?? []) this.stmt(s, env);
   }
-  narrow(env, names22) {
-    if (!names22.length) return;
-    for (const k2 of names22) if (k2.startsWith("path:") && env.has(k2.slice(5))) env.set(k2.slice(5), flat2(env.get(k2.slice(5))));
-    narrow(env, names22, this.pinned, (v2) => makeSafe2(v2, ["ssrf", "redirect"]));
+  narrow(env, names32) {
+    if (!names32.length) return;
+    for (const k2 of names32) if (k2.startsWith("path:") && env.has(k2.slice(5))) env.set(k2.slice(5), flat2(env.get(k2.slice(5))));
+    narrow(env, names32, this.pinned, (v2) => makeSafe2(v2, ["ssrf", "redirect"]));
   }
   pins(test) {
     return pinsOf(test, text2, this.content, this.fnOf);
@@ -110747,11 +110905,11 @@ var Ctx2 = class _Ctx2 {
     }
   }
   /** An expression evaluated where a condition holds. */
-  where(n, env, names22) {
-    if (!names22.length) return this.expr(n, env);
+  where(n, env, names32) {
+    if (!names32.length) return this.expr(n, env);
     const before = this.pinned, e = env.fork();
     this.pinned = new Set(before);
-    this.narrow(e, names22);
+    this.narrow(e, names32);
     const v2 = this.expr(n, e);
     this.pinned = before;
     env.adopt(Env.join([env.fork(), e], merge22));
@@ -110787,6 +110945,8 @@ var Ctx2 = class _Ctx2 {
         for (const d2 of s.declarations ?? []) {
           const init = d2.init, id = d2.id;
           if (id?.type === "Identifier") {
+            if (init && s.kind === "const" && (/^(?:Logical|Binary|Unary)Expression$/.test(String(init.type)) && init.operator !== "??" && !/^[-+~*/%]$|typeof|void/.test(String(init.operator)) || init.type === "CallExpression" && /^(?:is|has|valid|ok|safe|allowed|known|matches)/i.test(String(id.name)))) this.conds.set(String(id.name), init);
+            else this.conds.delete(String(id.name));
             const ent = init && this.nest ? this.entity(init) : void 0;
             if (this.nest) this.scope.set(String(id.name), ent ?? null);
             const made = init?.type === "AwaitExpression" ? init.argument : init;
@@ -110827,9 +110987,9 @@ var Ctx2 = class _Ctx2 {
         let over = s.right;
         while (/^(?:TSAsExpression|TSSatisfiesExpression|ParenthesizedExpression)$/.test(String(over?.type))) over = over.expression;
         const pairs = over?.type === "ArrayExpression" ? over.elements ?? [] : [], decl = s.left;
-        const names22 = decl.type === "VariableDeclaration" ? decl.declarations[0]?.id : void 0;
-        if (names22?.type === "ArrayPattern" && pairs.length && pairs.every((p2) => p2?.type === "ArrayExpression" && (p2.elements ?? []).every((e) => e && e.type !== "SpreadElement"))) {
-          for (const [i, e] of (names22.elements ?? []).entries()) if (e) this.bind(e, merge22(...pairs.map((p2) => this.expr(p2.elements[i], env))), env, decl.declarations[0]);
+        const names32 = decl.type === "VariableDeclaration" ? decl.declarations[0]?.id : void 0;
+        if (names32?.type === "ArrayPattern" && pairs.length && pairs.every((p2) => p2?.type === "ArrayExpression" && (p2.elements ?? []).every((e) => e && e.type !== "SpreadElement"))) {
+          for (const [i, e] of (names32.elements ?? []).entries()) if (e) this.bind(e, merge22(...pairs.map((p2) => this.expr(p2.elements[i], env))), env, decl.declarations[0]);
           this.stmt(s.body, env);
           return;
         }
@@ -111362,9 +111522,9 @@ var Ctx2 = class _Ctx2 {
       return [];
     }
     if (args22[0]?.length) {
-      if (ct2 === "Object.keys") return withStep2(pick2(names(args22[0]), void 0), line22);
+      if (ct2 === "Object.keys") return withStep2(pick2(names2(args22[0]), void 0), line22);
       if (ct2 === "Object.values") return withStep2(pick2(args22[0], void 0), line22);
-      if (ct2 === "Object.entries") return withStep2(merge22(pick2(names(args22[0]), void 0).map((f3) => ({ ...f3, field: NAME3 })), pick2(args22[0], void 0).map((f3) => ({ ...f3, field: HELD }))), line22);
+      if (ct2 === "Object.entries") return withStep2(merge22(pick2(names2(args22[0]), void 0).map((f3) => ({ ...f3, field: NAME3 })), pick2(args22[0], void 0).map((f3) => ({ ...f3, field: HELD }))), line22);
       if (ct2 === "Object.fromEntries") return withStep2(args22[0].map((f3) => f3.field === NAME3 ? { ...f3, field: void 0 } : f3), line22);
     }
     this.sinks(n, ct2, method, recv, args22, argNodes, isNew, ent, env);
@@ -111660,13 +111820,13 @@ var Ctx2 = class _Ctx2 {
       if (target22.length) this.sink("file", target22, n, `${recv.length > 30 ? "page" : recv}.${method}({ path })`);
     }
     if (method === "mv" && /express-fileupload|\.files\b/.test(this.content) && a0.length) this.sink("file", a0, n, `${recv}.mv()`);
-    const made = (names22) => !!recv && /^[\w$.]+$/.test(recv) && new RegExp(`(?<![\\w$.])${recv.replace(/[$.]/g, "\\$&")}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:${names22})\\(`).test(this.content);
+    const made = (names32) => !!recv && /^[\w$.]+$/.test(recv) && new RegExp(`(?<![\\w$.])${recv.replace(/[$.]/g, "\\$&")}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:${names32})\\(`).test(this.content);
     const viaClient = !ours && /^(?:get|post|put|patch|delete|head|request)$/.test(method) && !/^(?:axios|got|ky)$/.test(recv) && made("axios\\.create|got\\.extend|ky\\.(?:create|extend)|request\\.defaults|wretch|setupCache");
     if (viaClient && a0.length && node0?.type !== "ObjectExpression" && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${ct2}()`);
-    const optOf = (names22) => argNodes.flatMap((a) => a?.type === "ObjectExpression" ? a.properties ?? [] : []).find((p2) => names22.test(String(p2.key?.name ?? "")));
-    const place = (label, names22) => {
-      const o2 = optOf(names22), i = o2 ? argNodes.findIndex((a) => (a?.properties ?? []).includes(o2)) : -1;
-      if (o2 && this.hostFromInput(o2.value)) this.sink("ssrf", (args22[i] ?? []).filter((f3) => names22.test(f3.field ?? "")), n, `${label}({ ${String(o2.key.name)} })`);
+    const optOf = (names32) => argNodes.flatMap((a) => a?.type === "ObjectExpression" ? a.properties ?? [] : []).find((p2) => names32.test(String(p2.key?.name ?? "")));
+    const place = (label, names32) => {
+      const o2 = optOf(names32), i = o2 ? argNodes.findIndex((a) => (a?.properties ?? []).includes(o2)) : -1;
+      if (o2 && this.hostFromInput(o2.value)) this.sink("ssrf", (args22[i] ?? []).filter((f3) => names32.test(f3.field ?? "")), n, `${label}({ ${String(o2.key.name)} })`);
     };
     if (/^(?:axios\.create|got\.extend|ky\.(?:create|extend))$/.test(ct2)) place(ct2, /^(?:baseURL|prefixUrl)$/);
     if (/^(?:web|ws)$/.test(method) && /proxy/i.test(recv) || /(?:^|\.)(?:createProxyServer|createProxyMiddleware|proxyRequest)$/.test(ct2)) place(ct2, /^target$/);
@@ -111791,7 +111951,7 @@ var Ctx2 = class _Ctx2 {
   }
 };
 var CHECKED_WHOLE = /\.validate(?:Async)?\(\s*req\.(?:body|query)\b[^]*?\bif\s*\(\s*!?\w*\.?(?:error|err|success|valid)\w*|\breq\.(?:body|query)\s*=\s*matchedData\(/;
-function guardedNear(content, line22, src, kind, from, names22 = []) {
+function guardedNear(content, line22, src, kind, from, names32 = []) {
   const start = from && from <= line22 && line22 - from <= 200 ? from - 1 : Math.max(0, line22 - 41);
   const window2 = above(content, start, line22);
   if (kind === "nosql") {
@@ -111802,7 +111962,7 @@ function guardedNear(content, line22, src, kind, from, names22 = []) {
     if (CHECKED_WHOLE.test(own2)) return true;
   }
   const srcKey = src.split(".").pop()?.replace(/\(.*$/, "") ?? "";
-  const keys = [.../* @__PURE__ */ new Set([srcKey, ...names22.filter((n) => /^[A-Za-z_$][\w$]{2,}$/.test(n))])];
+  const keys = [.../* @__PURE__ */ new Set([srcKey, ...names32.filter((n) => /^[A-Za-z_$][\w$]{2,}$/.test(n))])];
   return keys.some((key) => guardedBy(window2, key, kind, content));
 }
 function guardedBy(window2, key, kind, content = window2) {
@@ -112112,8 +112272,8 @@ function isFramed(decorators, content) {
 }
 function frameworkParam(fn2, p2, decorators, content, cls, bases, urls) {
   const has = (re2) => decorators.some((d2) => re2.test(d2));
-  const { name, kind, index: index32, names: names22 } = p2;
-  if (name === "event" && index32 === 0 && names22.length >= 2 && /handler$/i.test(fn2)) return void 0;
+  const { name, kind, index: index32, names: names32 } = p2;
+  if (name === "event" && index32 === 0 && names32.length >= 2 && /handler$/i.test(fn2)) return void 0;
   if (kind === "kwargs") {
     if (has(/(?:^|\.)route$/) && /\b(?:odoo|openerp)\b/.test(content)) return { src: `request parameter **${name}` };
     if (has(/(?:^|\.)expose$/) && /\bcherrypy\b/.test(content)) return { src: `request parameter **${name}` };
@@ -112131,7 +112291,7 @@ function frameworkParam(fn2, p2, decorators, content, cls, bases, urls) {
   if (!cls && mentions(content, /\bgradio\b/) && fn2.length > 1 && new RegExp(`(?:\\bfn\\s*=\\s*|\\.(?:click|submit|change|upload|select|input|blur|release)\\(\\s*|(?:Chat)?Interface\\(\\s*)${fn2}\\b`).test(content)) return { src: `app input ${name}`, weak: true, path: true };
   if (!decorators.some((d2) => /(?:^|\.)route$/.test(d2)) && (cls === void 0 || /^(?:get|post|put|patch|delete|head|options|dispatch)$/.test(fn2))) {
     const conv = urls.converter(cls ?? fn2, name);
-    if (conv && !/^(?:int|float|uuid|slug)$/.test(conv) && !ID_NAME.test(name) && (cls === void 0 ? names22[0] === "request" || /\bflask\b/i.test(content) : /View|ViewSet|Resource/.test(bases))) return { src: `url parameter ${name}`, segment: conv !== "path" };
+    if (conv && !/^(?:int|float|uuid|slug)$/.test(conv) && !ID_NAME.test(name) && (cls === void 0 ? names32[0] === "request" || /\bflask\b/i.test(content) : /View|ViewSet|Resource/.test(bases))) return { src: `url parameter ${name}`, segment: conv !== "path" };
   }
   return void 0;
 }
@@ -112174,7 +112334,78 @@ var strip2 = (n) => {
   return n;
 };
 var whole = (method, pattern22) => method === "fullmatch" ? `^(?:${pattern22})$` : method === "match" && !pattern22.startsWith("^") ? `^${pattern22}` : pattern22;
-function pinsOf2(test, text42, content, ours, site) {
+var holds = (n, type) => Array.isArray(n) ? n.some((x3) => holds(x3, type)) : !!n && typeof n === "object" && (n.type === type || n.type !== "FunctionDef" && Object.values(n).some((x3) => holds(x3, type)));
+var paramsOf = (fn2) => (fn2.params ?? []).map((p2) => String(p2.name)).filter((n) => n !== "self" && n !== "cls");
+function provedBy2(fn2, text42, content, known, depth = 0) {
+  const yes = [], back = [], from = /* @__PURE__ */ new Map(), none = { says: [], passes: [] };
+  const pins = (n) => pinsOf2(n, text42, content, void 0, void 0, known, depth + 1);
+  const read = (stmts, have) => {
+    for (const s of stmts) {
+      if (s.type === "Raise") return null;
+      if (s.type === "Return") {
+        const v2 = strip2(s.value), said = v2?.type === "Const" ? String(v2.value) : "";
+        back.push(have);
+        if (v2 && !/^(?:None|False)$/.test(said)) yes.push(said === "True" ? have : [...have, ...pins(v2).yes]);
+        return null;
+      }
+      if (s.type === "Assign") {
+        const t2 = s.targets[0], v2 = strip2(s.value);
+        const func = v2?.type === "Call" ? strip2(v2.func) : void 0, args22 = v2?.type === "Call" ? (v2.args ?? []).filter((a) => !a.name).map((a) => a.value ?? a) : [];
+        const of = func?.type === "Attribute" && !args22.length && /^(?:lower|upper|strip|casefold)$/.test(String(func.attr)) ? strip2(func.value) : v2?.type === "Call" && text42(func) === "str" && args22.length === 1 ? strip2(args22[0]) : v2;
+        if (t2?.type === "Name" && of?.type === "Name") {
+          if (t2.id !== of.id) from.set(String(t2.id), String(of.id));
+        } else if (t2?.type === "Name" && paramsOf(fn2).includes(String(t2.id))) return false;
+        continue;
+      }
+      if (s.type === "If") {
+        const p2 = pins(s.test), other = s.orelse ?? [];
+        const a = read(s.body, [...have, ...p2.yes]), b3 = read(other, [...have, ...p2.no]);
+        if (a === false || b3 === false) return false;
+        if (a === null && b3 === null) return null;
+        have = a === null ? b3 : b3 === null ? a : meet(a, b3);
+        continue;
+      }
+      if (s.type === "Try") {
+        if (s.final?.length || s.orelse?.length) return false;
+        const after32 = read(s.body, have);
+        if (after32 === false) return false;
+        let on2 = after32;
+        for (const h3 of s.handlers ?? []) {
+          const c3 = read(h3.body, have);
+          if (c3 === false) return false;
+          if (c3) on2 = on2 ? meet(on2, c3) : c3;
+        }
+        if (on2 === null) return null;
+        have = on2;
+        continue;
+      }
+      if (s.type === "ExprStmt" || s.type === "Pass") continue;
+      if (holds(s, "Return")) return false;
+    }
+    return have;
+  };
+  const end = read(fn2.body ?? [], []);
+  if (end === false) return none;
+  if (end) back.push(end);
+  const own2 = paramsOf(fn2);
+  const home = (k2) => {
+    const m2 = /^(host:|path:)?(.*)$/.exec(k2);
+    let n = m2[2];
+    for (let i = 0; i < 4 && from.has(n) && !own2.includes(n); i++) n = from.get(n);
+    return own2.includes(n) ? [(m2[1] ?? "") + n] : [];
+  };
+  const all = (ways) => ways.length ? ways.map((w2) => w2.flatMap(home)).reduce((a, b3) => meet(a, b3)) : [];
+  return { says: all(yes), passes: all(back) };
+}
+function handBack(fn2, call, names32, subject) {
+  const own2 = paramsOf(fn2), args22 = call.args ?? [];
+  return names32.flatMap((k2) => {
+    const m2 = /^(host:|path:)?(.*)$/.exec(k2);
+    const a = args22.find((x3) => x3.name === m2[2]) ?? args22.filter((x3) => !x3.name)[own2.indexOf(m2[2])];
+    return a ? subject(a.value ?? a).filter((x3) => !m2[1] || !x3.startsWith("host:")).map((x3) => (m2[1] ?? "") + x3) : [];
+  });
+}
+function pinsOf2(test, text42, content, ours, site, project, depth = 0) {
   const n = strip2(test);
   if (!n) return NOTHING;
   const positional = (c3) => (c3.args ?? []).filter((a) => !a.name).map((a) => a.value ?? a);
@@ -112217,21 +112448,26 @@ function pinsOf2(test, text42, content, ours, site) {
     if (e.type === "BinOp" && e.op === "+") return list(e.left) && list(e.right);
     return KNOWN_LIST.test(text42(e)) || e.type === "Name" && /(?:[^s]s|list|set|map|choices)$/i.test(text42(e)) && !!ours?.(e);
   };
-  if (n.type === "UnaryOp") return n.op === "not" ? not(pinsOf2(n.operand, text42, content, ours, site)) : NOTHING;
+  if (n.type === "Name" || n.type === "Attribute" || n.type === "Subscript") return { yes: [], no: subject(n).filter((k2) => !k2.startsWith("host:")) };
+  if (n.type === "UnaryOp") return n.op === "not" ? not(pinsOf2(n.operand, text42, content, ours, site, project, depth)) : NOTHING;
   if (n.type === "BoolOp") {
-    const parts = (n.values ?? []).map((v2) => pinsOf2(v2, text42, content, ours, site));
+    const parts = (n.values ?? []).map((v2) => pinsOf2(v2, text42, content, ours, site, project, depth));
     return parts.length ? parts.reduce(n.op === "and" ? both : either) : NOTHING;
   }
   if (n.type === "Compare") {
     const ops = n.ops, right = n.comparators?.[0], left = n.left;
     if (ops.length !== 1) return NOTHING;
+    if (/^(?:==|!=|is|is not)$/.test(ops[0]) && (strip2(right)?.type === "Const" && strip2(right).value === "None" || strip2(right)?.type === "Str" && strip2(right).value === "")) {
+      const names32 = subject(left).filter((k2) => !k2.startsWith("host:"));
+      return ops[0] === "==" || ops[0] === "is" ? { yes: names32, no: [] } : { yes: [], no: names32 };
+    }
     if (ops[0] === "==" || ops[0] === "!=") {
-      const names22 = known(right) ? subject(left) : known(left) ? subject(right) : [];
-      return ops[0] === "==" ? { yes: names22, no: [] } : { yes: [], no: names22 };
+      const names32 = known(right) ? subject(left) : known(left) ? subject(right) : [];
+      return ops[0] === "==" ? { yes: names32, no: [] } : { yes: [], no: names32 };
     }
     if (ops[0] === "in" || ops[0] === "not in") {
-      const names22 = list(right) ? subject(left) : [];
-      return ops[0] === "in" ? { yes: names22, no: [] } : { yes: [], no: names22 };
+      const names32 = list(right) ? subject(left) : [];
+      return ops[0] === "in" ? { yes: names32, no: [] } : { yes: [], no: names32 };
     }
     return NOTHING;
   }
@@ -112244,10 +112480,13 @@ function pinsOf2(test, text42, content, ours, site) {
   const m2 = /^(?:(\w+)\.)?(match|fullmatch|search)$/.exec(ct2);
   if (m2) {
     const own2 = m2[1] !== "re";
-    const pattern22 = own2 ? constPattern2(m2[1] ?? "", content) ?? "" : strip2(args22[0])?.type === "Str" ? String(strip2(args22[0]).value) : "";
+    const pattern22 = own2 ? constPattern2(m2[1] ?? "", content) ?? project?.pattern?.(m2[1] ?? "") ?? "" : strip2(args22[0])?.type === "Str" ? String(strip2(args22[0]).value) : "";
     if (isNarrow(whole(m2[2], pattern22))) return { yes: subject(args22[own2 ? 0 : 1]), no: [] };
     if (m2[2] !== "search" && fixesSite(whole(m2[2], pattern22).replace(/^\^\(\?:\^/, "^"))) return { yes: subject(args22[own2 ? 0 : 1]).filter((k2) => !k2.startsWith("host:")).map((k2) => `host:${k2}`), no: [] };
+    return NOTHING;
   }
+  const def = func && depth < 4 && /^(?:Name|Attribute)$/.test(func.type) ? project?.fn?.(func) : void 0;
+  if (def) return { yes: handBack(def.node, n, provedBy2(def.node, text42, def.content, def.known, depth).says, subject), no: [] };
   return NOTHING;
 }
 var OPS = [
@@ -112750,9 +112989,9 @@ var Parser = class {
         case "global":
         case "nonlocal": {
           this.next();
-          const names22 = [this.next().v];
-          while (this.eat(",")) names22.push(this.next().v);
-          return { type: "Global", line: line22, names: names22 };
+          const names32 = [this.next().v];
+          while (this.eat(",")) names32.push(this.next().v);
+          return { type: "Global", line: line22, names: names32 };
         }
         case "del":
           this.next();
@@ -112765,13 +113004,13 @@ var Parser = class {
         }
         case "import": {
           this.next();
-          const names22 = [];
+          const names32 = [];
           do {
             const mod = this.dotted();
             const as2 = this.isKw("as") ? (this.next(), this.next().v) : void 0;
-            names22.push({ type: "Alias", line: line22, name: mod, as: as2 });
+            names32.push({ type: "Alias", line: line22, name: mod, as: as2 });
           } while (this.eat(","));
-          return { type: "Import", line: line22, names: names22 };
+          return { type: "Import", line: line22, names: names32 };
         }
         case "from": {
           this.next();
@@ -112781,15 +113020,15 @@ var Parser = class {
           if (!this.isKw("import")) throw new ParseError("from without import");
           this.next();
           const paren = this.eat("(");
-          const names22 = [];
+          const names32 = [];
           do {
             if (paren && this.is(")")) break;
             const name = this.eat("*") ? "*" : this.next().v;
             const as2 = this.isKw("as") ? (this.next(), this.next().v) : void 0;
-            names22.push({ type: "Alias", line: line22, name, as: as2 });
+            names32.push({ type: "Alias", line: line22, name, as: as2 });
           } while (this.eat(","));
           if (paren) this.expect(")");
-          return { type: "ImportFrom", line: line22, module: mod, names: names22 };
+          return { type: "ImportFrom", line: line22, module: mod, names: names32 };
         }
         case "type":
           if (this.peek().t === "name" && (this.peek(2).v === "=" || this.peek(2).v === "[")) {
@@ -113794,7 +114033,7 @@ var Modules2 = class {
   readsRequest(def, depth = 0) {
     const known = this.reads.get(def.node);
     if (known !== void 0) return known;
-    const names22 = new Set((def.node.params ?? []).map((p2) => String(p2.name)));
+    const names32 = new Set((def.node.params ?? []).map((p2) => String(p2.name)));
     let found = false;
     this.reads.set(def.node, false);
     const walk42 = (n) => {
@@ -113804,7 +114043,7 @@ var Modules2 = class {
         return;
       }
       const node2 = n;
-      if (node2.type === "Name" && node2.id === "request" && !names22.has("request")) {
+      if (node2.type === "Name" && node2.id === "request" && !names32.has("request")) {
         found = true;
         return;
       }
@@ -114226,6 +114465,8 @@ var Project3 = class {
     this.reported = /* @__PURE__ */ new Map();
     this.work = 0;
     this.budget = ROOT_WORK2;
+    this.passes = /* @__PURE__ */ new Map();
+    this.known = /* @__PURE__ */ new Map();
     this.patterns = /* @__PURE__ */ new Map();
     this.urls = new UrlTable(() => this.contents.values());
     this.siteChecks = /* @__PURE__ */ new Map();
@@ -114238,6 +114479,25 @@ var Project3 = class {
     this.work++;
     return --this.budget > 0 && this.work <= MAX_WORK2;
   }
+  /** What the project's functions and constants mean to a condition written in this file. */
+  knownIn(file2, find = (e) => this.modules.resolve(e, file2, void 0, /* @__PURE__ */ new Map())?.fn) {
+    return {
+      fn: (e) => {
+        const d2 = find(e);
+        return d2 ? { node: d2.node, content: d2.content, known: this.knownIn(d2.file) } : void 0;
+      },
+      pattern: (name) => this.patternOf(name)
+    };
+  }
+  /** `NAME_RE` imported from a module of constants, when every file that has one by this name agrees. */
+  patternOf(name) {
+    if (!/^_?[A-Z][A-Z0-9_]+$|(?:_re|_regex|_pattern)$/.test(name)) return void 0;
+    if (!this.known.has(name)) {
+      const all = new Set([...this.contents.values()].filter((c3) => c3.includes(name)).map((c3) => constPattern2(name, c3)).filter((x3) => x3 !== void 0));
+      this.known.set(name, all.size === 1 ? [...all][0] : void 0);
+    }
+    return this.known.get(name);
+  }
   /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
   confines(content, file2, line22, steps) {
     if (this.helpers === void 0) this.helpers = pathHelpers(this.contents.values(), "py");
@@ -114245,9 +114505,9 @@ var Project3 = class {
     const lines = content.split("\n"), own2 = steps.filter((x3) => x3.file === file2 && x3.line > 0);
     const first = Math.min(line22, ...own2.map((x3) => x3.line)), last22 = Math.max(line22, ...own2.map((x3) => x3.line));
     if (own2.length && this.helpers.test(lines.slice(Math.max(0, Math.max(line22 - 60, Math.min(first, line22)) - 1), line22).join("\n"))) return true;
-    const names22 = own2.map((x3) => /^[\w$]+$/.exec(x3.text)?.[0]).filter((x3) => !!x3 && x3.length > 1);
-    if (!names22.length) return false;
-    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names22)].join("|").replace(/\$/g, "\\$")})\\b`);
+    const names32 = own2.map((x3) => /^[\w$]+$/.exec(x3.text)?.[0]).filter((x3) => !!x3 && x3.length > 1);
+    if (!names32.length) return false;
+    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names32)].join("|").replace(/\$/g, "\\$")})\\b`);
     return lines.slice(Math.max(0, first - 1), last22).some((l3) => passed.test(l3));
   }
   /** `def _allowed_base(url)`, whose body looks at the host of what it is given. */
@@ -114382,6 +114642,7 @@ var Ctx3 = class _Ctx3 {
     this.name = "";
     this.pinned = /* @__PURE__ */ new Set();
     this.matches = /* @__PURE__ */ new Map();
+    this.world = this.project.knownIn("", (e) => this.project.modules.resolve(e, this.file, this.cls, this.types)?.fn);
     this.thrown = [];
     this.texts = /* @__PURE__ */ new Map();
   }
@@ -114411,9 +114672,9 @@ var Ctx3 = class _Ctx3 {
     const env = closure.fork();
     const params = node2.params ?? [];
     const route = routeOf(node2);
-    const names22 = params.map((p2) => String(p2.name));
+    const names32 = params.map((p2) => String(p2.name));
     const decos = (node2.decorators ?? []).map((d2) => text3(d2.type === "Call" ? d2.func : d2));
-    const gql = this.depth === 0 && names22.includes("info") && /^(?:resolve_\w+|mutate)$|^\w+$/.test(String(node2.name)) && /\b(?:graphene|strawberry|ariadne)\b/.test(this.content) ? names22.indexOf("info") : -1;
+    const gql = this.depth === 0 && names32.includes("info") && /^(?:resolve_\w+|mutate)$|^\w+$/.test(String(node2.name)) && /\b(?:graphene|strawberry|ariadne)\b/.test(this.content) ? names32.indexOf("info") : -1;
     let pos = 0;
     for (const p2 of params) {
       const name = String(p2.name);
@@ -114424,21 +114685,21 @@ var Ctx3 = class _Ctx3 {
       if (p2.kind === "pos") v2 = args22[pos++] ?? kwargs.get(name) ?? loose();
       else if (p2.kind === "kwonly") v2 = kwargs.get(name) ?? loose();
       else if (p2.kind === "varargs") v2 = merge3(...args22.slice(pos));
-      else if (p2.kind === "kwargs") v2 = merge3(...[...kwargs].map(([k2, x3]) => k2 === "**" || names22.includes(k2) ? x3 : x3.map((f3) => under2(f3, k2))));
+      else if (p2.kind === "kwargs") v2 = merge3(...[...kwargs].map(([k2, x3]) => k2 === "**" || names32.includes(k2) ? x3 : x3.map((f3) => under2(f3, k2))));
       if (!v2.length && route && this.depth === 0) v2 = this.routeParam(node2, p2, route.path);
       if (!v2.length && this.depth === 0) {
-        const f3 = frameworkParam(this.name, { name, kind: String(p2.kind), index: names22.indexOf(name), names: names22 }, decos, this.content, this.cls, this.clsBases, this.project.urls);
+        const f3 = frameworkParam(this.name, { name, kind: String(p2.kind), index: names32.indexOf(name), names: names32 }, decos, this.content, this.cls, this.clsBases, this.project.urls);
         if (f3 && !NON_TEXT_TYPE.test(annText(p2.annotation))) v2 = this.framed(p2, f3);
-        else if (name === "event" && names22.length === 2 && /handler$/i.test(this.name) && /queryStringParameters|pathParameters|\bevent(?:\.get\(|\[)\s*["']body["']/.test(this.content))
+        else if (name === "event" && names32.length === 2 && /handler$/i.test(this.name) && /queryStringParameters|pathParameters|\bevent(?:\.get\(|\[)\s*["']body["']/.test(this.content))
           v2 = ["queryStringParameters", "multiValueQueryStringParameters", "pathParameters", "body", "headers", "rawPath", "rawQueryString"].map((k2) => ({ ...this.fact(p2, `event.${k2}`), field: k2 }));
       }
-      if (!v2.length && this.depth === 0 && p2.kind === "pos") v2 = this.tornadoParam(node2, p2, names22.indexOf(name) - 1);
+      if (!v2.length && this.depth === 0 && p2.kind === "pos") v2 = this.tornadoParam(node2, p2, names32.indexOf(name) - 1);
       if (!v2.length && this.depth === 0 && this.cls !== void 0 && p2.kind === "pos" && this.viewParam(node2, name, p2)) v2 = [{ ...this.fact(p2, `url parameter ${name}`), segment: true }];
-      if (!v2.length && this.depth === 0 && !this.cls && names22[0] === "request" && name !== "request" && p2.kind === "pos" && !p2.default && /(?:^|\/)views?(?:\/|[^/]*\.py$)/.test(this.file) && /\bdjango\b/.test(this.content) && !NON_TEXT_TYPE.test(annText(p2.annotation)) && !/(?:^|_)(?:id|pk)$/.test(name))
+      if (!v2.length && this.depth === 0 && !this.cls && names32[0] === "request" && name !== "request" && p2.kind === "pos" && !p2.default && /(?:^|\/)views?(?:\/|[^/]*\.py$)/.test(this.file) && /\bdjango\b/.test(this.content) && !NON_TEXT_TYPE.test(annText(p2.annotation)) && !/(?:^|_)(?:id|pk)$/.test(name))
         v2 = [{ ...this.fact(p2, `url parameter ${name}`), segment: true }];
       if (!v2.length && this.depth === 0 && isTool(node2) && !/^(?:self|cls|ctx|context)$/.test(name) && !NON_TEXT_TYPE.test(annText(p2.annotation))) v2 = [{ ...this.fact(p2, `tool argument ${name}`), tool: true }];
       if (!v2.length && this.libParams && libParam(p2)) v2 = [{ ...this.fact(p2, `parameter ${name}`), lib: true }];
-      if (!v2.length && gql >= 0 && names22.indexOf(name) > gql && !NON_TEXT_TYPE.test(annText(p2.annotation))) v2 = [this.fact(p2, `graphql arg ${name}`)];
+      if (!v2.length && gql >= 0 && names32.indexOf(name) > gql && !NON_TEXT_TYPE.test(annText(p2.annotation))) v2 = [this.fact(p2, `graphql arg ${name}`)];
       if (p2.default) v2 = merge3(v2, this.expr(p2.default, env).filter(() => false));
       env.set(name, v2.length ? withStep3(v2, this.step(p2, name)) : []);
     }
@@ -114491,15 +114752,15 @@ var Ctx3 = class _Ctx3 {
   /** `for col, v in (("a", x), ("b", y))` and `for i, v in enumerate(xs)`: what each name of the target gets. False when the loop is not one of these. */
   walkPairs(target22, over, env) {
     while (over?.type === "Paren") over = over.value;
-    const names22 = /^(?:Tuple|List)$/.test(target22?.type ?? "") ? target22.elts ?? [] : [];
-    if (!over || names22.length < 2 || names22.some((e) => e.type === "Starred")) return false;
-    if (over.type === "Call" && text3(over.func) === "enumerate" && names22.length === 2) {
+    const names32 = /^(?:Tuple|List)$/.test(target22?.type ?? "") ? target22.elts ?? [] : [];
+    if (!over || names32.length < 2 || names32.some((e) => e.type === "Starred")) return false;
+    if (over.type === "Call" && text3(over.func) === "enumerate" && names32.length === 2) {
       const list = (over.args ?? [])[0];
       if (!list || list.name || list.star) return false;
-      this.bind(names22[0], [], env);
-      if (!this.walkPairs(names22[1], list.value, env)) {
+      this.bind(names32[0], [], env);
+      if (!this.walkPairs(names32[1], list.value, env)) {
         const v2 = elements(this.expr(list.value, env), list.value);
-        this.bind(names22[1], /^(?:Tuple|List)$/.test(names22[1].type) ? v2 : pick22(v2, void 0), env);
+        this.bind(names32[1], /^(?:Tuple|List)$/.test(names32[1].type) ? v2 : pick22(v2, void 0), env);
       }
       return true;
     }
@@ -114508,8 +114769,8 @@ var Ctx3 = class _Ctx3 {
       while (r2.type === "Paren") r2 = r2.value;
       return r2;
     });
-    if (!rows.length || rows.some((r2) => !/^(?:Tuple|List)$/.test(r2.type) || r2.elts.length !== names22.length || r2.elts.some((e) => e.type === "Starred"))) return false;
-    names22.forEach((e, i) => this.bind(e, merge3(...rows.map((r2) => this.expr(r2.elts[i], env))), env));
+    if (!rows.length || rows.some((r2) => !/^(?:Tuple|List)$/.test(r2.type) || r2.elts.length !== names32.length || r2.elts.some((e) => e.type === "Starred"))) return false;
+    names32.forEach((e, i) => this.bind(e, merge3(...rows.map((r2) => this.expr(r2.elts[i], env))), env));
     return true;
   }
   bind(t2, v2, env) {
@@ -114570,22 +114831,32 @@ var Ctx3 = class _Ctx3 {
     return test;
   }
   pins(test, env) {
-    return pinsOf2(this.matched(test), text3, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length, (name) => this.project.checksSite(name));
+    return pinsOf2(this.matched(test), text3, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length, (name) => this.project.checksSite(name), this.world);
   }
-  narrow(env, names22) {
-    for (const n of names22) if (n.startsWith("path:")) {
+  /** After `check_name(name)` that raises for anything else, `name` is what it wants. */
+  asserted(call, env) {
+    const func = call.func;
+    if (!/^(?:Name|Attribute)$/.test(func?.type) || !(call.args ?? []).some((a) => env.get(text3(a.value ?? a))?.length)) return;
+    const def = this.world.fn(func);
+    if (!def || !/\braise\b/.test(def.content)) return;
+    let passes = this.project.passes.get(def.node);
+    if (!passes) this.project.passes.set(def.node, passes = provedBy2(def.node, text3, def.content, def.known).passes);
+    if (passes.length) this.narrow(env, handBack(def.node, call, passes, (e) => e?.type === "Name" ? [text3(e)] : []));
+  }
+  narrow(env, names32) {
+    for (const n of names32) if (n.startsWith("path:")) {
       const v2 = env.get(n.slice(5));
       if (v2?.length) env.set(n.slice(5), makeSafe3(v2, ["file"]));
     }
-    names22 = names22.filter((n) => !n.startsWith("path:"));
-    if (names22.length) narrow(env, names22, this.pinned, (v2) => makeSafe3(v2, ["ssrf", "redirect"]));
+    names32 = names32.filter((n) => !n.startsWith("path:"));
+    if (names32.length) narrow(env, names32, this.pinned, (v2) => makeSafe3(v2, ["ssrf", "redirect"]));
   }
   /** An expression evaluated where a condition holds. */
-  where(n, env, names22) {
-    if (!names22.length) return this.expr(n, env);
+  where(n, env, names32) {
+    if (!names32.length) return this.expr(n, env);
     const before = this.pinned, e = env.fork();
     this.pinned = new Set(before);
-    this.narrow(e, names22);
+    this.narrow(e, names32);
     const v2 = this.expr(n, e);
     this.pinned = before;
     return v2;
@@ -114612,6 +114883,7 @@ var Ctx3 = class _Ctx3 {
     switch (s.type) {
       case "ExprStmt":
         this.expr(s.value, env);
+        if (s.value?.type === "Call") this.asserted(s.value, env);
         return;
       case "Assign": {
         const v2 = this.expr(s.value, env);
@@ -114655,10 +114927,10 @@ var Ctx3 = class _Ctx3 {
         const it2 = s.iter && s.iter.type === "Name" && /^(?:ws|websocket|conn|connection|client|socket|sock)$/.test(String(s.iter.id)) && /^(?:from|import)\s+websockets\b/m.test(this.content) && /\bserve\(/.test(this.content) ? [this.fact(s, `message from ${String(s.iter.id)}`)] : elements(this.expr(s.iter, env), s.iter);
         const over = s.iter, target22 = s.target;
         const lists = over?.type === "Call" && /^(?:itertools\.)?zip(?:_longest)?$/.test(text3(over.func)) ? (over.args ?? []).filter((a) => !a.name) : [];
-        const names22 = /^(?:Tuple|List)$/.test(target22?.type ?? "") ? target22.elts ?? [] : [];
+        const names32 = /^(?:Tuple|List)$/.test(target22?.type ?? "") ? target22.elts ?? [] : [];
         if (this.walkPairs(target22, over, env)) {
-        } else if (lists.length > 1 && lists.length === names22.length && !lists.some((a) => a.star) && !names22.some((e) => e.type === "Starred"))
-          names22.forEach((e, i) => this.bind(e, elements(this.expr(lists[i].value, env), lists[i].value), env));
+        } else if (lists.length > 1 && lists.length === names32.length && !lists.some((a) => a.star) && !names32.some((e) => e.type === "Starred"))
+          names32.forEach((e, i) => this.bind(e, elements(this.expr(lists[i].value, env), lists[i].value), env));
         else this.bind(target22, it2, env);
         this.block(s.body ?? [], env);
         this.block(s.orelse ?? [], env);
@@ -115482,11 +115754,11 @@ var Ctx3 = class _Ctx3 {
     }
   }
 };
-function guardedNear2(content, line22, src, kind, from, names22 = []) {
+function guardedNear2(content, line22, src, kind, from, names32 = []) {
   const start = from && from <= line22 && line22 - from <= 600 ? from - 1 : Math.max(0, line22 - 41);
   const window2 = above(content, start, line22);
   const srcKey = /\['([^']+)'\]|\("([^"]+)"\)|\('([^']+)'\)|\["([^"]+)"\]/.exec(src)?.slice(1).find(Boolean) ?? src.split(".").pop()?.replace(/\(.*$/, "") ?? "";
-  const keys = [.../* @__PURE__ */ new Set([srcKey, ...names22.filter((n) => /^[A-Za-z_]\w{2,}$/.test(n))])];
+  const keys = [.../* @__PURE__ */ new Set([srcKey, ...names32.filter((n) => /^[A-Za-z_]\w{2,}$/.test(n))])];
   return keys.some((key) => guardedBy2(window2, key, kind, content));
 }
 function guardedBy2(window2, key, kind, content = window2) {
@@ -115552,11 +115824,11 @@ var pyTaintScanner = {
   category: "security",
   async run(ctx) {
     const project = new Project3();
-    const names22 = new Set(ctx.files.map((f3) => f3.replace(/\\/g, "/")));
+    const names32 = new Set(ctx.files.map((f3) => f3.replace(/\\/g, "/")));
     const files22 = [];
     for (const file2 of ctx.files) {
       const norm22 = file2.replace(/\\/g, "/");
-      if (!PY_FILE.test(norm22) || SKIP_PATH4.test(norm22) || devScript(norm22, names22)) continue;
+      if (!PY_FILE.test(norm22) || SKIP_PATH4.test(norm22) || devScript(norm22, names32)) continue;
       if (files22.length >= MAX_FILES4) break;
       const size = await ctx.fileSize?.(file2);
       if (size != null && size > MAX_BYTES4) continue;
@@ -117642,14 +117914,14 @@ var dependencyFuneralScanner2 = {
       return [];
     }
     const deps = pkgJson.dependencies ?? {};
-    const names3 = Object.keys(deps);
-    if (names3.length === 0) return [];
+    const names5 = Object.keys(deps);
+    if (names5.length === 0) return [];
     const issues = [];
     const used = await collectImports2(ctx);
     const toolingText = await collectToolingText2(ctx, pkgJson.scripts ?? {});
     const monorepoRoot = pkgJson.private === true && (!!pkgJson.workspaces || ctx.files.includes("pnpm-workspace.yaml"));
     const isUsed = (name) => monorepoRoot || used.has(name) || FRAMEWORK_IMPLICIT2.has(name) || toolingText.includes(name);
-    for (const name of names3) {
+    for (const name of names5) {
       if (!isUsed(name) && !name.startsWith("@types/")) {
         issues.push({
           id: `dep-unused-${name}`,
@@ -118777,7 +119049,7 @@ function escapeRe2(s) {
 }
 async function resolveVersions2(ctx, declared) {
   const resolved = /* @__PURE__ */ new Map();
-  const names3 = Object.keys(declared);
+  const names5 = Object.keys(declared);
   const fileSet = new Set(ctx.files);
   for (const lf of ["package-lock.json", "npm-shrinkwrap.json"]) {
     if (!fileSet.has(lf)) continue;
@@ -118802,7 +119074,7 @@ async function resolveVersions2(ctx, declared) {
   if (fileSet.has("pnpm-lock.yaml")) {
     const txt = await ctx.readFile("pnpm-lock.yaml");
     if (txt) {
-      for (const name of names3) {
+      for (const name of names5) {
         if (resolved.has(name)) continue;
         const re2 = new RegExp(`(?:^|\\n)\\s*['"]?/?${escapeRe2(name)}[@/](\\d+\\.\\d+\\.\\d+[^\\s:'"()]*)`);
         const m2 = txt.match(re2);
@@ -118813,7 +119085,7 @@ async function resolveVersions2(ctx, declared) {
   if (fileSet.has("yarn.lock")) {
     const txt = await ctx.readFile("yarn.lock");
     if (txt) {
-      for (const name of names3) {
+      for (const name of names5) {
         if (resolved.has(name)) continue;
         const re2 = new RegExp(
           `(?:^|\\n)"?${escapeRe2(name)}@[^\\n]*\\n(?:[^\\n]*\\n)*?\\s+version:?\\s+"?(\\d+\\.\\d+\\.\\d+[^\\s"]*)`
@@ -118823,7 +119095,7 @@ async function resolveVersions2(ctx, declared) {
       }
     }
   }
-  for (const name of names3) {
+  for (const name of names5) {
     if (resolved.has(name)) continue;
     const floor = rangeFloor2(declared[name]);
     if (floor) resolved.set(name, floor);
@@ -119406,12 +119678,12 @@ var lockfileDriftScanner2 = {
       } catch {
         pkgJson = null;
       }
-      const names3 = pkgJson ? [
+      const names5 = pkgJson ? [
         ...Object.keys(pkgJson.dependencies ?? {}),
         ...Object.keys(pkgJson.devDependencies ?? {}),
         ...Object.keys(pkgJson.optionalDependencies ?? {})
       ] : [];
-      if (names3.length > 0) {
+      if (names5.length > 0) {
         const present = LOCKFILES4.filter((f3) => fileSet.has(f3));
         const npmrc = fileSet.has(".npmrc") ? await ctx.readFile(".npmrc") ?? "" : "";
         const optedOut = /^\s*package-lock\s*=\s*false\s*$/m.test(npmrc);
@@ -119429,7 +119701,7 @@ var lockfileDriftScanner2 = {
           const lockName = present[0];
           const lockText = await ctx.readFile(lockName);
           if (lockText) {
-            for (const name of names3) {
+            for (const name of names5) {
               if (!lockText.includes(name)) {
                 issues.push({
                   id: `lockfile-drift-${name}`,
@@ -121551,8 +121823,8 @@ function scanKotlinSource2(content) {
       const outside = v2.replace(/"(?:\\.|[^"\\])*"/g, "");
       if (/^\s*[\w.]+\s*\(/.test(v2) && !/^\s*(?:request\.getParameter|call\.receiveText)\s*\(/.test(v2)) return false;
       if (/\b(?:call\.(?:parameters|request\.queryParameters)\s*\[|request\.getParameter\s*\(|call\.receiveText\s*\()/.test(outside)) return true;
-      const names3 = [...v2.matchAll(/(?<!\\)\$(?:([A-Za-z_]\w*)|\{\s*([A-Za-z_]\w*)\s*\})/g)].map((m2) => m2[1] ?? m2[2]);
-      return [...input2].some((n) => new RegExp(`\\b${n}\\b`).test(outside) || names3.includes(n));
+      const names5 = [...v2.matchAll(/(?<!\\)\$(?:([A-Za-z_]\w*)|\{\s*([A-Za-z_]\w*)\s*\})/g)].map((m2) => m2[1] ?? m2[2]);
+      return [...input2].some((n) => new RegExp(`\\b${n}\\b`).test(outside) || names5.includes(n));
     };
     const assignment = /^\s*(?:(?:val|var)\s+)?([A-Za-z_]\w*)(?:\s*:\s*[^=]+)?\s*=\s*(?!=)(.*)/.exec(code5);
     if (assignment) {
@@ -121571,9 +121843,9 @@ function scanKotlinSource2(content) {
     const command = /\bRuntime\s*\.\s*getRuntime\s*\(\s*\)\s*\.\s*exec\s*\(/.exec(executable);
     const builder = /\bProcessBuilder\s*\(/.exec(executable);
     const unknownCommand = (argument) => {
-      const names3 = [...argument.matchAll(/(?<!\\)\$(?:([A-Za-z_]\w*)|\{\s*([A-Za-z_]\w*)\s*\})/g)].map((m2) => m2[1] ?? m2[2]);
-      if (/^[A-Za-z_]\w*$/.test(argument)) names3.push(argument);
-      return names3.some((name) => !safeValues.has(name));
+      const names5 = [...argument.matchAll(/(?<!\\)\$(?:([A-Za-z_]\w*)|\{\s*([A-Za-z_]\w*)\s*\})/g)].map((m2) => m2[1] ?? m2[2]);
+      if (/^[A-Za-z_]\w*$/.test(argument)) names5.push(argument);
+      return names5.some((name) => !safeValues.has(name));
     };
     let unsafeCommand = false, uncertainCommand = false;
     if (command) {
@@ -122804,7 +123076,7 @@ function pyXmlNames2(content) {
   const lxml = /* @__PURE__ */ new Set();
   const functions = /* @__PURE__ */ new Set();
   const defused = /* @__PURE__ */ new Set();
-  const names3 = (list) => list.replace(/[()\\]/g, " ").split(",").map((n) => n.trim()).filter(Boolean).map((n) => {
+  const names5 = (list) => list.replace(/[()\\]/g, " ").split(",").map((n) => n.trim()).filter(Boolean).map((n) => {
     const [orig, alias] = n.split(/\s+as\s+/);
     return { orig: orig.trim(), bound: (alias ?? orig).trim() };
   });
@@ -122821,7 +123093,7 @@ function pyXmlNames2(content) {
   }
   for (const m2 of content.matchAll(/^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n#]+)/gm)) {
     const from = m2[1];
-    for (const { orig, bound } of names3(m2[2])) {
+    for (const { orig, bound } of names5(m2[2])) {
       if (/^defusedxml\b/.test(from)) {
         defused.add(bound);
         continue;
@@ -124637,8 +124909,8 @@ var licenseRiskScanner2 = {
     const projectClass = classifyLicense2(projectLicense);
     const prod = Object.keys(pkgJson.dependencies ?? {});
     const dev = Object.keys(pkgJson.devDependencies ?? {});
-    const names3 = [...prod, ...new Set(dev.filter((d2) => !prod.includes(d2)))];
-    if (names3.length === 0) return [];
+    const names5 = [...prod, ...new Set(dev.filter((d2) => !prod.includes(d2)))];
+    if (names5.length === 0) return [];
     const separateProcess = /* @__PURE__ */ new Set(["pm2", "@sentry/cli", "nodemon", "forever"]);
     const docsSite = /(^|[-_./])(docs?|website|site)([-_./]|$)/i.test(`${ctx.repo.name} ${pkgJson.name ?? ""}`);
     const shippedSet = new Set(docsSite ? [] : prod.filter((d2) => !separateProcess.has(d2)));
@@ -124648,7 +124920,7 @@ var licenseRiskScanner2 = {
     const ranges = { ...pkgJson.devDependencies ?? {}, ...pkgJson.dependencies ?? {} };
     const issues = [];
     let lookups = 0;
-    for (const name of names3.slice(0, 300)) {
+    for (const name of names5.slice(0, 300)) {
       if (issues.length >= MAX_ISSUES15) break;
       const scope = /^@([^/]+)\//.exec(name)?.[1]?.toLowerCase();
       if (scope && ownScopes.has(scope)) continue;
@@ -125433,7 +125705,7 @@ function neighbours2(contents) {
   return { groups, forms };
 }
 var LOGIN2 = /^(?:auth|authenticated?|authenticate\w*|login\w*|isAuth\w*|isLogged\w*|get\w*[sS]ession|get_?current\w*|getSessionUser|require_?(?:login|auth|session)|current_\w+|protect(?:ed)?|jwt\w*|loggedIn|token_required|validateRequest)$/i;
-var RIGHTS2 = /['"\s](?:can|role|permission|admin|is_?admin|authorize|superuser|ability|abilities)\b/i;
+var RIGHTS2 = /\bEnsure\w*(?:Can|Role|Permission|Admin|Owner|Member)|['"\s](?:can|role|permission|admin|is_?admin|authorize|superuser|ability|abilities)\b/i;
 var byAddress2 = (file2, src) => /security\.ya?ml$/.test(file2) && /access_control:[\s\S]*ROLE_/.test(src);
 function routesCovered2(contents) {
   let out = "";
@@ -125464,6 +125736,7 @@ ${h3.body}`);
 ${h3.body.slice(0, 1500)}`, notes = said.match(/\/\*[\s\S]*?\*\/|(?<![:'"\w])\/\/[^\n]*|(?<=^|\s)#(?!\[)[^\n]*|"{3}[\s\S]*?"{3}/g)?.join("\n") ?? "";
     if (MEANT2.test(notes) || h3.file.endsWith(".php") && covered && routed(g2.key.split("#")[1] ?? "", h3)) return false;
     if (/(?:not|n't) require (?:any )?(?:auth|login)|\bpublic endpoint\b|['"`]\/?(?:[\w-]+\/)*public\//i.test(h3.head)) return false;
+    if (/['"]\/?%\w*admin\w*%\//i.test(h3.head)) return false;
     if (OPEN2.test(h3.name) || REFUSES2.test(all) || CALLER3.test(all)) return false;
     const form = [...h3.head.matchAll(/\b(\w+Request)\s+\$/g)].map((m2) => m2[1]).filter((n) => !/^(?:Request|ServerRequest|HttpRequest|WebRequest)$/.test(n));
     return !form.some((n) => forms.get(n) ?? true) && h3.body.replace(/\s+/g, " ").length >= 60;
@@ -126361,7 +126634,12 @@ function redirectsFollowed2(engine, contents, steps, at2) {
 // ../core/src/scanners/narrow.ts
 var NOTHING3 = { yes: [], no: [] };
 var not2 = (p2) => ({ yes: p2.no, no: p2.yes });
-var both2 = (a, b3) => ({ yes: [...a.yes, ...b3.yes], no: a.no.filter((k2) => b3.no.includes(k2)) });
+function meet2(a, b3) {
+  const bare = (k2) => k2.replace(/^(?:host|site|path|vet|lead|array):/, "");
+  const weaker = (from, than) => from.filter((k2) => bare(k2) !== k2 && than.includes(bare(k2)));
+  return [.../* @__PURE__ */ new Set([...a.filter((k2) => b3.includes(k2)), ...weaker(a, b3), ...weaker(b3, a)])];
+}
+var both2 = (a, b3) => ({ yes: [...a.yes, ...b3.yes], no: meet2(a.no, b3.no) });
 var either2 = (a, b3) => not2(both2(not2(a), not2(b3)));
 var NARROW_RE2 = /^\^(?!.*(?:\.[*+{]|\[\^|\\[SDW]|\(\?s\))).*(?:\$|\\[Zz])$/;
 function isNarrow2(pattern3) {
@@ -126410,8 +126688,8 @@ var pin2 = (name) => {
   const host3 = HOST_PART2.exec(name);
   return host3 ? [name, `host:${host3[1]}`] : HOST_NAME2.test(name) ? [name, `host:${name}`] : [name];
 };
-function narrow2(env, names3, members2, siteKnown) {
-  for (const n of names3) {
+function narrow2(env, names5, members2, siteKnown) {
+  for (const n of names5) {
     if (!n.startsWith("host:")) continue;
     const of = n.slice(5);
     const srcs = new Set((env.get(of) ?? []).map((f3) => f3.src));
@@ -126421,7 +126699,7 @@ function narrow2(env, names3, members2, siteKnown) {
     }
     for (const [k2, v2] of env) if (v2.some((f3) => srcs.has(f3.src))) env.set(k2, v2.flatMap((f3) => srcs.has(f3.src) ? siteKnown([f3]) : [f3]));
   }
-  for (const n of names3) {
+  for (const n of names5) {
     if (n.startsWith("host:")) continue;
     if (env.has(n)) env.set(n, []);
     else if (/[.[]/.test(n)) members2.add(n);
@@ -127683,6 +127961,7 @@ function take2(v2, key) {
   const k2 = key?.toLowerCase();
   const out = [];
   for (const f3 of v2) {
+    if (k2 !== void 0 && f3.held?.has(k2)) continue;
     if (f3.at !== void 0) {
       const [head, ...rest] = f3.at.split(SEP2);
       if (k2 === void 0 ? !head.startsWith("->") : head === k2 || head === OUR_KEY2 || head === `->${k2}`) out.push({ ...f3, at: rest.length ? rest.join(SEP2) : void 0 });
@@ -127785,7 +128064,7 @@ function onlyFrom2(v2) {
   return out;
 }
 function namesRead2(ast) {
-  const names3 = /* @__PURE__ */ new Set(["this"]), targets = [], stack = [ast];
+  const names5 = /* @__PURE__ */ new Set(["this"]), targets = [], stack = [ast];
   while (stack.length) {
     const n = stack.pop();
     if (Array.isArray(n)) {
@@ -127795,14 +128074,14 @@ function namesRead2(ast) {
     if (n.kind === "function" || n.kind === "class" || n.kind === "trait" || n.kind === "interface") continue;
     if (n.kind === "variable") {
       if (typeof n.name !== "string" || n.name === "GLOBALS") return null;
-      names3.add(n.name.toLowerCase());
+      names5.add(n.name.toLowerCase());
     }
     if (n.kind === "call" && /^(?:extract|compact|parse_str|get_defined_vars)$/.test(lower4(nameOf3(n.what)))) return null;
     if (n.kind === "eval") return null;
     if (n.kind === "include") targets.push(n.target);
     for (const k2 in n) if (k2 !== "loc" && n[k2] && typeof n[k2] === "object") stack.push(n[k2]);
   }
-  return { names: names3, targets };
+  return { names: names5, targets };
 }
 var FactIds2 = class {
   constructor() {
@@ -127895,7 +128174,7 @@ function literalText2(n) {
   if (n.kind === "bin" && n.type === ".") return literalText2(n.left) + " " + literalText2(n.right);
   return "";
 }
-var VETS2 = /^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:is|has)_?(?:[Pp]ath|[Ff]ile|[Dd]ir|[Uu]rl|[Hh]ost|[Nn]ame)_?(?:[Ii]n|[Ww]ithin|[Ii]nside|[Uu]nder)(?:[A-Z_]\w*)?$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/;
+var VETS2 = /^is_?[Ss]ame_?(?:[Ss]ite|[Hh]ost|[Oo]rigin|[Dd]omain)$|^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:is|has)_?(?:[Pp]ath|[Ff]ile|[Dd]ir|[Uu]rl|[Hh]ost|[Nn]ame)_?(?:[Ii]n|[Ww]ithin|[Ii]nside|[Uu]nder)(?:[A-Z_]\w*)?$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/;
 function startsInFolder2(n) {
   if (leadingLiteral2(n).includes("/")) return true;
   let first = n;
@@ -128470,7 +128749,17 @@ var Project4 = class {
   returnedArray(cls, method) {
     const d2 = cls ? this.methodOf(cls, method) : null;
     const ret = (d2?.node.body?.children ?? []).filter((c3) => c3?.kind === "return");
-    return ret?.length === 1 && ret[0].expr?.kind === "array" ? ret[0].expr : null;
+    const of = (e2) => {
+      if (e2?.kind === "array") return e2;
+      if (e2?.kind === "variable") {
+        const set2 = (d2.node.body.children ?? []).map((c3) => c3?.kind === "expressionstatement" ? c3.expression : null).filter((x3) => x3?.kind === "assign" && x3.left?.kind === "variable" && x3.left.name === e2.name);
+        return set2.length === 1 && set2[0].operator === "=" && set2[0].right?.kind === "array" ? set2[0].right : null;
+      }
+      return null;
+    };
+    const e = ret?.length === 1 ? ret[0].expr : null;
+    const first = e?.kind === "call" && lower4(nameOf3(e.what)) === "array_merge" ? of(e.arguments?.[0]) : null;
+    return e ? first ? { ...first, partial: true } : of(e) : null;
   }
   summary(def) {
     if (def.summary) return def.summary;
@@ -128836,11 +129125,11 @@ var Ctx4 = class _Ctx4 {
     }
     if (test.kind === "bin" && (test.type === "&&" || test.type === "and")) {
       const l3 = this.guards(test.left), r2 = this.guards(test.right);
-      return { whenTrue: [...l3.whenTrue, ...r2.whenTrue], whenFalse: l3.whenFalse.filter((k2) => r2.whenFalse.includes(k2)) };
+      return { whenTrue: [...l3.whenTrue, ...r2.whenTrue], whenFalse: meet2(l3.whenFalse, r2.whenFalse) };
     }
     if (test.kind === "bin" && (test.type === "||" || test.type === "or")) {
       const l3 = this.guards(test.left), r2 = this.guards(test.right);
-      return { whenTrue: l3.whenTrue.filter((k2) => r2.whenTrue.includes(k2)), whenFalse: [...l3.whenFalse, ...r2.whenFalse] };
+      return { whenTrue: meet2(l3.whenTrue, r2.whenTrue), whenFalse: [...l3.whenFalse, ...r2.whenFalse] };
     }
     if (test.kind === "bin" && ["===", "==", "!==", "!=", "<>"].includes(test.type)) {
       const negated = test.type.startsWith("!") || test.type === "<>";
@@ -128852,6 +129141,7 @@ var Ctx4 = class _Ctx4 {
         const known = [pinned, ...this.siteOf(pinned, test)];
         return negated ? { whenTrue: [], whenFalse: known } : { whenTrue: known, whenFalse: [] };
       }
+      if (pinned && (pinnedLit?.kind === "nullkeyword" || pinnedLit?.kind === "string") && !/^_/.test(pinned)) return negated ? { whenTrue: [], whenFalse: [pinned] } : { whenTrue: [pinned], whenFalse: [] };
       if (call?.kind === "call" && /^(?:strpos|stripos|mb_strpos)$/.test(lower4(nameOf3(call.what))) && other?.kind === "number" && Number(other.value) === 0) {
         const k2 = this.startPin(call.arguments ?? [], test);
         if (k2) return negated ? { whenTrue: [], whenFalse: [k2] } : { whenTrue: [k2], whenFalse: [] };
@@ -128891,6 +129181,10 @@ var Ctx4 = class _Ctx4 {
       const k2 = keyOf2(this.unwrap(test.arguments[0]));
       if (k2) return { whenTrue: [k2], whenFalse: [] };
     }
+    if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "variable") {
+      const k2 = keyOf2(test.variables[0]);
+      return { whenTrue: [], whenFalse: k2 ? [k2] : [] };
+    }
     if (test.kind === "isset" && test.variables?.length > 1) return { whenTrue: test.variables.flatMap((v2) => this.guards({ ...test, variables: [v2] }).whenTrue), whenFalse: [] };
     if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "offsetlookup") {
       const at2 = test.variables[0];
@@ -128912,8 +129206,8 @@ var Ctx4 = class _Ctx4 {
       if (ks2.length) return { whenTrue: ks2.flatMap((k2) => [`path:${k2}`, `vet:${k2}`]), whenFalse: [] };
     }
     if (test.kind === "call" && VETS2.test(nameOf3(test.what?.offset ?? test.what)) && !VALIDATORS2.has(lower4(nameOf3(test.what)))) {
-      const k2 = (test.arguments ?? []).map((a) => keyOf2(this.unwrap(a))).find((x3) => x3);
-      if (k2) return { whenTrue: [`vet:${k2}`], whenFalse: [] };
+      const ks2 = (test.arguments ?? []).map((a) => keyOf2(this.unwrap(a))).filter((x3) => !!x3);
+      if (ks2.length) return { whenTrue: ks2.map((k2) => `vet:${k2}`), whenFalse: [] };
     }
     if (test.kind === "call") {
       const fn2 = lower4(nameOf3(test.what));
@@ -128985,14 +129279,14 @@ var Ctx4 = class _Ctx4 {
     if (own2) own2.add(key);
     else this.parts.set(root, /* @__PURE__ */ new Set([key]));
   }
-  validate(env, names3) {
-    const all = names3.filter((n) => !/^(?:path|site|vet|lead|array):/.test(n));
-    for (const n of names3) {
+  validate(env, names5) {
+    const all = names5.filter((n) => !/^(?:path|site|vet|lead|array):/.test(n));
+    for (const n of names5) {
       const part = /^(path|site|vet|lead|array):(.*)$/.exec(n);
       const v2 = part && env.get(part[2]);
       if (v2) env.set(part[2], part[1] === "array" ? makeSafe4(v2.filter((f3) => f3.at !== void 0 || !f3.safe.has("scalar")), ["array"]) : part[1] === "vet" ? makeSafe4(v2, ["vetted"]) : part[1] === "site" ? makeSafe4(v2, ["ssrf", "redirect", "file"]) : part[1] === "lead" ? makeSafe4(v2, ["ssrf", "redirect"]) : v2.map((f3) => ({ ...f3, noClimb: true })));
     }
-    for (const n of names3) {
+    for (const n of names5) {
       let a = this.aliases.get(n);
       for (let i = 0; a && i < 3; i++, a = this.aliases.get(a)) all.push(a);
     }
@@ -129149,6 +129443,7 @@ var Ctx4 = class _Ctx4 {
     const ctx = new _Ctx4(this.project, this.file, this.content, { returns: [], sinks: this.summary?.sinks ?? [] });
     ctx.cls = this.cls;
     ctx.guarded = this.guarded;
+    ctx.checkedInput = this.checkedInput;
     let out;
     if (fn2.kind === "arrowfunc") out = ctx.expr(fn2.body, inner);
     else {
@@ -129219,8 +129514,8 @@ var Ctx4 = class _Ctx4 {
   }
   /** `$list[key] = v`: the value sits under its key; what the key itself is made of is a name in the list, not a value's. */
   under(v2, offset, env) {
-    const k2 = litKey2(offset), names3 = k2 === null && offset ? this.expr(offset, env) : [];
-    return names3.length ? merge4(put2(v2, OUR_KEY2), v2.length ? flat3(names3) : []) : put2(v2, k2 ?? OUR_KEY2);
+    const k2 = litKey2(offset), names5 = k2 === null && offset ? this.expr(offset, env) : [];
+    return names5.length ? merge4(put2(v2, OUR_KEY2), v2.length ? flat3(names5) : []) : put2(v2, k2 ?? OUR_KEY2);
   }
   /** Request data in `n`, after evaluating any sinks inside it. */
   expr(n, env) {
@@ -129352,9 +129647,9 @@ var Ctx4 = class _Ctx4 {
       case "ternary": {
         this.expr(n.test, env);
         const { whenTrue, whenFalse } = this.guards(n.test);
-        const where = (e, names3) => {
-          if (!names3.length) return this.expr(e, env);
-          const arm = this.validate(cloneEnv2(env), names3);
+        const where = (e, names5) => {
+          if (!names5.length) return this.expr(e, env);
+          const arm = this.validate(cloneEnv2(env), names5);
           if (!assignedIn2(e).length) return this.expr(e, arm);
           const start = cloneEnv2(arm), v2 = this.expr(e, arm);
           for (const [k2, x3] of arm.delta(start) ?? []) if (x3) env.set(k2, merge4(env.get(k2) ?? [], x3));
@@ -129483,6 +129778,7 @@ var Ctx4 = class _Ctx4 {
         if (n.kind === "arrowfunc") for (const [k2, v2] of env) inner.set(k2, v2);
         for (const [i, v2] of (this.project.routeClosures.get(n) ?? []).entries()) if (v2.length) inner.set(lower4(String(n.arguments?.[i]?.name?.name ?? n.arguments?.[i]?.name ?? "")), v2);
         const ctx = new _Ctx4(this.project, this.file, this.content, null);
+        ctx.checkedInput = this.checkedInput;
         if (n.kind === "arrowfunc") ctx.expr(n.body, inner);
         else ctx.block(n.body?.children ?? [], inner);
         return [];
@@ -129611,6 +129907,12 @@ var Ctx4 = class _Ctx4 {
     }
     return false;
   }
+  /** Symfony: `->add('name', TextType::class, ['constraints' => [new Assert\\Regex(…)]])` in the function that reads the form. */
+  constrained(field, at2) {
+    if (!field) return false;
+    const own2 = this.content.slice(Math.max(0, this.content.lastIndexOf("function ", at2)), at2), add = own2.search(new RegExp(`->add\\(\\s*['"]${field.replace(/\W/g, "\\$&")}['"]`));
+    return add >= 0 && /\bnew\s+(?:\w+\\)*(?:Regex|Choice|Uuid|Ulid|Ip|Type|Date|Range|Positive|Digits)\s*\(/.test(own2.slice(add + 5).split(/->(?:add|getForm)\(/)[0]);
+  }
   /** Whether this function checks the type of an uploaded file (Laravel rules here or in its form request, or by hand). */
   checksUpload(at2) {
     const end = at2?.loc?.start?.offset ?? 0;
@@ -129618,9 +129920,19 @@ var Ctx4 = class _Ctx4 {
     const rules = /mimes:|mimetypes:|extensions:|['"|]image['"|]|File::(?:types|image)|Rule::(?:file|imageFile)|(?:allowed|valid|white|permitted|accepted|supported)\w*(?:ext|type|mime)|(?:ext|type|mime)\w*(?:allowed|valid)|in_array\s*\([^;]*ext/i;
     if (rules.test(this.content.slice(start, end))) return true;
     const form = /function\s+\w+\s*\([^)]*?\b(\w+Request)\s+\$/.exec(this.content.slice(start, start + 600))?.[1];
-    if (!form || /^(?:Http|Server|Symfony)?Request$/.test(form)) return false;
-    const info = this.project.methodOf(shortName2(form), "rules");
-    return !info || rules.test(info.content);
+    const held = (name) => {
+      const info = this.project.methodOf(shortName2(name), "rules");
+      return !info || rules.test(info.content);
+    };
+    if (form) return !/^(?:Http|Server|Symfony)?Request$/.test(form) && held(form);
+    const cls = /\bRequest\b/.test(this.content) ? void 0 : /\bclass\s+(\w+)/.exec(this.content)?.[1];
+    if (!cls) return false;
+    const users = this.project.allFiles().filter((f3) => f3.content !== this.content && new RegExp(`\\b${cls}(?:\\s+\\$|::)|new\\s+${cls}\\b`).test(f3.content));
+    const forms = (c3) => [...c3.matchAll(new RegExp(`function\\s+\\w+\\s*\\(([^)]*\\b${cls}\\s+\\$[^)]*)\\)`, "g"))].map((m2) => /\b(\w+Request)\s+\$/.exec(m2[1])?.[1]);
+    return users.length > 0 && users.every((u2) => {
+      const fs4 = forms(u2.content);
+      return fs4.length > 0 && fs4.every((f3) => !!f3 && held(f3));
+    });
   }
   args(n, env) {
     this.currentEnv = env;
@@ -129681,6 +129993,10 @@ var Ctx4 = class _Ctx4 {
         }
         const fact = (at2) => ({ src: label2, safe: /* @__PURE__ */ new Set(), steps: [{ line: line3, text: label2, file: this.file }], weak: false, ...at2 === void 0 ? {} : { at: at2 } });
         if (own2?.kind !== "array") return /validate/.test(method) || method === "safe" ? [fact()] : [];
+        if (own2.partial) {
+          const held = this.rulesOf(own2).filter(([, r2]) => ruleHolds2(r2)).map(([k2]) => k2);
+          return held.length ? [{ ...fact(), held: new Set(held.map((k2) => k2.toLowerCase())) }] : [fact()];
+        }
         return this.rulesOf(own2).flatMap(([key, rules]) => /[.*]/.test(key) || TYPED_RULE2.test(rules) || ruleHolds2(rules) ? [] : [fact(key)]);
       }
       if (recv === "$request" && argNodes[0]?.kind === "string" && this.checked(String(argNodes[0].value), what.what)) return [];
@@ -129689,7 +130005,8 @@ var Ctx4 = class _Ctx4 {
         const label2 = `${recv}->${nameOf3(what.offset)}(${argNodes[0]?.kind === "string" ? `'${argNodes[0].value}'` : ""})`;
         if (method === "variable" && argNodes[1]?.kind === "number") return [];
         if (method.startsWith("get_") && argNodes[1]?.kind === "string" && argNodes[1].value === "session") return [];
-        return [{ src: label2, safe: new Set(/^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line: line3, text: label2, file: this.file }], weak: fw.weak }];
+        const vetted = method === "getdata" && this.constrained(literalText2(what.what?.arguments?.[0]), Number(n.loc?.start?.offset ?? 0));
+        return [{ src: label2, safe: new Set(vetted ? ["vetted"] : /^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line: line3, text: label2, file: this.file }], weak: fw.weak }];
       }
       if (/request(?:\(\))?->attributes$/i.test(recv) && /\bIlluminate\\/.test(this.content)) return [];
       if (SOURCE_METHODS2.has(method) && REQUEST_RECEIVER2.test(recv) && !(recv === "$request" && /\$request\s*=\s*\\?(?:Illuminate\\Support\\Facades\\)?Http::/.test(this.content)) && !(/->files$/i.test(recv) && !/req/i.test(recv))) {
@@ -129909,8 +130226,8 @@ var Ctx4 = class _Ctx4 {
     }
     if (/^(?:view|render_template|render)$/.test(fn2) && argNodes[0]?.kind === "string" && args3[1]?.length) this.view(String(argNodes[0].value), args3[1], argNodes[1], n, `${fn2}('${argNodes[0].value}')`);
     if (fn2 === "compact") {
-      const names3 = argNodes.map((a) => a?.kind === "string" ? String(a.value).toLowerCase() : "").filter(Boolean);
-      return withStep4(merge4(...names3.map((x3) => put2(env.get(x3) ?? [], x3))), here);
+      const names5 = argNodes.map((a) => a?.kind === "string" ? String(a.value).toLowerCase() : "").filter(Boolean);
+      return withStep4(merge4(...names5.map((x3) => put2(env.get(x3) ?? [], x3))), here);
     }
     if (fn2 === "extract" && args3[0]?.length) {
       const known = args3[0].filter((f3) => f3.at !== void 0);
@@ -131121,26 +131438,26 @@ function above2(content, start, line3) {
 
 // ../core/src/scanners/path-helpers.ts
 var PY_CHECK2 = /os\.path\.commonpath|commonprefix|is_relative_to\s*\(|\.relative_to\s*\(|\.startswith\s*\([^)\n]*(?:\bsep\b|['"][/\\]{1,2}['"])/;
-var JS_CHECK2 = /path\.relative\s*\(|\.startsWith\s*\([^;\n]*(?:\bsep\b|['"`][/\\]{1,2}['"`]|\/`)/;
+var JS_CHECK2 = /path\.relative\s*\(|\b\w+\s*\+\s*(?:path\.)?sep\b[^]{0,300}\.startsWith\s*\(\s*\w+\s*\)|\.startsWith\s*\([^;\n]*(?:\bsep\b|['"`][/\\]{1,2}['"`]|\/`)/;
 var PY_DEF2 = /^([ \t]*)(?:async[ \t]+)?def[ \t]+(\w+)[ \t]*\([^)]*\)[^:\n]*:[^\n]*\n((?:\1[ \t]+[^\n]*\n|[ \t]*\r?\n){1,40})/gm;
 var JS_DEF2 = /(?:function\s+(\w+)\s*\([^)]*\)[^{;]{0,80}\{|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:function\s*)?\([^)]*\)[^{;=]{0,80}(?:=>\s*)?\{?|^\s+(?:(?:private|public|protected|static|async)\s+)*(\w+)\s*\([^)]*\)[^{;]{0,80}\{)/gm;
 function pathHelpers2(contents, lang) {
-  const names3 = /* @__PURE__ */ new Set();
+  const names5 = /* @__PURE__ */ new Set();
   for (const text7 of contents) {
     if (!(lang === "py" ? PY_CHECK2 : JS_CHECK2).test(text7)) continue;
     if (lang === "py") {
-      for (const m2 of text7.matchAll(PY_DEF2)) if (PY_CHECK2.test(m2[3]) && /\breturn\b|\braise\b/.test(m2[3]) && !/\bopen\s*\(|@\w+\.(?:route|get|post)/.test(m2[3])) names3.add(m2[2]);
+      for (const m2 of text7.matchAll(PY_DEF2)) if (PY_CHECK2.test(m2[3]) && /\breturn\b|\braise\b/.test(m2[3]) && !/\bopen\s*\(|@\w+\.(?:route|get|post)/.test(m2[3])) names5.add(m2[2]);
     } else {
       for (const m2 of text7.matchAll(JS_DEF2)) {
         const name = m2[1] ?? m2[2] ?? m2[3];
         if (!name || /^(?:if|for|while|switch|catch|function)$/.test(name)) continue;
         const from = (m2.index ?? 0) + m2[0].length;
         const body = text7.slice(from, from + 900).split(/\n(?:\}|\s{0,2}\}\s*\n)/)[0];
-        if (JS_CHECK2.test(body) && /\breturn\b|\bthrow\b|=>\s*$/.test(m2[0] + body) && !/\b(?:readFile|createReadStream|sendFile|writeFile|unlink|rm)\w*\s*\(/.test(body)) names3.add(name);
+        if (JS_CHECK2.test(body) && /\breturn\b|\bthrow\b|=>\s*$/.test(m2[0] + body) && !/\b(?:readFile|createReadStream|sendFile|writeFile|unlink|rm)\w*\s*\(/.test(body)) names5.add(name);
       }
     }
   }
-  const usable = [...names3].filter((n) => n.length > 3);
+  const usable = [...names5].filter((n) => n.length > 3);
   return usable.length ? new RegExp(`\\b(?:${usable.join("|")})\\s*\\(`) : null;
 }
 
@@ -132495,7 +132812,16 @@ var import_parser4 = __toESM(require_lib3(), 1);
 // ../core/src/scanners/js-taint/narrow.ts
 function constPattern3(name, content) {
   const m2 = new RegExp(`\\b${name.replace(/\W/g, "\\$&")}\\s*(?::\\s*RegExp\\s*)?=\\s*/((?:[^/\\\\\\n[]|\\\\.|\\[(?:[^\\]\\\\\\n]|\\\\.)*\\])+)/([a-z]*)`).exec(content);
-  return m2 ? m2[1] + (m2[2].includes("m") ? "m" : "") : void 0;
+  if (m2) return m2[1] + (m2[2].includes("m") ? "m" : "");
+  const made = new RegExp(`\\b${name.replace(/\W/g, "\\$&")}\\s*(?::\\s*RegExp\\s*)?=\\s*new\\s+RegExp\\(\\s*(["'\`])((?:(?!\\1)[^\\\\\\n]|\\\\.)+)\\1\\s*\\)`).exec(content);
+  if (!made) return void 0;
+  let whole3 = true;
+  const filled = made[2].replace(/\$\{(\w+)\}/g, (_3, k2) => {
+    const v2 = made[1] === "`" ? new RegExp(`\\bconst\\s+${k2}\\s*=\\s*(["'\`])((?:(?!\\1)[^\\\\\\n$]|\\\\.)+)\\1`).exec(content)?.[2] : void 0;
+    if (v2 === void 0) whole3 = false;
+    return v2 ?? "";
+  });
+  return whole3 && !filled.includes("${") ? filled.replace(/\\\\/g, "\\") : void 0;
 }
 var LITERAL2 = /^(?:StringLiteral|NumericLiteral)$/;
 var strip3 = (n) => {
@@ -132512,6 +132838,75 @@ function answer2(fn2) {
   if (body?.type !== "BlockStatement") return body;
   const only = body.body ?? [];
   return only.length === 1 && only[0].type === "ReturnStatement" ? only[0].argument : void 0;
+}
+var names3 = (fn2) => (fn2.params ?? []).map((p2) => {
+  const id = p2.type === "AssignmentPattern" ? p2.left : p2;
+  return id.type === "Identifier" ? String(id.name) : "";
+});
+var leavesWith2 = (n) => {
+  const l3 = n?.type === "BlockStatement" ? n.body.at(-1) : n;
+  return l3 && /^(?:Return|Throw)Statement$/.test(String(l3.type)) ? l3 : void 0;
+};
+function provedBy3(fn2, text7, content, fnOf, depth) {
+  if (fn2.body?.type !== "BlockStatement") return [];
+  const ways = [], from = /* @__PURE__ */ new Map();
+  const pins = (n) => pinsOf3(n, text7, content, fnOf, depth + 1);
+  const says = (n) => {
+    n = strip3(n);
+    return !n || n.type === "NullLiteral" || n.type === "Identifier" && n.name === "undefined" || n.type === "BooleanLiteral" && !n.value ? "no" : n.type === "BooleanLiteral" ? "yes" : "maybe";
+  };
+  const way = (known, n) => {
+    const s = says(n);
+    if (s !== "no") ways.push(s === "yes" ? known : [...known, ...pins(n).yes]);
+  };
+  const read = (stmts, known) => {
+    for (const s of stmts) {
+      if (s.type === "ReturnStatement") {
+        way(known, s.argument);
+        return null;
+      }
+      if (s.type === "ThrowStatement") return null;
+      if (s.type === "VariableDeclaration") {
+        for (const d2 of s.declarations ?? []) {
+          const init = strip3(d2.init), id = d2.id;
+          if (id?.type !== "Identifier" || !init) continue;
+          const arg = init.type === "NewExpression" && text7(init.callee) === "URL" || init.type === "CallExpression" && text7(init.callee) === "String" ? strip3((init.arguments ?? [])[0]) : init.type === "CallExpression" && init.callee?.type === "MemberExpression" && !(init.arguments ?? []).length && /\.(?:trim|toLowerCase|toUpperCase|toString)$/.test(text7(init.callee)) ? strip3(init.callee.object) : init;
+          if (arg?.type === "Identifier") from.set(String(id.name), String(arg.name));
+        }
+        continue;
+      }
+      if (s.type === "IfStatement") {
+        const p2 = pins(s.test), then = s.consequent, other = s.alternate;
+        if (other || !leavesWith2(then)) {
+          if (/\breturn\b/.test(content.slice(Number(s.start), Number(s.end)))) return false;
+          continue;
+        }
+        if (read(then.type === "BlockStatement" ? then.body : [then], [...known, ...p2.yes]) === false) return false;
+        known = [...known, ...p2.no];
+        continue;
+      }
+      if (s.type === "TryStatement") {
+        const caught = s.handler?.body?.body;
+        if (caught && read(caught, known) === false || s.finalizer) return false;
+        const after5 = read(s.block.body ?? [], known);
+        if (after5 === false || after5 === null) return after5;
+        known = leavesWith2({ type: "BlockStatement", body: caught ?? [] }) ? after5 : known;
+        continue;
+      }
+      if (s.type === "ExpressionStatement" && !/^AssignmentExpression$/.test(String(s.expression.type))) continue;
+      return false;
+    }
+    return known;
+  };
+  if (read(fn2.body.body ?? [], []) === false || !ways.length) return [];
+  const own2 = names3(fn2);
+  const back = (k2) => {
+    const m2 = /^(host:|path:)?(.*)$/.exec(k2);
+    let n = m2[2];
+    for (let i = 0; i < 4 && from.has(n) && !own2.includes(n); i++) n = from.get(n);
+    return own2.includes(n) ? [(m2[1] ?? "") + n] : [];
+  };
+  return ways.map((w2) => w2.flatMap(back)).reduce((a, b3) => meet2(a, b3));
 }
 function assertedParams2(fn2, text7, content, fnOf) {
   const params = (fn2.params ?? []).map((p2) => p2.type === "Identifier" ? String(p2.name) : "");
@@ -132553,7 +132948,7 @@ function findsDots2(pattern3) {
 }
 var last2 = (name) => name.split(".").pop().replace(/\$/g, "\\$");
 var isMap2 = (name, content) => !!name && new RegExp(`(?:^|[^\\w$])${last2(name)}\\??\\s*(?:[:=]\\s*(?:new\\s+|Readonly)?Map\\b|:[^=\\n]*=\\s*new\\s+Map\\b)`, "m").test(content);
-function pinsOf3(test, text7, content, fnOf) {
+function pinsOf3(test, text7, content, fnOf, depth = 0) {
   const n = strip3(test);
   if (!n) return NOTHING3;
   const subject = (e) => {
@@ -132609,9 +133004,12 @@ function pinsOf3(test, text7, content, fnOf) {
     const found = at2 && /^([\w$.()]+)\.find\(\s*\(?(\w+)\)?\s*=>\s*\2\.\w+\s*===\s*([\w$.]+)\s*\)$/.exec(at2[1].trim());
     if (found && !/\b(?:req|request|body|query|params|input|payload|ctx)\b/.test(found[1])) return { yes: pin2(found[3]), no: [] };
   }
-  if (n.type === "UnaryExpression" && n.operator === "!") return not2(pinsOf3(n.argument, text7, content, fnOf));
+  const named = n.type === "Identifier" && depth < 4 ? fnOf?.cond?.(n) : void 0;
+  if (named) return pinsOf3(named, text7, content, fnOf, depth + 1);
+  if (/^(?:Identifier|(?:Optional)?MemberExpression)$/.test(String(n.type))) return { yes: [], no: subject(n).filter((k2) => !k2.startsWith("host:")) };
+  if (n.type === "UnaryExpression" && n.operator === "!") return not2(pinsOf3(n.argument, text7, content, fnOf, depth));
   if (n.type === "LogicalExpression" && n.operator !== "??") {
-    const l3 = pinsOf3(n.left, text7, content, fnOf), r2 = pinsOf3(n.right, text7, content, fnOf);
+    const l3 = pinsOf3(n.left, text7, content, fnOf, depth), r2 = pinsOf3(n.right, text7, content, fnOf, depth);
     return n.operator === "&&" ? both2(l3, r2) : either2(l3, r2);
   }
   if (n.type === "BinaryExpression") {
@@ -132623,24 +133021,30 @@ function pinsOf3(test, text7, content, fnOf) {
         return op[0] === "!" ? { yes: [], no: yes } : { yes, no: [] };
       }
       if (strip3(r2)?.type === "UnaryExpression" && lt2?.type === "CallExpression" && /\.indexOf$/.test(text7(lt2.callee)) && list(lt2.callee.object)) {
-        const names4 = subject(lt2.arguments?.[0]);
-        return op[0] === "!" ? { yes: names4, no: [] } : { yes: [], no: names4 };
+        const names6 = subject(lt2.arguments?.[0]);
+        return op[0] === "!" ? { yes: names6, no: [] } : { yes: [], no: names6 };
       }
       const got = strip3(l3);
       if (/^(?:Optional)?MemberExpression$/.test(String(got?.type)) && got.computed && got.property?.value === 0) {
         const c3 = strip3(got.object), re2 = c3?.type === "CallExpression" && /\.exec$/.test(text7(c3.callee)) ? strip3(c3.callee.object) : void 0;
         const arg = (c3?.arguments ?? [])[0];
-        const pattern3 = re2?.type === "RegExpLiteral" ? String(re2.pattern) : re2?.type === "Identifier" ? constPattern3(String(re2.name), content) : void 0;
+        const pattern3 = re2?.type === "RegExpLiteral" ? String(re2.pattern) : re2?.type === "Identifier" ? constPattern3(String(re2.name), content) ?? fnOf?.pattern?.(String(re2.name)) : void 0;
         if (pattern3 && arg?.type === "Identifier" && text7(arg) === text7(r2) && isNarrow2(`^(?:${pattern3.replace(/^\^|\$$/g, "")})$`)) return op[0] === "!" ? { yes: [], no: subject(arg) } : { yes: subject(arg), no: [] };
       }
       if (lt2?.type === "CallExpression" && /\.indexOf$/.test(text7(lt2.callee)) && isDots((lt2.arguments ?? [])[0]) && strip3(r2)?.type === "UnaryExpression") {
-        const names4 = dotless(lt2.callee.object);
-        return op[0] === "!" ? { yes: [], no: names4 } : { yes: names4, no: [] };
+        const names6 = dotless(lt2.callee.object);
+        return op[0] === "!" ? { yes: [], no: names6 } : { yes: names6, no: [] };
       }
       for (const [a, b3] of [[l3, r2], [r2, l3]].map((x3) => x3.map(strip3))) if (a?.type === "CallExpression" && /(?:^|\.)basename$/.test(text7(a.callee)) && text7((a.arguments ?? [])[0]) === text7(b3))
         return op[0] === "!" ? { yes: [], no: dotless(b3) } : { yes: dotless(b3), no: [] };
-      const names3 = known(r2) ? subject(l3) : known(l3) ? subject(r2) : [];
-      return op[0] === "!" ? { yes: [], no: names3 } : { yes: names3, no: [] };
+      const sender = [l3, r2].map((x3) => /^(\w+)\.origin$/.exec(text7(strip3(x3)))?.[1]).find((x3) => x3 && /^(?:e|ev|evt|event|msg|message)$/.test(x3));
+      if (sender && ![l3, r2].some((x3) => /^(?:NullLiteral|StringLiteral)$/.test(String(strip3(x3)?.type)) && !/^https?:/.test(String(strip3(x3)?.value ?? "")))) return op[0] === "!" ? { yes: [], no: [`${sender}.data`] } : { yes: [`${sender}.data`], no: [] };
+      const none = (e) => {
+        e = strip3(e);
+        return e?.type === "NullLiteral" || e?.type === "Identifier" && e.name === "undefined" || e?.type === "StringLiteral" && e.value === "";
+      };
+      const names5 = known(r2) ? subject(l3) : known(l3) ? subject(r2) : none(r2) ? subject(l3).filter((k2) => !k2.startsWith("host:")) : [];
+      return op[0] === "!" ? { yes: [], no: names5 } : { yes: names5, no: [] };
     }
     const found = strip3(l3);
     if (/^>=?$/.test(op) && found?.type === "CallExpression" && /\.indexOf$/.test(text7(found.callee)) && isDots((found.arguments ?? [])[0])) return { yes: [], no: dotless(found.callee.object) };
@@ -132671,24 +133075,26 @@ function pinsOf3(test, text7, content, fnOf) {
   if (method === "hasOwnProperty" && args3.length === 1 && list(on2)) return { yes: subject(args3[0]), no: [] };
   if (method === "test" && args3.length === 1 || method === "match" && args3.length === 1 && member) {
     const re2 = method === "test" ? on2 : strip3(args3[0]);
-    const pattern3 = re2?.type === "RegExpLiteral" ? String(re2.pattern) + (/m/.test(String(re2.flags ?? "")) ? "m" : "") : re2?.type === "Identifier" ? constPattern3(String(re2.name), content) ?? "" : "";
-    const names3 = subject(method === "test" ? args3[0] : on2);
-    if (findsDots2(pattern3)) return { yes: [], no: names3.filter((k2) => !k2.startsWith("host:")).map((k2) => `path:${k2}`) };
-    return isNarrow2(pattern3) ? { yes: names3, no: [] } : isNegated2(pattern3) ? { yes: [], no: names3 } : fixesSite2(pattern3) && !pattern3.endsWith("m") ? { yes: names3.filter((k2) => !k2.startsWith("host:")).map((k2) => `host:${k2}`), no: [] } : NOTHING3;
+    const pattern3 = re2?.type === "RegExpLiteral" ? String(re2.pattern) + (/m/.test(String(re2.flags ?? "")) ? "m" : "") : re2?.type === "Identifier" || re2?.type === "MemberExpression" ? constPattern3(last2(text7(re2)), content) ?? fnOf?.pattern?.(last2(text7(re2))) ?? "" : "";
+    const names5 = subject(method === "test" ? args3[0] : on2);
+    if (findsDots2(pattern3)) return { yes: [], no: names5.filter((k2) => !k2.startsWith("host:")).map((k2) => `path:${k2}`) };
+    return isNarrow2(pattern3) ? { yes: names5, no: [] } : isNegated2(pattern3) ? { yes: [], no: names5 } : fixesSite2(pattern3) && !pattern3.endsWith("m") ? { yes: names5.filter((k2) => !k2.startsWith("host:")).map((k2) => `host:${k2}`), no: [] } : NOTHING3;
   }
   if (/^validator\.is(?:Alphanumeric|Alpha|Int|Numeric|UUID|Hexadecimal|MongoId|IP|Decimal|Float|Boolean|Port|Slug)$/.test(ct2) || /^(?:isUUID|isUuid|uuidValidate|isValidUUID|validateUuid|(?:mongoose\.)?(?:Types\.)?ObjectId\.isValid|(?:mongoose\.)?(?:isValidObjectId|isObjectIdOrHexString)|Number\.isInteger|Number\.isFinite|net\.isIP|isIP)$/.test(ct2) || ct2 === "validate" && /\bvalidate\b[^;\n]*from\s+['"]uuid['"]/.test(content)) return { yes: subject(args3[0]), no: [] };
   if (method === "every" && args3.length === 1 && member && /Function|Arrow/.test(String(args3[0].type)) && (args3[0].params ?? [])[0]?.type === "Identifier") {
     const one = String(args3[0].params[0].name), says = answer2(args3[0]);
-    return says && pinsOf3(says, text7, content, fnOf).yes.includes(one) ? { yes: subject(on2), no: [] } : NOTHING3;
+    return says && pinsOf3(says, text7, content, fnOf, depth + 1).yes.includes(one) ? { yes: subject(on2), no: [] } : NOTHING3;
   }
-  const def = callee3?.type === "Identifier" ? fnOf?.(callee3) : void 0;
+  const def = callee3 && depth < 4 ? fnOf?.(callee3) : void 0;
   if (def) {
     const says = answer2(def.node);
-    if (args3.length && SITE_CHECK2.test(ct2) && readsHost2(def.content.slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))))
+    if (args3.length && SITE_CHECK2.test(method) && readsHost2(def.content.slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))))
       return { yes: subject(args3[0]).filter((k2) => !k2.startsWith("host:")).flatMap((k2) => [k2, ...madeFrom2(k2, content, Number(n.start ?? 0))]).map((k2) => `host:${k2}`), no: [] };
-    if (!says || says.type === "BlockStatement") return NOTHING3;
-    const p2 = pinsOf3(says, text7, def.content), at2 = (def.node.params ?? []).map((x3) => x3.type === "Identifier" ? String(x3.name) : "");
-    const back = (names3) => names3.flatMap((k2) => at2.includes(k2) ? subject(args3[at2.indexOf(k2)]) : []);
+    const p2 = says && says.type !== "BlockStatement" ? pinsOf3(says, text7, def.content, def.fnOf, depth + 1) : { yes: provedBy3(def.node, text7, def.content, def.fnOf, depth), no: [] }, at2 = names3(def.node);
+    const back = (ks2) => ks2.flatMap((k2) => {
+      const m2 = /^(host:|path:)?(.*)$/.exec(k2);
+      return at2.includes(m2[2]) ? subject(args3[at2.indexOf(m2[2])]).filter((x3) => !m2[1] || !x3.startsWith("host:")).map((x3) => (m2[1] ?? "") + x3) : [];
+    });
     return { yes: back(p2.yes), no: back(p2.no) };
   }
   if (/^(?:Number\.)?isNaN$/.test(ct2) && ct2 === "isNaN") return { yes: [], no: subject(args3[0]) };
@@ -132943,14 +133349,14 @@ var Modules3 = class {
       mod.names.set(name, { ...b3, cls });
     }
   }
-  declare(names3, d2) {
+  declare(names5, d2) {
     const id = d2.id, init = unwrap2(d2.init);
-    if (id?.type === "Identifier" && init) names3.set(String(id.name), { node: init });
+    if (id?.type === "Identifier" && init) names5.set(String(id.name), { node: init });
     else if (id?.type === "ObjectPattern" && init)
       for (const p2 of id.properties ?? []) {
         const local = p2.type === "ObjectProperty" ? keyName2(p2.value?.type === "AssignmentPattern" ? p2.value.left : p2.value) : void 0;
         const key = keyName2(p2.key);
-        if (local && key) names3.set(local, { node: { type: "MemberExpression", object: init, property: p2.key, computed: false } });
+        if (local && key) names5.set(local, { node: { type: "MemberExpression", object: init, property: p2.key, computed: false } });
       }
   }
   defineClass(n, file2) {
@@ -133633,7 +134039,7 @@ var UPLOADED2 = /\.files?(?:\.[\w$[\]]+){0,2}$|^@Uploaded\w+\(/;
 var TEMP_FILE2 = /^(?:filepath|tempFilePath|buffer|mimetype|destination|path)$/;
 var NAME6 = "#k";
 var HELD2 = "#v";
-var names2 = (v2) => v2.filter((f3) => f3.field === void 0 || f3.field === NAME6);
+var names4 = (v2) => v2.filter((f3) => f3.field === void 0 || f3.field === NAME6);
 var pick3 = (v2, prop) => v2.filter((f3) => !(prop !== void 0 && f3.typed?.has(prop.split(".")[0])) && (f3.field === void 0 || prop === void 0 || f3.field === prop || f3.field.startsWith("#") || f3.field.startsWith(`${prop}.`))).map((f3) => f3.field === void 0 ? f3.typed && prop !== void 0 ? { ...f3, typed: void 0 } : f3 : { ...f3, field: f3.field.includes(".") ? f3.field.slice(f3.field.indexOf(".") + 1) : void 0 });
 var under3 = (v2, key) => v2.map((f3) => ({ ...f3, field: f3.field === void 0 ? key : [key, ...f3.field.split(".")].slice(0, 3).join(".") }));
 var withStep5 = (v2, s) => v2.map((f3) => ({ ...f3, steps: f3.steps.length > 12 ? [...f3.steps.slice(0, 4), ...f3.steps.slice(-7), s] : [...f3.steps, s] }));
@@ -133679,6 +134085,7 @@ var Project5 = class {
     this.work = 0;
     /** (function, arguments) already analysed → what it returned: a helper called from fifty places is read once per distinct input. */
     this.memo = /* @__PURE__ */ new Map();
+    this.patterns = /* @__PURE__ */ new Map();
     /** The same, for what the call left in the object it was made on (`this.x = …`). */
     this.memoSelf = /* @__PURE__ */ new Map();
     /** `new Promise((resolve) => …)`: what was handed to each `resolve` in scope. */
@@ -133741,6 +134148,22 @@ var Project5 = class {
     const fields = source ? schemaFields2(source) : null;
     return fields?.size ? fields : null;
   }
+  /** A function called by name from another file than the one being read. */
+  fnIn(file2) {
+    return Object.assign((callee3) => {
+      const ent = this.modules.entity(callee3, file2), content = ent?.t === "fn" ? this.contents.get(ent.def.file) : void 0;
+      return ent?.t === "fn" && content !== void 0 ? { node: ent.def.node, content, fnOf: this.fnIn(ent.def.file) } : void 0;
+    }, { pattern: (name) => this.patternOf(name) });
+  }
+  /** `NAME_RE` imported from a file of constants: its pattern, when every file that has one by this name agrees. */
+  patternOf(name) {
+    if (!/^(?:[A-Z][A-Z0-9_]+|\w*(?:[rR]e|[rR]egexp?|[pP]attern))$/.test(name)) return void 0;
+    if (!this.patterns.has(name)) {
+      const all = new Set([...this.contents.values()].filter((c3) => c3.includes(name)).map((c3) => constPattern3(name, c3)).filter((x3) => x3 !== void 0));
+      this.patterns.set(name, all.size === 1 ? [...all][0] : void 0);
+    }
+    return this.patterns.get(name);
+  }
   /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
   confines(content, file2, line3, steps) {
     if (this.helpers === void 0) this.helpers = pathHelpers2(this.contents.values(), "js");
@@ -133748,9 +134171,9 @@ var Project5 = class {
     const lines = content.split("\n"), own2 = steps.filter((x3) => x3.file === file2 && x3.line > 0);
     const first = Math.min(line3, ...own2.map((x3) => x3.line)), last3 = Math.max(line3, ...own2.map((x3) => x3.line));
     if (own2.length && this.helpers.test(lines.slice(Math.max(0, Math.max(line3 - 60, Math.min(first, line3)) - 1), line3).join("\n"))) return true;
-    const names3 = own2.map((x3) => /^[\w$]+$/.exec(x3.text)?.[0]).filter((x3) => !!x3 && x3.length > 1);
-    if (!names3.length) return false;
-    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names3)].join("|").replace(/\$/g, "\\$")})\\b`);
+    const names5 = own2.map((x3) => /^[\w$]+$/.exec(x3.text)?.[0]).filter((x3) => !!x3 && x3.length > 1);
+    if (!names5.length) return false;
+    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names5)].join("|").replace(/\$/g, "\\$")})\\b`);
     return lines.slice(Math.max(0, first - 1), last3).some((l3) => passed.test(l3));
   }
   define(name, node2, file2, content) {
@@ -133829,11 +134252,19 @@ var Ctx5 = class _Ctx4 {
     /** Members of a request (`req.query.kind`) a condition around or above has pinned. */
     this.pinned = /* @__PURE__ */ new Set();
     /** A function of the project by its name where we are. */
-    this.fnOf = (callee3) => {
+    this.fnOf = Object.assign((callee3) => {
       const ent = this.entity(callee3);
       const content = ent?.t === "fn" ? this.project.contents.get(ent.def.file) : void 0;
-      return ent?.t === "fn" && content !== void 0 ? { node: ent.def.node, content } : void 0;
-    };
+      return ent?.t === "fn" && content !== void 0 ? { node: ent.def.node, content, fnOf: this.project.fnIn(ent.def.file) } : void 0;
+    }, {
+      pattern: (name) => this.project.patternOf(name),
+      cond: (n) => {
+        const c3 = this.conds.get(String(n.name));
+        return c3 && typeof c3.end === "number" && typeof n.start === "number" && c3.end < n.start && n.start - c3.end < 4e3 ? c3 : void 0;
+      }
+    });
+    /** `const ok = NAME.test(x)`: conditions that were given a name. */
+    this.conds = /* @__PURE__ */ new Map();
     this.scope = new Map(scope ?? []);
     this.reqNames = new Set(reqNames ?? []);
   }
@@ -133987,10 +134418,10 @@ var Ctx5 = class _Ctx4 {
     for (const s of stmts ?? []) if (s?.type === "FunctionDeclaration" && s.id && this.nest) this.scope.set(String(s.id.name), { t: "fn", def: { node: s, file: this.file, cls: this.cls } });
     for (const s of stmts ?? []) this.stmt(s, env);
   }
-  narrow(env, names3) {
-    if (!names3.length) return;
-    for (const k2 of names3) if (k2.startsWith("path:") && env.has(k2.slice(5))) env.set(k2.slice(5), flat4(env.get(k2.slice(5))));
-    narrow2(env, names3, this.pinned, (v2) => makeSafe5(v2, ["ssrf", "redirect"]));
+  narrow(env, names5) {
+    if (!names5.length) return;
+    for (const k2 of names5) if (k2.startsWith("path:") && env.has(k2.slice(5))) env.set(k2.slice(5), flat4(env.get(k2.slice(5))));
+    narrow2(env, names5, this.pinned, (v2) => makeSafe5(v2, ["ssrf", "redirect"]));
   }
   pins(test) {
     return pinsOf3(test, text5, this.content, this.fnOf);
@@ -134012,11 +134443,11 @@ var Ctx5 = class _Ctx4 {
     }
   }
   /** An expression evaluated where a condition holds. */
-  where(n, env, names3) {
-    if (!names3.length) return this.expr(n, env);
+  where(n, env, names5) {
+    if (!names5.length) return this.expr(n, env);
     const before = this.pinned, e = env.fork();
     this.pinned = new Set(before);
-    this.narrow(e, names3);
+    this.narrow(e, names5);
     const v2 = this.expr(n, e);
     this.pinned = before;
     env.adopt(Env3.join([env.fork(), e], merge5));
@@ -134052,6 +134483,8 @@ var Ctx5 = class _Ctx4 {
         for (const d2 of s.declarations ?? []) {
           const init = d2.init, id = d2.id;
           if (id?.type === "Identifier") {
+            if (init && s.kind === "const" && (/^(?:Logical|Binary|Unary)Expression$/.test(String(init.type)) && init.operator !== "??" && !/^[-+~*/%]$|typeof|void/.test(String(init.operator)) || init.type === "CallExpression" && /^(?:is|has|valid|ok|safe|allowed|known|matches)/i.test(String(id.name)))) this.conds.set(String(id.name), init);
+            else this.conds.delete(String(id.name));
             const ent = init && this.nest ? this.entity(init) : void 0;
             if (this.nest) this.scope.set(String(id.name), ent ?? null);
             const made = init?.type === "AwaitExpression" ? init.argument : init;
@@ -134092,9 +134525,9 @@ var Ctx5 = class _Ctx4 {
         let over = s.right;
         while (/^(?:TSAsExpression|TSSatisfiesExpression|ParenthesizedExpression)$/.test(String(over?.type))) over = over.expression;
         const pairs = over?.type === "ArrayExpression" ? over.elements ?? [] : [], decl = s.left;
-        const names3 = decl.type === "VariableDeclaration" ? decl.declarations[0]?.id : void 0;
-        if (names3?.type === "ArrayPattern" && pairs.length && pairs.every((p2) => p2?.type === "ArrayExpression" && (p2.elements ?? []).every((e) => e && e.type !== "SpreadElement"))) {
-          for (const [i, e] of (names3.elements ?? []).entries()) if (e) this.bind(e, merge5(...pairs.map((p2) => this.expr(p2.elements[i], env))), env, decl.declarations[0]);
+        const names5 = decl.type === "VariableDeclaration" ? decl.declarations[0]?.id : void 0;
+        if (names5?.type === "ArrayPattern" && pairs.length && pairs.every((p2) => p2?.type === "ArrayExpression" && (p2.elements ?? []).every((e) => e && e.type !== "SpreadElement"))) {
+          for (const [i, e] of (names5.elements ?? []).entries()) if (e) this.bind(e, merge5(...pairs.map((p2) => this.expr(p2.elements[i], env))), env, decl.declarations[0]);
           this.stmt(s.body, env);
           return;
         }
@@ -134627,9 +135060,9 @@ var Ctx5 = class _Ctx4 {
       return [];
     }
     if (args3[0]?.length) {
-      if (ct2 === "Object.keys") return withStep5(pick3(names2(args3[0]), void 0), line3);
+      if (ct2 === "Object.keys") return withStep5(pick3(names4(args3[0]), void 0), line3);
       if (ct2 === "Object.values") return withStep5(pick3(args3[0], void 0), line3);
-      if (ct2 === "Object.entries") return withStep5(merge5(pick3(names2(args3[0]), void 0).map((f3) => ({ ...f3, field: NAME6 })), pick3(args3[0], void 0).map((f3) => ({ ...f3, field: HELD2 }))), line3);
+      if (ct2 === "Object.entries") return withStep5(merge5(pick3(names4(args3[0]), void 0).map((f3) => ({ ...f3, field: NAME6 })), pick3(args3[0], void 0).map((f3) => ({ ...f3, field: HELD2 }))), line3);
       if (ct2 === "Object.fromEntries") return withStep5(args3[0].map((f3) => f3.field === NAME6 ? { ...f3, field: void 0 } : f3), line3);
     }
     this.sinks(n, ct2, method, recv, args3, argNodes, isNew, ent, env);
@@ -134925,13 +135358,13 @@ var Ctx5 = class _Ctx4 {
       if (target3.length) this.sink("file", target3, n, `${recv.length > 30 ? "page" : recv}.${method}({ path })`);
     }
     if (method === "mv" && /express-fileupload|\.files\b/.test(this.content) && a0.length) this.sink("file", a0, n, `${recv}.mv()`);
-    const made = (names3) => !!recv && /^[\w$.]+$/.test(recv) && new RegExp(`(?<![\\w$.])${recv.replace(/[$.]/g, "\\$&")}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:${names3})\\(`).test(this.content);
+    const made = (names5) => !!recv && /^[\w$.]+$/.test(recv) && new RegExp(`(?<![\\w$.])${recv.replace(/[$.]/g, "\\$&")}\\s*(?::[^=\\n]+)?=\\s*(?:await\\s+)?(?:${names5})\\(`).test(this.content);
     const viaClient = !ours && /^(?:get|post|put|patch|delete|head|request)$/.test(method) && !/^(?:axios|got|ky)$/.test(recv) && made("axios\\.create|got\\.extend|ky\\.(?:create|extend)|request\\.defaults|wretch|setupCache");
     if (viaClient && a0.length && node0?.type !== "ObjectExpression" && this.hostFromInput(node0)) this.sink("ssrf", a0, n, `${ct2}()`);
-    const optOf = (names3) => argNodes.flatMap((a) => a?.type === "ObjectExpression" ? a.properties ?? [] : []).find((p2) => names3.test(String(p2.key?.name ?? "")));
-    const place = (label, names3) => {
-      const o2 = optOf(names3), i = o2 ? argNodes.findIndex((a) => (a?.properties ?? []).includes(o2)) : -1;
-      if (o2 && this.hostFromInput(o2.value)) this.sink("ssrf", (args3[i] ?? []).filter((f3) => names3.test(f3.field ?? "")), n, `${label}({ ${String(o2.key.name)} })`);
+    const optOf = (names5) => argNodes.flatMap((a) => a?.type === "ObjectExpression" ? a.properties ?? [] : []).find((p2) => names5.test(String(p2.key?.name ?? "")));
+    const place = (label, names5) => {
+      const o2 = optOf(names5), i = o2 ? argNodes.findIndex((a) => (a?.properties ?? []).includes(o2)) : -1;
+      if (o2 && this.hostFromInput(o2.value)) this.sink("ssrf", (args3[i] ?? []).filter((f3) => names5.test(f3.field ?? "")), n, `${label}({ ${String(o2.key.name)} })`);
     };
     if (/^(?:axios\.create|got\.extend|ky\.(?:create|extend))$/.test(ct2)) place(ct2, /^(?:baseURL|prefixUrl)$/);
     if (/^(?:web|ws)$/.test(method) && /proxy/i.test(recv) || /(?:^|\.)(?:createProxyServer|createProxyMiddleware|proxyRequest)$/.test(ct2)) place(ct2, /^target$/);
@@ -135056,7 +135489,7 @@ var Ctx5 = class _Ctx4 {
   }
 };
 var CHECKED_WHOLE2 = /\.validate(?:Async)?\(\s*req\.(?:body|query)\b[^]*?\bif\s*\(\s*!?\w*\.?(?:error|err|success|valid)\w*|\breq\.(?:body|query)\s*=\s*matchedData\(/;
-function guardedNear3(content, line3, src, kind, from, names3 = []) {
+function guardedNear3(content, line3, src, kind, from, names5 = []) {
   const start = from && from <= line3 && line3 - from <= 200 ? from - 1 : Math.max(0, line3 - 41);
   const window2 = above2(content, start, line3);
   if (kind === "nosql") {
@@ -135067,7 +135500,7 @@ function guardedNear3(content, line3, src, kind, from, names3 = []) {
     if (CHECKED_WHOLE2.test(own2)) return true;
   }
   const srcKey = src.split(".").pop()?.replace(/\(.*$/, "") ?? "";
-  const keys = [.../* @__PURE__ */ new Set([srcKey, ...names3.filter((n) => /^[A-Za-z_$][\w$]{2,}$/.test(n))])];
+  const keys = [.../* @__PURE__ */ new Set([srcKey, ...names5.filter((n) => /^[A-Za-z_$][\w$]{2,}$/.test(n))])];
   return keys.some((key) => guardedBy3(window2, key, kind, content));
 }
 function guardedBy3(window2, key, kind, content = window2) {
@@ -135298,8 +135731,8 @@ function isFramed2(decorators, content) {
 }
 function frameworkParam2(fn2, p2, decorators, content, cls, bases, urls) {
   const has = (re2) => decorators.some((d2) => re2.test(d2));
-  const { name, kind, index: index5, names: names3 } = p2;
-  if (name === "event" && index5 === 0 && names3.length >= 2 && /handler$/i.test(fn2)) return void 0;
+  const { name, kind, index: index5, names: names5 } = p2;
+  if (name === "event" && index5 === 0 && names5.length >= 2 && /handler$/i.test(fn2)) return void 0;
   if (kind === "kwargs") {
     if (has(/(?:^|\.)route$/) && /\b(?:odoo|openerp)\b/.test(content)) return { src: `request parameter **${name}` };
     if (has(/(?:^|\.)expose$/) && /\bcherrypy\b/.test(content)) return { src: `request parameter **${name}` };
@@ -135317,7 +135750,7 @@ function frameworkParam2(fn2, p2, decorators, content, cls, bases, urls) {
   if (!cls && mentions2(content, /\bgradio\b/) && fn2.length > 1 && new RegExp(`(?:\\bfn\\s*=\\s*|\\.(?:click|submit|change|upload|select|input|blur|release)\\(\\s*|(?:Chat)?Interface\\(\\s*)${fn2}\\b`).test(content)) return { src: `app input ${name}`, weak: true, path: true };
   if (!decorators.some((d2) => /(?:^|\.)route$/.test(d2)) && (cls === void 0 || /^(?:get|post|put|patch|delete|head|options|dispatch)$/.test(fn2))) {
     const conv = urls.converter(cls ?? fn2, name);
-    if (conv && !/^(?:int|float|uuid|slug)$/.test(conv) && !ID_NAME2.test(name) && (cls === void 0 ? names3[0] === "request" || /\bflask\b/i.test(content) : /View|ViewSet|Resource/.test(bases))) return { src: `url parameter ${name}`, segment: conv !== "path" };
+    if (conv && !/^(?:int|float|uuid|slug)$/.test(conv) && !ID_NAME2.test(name) && (cls === void 0 ? names5[0] === "request" || /\bflask\b/i.test(content) : /View|ViewSet|Resource/.test(bases))) return { src: `url parameter ${name}`, segment: conv !== "path" };
   }
   return void 0;
 }
@@ -135362,7 +135795,78 @@ var strip4 = (n) => {
   return n;
 };
 var whole2 = (method, pattern3) => method === "fullmatch" ? `^(?:${pattern3})$` : method === "match" && !pattern3.startsWith("^") ? `^${pattern3}` : pattern3;
-function pinsOf4(test, text7, content, ours, site) {
+var holds2 = (n, type) => Array.isArray(n) ? n.some((x3) => holds2(x3, type)) : !!n && typeof n === "object" && (n.type === type || n.type !== "FunctionDef" && Object.values(n).some((x3) => holds2(x3, type)));
+var paramsOf2 = (fn2) => (fn2.params ?? []).map((p2) => String(p2.name)).filter((n) => n !== "self" && n !== "cls");
+function provedBy4(fn2, text7, content, known, depth = 0) {
+  const yes = [], back = [], from = /* @__PURE__ */ new Map(), none = { says: [], passes: [] };
+  const pins = (n) => pinsOf4(n, text7, content, void 0, void 0, known, depth + 1);
+  const read = (stmts, have) => {
+    for (const s of stmts) {
+      if (s.type === "Raise") return null;
+      if (s.type === "Return") {
+        const v2 = strip4(s.value), said = v2?.type === "Const" ? String(v2.value) : "";
+        back.push(have);
+        if (v2 && !/^(?:None|False)$/.test(said)) yes.push(said === "True" ? have : [...have, ...pins(v2).yes]);
+        return null;
+      }
+      if (s.type === "Assign") {
+        const t2 = s.targets[0], v2 = strip4(s.value);
+        const func = v2?.type === "Call" ? strip4(v2.func) : void 0, args3 = v2?.type === "Call" ? (v2.args ?? []).filter((a) => !a.name).map((a) => a.value ?? a) : [];
+        const of = func?.type === "Attribute" && !args3.length && /^(?:lower|upper|strip|casefold)$/.test(String(func.attr)) ? strip4(func.value) : v2?.type === "Call" && text7(func) === "str" && args3.length === 1 ? strip4(args3[0]) : v2;
+        if (t2?.type === "Name" && of?.type === "Name") {
+          if (t2.id !== of.id) from.set(String(t2.id), String(of.id));
+        } else if (t2?.type === "Name" && paramsOf2(fn2).includes(String(t2.id))) return false;
+        continue;
+      }
+      if (s.type === "If") {
+        const p2 = pins(s.test), other = s.orelse ?? [];
+        const a = read(s.body, [...have, ...p2.yes]), b3 = read(other, [...have, ...p2.no]);
+        if (a === false || b3 === false) return false;
+        if (a === null && b3 === null) return null;
+        have = a === null ? b3 : b3 === null ? a : meet2(a, b3);
+        continue;
+      }
+      if (s.type === "Try") {
+        if (s.final?.length || s.orelse?.length) return false;
+        const after5 = read(s.body, have);
+        if (after5 === false) return false;
+        let on2 = after5;
+        for (const h3 of s.handlers ?? []) {
+          const c3 = read(h3.body, have);
+          if (c3 === false) return false;
+          if (c3) on2 = on2 ? meet2(on2, c3) : c3;
+        }
+        if (on2 === null) return null;
+        have = on2;
+        continue;
+      }
+      if (s.type === "ExprStmt" || s.type === "Pass") continue;
+      if (holds2(s, "Return")) return false;
+    }
+    return have;
+  };
+  const end = read(fn2.body ?? [], []);
+  if (end === false) return none;
+  if (end) back.push(end);
+  const own2 = paramsOf2(fn2);
+  const home = (k2) => {
+    const m2 = /^(host:|path:)?(.*)$/.exec(k2);
+    let n = m2[2];
+    for (let i = 0; i < 4 && from.has(n) && !own2.includes(n); i++) n = from.get(n);
+    return own2.includes(n) ? [(m2[1] ?? "") + n] : [];
+  };
+  const all = (ways) => ways.length ? ways.map((w2) => w2.flatMap(home)).reduce((a, b3) => meet2(a, b3)) : [];
+  return { says: all(yes), passes: all(back) };
+}
+function handBack2(fn2, call, names5, subject) {
+  const own2 = paramsOf2(fn2), args3 = call.args ?? [];
+  return names5.flatMap((k2) => {
+    const m2 = /^(host:|path:)?(.*)$/.exec(k2);
+    const a = args3.find((x3) => x3.name === m2[2]) ?? args3.filter((x3) => !x3.name)[own2.indexOf(m2[2])];
+    return a ? subject(a.value ?? a).filter((x3) => !m2[1] || !x3.startsWith("host:")).map((x3) => (m2[1] ?? "") + x3) : [];
+  });
+}
+function pinsOf4(test, text7, content, ours, site, project, depth = 0) {
   const n = strip4(test);
   if (!n) return NOTHING3;
   const positional = (c3) => (c3.args ?? []).filter((a) => !a.name).map((a) => a.value ?? a);
@@ -135405,21 +135909,26 @@ function pinsOf4(test, text7, content, ours, site) {
     if (e.type === "BinOp" && e.op === "+") return list(e.left) && list(e.right);
     return KNOWN_LIST2.test(text7(e)) || e.type === "Name" && /(?:[^s]s|list|set|map|choices)$/i.test(text7(e)) && !!ours?.(e);
   };
-  if (n.type === "UnaryOp") return n.op === "not" ? not2(pinsOf4(n.operand, text7, content, ours, site)) : NOTHING3;
+  if (n.type === "Name" || n.type === "Attribute" || n.type === "Subscript") return { yes: [], no: subject(n).filter((k2) => !k2.startsWith("host:")) };
+  if (n.type === "UnaryOp") return n.op === "not" ? not2(pinsOf4(n.operand, text7, content, ours, site, project, depth)) : NOTHING3;
   if (n.type === "BoolOp") {
-    const parts = (n.values ?? []).map((v2) => pinsOf4(v2, text7, content, ours, site));
+    const parts = (n.values ?? []).map((v2) => pinsOf4(v2, text7, content, ours, site, project, depth));
     return parts.length ? parts.reduce(n.op === "and" ? both2 : either2) : NOTHING3;
   }
   if (n.type === "Compare") {
     const ops = n.ops, right = n.comparators?.[0], left = n.left;
     if (ops.length !== 1) return NOTHING3;
+    if (/^(?:==|!=|is|is not)$/.test(ops[0]) && (strip4(right)?.type === "Const" && strip4(right).value === "None" || strip4(right)?.type === "Str" && strip4(right).value === "")) {
+      const names5 = subject(left).filter((k2) => !k2.startsWith("host:"));
+      return ops[0] === "==" || ops[0] === "is" ? { yes: names5, no: [] } : { yes: [], no: names5 };
+    }
     if (ops[0] === "==" || ops[0] === "!=") {
-      const names3 = known(right) ? subject(left) : known(left) ? subject(right) : [];
-      return ops[0] === "==" ? { yes: names3, no: [] } : { yes: [], no: names3 };
+      const names5 = known(right) ? subject(left) : known(left) ? subject(right) : [];
+      return ops[0] === "==" ? { yes: names5, no: [] } : { yes: [], no: names5 };
     }
     if (ops[0] === "in" || ops[0] === "not in") {
-      const names3 = list(right) ? subject(left) : [];
-      return ops[0] === "in" ? { yes: names3, no: [] } : { yes: [], no: names3 };
+      const names5 = list(right) ? subject(left) : [];
+      return ops[0] === "in" ? { yes: names5, no: [] } : { yes: [], no: names5 };
     }
     return NOTHING3;
   }
@@ -135432,10 +135941,13 @@ function pinsOf4(test, text7, content, ours, site) {
   const m2 = /^(?:(\w+)\.)?(match|fullmatch|search)$/.exec(ct2);
   if (m2) {
     const own2 = m2[1] !== "re";
-    const pattern3 = own2 ? constPattern4(m2[1] ?? "", content) ?? "" : strip4(args3[0])?.type === "Str" ? String(strip4(args3[0]).value) : "";
+    const pattern3 = own2 ? constPattern4(m2[1] ?? "", content) ?? project?.pattern?.(m2[1] ?? "") ?? "" : strip4(args3[0])?.type === "Str" ? String(strip4(args3[0]).value) : "";
     if (isNarrow2(whole2(m2[2], pattern3))) return { yes: subject(args3[own2 ? 0 : 1]), no: [] };
     if (m2[2] !== "search" && fixesSite2(whole2(m2[2], pattern3).replace(/^\^\(\?:\^/, "^"))) return { yes: subject(args3[own2 ? 0 : 1]).filter((k2) => !k2.startsWith("host:")).map((k2) => `host:${k2}`), no: [] };
+    return NOTHING3;
   }
+  const def = func && depth < 4 && /^(?:Name|Attribute)$/.test(func.type) ? project?.fn?.(func) : void 0;
+  if (def) return { yes: handBack2(def.node, n, provedBy4(def.node, text7, def.content, def.known, depth).says, subject), no: [] };
   return NOTHING3;
 }
 
@@ -135940,9 +136452,9 @@ var Parser2 = class {
         case "global":
         case "nonlocal": {
           this.next();
-          const names3 = [this.next().v];
-          while (this.eat(",")) names3.push(this.next().v);
-          return { type: "Global", line: line3, names: names3 };
+          const names5 = [this.next().v];
+          while (this.eat(",")) names5.push(this.next().v);
+          return { type: "Global", line: line3, names: names5 };
         }
         case "del":
           this.next();
@@ -135955,13 +136467,13 @@ var Parser2 = class {
         }
         case "import": {
           this.next();
-          const names3 = [];
+          const names5 = [];
           do {
             const mod = this.dotted();
             const as2 = this.isKw("as") ? (this.next(), this.next().v) : void 0;
-            names3.push({ type: "Alias", line: line3, name: mod, as: as2 });
+            names5.push({ type: "Alias", line: line3, name: mod, as: as2 });
           } while (this.eat(","));
-          return { type: "Import", line: line3, names: names3 };
+          return { type: "Import", line: line3, names: names5 };
         }
         case "from": {
           this.next();
@@ -135971,15 +136483,15 @@ var Parser2 = class {
           if (!this.isKw("import")) throw new ParseError2("from without import");
           this.next();
           const paren = this.eat("(");
-          const names3 = [];
+          const names5 = [];
           do {
             if (paren && this.is(")")) break;
             const name = this.eat("*") ? "*" : this.next().v;
             const as2 = this.isKw("as") ? (this.next(), this.next().v) : void 0;
-            names3.push({ type: "Alias", line: line3, name, as: as2 });
+            names5.push({ type: "Alias", line: line3, name, as: as2 });
           } while (this.eat(","));
           if (paren) this.expect(")");
-          return { type: "ImportFrom", line: line3, module: mod, names: names3 };
+          return { type: "ImportFrom", line: line3, module: mod, names: names5 };
         }
         case "type":
           if (this.peek().t === "name" && (this.peek(2).v === "=" || this.peek(2).v === "[")) {
@@ -136986,7 +137498,7 @@ var Modules4 = class {
   readsRequest(def, depth = 0) {
     const known = this.reads.get(def.node);
     if (known !== void 0) return known;
-    const names3 = new Set((def.node.params ?? []).map((p2) => String(p2.name)));
+    const names5 = new Set((def.node.params ?? []).map((p2) => String(p2.name)));
     let found = false;
     this.reads.set(def.node, false);
     const walk7 = (n) => {
@@ -136996,7 +137508,7 @@ var Modules4 = class {
         return;
       }
       const node2 = n;
-      if (node2.type === "Name" && node2.id === "request" && !names3.has("request")) {
+      if (node2.type === "Name" && node2.id === "request" && !names5.has("request")) {
         found = true;
         return;
       }
@@ -137422,6 +137934,8 @@ var Project6 = class {
     this.reported = /* @__PURE__ */ new Map();
     this.work = 0;
     this.budget = ROOT_WORK4;
+    this.passes = /* @__PURE__ */ new Map();
+    this.known = /* @__PURE__ */ new Map();
     this.patterns = /* @__PURE__ */ new Map();
     /** The URL pattern a Tornado handler class is mounted on: the string with a group just before `, FileHandler`. */
     this.urls = new UrlTable2(() => this.contents.values());
@@ -137436,6 +137950,25 @@ var Project6 = class {
     this.work++;
     return --this.budget > 0 && this.work <= MAX_WORK4;
   }
+  /** What the project's functions and constants mean to a condition written in this file. */
+  knownIn(file2, find = (e) => this.modules.resolve(e, file2, void 0, /* @__PURE__ */ new Map())?.fn) {
+    return {
+      fn: (e) => {
+        const d2 = find(e);
+        return d2 ? { node: d2.node, content: d2.content, known: this.knownIn(d2.file) } : void 0;
+      },
+      pattern: (name) => this.patternOf(name)
+    };
+  }
+  /** `NAME_RE` imported from a module of constants, when every file that has one by this name agrees. */
+  patternOf(name) {
+    if (!/^_?[A-Z][A-Z0-9_]+$|(?:_re|_regex|_pattern)$/.test(name)) return void 0;
+    if (!this.known.has(name)) {
+      const all = new Set([...this.contents.values()].filter((c3) => c3.includes(name)).map((c3) => constPattern4(name, c3)).filter((x3) => x3 !== void 0));
+      this.known.set(name, all.size === 1 ? [...all][0] : void 0);
+    }
+    return this.known.get(name);
+  }
   /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
   confines(content, file2, line3, steps) {
     if (this.helpers === void 0) this.helpers = pathHelpers2(this.contents.values(), "py");
@@ -137443,9 +137976,9 @@ var Project6 = class {
     const lines = content.split("\n"), own2 = steps.filter((x3) => x3.file === file2 && x3.line > 0);
     const first = Math.min(line3, ...own2.map((x3) => x3.line)), last3 = Math.max(line3, ...own2.map((x3) => x3.line));
     if (own2.length && this.helpers.test(lines.slice(Math.max(0, Math.max(line3 - 60, Math.min(first, line3)) - 1), line3).join("\n"))) return true;
-    const names3 = own2.map((x3) => /^[\w$]+$/.exec(x3.text)?.[0]).filter((x3) => !!x3 && x3.length > 1);
-    if (!names3.length) return false;
-    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names3)].join("|").replace(/\$/g, "\\$")})\\b`);
+    const names5 = own2.map((x3) => /^[\w$]+$/.exec(x3.text)?.[0]).filter((x3) => !!x3 && x3.length > 1);
+    if (!names5.length) return false;
+    const passed = new RegExp(`${this.helpers.source}[^\\n]*\\b(?:${[...new Set(names5)].join("|").replace(/\$/g, "\\$")})\\b`);
     return lines.slice(Math.max(0, first - 1), last3).some((l3) => passed.test(l3));
   }
   /** `def _allowed_base(url)`, whose body looks at the host of what it is given. */
@@ -137588,6 +138121,7 @@ var Ctx6 = class _Ctx4 {
     this.pinned = /* @__PURE__ */ new Set();
     /** `m = SITE.match(url)`, by the name it was given: `if not m` asks what the match asked. */
     this.matches = /* @__PURE__ */ new Map();
+    this.world = this.project.knownIn("", (e) => this.project.modules.resolve(e, this.file, this.cls, this.types)?.fn);
     /** The text of exceptions that leave the code being read. */
     this.thrown = [];
     this.texts = /* @__PURE__ */ new Map();
@@ -137618,9 +138152,9 @@ var Ctx6 = class _Ctx4 {
     const env = closure.fork();
     const params = node2.params ?? [];
     const route = routeOf2(node2);
-    const names3 = params.map((p2) => String(p2.name));
+    const names5 = params.map((p2) => String(p2.name));
     const decos = (node2.decorators ?? []).map((d2) => text6(d2.type === "Call" ? d2.func : d2));
-    const gql = this.depth === 0 && names3.includes("info") && /^(?:resolve_\w+|mutate)$|^\w+$/.test(String(node2.name)) && /\b(?:graphene|strawberry|ariadne)\b/.test(this.content) ? names3.indexOf("info") : -1;
+    const gql = this.depth === 0 && names5.includes("info") && /^(?:resolve_\w+|mutate)$|^\w+$/.test(String(node2.name)) && /\b(?:graphene|strawberry|ariadne)\b/.test(this.content) ? names5.indexOf("info") : -1;
     let pos = 0;
     for (const p2 of params) {
       const name = String(p2.name);
@@ -137631,21 +138165,21 @@ var Ctx6 = class _Ctx4 {
       if (p2.kind === "pos") v2 = args3[pos++] ?? kwargs.get(name) ?? loose();
       else if (p2.kind === "kwonly") v2 = kwargs.get(name) ?? loose();
       else if (p2.kind === "varargs") v2 = merge6(...args3.slice(pos));
-      else if (p2.kind === "kwargs") v2 = merge6(...[...kwargs].map(([k2, x3]) => k2 === "**" || names3.includes(k2) ? x3 : x3.map((f3) => under4(f3, k2))));
+      else if (p2.kind === "kwargs") v2 = merge6(...[...kwargs].map(([k2, x3]) => k2 === "**" || names5.includes(k2) ? x3 : x3.map((f3) => under4(f3, k2))));
       if (!v2.length && route && this.depth === 0) v2 = this.routeParam(node2, p2, route.path);
       if (!v2.length && this.depth === 0) {
-        const f3 = frameworkParam2(this.name, { name, kind: String(p2.kind), index: names3.indexOf(name), names: names3 }, decos, this.content, this.cls, this.clsBases, this.project.urls);
+        const f3 = frameworkParam2(this.name, { name, kind: String(p2.kind), index: names5.indexOf(name), names: names5 }, decos, this.content, this.cls, this.clsBases, this.project.urls);
         if (f3 && !NON_TEXT_TYPE2.test(annText2(p2.annotation))) v2 = this.framed(p2, f3);
-        else if (name === "event" && names3.length === 2 && /handler$/i.test(this.name) && /queryStringParameters|pathParameters|\bevent(?:\.get\(|\[)\s*["']body["']/.test(this.content))
+        else if (name === "event" && names5.length === 2 && /handler$/i.test(this.name) && /queryStringParameters|pathParameters|\bevent(?:\.get\(|\[)\s*["']body["']/.test(this.content))
           v2 = ["queryStringParameters", "multiValueQueryStringParameters", "pathParameters", "body", "headers", "rawPath", "rawQueryString"].map((k2) => ({ ...this.fact(p2, `event.${k2}`), field: k2 }));
       }
-      if (!v2.length && this.depth === 0 && p2.kind === "pos") v2 = this.tornadoParam(node2, p2, names3.indexOf(name) - 1);
+      if (!v2.length && this.depth === 0 && p2.kind === "pos") v2 = this.tornadoParam(node2, p2, names5.indexOf(name) - 1);
       if (!v2.length && this.depth === 0 && this.cls !== void 0 && p2.kind === "pos" && this.viewParam(node2, name, p2)) v2 = [{ ...this.fact(p2, `url parameter ${name}`), segment: true }];
-      if (!v2.length && this.depth === 0 && !this.cls && names3[0] === "request" && name !== "request" && p2.kind === "pos" && !p2.default && /(?:^|\/)views?(?:\/|[^/]*\.py$)/.test(this.file) && /\bdjango\b/.test(this.content) && !NON_TEXT_TYPE2.test(annText2(p2.annotation)) && !/(?:^|_)(?:id|pk)$/.test(name))
+      if (!v2.length && this.depth === 0 && !this.cls && names5[0] === "request" && name !== "request" && p2.kind === "pos" && !p2.default && /(?:^|\/)views?(?:\/|[^/]*\.py$)/.test(this.file) && /\bdjango\b/.test(this.content) && !NON_TEXT_TYPE2.test(annText2(p2.annotation)) && !/(?:^|_)(?:id|pk)$/.test(name))
         v2 = [{ ...this.fact(p2, `url parameter ${name}`), segment: true }];
       if (!v2.length && this.depth === 0 && isTool2(node2) && !/^(?:self|cls|ctx|context)$/.test(name) && !NON_TEXT_TYPE2.test(annText2(p2.annotation))) v2 = [{ ...this.fact(p2, `tool argument ${name}`), tool: true }];
       if (!v2.length && this.libParams && libParam2(p2)) v2 = [{ ...this.fact(p2, `parameter ${name}`), lib: true }];
-      if (!v2.length && gql >= 0 && names3.indexOf(name) > gql && !NON_TEXT_TYPE2.test(annText2(p2.annotation))) v2 = [this.fact(p2, `graphql arg ${name}`)];
+      if (!v2.length && gql >= 0 && names5.indexOf(name) > gql && !NON_TEXT_TYPE2.test(annText2(p2.annotation))) v2 = [this.fact(p2, `graphql arg ${name}`)];
       if (p2.default) v2 = merge6(v2, this.expr(p2.default, env).filter(() => false));
       env.set(name, v2.length ? withStep6(v2, this.step(p2, name)) : []);
     }
@@ -137698,15 +138232,15 @@ var Ctx6 = class _Ctx4 {
   /** `for col, v in (("a", x), ("b", y))` and `for i, v in enumerate(xs)`: what each name of the target gets. False when the loop is not one of these. */
   walkPairs(target3, over, env) {
     while (over?.type === "Paren") over = over.value;
-    const names3 = /^(?:Tuple|List)$/.test(target3?.type ?? "") ? target3.elts ?? [] : [];
-    if (!over || names3.length < 2 || names3.some((e) => e.type === "Starred")) return false;
-    if (over.type === "Call" && text6(over.func) === "enumerate" && names3.length === 2) {
+    const names5 = /^(?:Tuple|List)$/.test(target3?.type ?? "") ? target3.elts ?? [] : [];
+    if (!over || names5.length < 2 || names5.some((e) => e.type === "Starred")) return false;
+    if (over.type === "Call" && text6(over.func) === "enumerate" && names5.length === 2) {
       const list = (over.args ?? [])[0];
       if (!list || list.name || list.star) return false;
-      this.bind(names3[0], [], env);
-      if (!this.walkPairs(names3[1], list.value, env)) {
+      this.bind(names5[0], [], env);
+      if (!this.walkPairs(names5[1], list.value, env)) {
         const v2 = elements2(this.expr(list.value, env), list.value);
-        this.bind(names3[1], /^(?:Tuple|List)$/.test(names3[1].type) ? v2 : pick4(v2, void 0), env);
+        this.bind(names5[1], /^(?:Tuple|List)$/.test(names5[1].type) ? v2 : pick4(v2, void 0), env);
       }
       return true;
     }
@@ -137715,8 +138249,8 @@ var Ctx6 = class _Ctx4 {
       while (r2.type === "Paren") r2 = r2.value;
       return r2;
     });
-    if (!rows.length || rows.some((r2) => !/^(?:Tuple|List)$/.test(r2.type) || r2.elts.length !== names3.length || r2.elts.some((e) => e.type === "Starred"))) return false;
-    names3.forEach((e, i) => this.bind(e, merge6(...rows.map((r2) => this.expr(r2.elts[i], env))), env));
+    if (!rows.length || rows.some((r2) => !/^(?:Tuple|List)$/.test(r2.type) || r2.elts.length !== names5.length || r2.elts.some((e) => e.type === "Starred"))) return false;
+    names5.forEach((e, i) => this.bind(e, merge6(...rows.map((r2) => this.expr(r2.elts[i], env))), env));
     return true;
   }
   bind(t2, v2, env) {
@@ -137777,22 +138311,32 @@ var Ctx6 = class _Ctx4 {
     return test;
   }
   pins(test, env) {
-    return pinsOf4(this.matched(test), text6, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length, (name) => this.project.checksSite(name));
+    return pinsOf4(this.matched(test), text6, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length, (name) => this.project.checksSite(name), this.world);
   }
-  narrow(env, names3) {
-    for (const n of names3) if (n.startsWith("path:")) {
+  /** After `check_name(name)` that raises for anything else, `name` is what it wants. */
+  asserted(call, env) {
+    const func = call.func;
+    if (!/^(?:Name|Attribute)$/.test(func?.type) || !(call.args ?? []).some((a) => env.get(text6(a.value ?? a))?.length)) return;
+    const def = this.world.fn(func);
+    if (!def || !/\braise\b/.test(def.content)) return;
+    let passes = this.project.passes.get(def.node);
+    if (!passes) this.project.passes.set(def.node, passes = provedBy4(def.node, text6, def.content, def.known).passes);
+    if (passes.length) this.narrow(env, handBack2(def.node, call, passes, (e) => e?.type === "Name" ? [text6(e)] : []));
+  }
+  narrow(env, names5) {
+    for (const n of names5) if (n.startsWith("path:")) {
       const v2 = env.get(n.slice(5));
       if (v2?.length) env.set(n.slice(5), makeSafe6(v2, ["file"]));
     }
-    names3 = names3.filter((n) => !n.startsWith("path:"));
-    if (names3.length) narrow2(env, names3, this.pinned, (v2) => makeSafe6(v2, ["ssrf", "redirect"]));
+    names5 = names5.filter((n) => !n.startsWith("path:"));
+    if (names5.length) narrow2(env, names5, this.pinned, (v2) => makeSafe6(v2, ["ssrf", "redirect"]));
   }
   /** An expression evaluated where a condition holds. */
-  where(n, env, names3) {
-    if (!names3.length) return this.expr(n, env);
+  where(n, env, names5) {
+    if (!names5.length) return this.expr(n, env);
     const before = this.pinned, e = env.fork();
     this.pinned = new Set(before);
-    this.narrow(e, names3);
+    this.narrow(e, names5);
     const v2 = this.expr(n, e);
     this.pinned = before;
     return v2;
@@ -137819,6 +138363,7 @@ var Ctx6 = class _Ctx4 {
     switch (s.type) {
       case "ExprStmt":
         this.expr(s.value, env);
+        if (s.value?.type === "Call") this.asserted(s.value, env);
         return;
       case "Assign": {
         const v2 = this.expr(s.value, env);
@@ -137862,10 +138407,10 @@ var Ctx6 = class _Ctx4 {
         const it2 = s.iter && s.iter.type === "Name" && /^(?:ws|websocket|conn|connection|client|socket|sock)$/.test(String(s.iter.id)) && /^(?:from|import)\s+websockets\b/m.test(this.content) && /\bserve\(/.test(this.content) ? [this.fact(s, `message from ${String(s.iter.id)}`)] : elements2(this.expr(s.iter, env), s.iter);
         const over = s.iter, target3 = s.target;
         const lists = over?.type === "Call" && /^(?:itertools\.)?zip(?:_longest)?$/.test(text6(over.func)) ? (over.args ?? []).filter((a) => !a.name) : [];
-        const names3 = /^(?:Tuple|List)$/.test(target3?.type ?? "") ? target3.elts ?? [] : [];
+        const names5 = /^(?:Tuple|List)$/.test(target3?.type ?? "") ? target3.elts ?? [] : [];
         if (this.walkPairs(target3, over, env)) {
-        } else if (lists.length > 1 && lists.length === names3.length && !lists.some((a) => a.star) && !names3.some((e) => e.type === "Starred"))
-          names3.forEach((e, i) => this.bind(e, elements2(this.expr(lists[i].value, env), lists[i].value), env));
+        } else if (lists.length > 1 && lists.length === names5.length && !lists.some((a) => a.star) && !names5.some((e) => e.type === "Starred"))
+          names5.forEach((e, i) => this.bind(e, elements2(this.expr(lists[i].value, env), lists[i].value), env));
         else this.bind(target3, it2, env);
         this.block(s.body ?? [], env);
         this.block(s.orelse ?? [], env);
@@ -138689,11 +139234,11 @@ var Ctx6 = class _Ctx4 {
     }
   }
 };
-function guardedNear4(content, line3, src, kind, from, names3 = []) {
+function guardedNear4(content, line3, src, kind, from, names5 = []) {
   const start = from && from <= line3 && line3 - from <= 600 ? from - 1 : Math.max(0, line3 - 41);
   const window2 = above2(content, start, line3);
   const srcKey = /\['([^']+)'\]|\("([^"]+)"\)|\('([^']+)'\)|\["([^"]+)"\]/.exec(src)?.slice(1).find(Boolean) ?? src.split(".").pop()?.replace(/\(.*$/, "") ?? "";
-  const keys = [.../* @__PURE__ */ new Set([srcKey, ...names3.filter((n) => /^[A-Za-z_]\w{2,}$/.test(n))])];
+  const keys = [.../* @__PURE__ */ new Set([srcKey, ...names5.filter((n) => /^[A-Za-z_]\w{2,}$/.test(n))])];
   return keys.some((key) => guardedBy4(window2, key, kind, content));
 }
 function guardedBy4(window2, key, kind, content = window2) {
@@ -138759,11 +139304,11 @@ var pyTaintScanner2 = {
   category: "security",
   async run(ctx) {
     const project = new Project6();
-    const names3 = new Set(ctx.files.map((f3) => f3.replace(/\\/g, "/")));
+    const names5 = new Set(ctx.files.map((f3) => f3.replace(/\\/g, "/")));
     const files3 = [];
     for (const file2 of ctx.files) {
       const norm3 = file2.replace(/\\/g, "/");
-      if (!PY_FILE2.test(norm3) || SKIP_PATH8.test(norm3) || devScript2(norm3, names3)) continue;
+      if (!PY_FILE2.test(norm3) || SKIP_PATH8.test(norm3) || devScript2(norm3, names5)) continue;
       if (files3.length >= MAX_FILES8) break;
       const size = await ctx.fileSize?.(file2);
       if (size != null && size > MAX_BYTES9) continue;

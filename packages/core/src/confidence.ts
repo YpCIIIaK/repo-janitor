@@ -42,8 +42,8 @@ export function confidenceOf(rule: string): Confidence {
 }
 
 /**
- * The deep engines grade their own findings, and on 151 of them labelled by hand (samples f7 and f8,
- * 371 applications, Dec 2026) "high" was right no more often than "medium": 14 of 80 against 12 of 71.
+ * The deep engines grade their own findings, and on 250 of them labelled by hand (samples f7 to f9,
+ * 556 applications, Dec 2026) "high" was right hardly more often than "medium": 25 of 132 against 17 of 118.
  * "high" promises 80%, so they do not get to say it until a new sample shows they can.
  */
 export function vouched(rule: string, claimed: Confidence): Confidence {

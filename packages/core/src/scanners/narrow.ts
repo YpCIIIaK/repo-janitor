@@ -14,7 +14,16 @@ export interface Pins { yes: string[]; no: string[] }
 
 export const NOTHING: Pins = { yes: [], no: [] }
 export const not = (p: Pins): Pins => ({ yes: p.no, no: p.yes })
-export const both = (a: Pins, b: Pins): Pins => ({ yes: [...a.yes, ...b.yes], no: a.no.filter((k) => b.no.includes(k)) })
+/**
+ * What is known whichever of two things holds. `if (next && !isOurs(next)) return`: below it `next` is empty (`next`)
+ * or its site is ours (`host:next`), so the weaker of the two is known either way.
+ */
+export function meet(a: readonly string[], b: readonly string[]): string[] {
+  const bare = (k: string) => k.replace(/^(?:host|site|path|vet|lead|array):/, "")
+  const weaker = (from: readonly string[], than: readonly string[]) => from.filter((k) => bare(k) !== k && than.includes(bare(k)))
+  return [...new Set([...a.filter((k) => b.includes(k)), ...weaker(a, b), ...weaker(b, a)])]
+}
+export const both = (a: Pins, b: Pins): Pins => ({ yes: [...a.yes, ...b.yes], no: meet(a.no, b.no) })
 export const either = (a: Pins, b: Pins): Pins => not(both(not(a), not(b)))
 
 /** An anchored pattern with no catch-all: what matches it is digits, names, one of a few words. */

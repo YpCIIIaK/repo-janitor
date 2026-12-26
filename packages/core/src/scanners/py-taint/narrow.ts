@@ -1,6 +1,6 @@
 /** What a Python condition proves about the values it tests. */
-import type { Expr } from "./parse"
-import { both, either, fixesSite, isNarrow, KNOWN_LIST, not, NOTHING, pin, type Pins } from "../narrow"
+import type { Expr, PyNode, Stmt } from "./parse"
+import { both, either, fixesSite, isNarrow, KNOWN_LIST, meet, not, NOTHING, pin, type Pins } from "../narrow"
 
 
 /** The pattern of `SAFE = re.compile(r"^\w+$")`, when this file holds it. */
@@ -16,7 +16,90 @@ const strip = (n: Expr | undefined): Expr | undefined => {
 export const whole = (method: string, pattern: string): string =>
   method === "fullmatch" ? `^(?:${pattern})$` : method === "match" && !pattern.startsWith("^") ? `^${pattern}` : pattern
 
-export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => string, content: string, ours?: (e: Expr) => boolean, site?: (name: string) => boolean): Pins {
+/** What the project knows that the file does not say: its functions, and patterns kept in other files. */
+export interface Known {
+  fn?(callee: Expr): { node: Stmt; content: string; known?: Known } | undefined
+  pattern?(name: string): string | undefined
+}
+
+const holds = (n: unknown, type: string): boolean => Array.isArray(n) ? n.some((x) => holds(x, type)) : !!n && typeof n === "object" && ((n as PyNode).type === type || (n as PyNode).type !== "FunctionDef" && Object.values(n as object).some((x) => holds(x, type)))
+const paramsOf = (fn: Stmt) => ((fn.params as PyNode[]) ?? []).map((p) => String(p.name)).filter((n) => n !== "self" && n !== "cls")
+
+/**
+ * What a function of several statements proves about its parameters: `says`, when it answers yes; `passes`, when it
+ * comes back at all (`if not NAME.match(x): raise …`). Known on every way that leads there.
+ */
+export function provedBy(fn: Stmt, text: (n: Expr | undefined) => string, content: string, known?: Known, depth = 0): { says: string[]; passes: string[] } {
+  const yes: string[][] = [], back: string[][] = [], from = new Map<string, string>(), none = { says: [], passes: [] }
+  const pins = (n: Expr) => pinsOf(n, text, content, undefined, undefined, known, depth + 1)
+  const read = (stmts: Stmt[], have: string[]): string[] | null | false => {
+    for (const s of stmts) {
+      if (s.type === "Raise") return null
+      if (s.type === "Return") {
+        const v = strip(s.value as Expr | undefined), said = v?.type === "Const" ? String(v.value) : ""
+        back.push(have)
+        if (v && !/^(?:None|False)$/.test(said)) yes.push(said === "True" ? have : [...have, ...pins(v).yes])
+        return null
+      }
+      if (s.type === "Assign") {
+        const t = (s.targets as Expr[])[0], v = strip(s.value as Expr)
+        const func = v?.type === "Call" ? strip(v.func as Expr) : undefined, args = v?.type === "Call" ? ((v.args as PyNode[]) ?? []).filter((a) => !a.name).map((a) => (a.value ?? a) as Expr) : []
+        const of = func?.type === "Attribute" && !args.length && /^(?:lower|upper|strip|casefold)$/.test(String(func.attr)) ? strip(func.value as Expr) : v?.type === "Call" && text(func) === "str" && args.length === 1 ? strip(args[0]) : v
+        if (t?.type === "Name" && of?.type === "Name") { if (t.id !== of.id) from.set(String(t.id), String(of.id)) } else if (t?.type === "Name" && paramsOf(fn).includes(String(t.id))) return false
+        continue
+      }
+      if (s.type === "If") {
+        const p = pins(s.test as Expr), other = (s.orelse as Stmt[]) ?? []
+        const a = read(s.body as Stmt[], [...have, ...p.yes]), b = read(other, [...have, ...p.no])
+        if (a === false || b === false) return false
+        if (a === null && b === null) return null
+        have = a === null ? b! : b === null ? a : meet(a, b)
+        continue
+      }
+      if (s.type === "Try") {
+        if ((s.final as Stmt[])?.length || (s.orelse as Stmt[])?.length) return false
+        const after = read(s.body as Stmt[], have)
+        if (after === false) return false
+        let on: string[] | null = after
+        for (const h of (s.handlers as PyNode[]) ?? []) {
+          const c = read(h.body as Stmt[], have)
+          if (c === false) return false
+          if (c) on = on ? meet(on, c) : c
+        }
+        if (on === null) return null
+        have = on
+        continue
+      }
+      if (s.type === "ExprStmt" || s.type === "Pass") continue
+      if (holds(s, "Return")) return false
+    }
+    return have
+  }
+  const end = read((fn.body as Stmt[]) ?? [], [])
+  if (end === false) return none
+  if (end) back.push(end)
+  const own = paramsOf(fn)
+  const home = (k: string) => {
+    const m = /^(host:|path:)?(.*)$/.exec(k)!
+    let n = m[2]!
+    for (let i = 0; i < 4 && from.has(n) && !own.includes(n); i++) n = from.get(n)!
+    return own.includes(n) ? [(m[1] ?? "") + n] : []
+  }
+  const all = (ways: string[][]) => (ways.length ? ways.map((w) => w.flatMap(home)).reduce((a, b) => meet(a, b)) : [])
+  return { says: all(yes), passes: all(back) }
+}
+
+/** The arguments of a call that what is proved about the parameters speaks of. */
+export function handBack(fn: Stmt, call: Expr, names: string[], subject: (e: Expr | undefined) => string[]): string[] {
+  const own = paramsOf(fn), args = ((call.args as PyNode[]) ?? [])
+  return names.flatMap((k) => {
+    const m = /^(host:|path:)?(.*)$/.exec(k)!
+    const a = args.find((x) => x.name === m[2]) ?? args.filter((x) => !x.name)[own.indexOf(m[2]!)]
+    return a ? subject((a.value ?? a) as Expr).filter((x) => !m[1] || !x.startsWith("host:")).map((x) => (m[1] ?? "") + x) : []
+  })
+}
+
+export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => string, content: string, ours?: (e: Expr) => boolean, site?: (name: string) => boolean, project?: Known, depth = 0): Pins {
   const n = strip(test)
   if (!n) return NOTHING
   const positional = (c: Expr): Expr[] => ((c.args as { value?: unknown; name?: unknown }[]) ?? []).filter((a) => !a.name).map((a) => (a.value ?? a) as Expr)
@@ -61,14 +144,20 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
     return KNOWN_LIST.test(text(e)) || e.type === "Name" && /(?:[^s]s|list|set|map|choices)$/i.test(text(e)) && !!ours?.(e)
   }
 
-  if (n.type === "UnaryOp") return n.op === "not" ? not(pinsOf(n.operand as Expr, text, content, ours, site)) : NOTHING
+  // `if x:`: where it fails x is empty.
+  if (n.type === "Name" || n.type === "Attribute" || n.type === "Subscript") return { yes: [], no: subject(n).filter((k) => !k.startsWith("host:")) }
+  if (n.type === "UnaryOp") return n.op === "not" ? not(pinsOf(n.operand as Expr, text, content, ours, site, project, depth)) : NOTHING
   if (n.type === "BoolOp") {
-    const parts = ((n.values as Expr[]) ?? []).map((v) => pinsOf(v, text, content, ours, site))
+    const parts = ((n.values as Expr[]) ?? []).map((v) => pinsOf(v, text, content, ours, site, project, depth))
     return parts.length ? parts.reduce(n.op === "and" ? both : either) : NOTHING
   }
   if (n.type === "Compare") {
     const ops = n.ops as string[], right = (n.comparators as Expr[])?.[0], left = n.left as Expr
     if (ops.length !== 1) return NOTHING
+    if (/^(?:==|!=|is|is not)$/.test(ops[0]!) && (strip(right)?.type === "Const" && strip(right)!.value === "None" || strip(right)?.type === "Str" && strip(right)!.value === "")) {
+      const names = subject(left).filter((k) => !k.startsWith("host:"))
+      return ops[0] === "==" || ops[0] === "is" ? { yes: names, no: [] } : { yes: [], no: names }
+    }
     if (ops[0] === "==" || ops[0] === "!=") {
       const names = known(right) ? subject(left) : known(left) ? subject(right) : []
       return ops[0] === "==" ? { yes: names, no: [] } : { yes: [], no: names }
@@ -91,9 +180,13 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
   const m = /^(?:(\w+)\.)?(match|fullmatch|search)$/.exec(ct)
   if (m) {
     const own = m[1] !== "re"
-    const pattern = own ? constPattern(m[1] ?? "", content) ?? "" : strip(args[0])?.type === "Str" ? String(strip(args[0])!.value) : ""
+    const pattern = own ? constPattern(m[1] ?? "", content) ?? project?.pattern?.(m[1] ?? "") ?? "" : strip(args[0])?.type === "Str" ? String(strip(args[0])!.value) : ""
     if (isNarrow(whole(m[2], pattern))) return { yes: subject(args[own ? 0 : 1]), no: [] }
     if (m[2] !== "search" && fixesSite(whole(m[2]!, pattern).replace(/^\^\(\?:\^/, "^"))) return { yes: subject(args[own ? 0 : 1]).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
+    return NOTHING
   }
+  // `if not valid_name(x): abort(400)`: the project's own check, read where it is written.
+  const def = func && depth < 4 && /^(?:Name|Attribute)$/.test(func.type) ? project?.fn?.(func) : undefined
+  if (def) return { yes: handBack(def.node, n, provedBy(def.node, text, def.content, def.known, depth).says, subject), no: [] }
   return NOTHING
 }

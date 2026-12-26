@@ -16,7 +16,7 @@ import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { Env as EnvMap } from "../php-taint/env"
 import { common, isNarrow, mayGuard, narrow, NOTHING, patternName, type Pins, readsHost, SITE_CHECK } from "../narrow"
-import { constPattern, pinsOf, whole } from "./narrow"
+import { constPattern, handBack, type Known, pinsOf, provedBy, whole } from "./narrow"
 import { parsePython, type PyNode, type Expr, type Stmt } from "./parse"
 import { Modules, type FnDef } from "./modules"
 
@@ -365,6 +365,24 @@ class Project {
     return --this.budget > 0 && this.work <= MAX_WORK
   }
 
+  readonly passes = new Map<Stmt, string[]>()
+  /** What the project's functions and constants mean to a condition written in this file. */
+  knownIn(file: string, find = (e: Expr): FnDef | undefined => this.modules.resolve(e, file, undefined, new Map())?.fn): Known {
+    return {
+      fn: (e) => { const d = find(e); return d ? { node: d.node, content: d.content, known: this.knownIn(d.file) } : undefined },
+      pattern: (name) => this.patternOf(name),
+    }
+  }
+  private known = new Map<string, string | undefined>()
+  /** `NAME_RE` imported from a module of constants, when every file that has one by this name agrees. */
+  private patternOf(name: string): string | undefined {
+    if (!/^_?[A-Z][A-Z0-9_]+$|(?:_re|_regex|_pattern)$/.test(name)) return undefined
+    if (!this.known.has(name)) {
+      const all = new Set([...this.contents.values()].filter((c) => c.includes(name)).map((c) => constPattern(name, c)).filter((x) => x !== undefined))
+      this.known.set(name, all.size === 1 ? [...all][0] : undefined)
+    }
+    return this.known.get(name)
+  }
   private helpers: RegExp | null | undefined
   /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
   confines(content: string, file: string, line: number, steps: Step[]): boolean {
@@ -736,7 +754,18 @@ class Ctx {
     return test
   }
   private pins(test: Expr, env: Env): Pins {
-    return pinsOf(this.matched(test), text, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length, (name) => this.project.checksSite(name))
+    return pinsOf(this.matched(test), text, this.content, (e) => env.has(String(e.id)) && !env.get(String(e.id))?.length, (name) => this.project.checksSite(name), this.world)
+  }
+  private readonly world: Known = this.project.knownIn("", (e) => this.project.modules.resolve(e, this.file, this.cls, this.types)?.fn)
+  /** After `check_name(name)` that raises for anything else, `name` is what it wants. */
+  private asserted(call: Expr, env: Env) {
+    const func = call.func as Expr
+    if (!/^(?:Name|Attribute)$/.test(func?.type) || !((call.args as PyNode[]) ?? []).some((a) => env.get(text((a.value ?? a) as Expr))?.length)) return
+    const def = this.world.fn!(func)
+    if (!def || !/\braise\b/.test(def.content)) return
+    let passes = this.project.passes.get(def.node)
+    if (!passes) this.project.passes.set(def.node, (passes = provedBy(def.node, text, def.content, def.known).passes))
+    if (passes.length) this.narrow(env, handBack(def.node, call, passes, (e) => (e?.type === "Name" ? [text(e)] : [])))
   }
   private narrow(env: Env, names: string[]) {
     for (const n of names) if (n.startsWith("path:")) { const v = env.get(n.slice(5)); if (v?.length) env.set(n.slice(5), makeSafe(v, ["file"])) }
@@ -778,7 +807,7 @@ class Ctx {
   private stmt(s: Stmt | undefined, env: Env) {
     if (!s || !this.project.spend()) return
     switch (s.type) {
-      case "ExprStmt": this.expr(s.value as Expr, env); return
+      case "ExprStmt": this.expr(s.value as Expr, env); if ((s.value as Expr)?.type === "Call") this.asserted(s.value as Expr, env); return
       case "Assign": {
         const v = this.expr(s.value as Expr, env)
         const made = this.project.modules.classOf(s.value as Expr, this.file, this.cls, this.types)

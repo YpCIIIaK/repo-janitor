@@ -19,7 +19,7 @@ import { knownText } from "../known-text"
 import { Views } from "../views"
 import { siteFixed } from "../redirect-check"
 import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, ruleHolds, TYPED_RULE } from "./sources"
-import { isNarrow } from "../narrow"
+import { isNarrow, meet } from "../narrow"
 import { Env as EnvMap } from "./env"
 import { Engine } from "php-parser"
 /** Forward-slash path helpers (the core also runs in the browser: no node:path). */
@@ -79,6 +79,8 @@ interface Fact {
   weak: boolean
   /** The array element it sits in (`['a' => ['b' => x]]` keeps x under a, b): reading another element does not get it. */
   at?: string
+  /** Fields of a checked request that a rule leaves no free text in, when not every rule could be read. */
+  held?: ReadonlySet<string>
   /** For a parameter: which element of it was read (`$opts['title']`). */
   sel?: string
   /** For a parameter: some element, not known which. */
@@ -360,6 +362,7 @@ function take(v: Value, key: string | null): Value {
   const k = key?.toLowerCase()
   const out: Value = []
   for (const f of v) {
+    if (k !== undefined && f.held?.has(k)) continue
     if (f.at !== undefined) {
       const [head, ...rest] = f.at.split(SEP)
       // Properties of an object of ours are kept as `->name`; nobody walks over them.
@@ -611,7 +614,7 @@ function literalText(n: Node): string {
 
 /** Literal text a string expression starts with. */
 /** A check of the project's own on one value, by its name. */
-const VETS = /^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:is|has)_?(?:[Pp]ath|[Ff]ile|[Dd]ir|[Uu]rl|[Hh]ost|[Nn]ame)_?(?:[Ii]n|[Ww]ithin|[Ii]nside|[Uu]nder)(?:[A-Z_]\w*)?$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/
+const VETS = /^is_?[Ss]ame_?(?:[Ss]ite|[Hh]ost|[Oo]rigin|[Dd]omain)$|^(?:is|has|looks)_?(?:[Aa]_?)?(?:[Vv]alid|[Aa]llowed|[Ss]afe|[Ss]upported|[Pp]ermitted|[Tt]rusted|[Kk]nown|[Ww]hitelisted|[Ss]ecure|[Ll]ocal|[Ii]nternal|[Pp]ublic)(?:[A-Z_]\w*)?$|^(?:is|has)_?\w+_?(?:Valid|Allowed|Safe|Trusted|valid|allowed|safe|trusted)$|^(?:is|has)_?(?:[Pp]ath|[Ff]ile|[Dd]ir|[Uu]rl|[Hh]ost|[Nn]ame)_?(?:[Ii]n|[Ww]ithin|[Ii]nside|[Uu]nder)(?:[A-Z_]\w*)?$|^(?:validate|verify|check)_?\w*(?:Path|Url|File|Name|Host|Dir|Ext|Redirect|path|url|file|name|host|dir|ext|redirect)\w*$/
 
 /** `'pages/' . $x`, `LANG_DIR . '/lang_' . $x`: the name begins in a folder of ours. */
 function startsInFolder(n: Node): boolean {
@@ -1227,7 +1230,19 @@ export class Project {
   returnedArray(cls: string, method: string): Node | null {
     const d = cls ? this.methodOf(cls, method) : null
     const ret = (d?.node.body?.children ?? []).filter((c: Node) => c?.kind === "return")
-    return ret?.length === 1 && ret[0].expr?.kind === "array" ? ret[0].expr : null
+    const of = (e: Node): Node | null => {
+      if (e?.kind === "array") return e
+      // `$rules = [ … ]; return $rules`
+      if (e?.kind === "variable") {
+        const set = (d!.node.body.children ?? []).map((c: Node) => c?.kind === "expressionstatement" ? c.expression : null).filter((x: Node) => x?.kind === "assign" && x.left?.kind === "variable" && x.left.name === e.name)
+        return set.length === 1 && set[0].operator === "=" && set[0].right?.kind === "array" ? set[0].right : null
+      }
+      return null
+    }
+    // `array_merge([ … ], $this->commonRules())`: the ones written here; the rest are not known, so nothing is said of them.
+    const e = ret?.length === 1 ? ret[0].expr : null
+    const first = e?.kind === "call" && lower(nameOf(e.what)) === "array_merge" ? of(e.arguments?.[0]) : null
+    return e ? first ? { ...first, partial: true } : of(e) : null
   }
 
   summary(def: FnDef): Summary | null {
@@ -1620,12 +1635,12 @@ class Ctx {
     if (test.kind === "bin" && (test.type === "&&" || test.type === "and")) {
       const l = this.guards(test.left), r = this.guards(test.right)
       // `$x !== 'a' && $x !== 'b'` is false only when $x is one of them.
-      return { whenTrue: [...l.whenTrue, ...r.whenTrue], whenFalse: l.whenFalse.filter((k) => r.whenFalse.includes(k)) }
+      return { whenTrue: [...l.whenTrue, ...r.whenTrue], whenFalse: meet(l.whenFalse, r.whenFalse) }
     }
     if (test.kind === "bin" && (test.type === "||" || test.type === "or")) {
       const l = this.guards(test.left), r = this.guards(test.right)
       // `$ext == 'jpg' || $ext == 'png'`: pinned whichever side holds.
-      return { whenTrue: l.whenTrue.filter((k) => r.whenTrue.includes(k)), whenFalse: [...l.whenFalse, ...r.whenFalse] }
+      return { whenTrue: meet(l.whenTrue, r.whenTrue), whenFalse: [...l.whenFalse, ...r.whenFalse] }
     }
     if (test.kind === "bin" && ["===", "==", "!==", "!=", "<>"].includes(test.type)) {
       const negated = test.type.startsWith("!") || test.type === "<>"
@@ -1637,6 +1652,8 @@ class Ctx {
         const known = [pinned, ...this.siteOf(pinned, test)]
         return negated ? { whenTrue: [], whenFalse: known } : { whenTrue: known, whenFalse: [] }
       }
+      // `$x === null`, `$x !== ''`: nothing harmful in it.
+      if (pinned && (pinnedLit?.kind === "nullkeyword" || pinnedLit?.kind === "string") && !/^_/.test(pinned)) return negated ? { whenTrue: [], whenFalse: [pinned] } : { whenTrue: [pinned], whenFalse: [] }
       // Path containment: strpos(realpath($p), $base) === 0 keeps $p inside $base.
       if (call?.kind === "call" && /^(?:strpos|stripos|mb_strpos)$/.test(lower(nameOf(call.what))) && other?.kind === "number" && Number(other.value) === 0) {
         const k = this.startPin(call.arguments ?? [], test)
@@ -1683,6 +1700,7 @@ class Ctx {
       const k = keyOf(this.unwrap(test.arguments[0]))
       if (k) return { whenTrue: [k], whenFalse: [] }
     }
+    if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "variable") { const k = keyOf(test.variables[0]); return { whenTrue: [], whenFalse: k ? [k] : [] } }
     if (test.kind === "isset" && test.variables?.length > 1) return { whenTrue: test.variables.flatMap((v: Node) => this.guards({ ...test, variables: [v] }).whenTrue), whenFalse: [] }
     // isset($map[$x]): x is one of the keys written down (or loaded) there.
     if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "offsetlookup") {
@@ -1710,8 +1728,9 @@ class Ctx {
     }
     // if (!$this->isValidFilename($name)) return: how good the check is, we do not know; that there is one, we do.
     if (test.kind === "call" && VETS.test(nameOf(test.what?.offset ?? test.what)) && !VALIDATORS.has(lower(nameOf(test.what)))) {
-      const k = (test.arguments ?? []).map((a: Node) => keyOf(this.unwrap(a))).find((x: string | null) => x)
-      if (k) return { whenTrue: [`vet:${k}`], whenFalse: [] }
+      // isSameSite($root, $url): which of them is asked about, the name does not say.
+      const ks = (test.arguments ?? []).map((a: Node) => keyOf(this.unwrap(a))).filter((x: string | null): x is string => !!x)
+      if (ks.length) return { whenTrue: ks.map((k: string) => `vet:${k}`), whenFalse: [] }
     }
     if (test.kind === "call") {
       const fn = lower(nameOf(test.what))
@@ -1986,6 +2005,7 @@ class Ctx {
     const ctx = new Ctx(this.project, this.file, this.content, { returns: [], sinks: this.summary?.sinks ?? [] })
     ctx.cls = this.cls
     ctx.guarded = this.guarded
+    ctx.checkedInput = this.checkedInput
     let out: Value
     if (fn.kind === "arrowfunc") out = ctx.expr(fn.body, inner)
     else { ctx.block(fn.body?.children ?? [], inner); out = ctx.summary!.returns }
@@ -2347,6 +2367,7 @@ class Ctx {
         if (n.kind === "arrowfunc") for (const [k, v] of env) inner.set(k, v)
         for (const [i, v] of (this.project.routeClosures.get(n) ?? []).entries()) if (v.length) inner.set(lower(String(n.arguments?.[i]?.name?.name ?? n.arguments?.[i]?.name ?? "")), v)
         const ctx = new Ctx(this.project, this.file, this.content, null)
+        ctx.checkedInput = this.checkedInput
         if (n.kind === "arrowfunc") ctx.expr(n.body, inner)
         else ctx.block(n.body?.children ?? [], inner)
         return []
@@ -2505,6 +2526,13 @@ class Ctx {
     return false
   }
 
+  /** Symfony: `->add('name', TextType::class, ['constraints' => [new Assert\\Regex(…)]])` in the function that reads the form. */
+  private constrained(field: string, at: number): boolean {
+    if (!field) return false
+    const own = this.content.slice(Math.max(0, this.content.lastIndexOf("function ", at)), at), add = own.search(new RegExp(`->add\\(\\s*['"]${field.replace(/\W/g, "\\$&")}['"]`))
+    return add >= 0 && /\bnew\s+(?:\w+\\)*(?:Regex|Choice|Uuid|Ulid|Ip|Type|Date|Range|Positive|Digits)\s*\(/.test(own.slice(add + 5).split(/->(?:add|getForm)\(/)[0]!)
+  }
+
   /** Whether this function checks the type of an uploaded file (Laravel rules here or in its form request, or by hand). */
   private checksUpload(at: Node): boolean {
     const end = at?.loc?.start?.offset ?? 0
@@ -2513,9 +2541,14 @@ class Ctx {
     if (rules.test(this.content.slice(start, end))) return true
     // public function store(StorePhotoRequest $request): its rules() live in that class.
     const form = /function\s+\w+\s*\([^)]*?\b(\w+Request)\s+\$/.exec(this.content.slice(start, start + 600))?.[1]
-    if (!form || /^(?:Http|Server|Symfony)?Request$/.test(form)) return false
-    const info = this.project.methodOf(shortName(form), "rules")
-    return !info || rules.test(info.content)
+    const held = (name: string) => { const info = this.project.methodOf(shortName(name), "rules"); return !info || rules.test(info.content) }
+    if (form) return !/^(?:Http|Server|Symfony)?Request$/.test(form) && held(form)
+    // A class that is handed the file: everyone who uses it holds the request to a type first.
+    const cls = /\bRequest\b/.test(this.content) ? undefined : /\bclass\s+(\w+)/.exec(this.content)?.[1]
+    if (!cls) return false
+    const users = this.project.allFiles().filter((f) => f.content !== this.content && new RegExp(`\\b${cls}(?:\\s+\\$|::)|new\\s+${cls}\\b`).test(f.content))
+    const forms = (c: string) => [...c.matchAll(new RegExp(`function\\s+\\w+\\s*\\(([^)]*\\b${cls}\\s+\\$[^)]*)\\)`, "g"))].map((m) => /\b(\w+Request)\s+\$/.exec(m[1]!)?.[1])
+    return users.length > 0 && users.every((u) => { const fs = forms(u.content); return fs.length > 0 && fs.every((f) => !!f && held(f)) })
   }
 
   private args(n: Node, env: Env): Value[] {
@@ -2587,6 +2620,10 @@ class Ctx {
         if (own?.kind === "array" && recv === "$request") for (const [k, rules] of this.rulesOf(own)) if (ruleHolds(rules)) this.checkedInput.add(k)
         const fact = (at?: string): Fact => ({ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: false, ...(at === undefined ? {} : { at }) })
         if (own?.kind !== "array") return /validate/.test(method) || method === "safe" ? [fact()] : []
+        if (own.partial) {
+          const held = this.rulesOf(own).filter(([, r]) => ruleHolds(r)).map(([k]) => k)
+          return held.length ? [{ ...fact(), held: new Set(held.map((k) => k.toLowerCase())) }] : [fact()]
+        }
         return this.rulesOf(own).flatMap(([key, rules]) => (/[.*]/.test(key) || TYPED_RULE.test(rules) || ruleHolds(rules) ? [] : [fact(key)]))
       }
       if (recv === "$request" && argNodes[0]?.kind === "string" && this.checked(String(argNodes[0].value), what.what)) return []
@@ -2597,7 +2634,8 @@ class Ctx {
         if (method === "variable" && argNodes[1]?.kind === "number") return []
         // NukeViet: get_string('x', 'session') reads what the site itself has stored.
         if (method.startsWith("get_") && argNodes[1]?.kind === "string" && argNodes[1].value === "session") return []
-        return [{ src: label, safe: new Set<SafeKind>(/^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line, text: label, file: this.file }], weak: fw.weak }]
+        const vetted = method === "getdata" && this.constrained(literalText(what.what?.arguments?.[0]), Number(n.loc?.start?.offset ?? 0))
+        return [{ src: label, safe: new Set<SafeKind>(vetted ? ["vetted"] : /^(?:variable|untrimmed_variable|get_title|get_editor|get_textarea)$/.test(method) ? ["xss"] : []), steps: [{ line, text: label, file: this.file }], weak: fw.weak }]
       }
       // Request input
       // `$this->files->get($path)` is Laravel's filesystem, not the request's uploads.

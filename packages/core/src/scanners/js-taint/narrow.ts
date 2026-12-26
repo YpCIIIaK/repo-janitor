@@ -1,12 +1,22 @@
 /** What a JavaScript condition proves, and which fields a schema leaves without free text. */
 import type { Node } from "../../ast"
-import { both, either, fixesSite, isNarrow, isNegated, KNOWN_LIST, not, NOTHING, pin, type Pins, readsHost, SITE_CHECK } from "../narrow"
+import { both, either, fixesSite, isNarrow, isNegated, KNOWN_LIST, meet, not, NOTHING, pin, type Pins, readsHost, SITE_CHECK } from "../narrow"
 
 
 /** The pattern of `const SAFE = /^\w+$/`, when this file holds it. */
 export function constPattern(name: string, content: string): string | undefined {
   const m = new RegExp(`\\b${name.replace(/\W/g, "\\$&")}\\s*(?::\\s*RegExp\\s*)?=\\s*/((?:[^/\\\\\\n[]|\\\\.|\\[(?:[^\\]\\\\\\n]|\\\\.)*\\])+)/([a-z]*)`).exec(content)
-  return m ? m[1] + (m[2].includes("m") ? "m" : "") : undefined
+  if (m) return m[1] + (m[2].includes("m") ? "m" : "")
+  // new RegExp('^\\d+$'), new RegExp(`^cc-(${MONTH})$`), with MONTH written down next to it.
+  const made = new RegExp(`\\b${name.replace(/\W/g, "\\$&")}\\s*(?::\\s*RegExp\\s*)?=\\s*new\\s+RegExp\\(\\s*(["'\`])((?:(?!\\1)[^\\\\\\n]|\\\\.)+)\\1\\s*\\)`).exec(content)
+  if (!made) return undefined
+  let whole = true
+  const filled = made[2].replace(/\$\{(\w+)\}/g, (_, k: string) => {
+    const v = made[1] === "`" ? new RegExp(`\\bconst\\s+${k}\\s*=\\s*(["'\`])((?:(?!\\1)[^\\\\\\n$]|\\\\.)+)\\1`).exec(content)?.[2] : undefined
+    if (v === undefined) whole = false
+    return v ?? ""
+  })
+  return whole && !filled.includes("${") ? filled.replace(/\\\\/g, "\\") : undefined
 }
 
 const LITERAL = /^(?:StringLiteral|NumericLiteral)$/
@@ -16,7 +26,13 @@ const strip = (n: Node | undefined): Node | undefined => {
 }
 
 /** A function of the project a condition calls, with the text of its file. */
-export type FnOf = (callee: Node) => { node: Node; content: string } | undefined
+export interface FnOf {
+  (callee: Node): { node: Node; content: string; fnOf?: FnOf } | undefined
+  /** The pattern of a constant kept in another file. */
+  pattern?: (name: string) => string | undefined
+  /** `const updating = slug !== undefined`: what a name asked about stands for. */
+  cond?: (name: Node) => Node | undefined
+}
 
 /** `searchParams.get('date')`: read twice, it is the same value. */
 export function getterKey(n: Node | undefined, text: (n: Node | undefined) => string): string | undefined {
@@ -31,6 +47,70 @@ function answer(fn: Node): Node | undefined {
   if (body?.type !== "BlockStatement") return body
   const only = (body.body as Node[]) ?? []
   return only.length === 1 && only[0].type === "ReturnStatement" ? (only[0].argument as Node) : undefined
+}
+
+const names = (fn: Node) => ((fn.params as Node[]) ?? []).map((p) => { const id = p.type === "AssignmentPattern" ? (p.left as Node) : p; return id.type === "Identifier" ? String(id.name) : "" })
+const leavesWith = (n: Node | undefined): Node | undefined => { const l = n?.type === "BlockStatement" ? (n.body as Node[]).at(-1) : n; return l && /^(?:Return|Throw)Statement$/.test(String(l.type)) ? l : undefined }
+
+/**
+ * What a yes from a check of several statements proves about its parameters: known on every way that ends in a yes.
+ * `if (!x) return false; const t = x.trim(); if (BAD.test(t)) return false; return NAME.test(t)`.
+ */
+function provedBy(fn: Node, text: (n: Node | undefined) => string, content: string, fnOf: FnOf | undefined, depth: number): string[] {
+  if ((fn.body as Node | undefined)?.type !== "BlockStatement") return []
+  const ways: string[][] = [], from = new Map<string, string>()
+  const pins = (n: Node) => pinsOf(n, text, content, fnOf, depth + 1)
+  const says = (n: Node | undefined): "no" | "yes" | "maybe" => {
+    n = strip(n)
+    return !n || n.type === "NullLiteral" || n.type === "Identifier" && n.name === "undefined" || n.type === "BooleanLiteral" && !n.value ? "no" : n.type === "BooleanLiteral" ? "yes" : "maybe"
+  }
+  const way = (known: string[], n: Node | undefined) => { const s = says(n); if (s !== "no") ways.push(s === "yes" ? known : [...known, ...pins(n!).yes]) }
+  /** Reads a block; what holds after it, or null when nothing comes after. False: something in it we cannot read. */
+  const read = (stmts: Node[], known: string[]): string[] | null | false => {
+    for (const s of stmts) {
+      if (s.type === "ReturnStatement") { way(known, s.argument as Node | undefined); return null }
+      if (s.type === "ThrowStatement") return null
+      if (s.type === "VariableDeclaration") {
+        for (const d of (s.declarations as Node[]) ?? []) {
+          const init = strip(d.init as Node | undefined), id = d.id as Node
+          if (id?.type !== "Identifier" || !init) continue
+          const arg = init.type === "NewExpression" && text(init.callee as Node) === "URL" || init.type === "CallExpression" && text(init.callee as Node) === "String" ? strip(((init.arguments as Node[]) ?? [])[0]) :
+            init.type === "CallExpression" && (init.callee as Node)?.type === "MemberExpression" && !((init.arguments as Node[]) ?? []).length && /\.(?:trim|toLowerCase|toUpperCase|toString)$/.test(text(init.callee as Node)) ? strip((init.callee as Node).object as Node) : init
+          if (arg?.type === "Identifier") from.set(String(id.name), String(arg.name))
+        }
+        continue
+      }
+      if (s.type === "IfStatement") {
+        const p = pins(s.test as Node), then = s.consequent as Node, other = s.alternate as Node | undefined
+        if (other || !leavesWith(then)) { if (/\breturn\b/.test(content.slice(Number(s.start), Number(s.end)))) return false; continue }
+        if (read(then.type === "BlockStatement" ? (then.body as Node[]) : [then], [...known, ...p.yes]) === false) return false
+        known = [...known, ...p.no]
+        continue
+      }
+      if (s.type === "TryStatement") {
+        const caught = ((s.handler as Node | undefined)?.body as Node | undefined)?.body as Node[] | undefined
+        if (caught && read(caught, known) === false || s.finalizer) return false
+        const after = read(((s.block as Node).body as Node[]) ?? [], known)
+        if (after === false || after === null) return after
+        // The block may have been left halfway: what it settled holds only when the catch ends the function.
+        known = leavesWith({ type: "BlockStatement", body: caught ?? [] } as unknown as Node) ? after : known
+        continue
+      }
+      if (s.type === "ExpressionStatement" && !/^AssignmentExpression$/.test(String((s.expression as Node).type))) continue
+      return false
+    }
+    // Falls off the end: undefined, a no.
+    return known
+  }
+  if (read(((fn.body as Node).body as Node[]) ?? [], []) === false || !ways.length) return []
+  const own = names(fn)
+  const back = (k: string) => {
+    const m = /^(host:|path:)?(.*)$/.exec(k)!
+    let n = m[2]!
+    for (let i = 0; i < 4 && from.has(n) && !own.includes(n); i++) n = from.get(n)!
+    return own.includes(n) ? [(m[1] ?? "") + n] : []
+  }
+  return ways.map((w) => w.flatMap(back)).reduce((a, b) => meet(a, b))
 }
 
 /** The parameters a function throws for unless they are what it wants: `if (!NAME.test(name)) throw …` at its top level. */
@@ -81,7 +161,7 @@ const last = (name: string) => name.split(".").pop()!.replace(/\$/g, "\\$")
 /** `const jobs = new Map()`, `private jobs: Map<string, Job>`, `this.jobs = new Map()`. */
 export const isMap = (name: string, content: string): boolean => !!name && new RegExp(`(?:^|[^\\w$])${last(name)}\\??\\s*(?:[:=]\\s*(?:new\\s+|Readonly)?Map\\b|:[^=\\n]*=\\s*new\\s+Map\\b)`, "m").test(content)
 
-export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => string, content: string, fnOf?: FnOf): Pins {
+export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => string, content: string, fnOf?: FnOf, depth = 0): Pins {
   const n = strip(test)
   if (!n) return NOTHING
   /** The tested expression; `new URL(x).hostname` is the site of x, `x.toLowerCase()` still x. */
@@ -147,9 +227,13 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     const found = at && /^([\w$.()]+)\.find\(\s*\(?(\w+)\)?\s*=>\s*\2\.\w+\s*===\s*([\w$.]+)\s*\)$/.exec(at[1]!.trim())
     if (found && !/\b(?:req|request|body|query|params|input|payload|ctx)\b/.test(found[1]!)) return { yes: pin(found[3]!), no: [] }
   }
-  if (n.type === "UnaryExpression" && n.operator === "!") return not(pinsOf(n.argument as Node, text, content, fnOf))
+  const named = n.type === "Identifier" && depth < 4 ? fnOf?.cond?.(n) : undefined
+  if (named) return pinsOf(named, text, content, fnOf, depth + 1)
+  // `if (x)`: where it fails x is empty, and nothing harmful is.
+  if (/^(?:Identifier|(?:Optional)?MemberExpression)$/.test(String(n.type))) return { yes: [], no: subject(n).filter((k) => !k.startsWith("host:")) }
+  if (n.type === "UnaryExpression" && n.operator === "!") return not(pinsOf(n.argument as Node, text, content, fnOf, depth))
   if (n.type === "LogicalExpression" && n.operator !== "??") {
-    const l = pinsOf(n.left as Node, text, content, fnOf), r = pinsOf(n.right as Node, text, content, fnOf)
+    const l = pinsOf(n.left as Node, text, content, fnOf, depth), r = pinsOf(n.right as Node, text, content, fnOf, depth)
     return n.operator === "&&" ? both(l, r) : either(l, r)
   }
   if (n.type === "BinaryExpression") {
@@ -171,7 +255,7 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
       if (/^(?:Optional)?MemberExpression$/.test(String(got?.type)) && got!.computed && (got!.property as Node)?.value === 0) {
         const c = strip(got!.object as Node), re = c?.type === "CallExpression" && /\.exec$/.test(text(c.callee as Node)) ? strip((c.callee as Node).object as Node) : undefined
         const arg = ((c?.arguments as Node[]) ?? [])[0]
-        const pattern = re?.type === "RegExpLiteral" ? String(re.pattern) : re?.type === "Identifier" ? constPattern(String(re.name), content) : undefined
+        const pattern = re?.type === "RegExpLiteral" ? String(re.pattern) : re?.type === "Identifier" ? constPattern(String(re.name), content) ?? fnOf?.pattern?.(String(re.name)) : undefined
         if (pattern && arg?.type === "Identifier" && text(arg) === text(r) && isNarrow(`^(?:${pattern.replace(/^\^|\$$/g, "")})$`)) return op[0] === "!" ? { yes: [], no: subject(arg) } : { yes: subject(arg), no: [] }
       }
       // x.indexOf('..') !== -1
@@ -182,7 +266,11 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
       // path.basename(x) === x
       for (const [a, b] of [[l, r], [r, l]].map((x) => x.map(strip))) if (a?.type === "CallExpression" && /(?:^|\.)basename$/.test(text(a.callee as Node)) && text(((a.arguments as Node[]) ?? [])[0]) === text(b))
         return op[0] === "!" ? { yes: [], no: dotless(b) } : { yes: dotless(b), no: [] }
-      const names = known(r) ? subject(l) : known(l) ? subject(r) : []
+      // window.onmessage: `if (event.origin !== OUR_ORIGIN) return` settles who sent it.
+      const sender = [l, r].map((x) => /^(\w+)\.origin$/.exec(text(strip(x)))?.[1]).find((x) => x && /^(?:e|ev|evt|event|msg|message)$/.test(x))
+      if (sender && ![l, r].some((x) => /^(?:NullLiteral|StringLiteral)$/.test(String(strip(x)?.type)) && !/^https?:/.test(String(strip(x)?.value ?? "")))) return op[0] === "!" ? { yes: [], no: [`${sender}.data`] } : { yes: [`${sender}.data`], no: [] }
+      const none = (e: Node | undefined) => { e = strip(e); return e?.type === "NullLiteral" || e?.type === "Identifier" && e.name === "undefined" || e?.type === "StringLiteral" && e.value === "" }
+      const names = known(r) ? subject(l) : known(l) ? subject(r) : none(r) ? subject(l).filter((k) => !k.startsWith("host:")) : []
       return op[0] === "!" ? { yes: [], no: names } : { yes: names, no: [] }
     }
     // x.indexOf('..') >= 0, > -1
@@ -219,7 +307,7 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
   if (method === "test" && args.length === 1 || method === "match" && args.length === 1 && member) {
     const re = method === "test" ? on : strip(args[0])
     const pattern = re?.type === "RegExpLiteral" ? String(re.pattern) + (/m/.test(String(re.flags ?? "")) ? "m" : "")
-      : re?.type === "Identifier" ? constPattern(String(re.name), content) ?? "" : ""
+      : re?.type === "Identifier" || re?.type === "MemberExpression" ? constPattern(last(text(re)), content) ?? fnOf?.pattern?.(last(text(re))) ?? "" : ""
     const names = subject(method === "test" ? args[0] : on)
     if (findsDots(pattern)) return { yes: [], no: names.filter((k) => !k.startsWith("host:")).map((k) => `path:${k}`) }
     return isNarrow(pattern) ? { yes: names, no: [] } : isNegated(pattern) ? { yes: [], no: names }
@@ -230,17 +318,19 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
   // `ids.every((id) => isUUID(id))`: every one of them.
   if (method === "every" && args.length === 1 && member && /Function|Arrow/.test(String(args[0].type)) && ((args[0].params as Node[]) ?? [])[0]?.type === "Identifier") {
     const one = String((args[0].params as Node[])[0].name), says = answer(args[0])
-    return says && pinsOf(says, text, content, fnOf).yes.includes(one) ? { yes: subject(on), no: [] } : NOTHING
+    return says && pinsOf(says, text, content, fnOf, depth + 1).yes.includes(one) ? { yes: subject(on), no: [] } : NOTHING
   }
   // `if (!validFilename(name)) throw`: the project's own one-line check, read where it is written.
-  const def = callee?.type === "Identifier" ? fnOf?.(callee) : undefined
+  const def = callee && depth < 4 ? fnOf?.(callee) : undefined
   if (def) {
     const says = answer(def.node)
-    if (args.length && SITE_CHECK.test(ct) && readsHost(def.content.slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))))
+    if (args.length && SITE_CHECK.test(method) && readsHost(def.content.slice(Number(def.node.start ?? 0), Number(def.node.end ?? 0))))
       return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).flatMap((k) => [k, ...madeFrom(k, content, Number(n.start ?? 0))]).map((k) => `host:${k}`), no: [] }
-    if (!says || says.type === "BlockStatement") return NOTHING
-    const p = pinsOf(says, text, def.content), at = ((def.node.params as Node[]) ?? []).map((x) => (x.type === "Identifier" ? String(x.name) : ""))
-    const back = (names: string[]) => names.flatMap((k) => (at.includes(k) ? subject(args[at.indexOf(k)]) : []))
+    const p = says && says.type !== "BlockStatement" ? pinsOf(says, text, def.content, def.fnOf, depth + 1) : { yes: provedBy(def.node, text, def.content, def.fnOf, depth), no: [] }, at = names(def.node)
+    const back = (ks: string[]) => ks.flatMap((k) => {
+      const m = /^(host:|path:)?(.*)$/.exec(k)!
+      return at.includes(m[2]!) ? subject(args[at.indexOf(m[2]!)]).filter((x) => !m[1] || !x.startsWith("host:")).map((x) => (m[1] ?? "") + x) : []
+    })
     return { yes: back(p.yes), no: back(p.no) }
   }
   if (/^(?:Number\.)?isNaN$/.test(ct) && ct === "isNaN") return { yes: [], no: subject(args[0]) }

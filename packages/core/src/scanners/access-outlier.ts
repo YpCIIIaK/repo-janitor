@@ -294,7 +294,7 @@ export function neighbours(contents: Map<string, string>): { groups: Group[]; fo
 
 const LOGIN = /^(?:auth|authenticated?|authenticate\w*|login\w*|isAuth\w*|isLogged\w*|get\w*[sS]ession|get_?current\w*|getSessionUser|require_?(?:login|auth|session)|current_\w+|protect(?:ed)?|jwt\w*|loggedIn|token_required|validateRequest)$/i
 
-const RIGHTS = /['"\s](?:can|role|permission|admin|is_?admin|authorize|superuser|ability|abilities)\b/i
+const RIGHTS = /\bEnsure\w*(?:Can|Role|Permission|Admin|Owner|Member)|['"\s](?:can|role|permission|admin|is_?admin|authorize|superuser|ability|abilities)\b/i
 /** Rights given by address, away from the handlers: Symfony's access_control. */
 const byAddress = (file: string, src: string) => /security\.ya?ml$/.test(file) && /access_control:[\s\S]*ROLE_/.test(src)
 /** Laravel: the routes that a middleware about rights covers, as written. */
@@ -327,6 +327,8 @@ export function accessOutliers(contents: Map<string, string>, config: Iterable<[
     if (MEANT.test(notes) || h.file.endsWith(".php") && covered && routed(g.key.split("#")[1] ?? "", h)) return false
     // Said to callers, in the route's own description or its address.
     if (/(?:not|n't) require (?:any )?(?:auth|login)|\bpublic endpoint\b|['"`]\/?(?:[\w-]+\/)*public\//i.test(h.head)) return false
+    // #[Route('/%app_admin_route%/order/…')]: under an address that a firewall guards as a whole.
+    if (/['"]\/?%\w*admin\w*%\//i.test(h.head)) return false
     if (OPEN.test(h.name) || REFUSES.test(all) || CALLER.test(all)) return false
     const form = [...h.head.matchAll(/\b(\w+Request)\s+\$/g)].map((m) => m[1]!).filter((n) => !/^(?:Request|ServerRequest|HttpRequest|WebRequest)$/.test(n))
     // A page is shown, a constant is returned: nothing happens here.

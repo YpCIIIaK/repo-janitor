@@ -451,6 +451,23 @@ class Project {
   work = 0
   /** (function, arguments) already analysed → what it returned: a helper called from fifty places is read once per distinct input. */
   readonly memo = new Map<Node, Map<string, Value>>()
+  /** A function called by name from another file than the one being read. */
+  fnIn(file: string): FnOf {
+    return Object.assign((callee: Node) => {
+      const ent = this.modules.entity(callee, file), content = ent?.t === "fn" ? this.contents.get(ent.def.file) : undefined
+      return ent?.t === "fn" && content !== undefined ? { node: ent.def.node, content, fnOf: this.fnIn(ent.def.file) } : undefined
+    }, { pattern: (name: string) => this.patternOf(name) })
+  }
+  private patterns = new Map<string, string | undefined>()
+  /** `NAME_RE` imported from a file of constants: its pattern, when every file that has one by this name agrees. */
+  patternOf(name: string): string | undefined {
+    if (!/^(?:[A-Z][A-Z0-9_]+|\w*(?:[rR]e|[rR]egexp?|[pP]attern))$/.test(name)) return undefined
+    if (!this.patterns.has(name)) {
+      const all = new Set([...this.contents.values()].filter((c) => c.includes(name)).map((c) => constPattern(name, c)).filter((x) => x !== undefined))
+      this.patterns.set(name, all.size === 1 ? [...all][0] : undefined)
+    }
+    return this.patterns.get(name)
+  }
   private helpers: RegExp | null | undefined
   /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
   confines(content: string, file: string, line: number, steps: Step[]): boolean {
@@ -725,11 +742,19 @@ class Ctx {
   }
 
   /** A function of the project by its name where we are. */
-  private readonly fnOf: FnOf = (callee) => {
+  private readonly fnOf: FnOf = Object.assign((callee: Node) => {
     const ent = this.entity(callee)
     const content = ent?.t === "fn" ? this.project.contents.get(ent.def.file) : undefined
-    return ent?.t === "fn" && content !== undefined ? { node: ent.def.node, content } : undefined
-  }
+    return ent?.t === "fn" && content !== undefined ? { node: ent.def.node, content, fnOf: this.project.fnIn(ent.def.file) } : undefined
+  }, {
+    pattern: (name: string) => this.project.patternOf(name),
+    cond: (n: Node) => {
+      const c = this.conds.get(String(n.name))
+      return c && typeof c.end === "number" && typeof n.start === "number" && c.end < n.start && n.start - c.end < 4000 ? c : undefined
+    },
+  })
+  /** `const ok = NAME.test(x)`: conditions that were given a name. */
+  private readonly conds = new Map<string, Node>()
   private pins(test: Node | undefined): Pins { return pinsOf(test, text, this.content, this.fnOf) }
 
   /** After `checkName(name)` that throws for anything else, `name` is what it wants. */
@@ -790,6 +815,8 @@ class Ctx {
         for (const d of (s.declarations as Node[]) ?? []) {
           const init = d.init as Node | undefined, id = d.id as Node
           if (id?.type === "Identifier") {
+            if (init && s.kind === "const" && (/^(?:Logical|Binary|Unary)Expression$/.test(String(init.type)) && init.operator !== "??" && !/^[-+~*/%]$|typeof|void/.test(String(init.operator)) || init.type === "CallExpression" && /^(?:is|has|valid|ok|safe|allowed|known|matches)/i.test(String(id.name)))) this.conds.set(String(id.name), init)
+            else this.conds.delete(String(id.name))
             const ent = init && this.nest ? this.entity(init) : undefined
             if (this.nest) this.scope.set(String(id.name), ent ?? null)
             // `const request = parseOpen(message)`, `const req = { url, method }`: ours, whatever it is called.
