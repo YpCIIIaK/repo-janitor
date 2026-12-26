@@ -559,17 +559,24 @@ The `vulnerable-deps` scanner cross-references the project's dependencies agains
 the public [OSV database](https://osv.dev) and flags packages with known security
 advisories (CVEs / GHSAs). **No API key is required.**
 
-It is **polyglot** — Python, Go, Rust, Ruby and PHP projects get real findings
-too, not just npm. Each ecosystem is read from its manifests and lockfiles:
+It is **polyglot** — not just npm. Each ecosystem is read from its manifests and lockfiles:
 
 | Ecosystem  | Manifest (floor)                       | Lockfile (exact)                                  |
 | ---------- | -------------------------------------- | ------------------------------------------------- |
-| `npm`      | `package.json`                         | `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `npm-shrinkwrap.json` |
-| `PyPI`     | `requirements.txt`, `pyproject.toml`   | `poetry.lock`, `Pipfile.lock`                     |
+| `npm`      | `package.json`                         | `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `npm-shrinkwrap.json` |
+| `PyPI`     | `requirements.txt`, `pyproject.toml`   | `uv.lock`, `poetry.lock`, `pdm.lock`, `pylock.toml`, `Pipfile.lock` |
 | `Go`       | `go.mod`                               | (versions are pinned in `go.mod`)                 |
 | `crates.io`| `Cargo.toml`                           | `Cargo.lock`                                       |
 | `RubyGems` | `Gemfile`                              | `Gemfile.lock`                                     |
 | `Packagist`| `composer.json`                        | `composer.lock`                                    |
+| `Maven`    | `pom.xml`, `build.gradle(.kts)`        | `gradle.lockfile`                                 |
+| `NuGet`    | `*.csproj`, `packages.config`, `Directory.Packages.props` | `packages.lock.json`           |
+| `Hex`      |                                        | `mix.lock`                                        |
+| `Pub`      |                                        | `pubspec.lock`                                    |
+| `SwiftURL` |                                        | `Package.resolved`                                |
+
+- **Every project in the repository** — lockfiles and pinned versions are read in
+  every directory (`backend/`, `web/`), except vendored code and test fixtures.
 
 - **Transitive (npm)** — when an npm lockfile is committed the **entire installed
   tree** is checked (direct *and* transitive deps, like `npm audit`), not just the
@@ -577,13 +584,32 @@ too, not just npm. Each ecosystem is read from its manifests and lockfiles:
   lockfile it falls back to the declared deps only.
 - **Precise versions** — the exact installed version is read from a committed
   lockfile when present; otherwise it falls back to the floor of the declared
-  range, so the result is transparent but may over-report.
+  range. When that range also allows the fixed version, a fresh install is not
+  affected and the finding is only `info`.
 - **Cheap** — the dependency set is checked in OSV-sized batches (1000/req);
   advisory details are fetched only for the (usually few) packages that match, so
   a clean repo costs ~1 network call.
 - **Severity-mapped** — GHSA `CRITICAL`/`HIGH` → critical, `MODERATE` → warning,
   `LOW` → info; each finding links to the advisory on osv.dev, names the affected
   ecosystem, and points at the fixed version to upgrade to.
+
+### With OSV-Scanner
+
+If you have Google's [OSV-Scanner](https://github.com/google/osv-scanner) (v2)
+installed, the CLI can use it to find more packages: dependencies of
+dependencies for a `pom.xml` or `requirements.txt` without a lockfile, and
+formats not listed above.
+
+```bash
+repo-janitor scan . --osv-scanner            # `osv-scanner` on PATH
+repo-janitor scan . --osv-scanner /opt/osv-scanner
+```
+
+The Action has an `osv-scanner` input for the same. It is off by default and
+never downloaded for you. To resolve dependencies OSV-Scanner sends package
+names to deps.dev and may contact registries named in the scanned project, so
+think before using it on code you do not trust. Its call analysis stays off,
+because it can build the project.
 
 Like the other registry-backed checks, it degrades to a no-op offline (no network
 adapter) rather than failing the scan. npm dev dependencies are labelled.

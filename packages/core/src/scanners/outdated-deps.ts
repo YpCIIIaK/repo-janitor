@@ -95,7 +95,7 @@ async function lookupPackagist(ctx: ScanContext, name: string): Promise<RegInfo 
   return { latest: versions[0].version?.replace(/^v/, ""), lastPublishMs: toMs(versions[0].time) }
 }
 
-const LOOKUPS: Record<OsvEcosystem, ((ctx: ScanContext, name: string) => Promise<RegInfo | null>) | undefined> = {
+const LOOKUPS: Partial<Record<OsvEcosystem, ((ctx: ScanContext, name: string) => Promise<RegInfo | null>) | undefined>> = {
   npm: undefined, // handled by dependency-funeral
   PyPI: lookupPyPI,
   "crates.io": lookupCrates,
@@ -105,7 +105,7 @@ const LOOKUPS: Record<OsvEcosystem, ((ctx: ScanContext, name: string) => Promise
 }
 
 /** Short, id-safe ecosystem key. */
-const ECO_KEY: Record<OsvEcosystem, string> = {
+const ECO_KEY: Partial<Record<OsvEcosystem, string>> = {
   npm: "npm",
   PyPI: "pypi",
   "crates.io": "crates",

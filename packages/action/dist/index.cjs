@@ -24446,10 +24446,10 @@ ${" ".repeat(state.indent * level)}`;
         const keyRender = writeNode(state, level, key, node2, { iskey: true });
         const keyText = keyRender.text;
         const valueText = writeNode(state, level, value, node2, {}).text;
-        const sep2 = state.flowSkipColonSpace || valueText === "" ? "" : " ";
+        const sep3 = state.flowSkipColonSpace || valueText === "" ? "" : " ";
         const keyIsBareProps = key.kind === "scalar" && keyRender.noBody && (key.tagged || key.anchor !== void 0);
         const keyColonSep = key.kind === "alias" || keyIsBareProps ? " " : "";
-        pairBuffer += `${keyText}${keyColonSep}:${sep2}${valueText}`;
+        pairBuffer += `${keyText}${keyColonSep}:${sep3}${valueText}`;
         result += pairBuffer;
       }
       const pad = state.flowBracketPadding && result !== "" ? " " : "";
@@ -24541,8 +24541,8 @@ ${" ".repeat(state.indent * level)}`;
           if (anchor2 !== null) props.push(anchor2);
           if (tag !== null) props.push(tag);
         }
-        const sep2 = body === "" || body.charCodeAt(0) === CHAR_LINE_FEED ? "" : " ";
-        text7 = `${props.join(" ")}${sep2}${body}`;
+        const sep3 = body === "" || body.charCodeAt(0) === CHAR_LINE_FEED ? "" : " ";
+        text7 = `${props.join(" ")}${sep3}${body}`;
       }
       return {
         text: text7,
@@ -24584,8 +24584,8 @@ ${" ".repeat(state.indent * level)}`;
             block: true,
             compact: true
           }).text;
-          const sep2 = body === "" ? "" : hasDirectives || rootStartsOwnLine(doc.contents) ? "\n" : " ";
-          result += `---${sep2}${body}
+          const sep3 = body === "" ? "" : hasDirectives || rootStartsOwnLine(doc.contents) ? "\n" : " ";
+          result += `---${sep3}${body}
 `;
         } else result += writeNode(state, 0, doc.contents, null, {
           block: true,
@@ -36050,9 +36050,13 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-R7DV6JTS.js
+// ../cli/dist/chunk-SWRRUE3M.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
+var import_promises = require("fs/promises");
+var import_os = require("os");
+var import_path3 = require("path");
+var import_child_process2 = require("child_process");
 
 // ../../node_modules/.pnpm/tinyglobby@0.2.17/node_modules/tinyglobby/dist/index.mjs
 var import_fs = require("fs");
@@ -59770,7 +59774,7 @@ function visit(schema, fnOrHandlers) {
     return h3 ? h3(node2, rewritten) : node2;
   };
   const cache = /* @__PURE__ */ new Map();
-  function run(s) {
+  function run2(s) {
     const cached2 = cache.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
@@ -59796,21 +59800,21 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newShape = {};
         for (const k2 of keys) {
-          const mapped = run(oldShape[k2]);
+          const mapped = run2(oldShape[k2]);
           if (mapped !== oldShape[k2])
             changed = true;
           newShape[k2] = mapped;
         }
         let newCatchall = def.catchall;
         if (def.catchall) {
-          newCatchall = run(def.catchall);
+          newCatchall = run2(def.catchall);
           if (newCatchall !== def.catchall)
             changed = true;
         }
         return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
-        const mapped = run(def.element);
+        const mapped = run2(def.element);
         return mapped === def.element ? s : clone(s, { ...def, element: mapped });
       }
       case "tuple": {
@@ -59818,14 +59822,14 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newItems = [];
         for (const item3 of oldItems) {
-          const mapped = run(item3);
+          const mapped = run2(item3);
           if (mapped !== item3)
             changed = true;
           newItems.push(mapped);
         }
         let newRest = def.rest;
         if (def.rest) {
-          newRest = run(def.rest);
+          newRest = run2(def.rest);
           if (newRest !== def.rest)
             changed = true;
         }
@@ -59833,12 +59837,12 @@ function visit(schema, fnOrHandlers) {
       }
       case "record":
       case "map": {
-        const newKey = run(def.keyType);
-        const newVal = run(def.valueType);
+        const newKey = run2(def.keyType);
+        const newVal = run2(def.valueType);
         return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
       }
       case "set": {
-        const newVal = run(def.valueType);
+        const newVal = run2(def.valueType);
         return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
       }
       case "union": {
@@ -59846,7 +59850,7 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newOptions = [];
         for (const opt of oldOptions) {
-          const mapped = run(opt);
+          const mapped = run2(opt);
           if (mapped !== opt)
             changed = true;
           newOptions.push(mapped);
@@ -59854,8 +59858,8 @@ function visit(schema, fnOrHandlers) {
         return changed ? clone(s, { ...def, options: newOptions }) : s;
       }
       case "intersection": {
-        const newLeft = run(def.left);
-        const newRight = run(def.right);
+        const newLeft = run2(def.left);
+        const newRight = run2(def.right);
         return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
       }
       case "optional":
@@ -59867,23 +59871,23 @@ function visit(schema, fnOrHandlers) {
       case "nonoptional":
       case "promise":
       case "success": {
-        const newInner = run(def.innerType);
+        const newInner = run2(def.innerType);
         return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
       }
       case "pipe": {
-        const newIn = run(def.in);
-        const newOut = run(def.out);
+        const newIn = run2(def.in);
+        const newOut = run2(def.out);
         return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
       }
       case "function": {
-        const newInput = run(def.input);
-        const newOutput = run(def.output);
+        const newInput = run2(def.input);
+        const newOutput = run2(def.output);
         return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def.getter;
         const { _cachedInner, ...rest } = def;
-        return clone(s, { ...rest, getter: () => run(original()) });
+        return clone(s, { ...rest, getter: () => run2(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -59914,7 +59918,7 @@ function visit(schema, fnOrHandlers) {
       }
     }
   }
-  return run(schema);
+  return run2(schema);
 }
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/classic/deep-partial.js
@@ -59984,9 +59988,9 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-R7DV6JTS.js
-var import_path3 = require("path");
-var import_promises = require("dns/promises");
+// ../cli/dist/chunk-SWRRUE3M.js
+var import_path4 = require("path");
+var import_promises2 = require("dns/promises");
 var import_net = require("net");
 var import_http = require("http");
 var import_https = require("https");
@@ -81779,10 +81783,10 @@ ${" ".repeat(state.indent * level)}`;
         const keyRender = writeNode(state, level, key, node2, { iskey: true });
         const keyText = keyRender.text;
         const valueText = writeNode(state, level, value, node2, {}).text;
-        const sep2 = state.flowSkipColonSpace || valueText === "" ? "" : " ";
+        const sep22 = state.flowSkipColonSpace || valueText === "" ? "" : " ";
         const keyIsBareProps = key.kind === "scalar" && keyRender.noBody && (key.tagged || key.anchor !== void 0);
         const keyColonSep = key.kind === "alias" || keyIsBareProps ? " " : "";
-        pairBuffer += `${keyText}${keyColonSep}:${sep2}${valueText}`;
+        pairBuffer += `${keyText}${keyColonSep}:${sep22}${valueText}`;
         result += pairBuffer;
       }
       const pad = state.flowBracketPadding && result !== "" ? " " : "";
@@ -81874,8 +81878,8 @@ ${" ".repeat(state.indent * level)}`;
           if (anchor2 !== null) props.push(anchor2);
           if (tag !== null) props.push(tag);
         }
-        const sep2 = body === "" || body.charCodeAt(0) === CHAR_LINE_FEED ? "" : " ";
-        text42 = `${props.join(" ")}${sep2}${body}`;
+        const sep22 = body === "" || body.charCodeAt(0) === CHAR_LINE_FEED ? "" : " ";
+        text42 = `${props.join(" ")}${sep22}${body}`;
       }
       return {
         text: text42,
@@ -81917,8 +81921,8 @@ ${" ".repeat(state.indent * level)}`;
             block: true,
             compact: true
           }).text;
-          const sep2 = body === "" ? "" : hasDirectives || rootStartsOwnLine(doc.contents) ? "\n" : " ";
-          result += `---${sep2}${body}
+          const sep22 = body === "" ? "" : hasDirectives || rootStartsOwnLine(doc.contents) ? "\n" : " ";
+          result += `---${sep22}${body}
 `;
         } else result += writeNode(state, 0, doc.contents, null, {
           block: true,
@@ -93081,6 +93085,69 @@ var require_src3 = __commonJS2({
     module2.exports.default = Engine2;
   }
 });
+var TIMEOUT_MS = 5 * 6e4;
+function run(bin, args22, cwd, timeout) {
+  return new Promise((resolve22, reject) => {
+    const child = (0, import_child_process.spawn)(bin, args22, { cwd, stdio: ["ignore", "pipe", "pipe"], timeout });
+    let err = "", out = "";
+    child.stdout.on("data", (d2) => {
+      if (out.length < 2e4) out += d2.toString("utf8");
+    });
+    child.stderr.on("data", (d2) => {
+      if (err.length < 2e4) err += d2.toString("utf8");
+    });
+    child.on("error", reject);
+    child.on("close", (code32) => resolve22({ code: code32, err, out }));
+  });
+}
+async function checkOsvScanner(bin) {
+  try {
+    const { code: code32, out, err } = await run(bin, ["--version"], (0, import_os.tmpdir)(), 2e4);
+    const version2 = /osv-scanner version:?\s*v?(\d+)(\.[\w.-]+)?/i.exec(out + err);
+    if (code32 !== 0 || !version2) throw new Error("it did not report an osv-scanner version");
+    if (Number(version2[1]) < 2) throw new Error("version 2 or later is needed");
+    return version2[1] + (version2[2] ?? "");
+  } catch (e) {
+    throw new Error(`Cannot run OSV-Scanner ("${bin}"): ${e.message}. Install it from https://google.github.io/osv-scanner/ or drop the option.`);
+  }
+}
+function readOsvReport(text42, root) {
+  const json2 = JSON.parse(text42);
+  const out = [];
+  for (const result of json2.results ?? []) {
+    const raw = result.source?.path ?? "";
+    const path = (0, import_path3.isAbsolute)(raw) || !import_path3.sep.startsWith("/") ? raw : import_path3.sep + raw;
+    const rel = (0, import_path3.relative)(root, path);
+    const manifest = !rel || rel.startsWith("..") || (0, import_path3.isAbsolute)(rel) ? "." : rel.split(import_path3.sep).join("/");
+    const resolved = result.source?.type === "unknown";
+    if (!resolved && result.source?.type && /requirements[^/]*\.txt$|(?:^|\/)requirements\/[^/]+\.txt$/i.test(manifest)) continue;
+    for (const { package: p2, dependency_groups: groups } of result.packages ?? []) {
+      if (!p2?.name || !p2.version || !p2.ecosystem) continue;
+      const dev = !!groups?.length && groups.every((g2) => /^(?:dev|develop|development|test|testing|tests|lint|docs?)$|test/i.test(g2));
+      out.push({ ecosystem: p2.ecosystem, name: p2.name, version: p2.version, manifest, ...dev ? { dev } : {}, resolved });
+    }
+  }
+  const key = (p2) => `${p2.manifest}\0${p2.ecosystem}\0${p2.name.toLowerCase()}`;
+  const known = new Set(out.filter((p2) => p2.resolved).map(key));
+  return out.filter((p2) => p2.resolved || !known.has(key(p2))).map(({ resolved, ...p2 }) => resolved ? { ...p2, resolved } : p2);
+}
+async function osvScannerPackages(bin, root, log2) {
+  const dir = await (0, import_promises.mkdtemp)((0, import_path3.join)((0, import_os.tmpdir)(), "repo-anti-rot-osv-"));
+  try {
+    const file2 = (0, import_path3.join)(dir, "report.json"), real = await (0, import_promises.realpath)(root);
+    const { code: code32, err } = await run(bin, ["scan", "source", "--recursive", "--all-packages", "--no-call-analysis=all", "--allow-no-lockfiles", "--format", "json", "--output-file", file2, real], dir, TIMEOUT_MS);
+    try {
+      const packages = readOsvReport(await (0, import_promises.readFile)(file2, "utf8"), real);
+      if (code32 !== 0 && code32 !== 1) log2(`OSV-Scanner ended with ${code32}; using the ${packages.length} package(s) it did report`);
+      return packages;
+    } catch {
+      log2(`OSV-Scanner gave no report (${code32 === null ? "stopped after the time limit" : `exit ${code32}`}): ${err.trim().split("\n").at(-1)?.slice(0, 300) ?? ""}`);
+      return null;
+    }
+  } finally {
+    await (0, import_promises.rm)(dir, { recursive: true, force: true });
+  }
+}
 var SCHEMA_VERSION = 1;
 var gradeSchema = external_exports.enum(["A", "B", "C", "D", "F"]);
 var severitySchema = external_exports.enum(["critical", "warning", "info"]);
@@ -93781,8 +93848,8 @@ function isMuted(issue2, rules) {
     return true;
   });
 }
-async function loadConfig(readFile, onWarn) {
-  const raw = await readFile(CONFIG_FILENAME);
+async function loadConfig(readFile2, onWarn) {
+  const raw = await readFile2(CONFIG_FILENAME);
   if (!raw) return defaultConfig();
   let parsed;
   try {
@@ -94579,6 +94646,131 @@ var dependencyFuneralScanner = {
     return issues;
   }
 };
+var pythonLock = (text42, manifest) => {
+  const out = [];
+  for (const block32 of text42.split(/^\[\[packages?\]\][ \t]*$/m).slice(1)) {
+    const head = block32.split(/^\[/m)[0];
+    const name = /^name\s*=\s*"([^"]+)"/m.exec(head)?.[1], version2 = /^version\s*=\s*"([^"]+)"/m.exec(head)?.[1];
+    if (!name || !version2 || /^source\s*=\s*\{\s*(?:editable|virtual|directory|path)\b/m.test(head)) continue;
+    out.push({ ecosystem: "PyPI", name: name.toLowerCase(), version: version2, manifest, direct: false });
+  }
+  return out;
+};
+var mixLock = (text42, manifest) => [...text42.matchAll(/^\s*"[^"]+":\s*\{:hex,\s*:"?([\w.-]+)"?,\s*"([^"]+)"/gm)].map((m2) => ({ ecosystem: "Hex", name: m2[1], version: m2[2], manifest, direct: false }));
+var pubLock = (text42, manifest) => {
+  const out = [];
+  for (const m2 of text42.matchAll(/^ {2}([\w]+):\r?\n((?: {4}.*(?:\r?\n|$))+)/gm)) {
+    const field = (k2) => new RegExp(`^ {4}${k2}:\\s*"?([^"\\r\\n]+)"?`, "m").exec(m2[2])?.[1].trim();
+    const version2 = field("version"), kind = field("dependency") ?? "";
+    if (field("source") !== "hosted" || !version2) continue;
+    out.push({ ecosystem: "Pub", name: m2[1], version: version2, manifest, direct: kind.startsWith("direct"), ...kind === "direct dev" ? { dev: true } : {} });
+  }
+  return out;
+};
+var swiftResolved = (text42, manifest) => {
+  try {
+    const json2 = JSON.parse(text42);
+    return (json2.pins ?? json2.object?.pins ?? []).flatMap((p2) => {
+      const url2 = p2.location ?? p2.repositoryURL, version2 = p2.state?.version;
+      return url2 && version2 ? [{ ecosystem: "SwiftURL", name: url2.replace(/^\w+:\/\//, "").replace(/\.git$/, ""), version: version2, manifest, direct: false }] : [];
+    });
+  } catch {
+    return [];
+  }
+};
+var bunLock = (text42, manifest) => [...text42.matchAll(/^\s+"[^"]+":\s*\["((?:@[^/"]+\/)?[^@"/]+)@(\d+\.\d+\.\d+[^"]*)"/gm)].map((m2) => ({ ecosystem: "npm", name: m2[1], version: m2[2], manifest, direct: false }));
+var nugetLock = (text42, manifest) => {
+  try {
+    const json2 = JSON.parse(text42);
+    return Object.values(json2.dependencies ?? {}).flatMap((group) => Object.entries(group).flatMap(([name, v2]) => v2?.resolved ? [{ ecosystem: "NuGet", name, version: v2.resolved, manifest, direct: v2.type === "Direct" }] : []));
+  } catch {
+    return [];
+  }
+};
+var nugetProject = (text42, manifest) => {
+  const out = [], xml = text42.replace(/<!--[\s\S]*?-->/g, "");
+  for (const m2 of xml.matchAll(/<(?:package|PackageReference|PackageVersion|GlobalPackageReference)\s([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:PackageReference|PackageVersion|GlobalPackageReference)>|>)/g)) {
+    const attr = (k2) => new RegExp(`\\b${k2}\\s*=\\s*"([^"]+)"`, "i").exec(m2[1])?.[1];
+    const name = attr("id") ?? attr("Include") ?? attr("Update"), version2 = attr("version") ?? attr("VersionOverride") ?? /<Version>\s*([^<]+?)\s*<\/Version>/i.exec(m2[2] ?? "")?.[1];
+    const exact = version2 && /^\[?(\d+(?:\.\d+)+(?:-[\w.-]+)?)\]?$/.exec(version2)?.[1];
+    if (!name || !exact) continue;
+    out.push({ ecosystem: "NuGet", name, version: exact, manifest, direct: true, .../PrivateAssets\s*=\s*"all"/i.test(m2[1]) || /<PrivateAssets>\s*all\s*</i.test(m2[2] ?? "") ? { dev: true } : {} });
+  }
+  return out;
+};
+var gradleLock = (text42, manifest) => [...text42.matchAll(/^([\w.-]+:[\w.-]+):([\w.+-]+)=(.*)$/gm)].map((m2) => ({ ecosystem: "Maven", name: m2[1], version: m2[2], manifest, direct: false, ...m2[3] && m2[3].split(",").every((c3) => /test/i.test(c3)) ? { dev: true } : {} }));
+var gradleBuild = (text42, manifest) => {
+  const code32 = text42.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+  return [...code32.matchAll(/\b(\w*(?:implementation|api|compileOnly|runtimeOnly|compile|kapt|ksp|classpath|annotationProcessor))\b\s*\(?\s*(?:platform\s*\(\s*)?["']([\w.-]+:[\w.-]+):(\d[\w.-]*)(?:@\w+)?["']/gi)].filter((m2) => !/^(?:kapt|ksp|classpath|annotationProcessor)$/i.test(m2[1])).map((m2) => ({ ecosystem: "Maven", name: m2[2], version: m2[3], manifest, direct: true, .../test/i.test(m2[1]) ? { dev: true } : {} }));
+};
+function readerFor(path) {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  switch (base) {
+    case "uv.lock":
+    case "pdm.lock":
+    case "pylock.toml":
+      return pythonLock;
+    case "mix.lock":
+      return mixLock;
+    case "pubspec.lock":
+      return pubLock;
+    case "Package.resolved":
+      return swiftResolved;
+    case "bun.lock":
+      return bunLock;
+    case "packages.lock.json":
+      return nugetLock;
+    case "packages.config":
+    case "Directory.Packages.props":
+      return nugetProject;
+    case "gradle.lockfile":
+      return gradleLock;
+    case "build.gradle":
+    case "build.gradle.kts":
+      return gradleBuild;
+  }
+  return /\.(?:cs|fs|vb)proj$/.test(base) ? nugetProject : void 0;
+}
+function readPom(path, text42) {
+  const xml = text42.replace(/<!--[\s\S]*?-->/g, "");
+  const props = /* @__PURE__ */ new Map();
+  for (const block32 of xml.matchAll(/<properties>([\s\S]*?)<\/properties>/g))
+    for (const m2 of block32[1].matchAll(/<([\w.-]+)>\s*([^<]*?)\s*<\/\1>/g)) if (!props.has(m2[1])) props.set(m2[1], m2[2]);
+  const parentBlock = /<parent>([\s\S]*?)<\/parent>/.exec(xml)?.[1];
+  const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  let parent;
+  if (parentBlock) {
+    const rel = /<relativePath>\s*([^<]*?)\s*<\/relativePath>/.exec(parentBlock)?.[1] ?? "../pom.xml";
+    const parts = dir ? dir.split("/") : [];
+    for (const p2 of (rel.endsWith(".xml") ? rel : `${rel}/pom.xml`).split("/")) {
+      if (p2 === "..") parts.pop();
+      else if (p2 && p2 !== ".") parts.push(p2);
+    }
+    parent = parts.join("/");
+  }
+  return { path, props, parent, own: xml.replace(/<build>[\s\S]*?<\/build>|<reporting>[\s\S]*?<\/reporting>|<exclusions>[\s\S]*?<\/exclusions>/g, "") };
+}
+function readPoms(files22) {
+  const poms = new Map([...files22].map(([path, text42]) => [path, readPom(path, text42)]));
+  const out = [];
+  for (const pom of poms.values()) {
+    const chain = [];
+    for (let p2 = pom; p2 && chain.length < 8 && !chain.includes(p2); p2 = p2.parent !== void 0 ? poms.get(p2.parent) : void 0) chain.push(p2);
+    const value = (s, depth = 0) => {
+      const m2 = /^\$\{([\w.-]+)\}$/.exec(s);
+      if (!m2) return /^\[?\d[\w.+-]*\]?$/.test(s) ? s.replace(/[[\]]/g, "") : void 0;
+      const next = depth < 5 ? chain.find((p2) => p2.props.has(m2[1]))?.props.get(m2[1]) : void 0;
+      return next === void 0 ? void 0 : value(next, depth + 1);
+    };
+    for (const m2 of pom.own.matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)) {
+      const field = (k2) => new RegExp(`<${k2}>\\s*([^<]*?)\\s*</${k2}>`).exec(m2[1])?.[1];
+      const group = field("groupId"), artifact = field("artifactId"), raw = field("version"), version2 = raw && value(raw);
+      if (!group || !artifact || !version2 || /\$\{/.test(group + artifact) || field("scope") === "import") continue;
+      out.push({ ecosystem: "Maven", name: `${group}:${artifact}`, version: version2, manifest: pom.path, direct: true, ...field("scope") === "test" ? { dev: true } : {} });
+    }
+  }
+  return out;
+}
 function firstVersion(s) {
   const m2 = (s ?? "").match(/(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)/);
   return m2 ? m2[1] : null;
@@ -94602,15 +94794,17 @@ function parsePyRequirement(line22) {
   const name = m2[1].toLowerCase();
   const version2 = firstVersion(m2[2]);
   if (!version2) return null;
-  return { name, version: version2 };
+  const range = m2[2].split(",").map((x3) => x3.trim()).join(", ");
+  return { name, version: version2, .../^===?[^,*]*$/.test(range) ? {} : { range } };
 }
-async function collectPython(ctx, fileSet) {
+var PY_REQUIREMENTS = /^(?:[\w.-]*requirements[\w.-]*\.txt|requirements\/[\w.-]+\.txt)$/;
+async function collectPython(ctx, fileSet, pinned = false) {
   const deps = [];
   const have = /* @__PURE__ */ new Map();
-  const add = (name, version2, manifest) => {
+  const add = (name, version2, manifest, range) => {
     if (!have.has(name)) {
       have.set(name, version2);
-      deps.push({ ecosystem: "PyPI", name, version: version2, manifest });
+      deps.push({ ecosystem: "PyPI", name, version: version2, manifest, ...range ? { range } : {} });
     }
   };
   if (fileSet.has("poetry.lock")) {
@@ -94636,13 +94830,13 @@ async function collectPython(ctx, fileSet) {
       }
     }
   }
-  for (const f3 of ["requirements.txt", "requirements-dev.txt", "requirements/base.txt"]) {
-    if (!fileSet.has(f3)) continue;
+  for (const f3 of [...fileSet].filter((x3) => PY_REQUIREMENTS.test(x3))) {
     const txt = await ctx.readFile(f3);
     if (!txt) continue;
     for (const line22 of txt.split(/\r?\n/)) {
+      if (pinned && !/^\s*[\w.[\],-]+\s*===?\s*\d/.test(line22)) continue;
       const r2 = parsePyRequirement(line22);
-      if (r2) add(r2.name, r2.version, f3);
+      if (r2) add(r2.name, r2.version, f3, r2.range);
     }
   }
   if (fileSet.has("pyproject.toml")) {
@@ -94652,7 +94846,7 @@ async function collectPython(ctx, fileSet) {
       if (arr) {
         for (const item22 of arr[1].split(",")) {
           const r2 = parsePyRequirement(item22.replace(/['"]/g, ""));
-          if (r2) add(r2.name, r2.version, "pyproject.toml");
+          if (r2) add(r2.name, r2.version, "pyproject.toml", r2.range);
         }
       }
       const sec = txt.match(/\[tool\.poetry\.dependencies\]([\s\S]*?)(?:\n\[|$)/);
@@ -94661,7 +94855,7 @@ async function collectPython(ctx, fileSet) {
           const m2 = line22.match(/^\s*([A-Za-z0-9._-]+)\s*=\s*["']?([^"'\n{]*)/);
           if (!m2 || m2[1].toLowerCase() === "python") continue;
           const v2 = firstVersion(m2[2]);
-          if (v2) add(m2[1].toLowerCase(), v2, "pyproject.toml");
+          if (v2) add(m2[1].toLowerCase(), v2, "pyproject.toml", m2[2].trim());
         }
       }
     }
@@ -94673,10 +94867,10 @@ async function collectGo(ctx, fileSet) {
   const txt = await ctx.readFile("go.mod");
   if (!txt) return [];
   const deps = [];
-  const re2 = /^\s*(?:require\s+)?([a-z0-9][\w.\-/]+\.[\w.\-/]+)\s+v(\d+\.\d+\.\d+[\w.\-+]*)/gm;
+  const re2 = /^\s*(?:require\s+)?([a-z0-9][\w.\-/]+\.[\w.\-/]+)\s+v(\d+\.\d+\.\d+[\w.\-+]*)[^\S\n]*(\/\/[^\S\n]*indirect)?/gm;
   let m2;
   while (m2 = re2.exec(txt)) {
-    deps.push({ ecosystem: "Go", name: m2[1], version: m2[2], manifest: "go.mod" });
+    deps.push({ ecosystem: "Go", name: m2[1], version: m2[2], manifest: "go.mod", direct: !m2[3] });
   }
   return deps;
 }
@@ -94701,7 +94895,7 @@ async function collectRust(ctx, fileSet) {
           const m2 = line22.match(/^\s*([A-Za-z0-9._-]+)\s*=\s*(?:"([^"]+)"|\{[^}]*version\s*=\s*"([^"]+)")/);
           if (!m2) continue;
           const v2 = firstVersion(m2[2] ?? m2[3]);
-          if (v2) deps.push({ ecosystem: "crates.io", name: m2[1], version: v2, manifest: "Cargo.toml" });
+          if (v2) deps.push({ ecosystem: "crates.io", name: m2[1], version: v2, manifest: "Cargo.toml", range: /^[\d]/.test((m2[2] ?? m2[3]).trim()) ? `^${(m2[2] ?? m2[3]).trim()}` : m2[2] ?? m2[3] });
         }
       }
       return deps;
@@ -94720,7 +94914,7 @@ async function collectRuby(ctx, fileSet) {
       while (m2 = re2.exec(txt)) {
         if (seen.has(m2[1])) continue;
         seen.add(m2[1]);
-        deps.push({ ecosystem: "RubyGems", name: m2[1], version: m2[2], manifest: "Gemfile.lock" });
+        deps.push({ ecosystem: "RubyGems", name: m2[1], version: m2[2].replace(/-(?:x86|x64|arm|aarch64|java|jruby|mswin|mingw|universal|linux|darwin).*$/, ""), manifest: "Gemfile.lock" });
       }
       if (deps.length) return deps;
     }
@@ -94733,7 +94927,7 @@ async function collectRuby(ctx, fileSet) {
       let m2;
       while (m2 = re2.exec(txt)) {
         const v2 = firstVersion(m2[2]);
-        if (v2) deps.push({ ecosystem: "RubyGems", name: m2[1], version: v2, manifest: "Gemfile" });
+        if (v2) deps.push({ ecosystem: "RubyGems", name: m2[1], version: v2, manifest: "Gemfile", range: m2[2] });
       }
       return deps;
     }
@@ -94746,11 +94940,11 @@ function isComposerPlatform(name) {
 async function collectPhp(ctx, fileSet) {
   const deps = [];
   const have = /* @__PURE__ */ new Set();
-  const add = (name, version2, manifest) => {
+  const add = (name, version2, manifest, range) => {
     const n = name.toLowerCase();
     if (!have.has(n)) {
       have.add(n);
-      deps.push({ ecosystem: "Packagist", name: n, version: version2, manifest });
+      deps.push({ ecosystem: "Packagist", name: n, version: version2, manifest, ...range ? { range } : {} });
     }
   };
   if (fileSet.has("composer.lock")) {
@@ -94776,7 +94970,7 @@ async function collectPhp(ctx, fileSet) {
           for (const [name, range] of Object.entries(json2[grp] ?? {})) {
             if (isComposerPlatform(name)) continue;
             const v2 = firstVersion(range);
-            if (v2) add(name, v2, "composer.json");
+            if (v2) add(name, v2, "composer.json", range);
           }
         }
       } catch {
@@ -94786,15 +94980,54 @@ async function collectPhp(ctx, fileSet) {
   return deps;
 }
 async function collectManifestDeps(ctx) {
-  const fileSet = new Set(ctx.files);
-  const groups = await Promise.all([
-    collectPython(ctx, fileSet),
-    collectGo(ctx, fileSet),
-    collectRust(ctx, fileSet),
-    collectRuby(ctx, fileSet),
-    collectPhp(ctx, fileSet)
-  ]);
-  return dedupe(groups.flat());
+  const out = [];
+  for (const dir of await projectDirs(ctx)) {
+    const sub = dir ? inDir(ctx, dir) : ctx;
+    let files22 = new Set(sub.files);
+    if (dir) files22 = new Set([...files22].filter((f3) => !/^(?:pyproject\.toml|Cargo\.toml|Gemfile|composer\.json)$/.test(f3)));
+    const groups = await Promise.all([
+      collectPython(sub, files22, dir !== ""),
+      collectGo(sub, files22),
+      collectRust(sub, files22),
+      collectRuby(sub, files22),
+      collectPhp(sub, files22)
+    ]);
+    for (const d2 of groups.flat()) out.push(dir ? { ...d2, manifest: `${dir}/${d2.manifest}` } : d2);
+  }
+  const poms = /* @__PURE__ */ new Map();
+  for (const f3 of ctx.files) {
+    if (NOT_OURS.test(f3)) continue;
+    if (/(?:^|\/)pom\.xml$/.test(f3)) {
+      const text52 = poms.size < 500 ? await ctx.readFile(f3) : null;
+      if (text52) poms.set(f3, text52);
+      continue;
+    }
+    const read = readerFor(f3), text42 = read && await ctx.readFile(f3);
+    if (read && text42) out.push(...read(text42, f3));
+  }
+  out.push(...readPoms(poms));
+  return dedupe(out);
+}
+var NOT_OURS = /(?:^|\/)(?:node_modules|vendor|third_party|testdata|test-?data|__fixtures__|fixtures?|__tests__|\.yarn|bower_components|site-packages|target)\//i;
+var LOCKFILE = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|go\.mod|Cargo\.lock|Gemfile\.lock|composer\.lock|requirements\/[\w.-]+\.txt|[\w.-]*requirements[\w.-]*\.txt)$/;
+var MAX_DIRS = 60;
+async function projectDirs(ctx) {
+  const dirs = /* @__PURE__ */ new Set();
+  for (const f3 of ctx.files) {
+    if (!LOCKFILE.test(f3) || NOT_OURS.test(f3)) continue;
+    const dir = f3.replace(/(?:^|\/)(?:requirements\/)?[^/]+$/, "");
+    if (dir) dirs.add(dir);
+  }
+  const depth = (d2) => d2.split("/").length;
+  return ["", ...[...dirs].sort((a, b3) => depth(a) - depth(b3) || (a < b3 ? -1 : 1)).slice(0, MAX_DIRS)];
+}
+function inDir(ctx, dir) {
+  const prefix = `${dir}/`;
+  return {
+    ...ctx,
+    files: ctx.files.filter((f3) => f3.startsWith(prefix)).map((f3) => f3.slice(prefix.length)),
+    readFile: (f3) => ctx.readFile(prefix + f3)
+  };
 }
 async function collectDirectDeps(ctx) {
   const fileSet = new Set(ctx.files);
@@ -95439,7 +95672,8 @@ function parseYarnDependencyResearch(text42, manifests, options = {}) {
 }
 var OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch";
 var OSV_VULN_URL = "https://api.osv.dev/v1/vulns/";
-var MAX_DETAILS = 60;
+var MAX_DETAILS = 400;
+var DETAILS_AT_ONCE = 16;
 var OSV_BATCH_MAX = 1e3;
 var MAX_QUERIES = 6e3;
 function rangeFloor(range) {
@@ -95533,20 +95767,24 @@ function mapSeverity(label, opts) {
 }
 function severityLabel(vuln, ecosystem, name) {
   return vuln.database_specific?.severity ?? vuln.affected?.find(
-    (aff) => aff.package?.ecosystem === ecosystem && aff.package?.name === name
+    (aff) => aff.package?.ecosystem === ecosystem && sameName(ecosystem, aff.package?.name, name)
   )?.database_specific?.severity;
 }
 function compareVersions(a, b3) {
-  const parse32 = (value) => value.match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/)?.slice(1).map(Number);
+  const parse32 = (value) => value.match(/^v?(\d+(?:\.\d+)*)(?:[-+].*|\.?[A-Za-z].*)?$/)?.[1].split(".").map(Number);
   const av = parse32(a);
   const bv = parse32(b3);
   if (!av || !bv) return null;
-  for (let i = 0; i < 3; i++) if (av[i] !== bv[i]) return av[i] - bv[i];
+  for (let i = 0; i < Math.max(av.length, bv.length); i++) if ((av[i] ?? 0) !== (bv[i] ?? 0)) return (av[i] ?? 0) - (bv[i] ?? 0);
   return 0;
+}
+function sameName(ecosystem, a, b3) {
+  if (ecosystem === "PyPI") return a?.toLowerCase().replace(/[-_.]+/g, "-") === b3.toLowerCase().replace(/[-_.]+/g, "-");
+  return ecosystem === "NuGet" || ecosystem === "Packagist" || ecosystem === "SwiftURL" ? a?.toLowerCase() === b3.toLowerCase() : a === b3;
 }
 function fixedVersion(vuln, ecosystem, name, version2) {
   for (const aff of vuln.affected ?? []) {
-    if (aff.package?.ecosystem !== ecosystem || aff.package?.name !== name) continue;
+    if (aff.package?.ecosystem !== ecosystem || !sameName(ecosystem, aff.package?.name, name)) continue;
     for (const range of aff.ranges ?? []) {
       let active = false;
       for (const ev of range.events ?? []) {
@@ -95565,6 +95803,26 @@ function fixedVersion(vuln, ecosystem, name, version2) {
     }
   }
   return null;
+}
+function rangeAllows(range, fixed) {
+  if (!range) return false;
+  const num = (v2) => v2.split(/[-+]/)[0].split(".").map(Number);
+  return range.split("||").some((alt) => {
+    const parts = [...alt.matchAll(/(\^|~>|~=|~|>=|<=|===?|!=|>|<|)\s*v?(\d+(?:\.\d+)*)/g)];
+    if (!parts.length || !parts.some((p2) => /^(?:\^|~>|~=|~|>=|>)$/.test(p2[1]))) return false;
+    return parts.every(([, op, v2]) => {
+      const cmp = compareVersions(fixed, v2);
+      if (cmp === null) return false;
+      const base = num(v2);
+      const same = op === "^" ? Math.max(1, base.findIndex((n) => n > 0) + 1) : op === "~>" || op === "~=" ? Math.max(1, base.length - 1) : op === "~" ? Math.min(2, base.length) : 0;
+      const f3 = num(fixed);
+      if (same) return cmp >= 0 && base.slice(0, same).every((n, i) => (f3[i] ?? 0) === n);
+      return op === ">=" ? cmp >= 0 : op === ">" ? cmp > 0 : op === "<" ? cmp < 0 : op === "<=" ? cmp <= 0 : op === "!=" ? cmp !== 0 : cmp === 0;
+    });
+  });
+}
+function hasFix(vuln, ecosystem, name) {
+  return (vuln.affected ?? []).some((a) => a.package?.ecosystem === ecosystem && sameName(ecosystem, a.package?.name, name) && (a.ranges ?? []).some((x3) => x3.type !== "GIT" && (x3.events ?? []).some((e) => e.fixed)));
 }
 function displayId(vuln) {
   return (vuln.aliases ?? []).find((a) => a.startsWith("CVE-")) ?? vuln.id;
@@ -95610,18 +95868,28 @@ async function enumerateNpmInstalled(ctx, fileSet) {
     const txt = await ctx.readFile("pnpm-lock.yaml");
     if (txt) {
       sawLockfile = true;
-      const re2 = /(?:^|\n) {2,}\/?((?:@[^/\s@]+\/)?[^/\s@]+)@(\d+\.\d+\.\d+[^\s:(]*)(?:\([^)]*\))?:/g;
+      const re2 = /^ {2}['"]?\/?((?:@[^/\s@'"]+\/)?[^/\s@'"]+)[@/](\d+\.\d+\.\d+[^\s:(_'"]*)[^\n]*:[^\S\n]*(?:\{\})?\r?$((?:\r?\n {4}.*)*)/gm;
       let m2;
-      while (m2 = re2.exec(txt)) add(m2[1], m2[2], false);
+      while (m2 = re2.exec(txt)) add(m2[1], m2[2], /^ {4}dev: true\s*$/m.test(m2[3]));
     }
   }
   if (fileSet.has("yarn.lock")) {
     const txt = await ctx.readFile("yarn.lock");
     if (txt) {
       sawLockfile = true;
-      const re2 = /(?:^|\n)"?((?:@[^/\s@]+\/)?[^@\s,"]+)@[^\n]*(?:,[^\n]*)*\n(?:[^\n]*\n)*?\s+version:?\s+"?(\d+\.\d+\.\d+[^\s"]*)/g;
-      let m2;
-      while (m2 = re2.exec(txt)) add(m2[1], m2[2], false);
+      let name;
+      for (const line22 of txt.split(/\r?\n/)) {
+        const head = /^"?((?:@[^/\s@"]+\/)?[^@\s,"]+)@(?:npm:((?:@[^/\s@"]+\/)?[^@\s,"]+)@)?.*:$/.exec(line22);
+        if (head) {
+          name = head[2] ?? head[1];
+          continue;
+        }
+        const version2 = name && /^ {2}version:?\s+"?(\d+\.\d+\.\d+[^\s"]*)/.exec(line22);
+        if (name && version2) {
+          add(name, version2[1], false);
+          name = void 0;
+        }
+      }
     }
   }
   return sawLockfile ? [...installed.values()] : null;
@@ -95658,85 +95926,108 @@ async function enumerateYarnInstalled(ctx, fileSet) {
     };
   });
 }
+async function collectNpm(ctx) {
+  const queryList = [];
+  const fileSet = new Set(ctx.files);
+  const raw = await ctx.readFile("package.json");
+  let pkgJson = {};
+  if (raw) {
+    try {
+      pkgJson = JSON.parse(raw);
+    } catch {
+    }
+  }
+  const declared = {};
+  const devNames = /* @__PURE__ */ new Set();
+  const prodNames = /* @__PURE__ */ new Set();
+  for (const [name, range] of Object.entries(pkgJson.devDependencies ?? {})) {
+    const normalized = normalizeNpmDeclaration(name, range);
+    declared[normalized.name] = normalized.range;
+    devNames.add(normalized.name);
+  }
+  for (const group of [pkgJson.dependencies ?? {}, pkgJson.optionalDependencies ?? {}]) {
+    for (const [name, range] of Object.entries(group)) {
+      const normalized = normalizeNpmDeclaration(name, range);
+      declared[normalized.name] = normalized.range;
+      prodNames.add(normalized.name);
+    }
+  }
+  const declaredNames = new Set(Object.keys(declared));
+  const prodSet = await computeNpmProdSet(ctx, fileSet);
+  const exactInstances = await computeNpmPackageInstances(ctx, fileSet);
+  const yarnInstances = exactInstances ? null : await enumerateYarnInstalled(ctx, fileSet);
+  const graphInstances = exactInstances ?? yarnInstances;
+  const exactRuntime = graphInstances ? /* @__PURE__ */ new Map() : null;
+  for (const item22 of graphInstances ?? []) {
+    const key = `${item22.name}\0${item22.version}`;
+    exactRuntime.set(key, (exactRuntime.get(key) ?? false) || item22.runtime);
+  }
+  const isRuntime = (name, version2) => {
+    if (version2 && exactRuntime?.has(`${name}\0${version2}`)) return exactRuntime.get(`${name}\0${version2}`);
+    if (prodNames.has(name)) return true;
+    if (prodSet) return prodSet.has(name);
+    if (devNames.has(name)) return false;
+    return null;
+  };
+  const installed = graphInstances ?? await enumerateNpmInstalled(ctx, fileSet);
+  if (installed) {
+    for (const item22 of installed) {
+      const { name, version: version2 } = item22;
+      const exact = "runtime" in item22;
+      queryList.push({
+        ecosystem: "npm",
+        name,
+        version: version2,
+        manifest: exact ? item22.manifest : "package.json",
+        runtime: isRuntime(name, version2) ?? (!exact && item22.dev ? false : null),
+        direct: exact ? item22.direct && (item22.manifest !== "package.json" || declaredNames.has(name)) : declaredNames.has(name),
+        dependencyPath: exact ? item22.paths : void 0
+      });
+    }
+  } else if (Object.keys(declared).length > 0) {
+    const versions = await resolveVersions(ctx, declared);
+    for (const [name, version2] of versions) {
+      queryList.push({ ecosystem: "npm", name, version: version2, manifest: "package.json", runtime: isRuntime(name), direct: true, range: declared[name] });
+    }
+  }
+  return queryList;
+}
 var vulnerableDepsScanner = {
   id: "vulnerable-deps",
   category: "security",
   async run(ctx) {
     if (!ctx.postJson) return [];
     const queryList = [];
-    const fileSet = new Set(ctx.files);
-    const raw = await ctx.readFile("package.json");
-    let pkgJson = {};
-    if (raw) {
-      try {
-        pkgJson = JSON.parse(raw);
-      } catch {
+    for (const dir of await projectDirs(ctx)) {
+      if (!dir) {
+        queryList.push(...await collectNpm(ctx));
+        continue;
       }
-    }
-    const declared = {};
-    const devNames = /* @__PURE__ */ new Set();
-    const prodNames = /* @__PURE__ */ new Set();
-    for (const [name, range] of Object.entries(pkgJson.devDependencies ?? {})) {
-      const normalized = normalizeNpmDeclaration(name, range);
-      declared[normalized.name] = normalized.range;
-      devNames.add(normalized.name);
-    }
-    for (const group of [pkgJson.dependencies ?? {}, pkgJson.optionalDependencies ?? {}]) {
-      for (const [name, range] of Object.entries(group)) {
-        const normalized = normalizeNpmDeclaration(name, range);
-        declared[normalized.name] = normalized.range;
-        prodNames.add(normalized.name);
-      }
-    }
-    const declaredNames = new Set(Object.keys(declared));
-    const prodSet = await computeNpmProdSet(ctx, fileSet);
-    const exactInstances = await computeNpmPackageInstances(ctx, fileSet);
-    const yarnInstances = exactInstances ? null : await enumerateYarnInstalled(ctx, fileSet);
-    const graphInstances = exactInstances ?? yarnInstances;
-    const exactRuntime = graphInstances ? /* @__PURE__ */ new Map() : null;
-    for (const item22 of graphInstances ?? []) {
-      const key = `${item22.name}\0${item22.version}`;
-      exactRuntime.set(key, (exactRuntime.get(key) ?? false) || item22.runtime);
-    }
-    const isRuntime = (name, version2) => {
-      if (version2 && exactRuntime?.has(`${name}\0${version2}`)) return exactRuntime.get(`${name}\0${version2}`);
-      if (prodNames.has(name)) return true;
-      if (prodSet) return prodSet.has(name);
-      if (devNames.has(name)) return false;
-      return null;
-    };
-    const installed = graphInstances ?? await enumerateNpmInstalled(ctx, fileSet);
-    if (installed) {
-      for (const item22 of installed) {
-        const { name, version: version2 } = item22;
-        const exact = "runtime" in item22;
-        queryList.push({
-          ecosystem: "npm",
-          name,
-          version: version2,
-          manifest: exact ? item22.manifest : "package.json",
-          runtime: isRuntime(name, version2),
-          direct: exact ? item22.direct && (item22.manifest !== "package.json" || declaredNames.has(name)) : declaredNames.has(name),
-          dependencyPath: exact ? item22.paths : void 0
-        });
-      }
-    } else if (Object.keys(declared).length > 0) {
-      const versions = await resolveVersions(ctx, declared);
-      for (const [name, version2] of versions) {
-        queryList.push({ ecosystem: "npm", name, version: version2, manifest: "package.json", runtime: isRuntime(name), direct: true });
-      }
+      const sub = inDir(ctx, dir);
+      if (sub.files.some((f3) => /^(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f3)))
+        queryList.push(...(await collectNpm(sub)).map((q3) => ({ ...q3, manifest: `${dir}/${q3.manifest}` })));
     }
     for (const d2 of await collectManifestDeps(ctx)) {
       const fromLockfile = /(?:\.lock|lock$)/i.test(d2.manifest);
-      const devOnly = /(?:^|[-/])dev(?:\.|[-/])/i.test(d2.manifest);
+      const devOnly = d2.dev || /(?:^|[-/])dev(?:\.|[-/])/i.test(d2.manifest);
       queryList.push({
         ecosystem: d2.ecosystem,
         name: d2.name,
         version: d2.version,
         manifest: d2.manifest,
         runtime: devOnly ? false : null,
-        direct: !fromLockfile
+        direct: d2.direct ?? !fromLockfile,
+        range: d2.range
       });
+    }
+    if (ctx.externalPackages) {
+      const key = (q3) => `${q3.ecosystem}\0${q3.name.toLowerCase()}\0${q3.version}`;
+      const known = new Set(queryList.map(key));
+      for (const p2 of await ctx.externalPackages() ?? []) {
+        if (known.has(key(p2))) continue;
+        known.add(key(p2));
+        queryList.push({ ecosystem: p2.ecosystem, name: p2.name, version: p2.version, manifest: p2.manifest, runtime: p2.dev ? false : null, direct: false, resolved: p2.resolved });
+      }
     }
     if (queryList.length === 0) return [];
     if (queryList.length > MAX_QUERIES) queryList.length = MAX_QUERIES;
@@ -95760,12 +96051,13 @@ var vulnerableDepsScanner = {
     if (hits.length === 0) return [];
     const details = /* @__PURE__ */ new Map();
     const uniqueIds = [...new Set(hits.map((h3) => h3.vulnId))].slice(0, MAX_DETAILS);
-    await Promise.all(
-      uniqueIds.map(async (id) => {
-        const v2 = ctx.fetchJson ? await ctx.fetchJson(`${OSV_VULN_URL}${encodeURIComponent(id)}`) : null;
-        details.set(id, v2);
-      })
-    );
+    let next = 0;
+    await Promise.all(Array.from({ length: DETAILS_AT_ONCE }, async () => {
+      while (next < uniqueIds.length) {
+        const id = uniqueIds[next++];
+        details.set(id, ctx.fetchJson ? await ctx.fetchJson(`${OSV_VULN_URL}${encodeURIComponent(id)}`) : null);
+      }
+    }));
     const byDisplayId = /* @__PURE__ */ new Map();
     const seen = /* @__PURE__ */ new Set();
     for (const hit of hits) {
@@ -95777,10 +96069,11 @@ var vulnerableDepsScanner = {
       const id = vuln ? displayId(vuln) : hit.vulnId;
       const summary = vuln?.summary?.trim();
       const fixed = vuln ? fixedVersion(vuln, hit.ecosystem, hit.name, hit.version) : null;
-      const fixHint = fixed ? `Fixed in ${fixed} \u2014 upgrade to ${fixed} or later.` : "No fixed version has been published yet.";
+      const fixHint = fixed ? `Fixed in ${fixed} \u2014 upgrade to ${fixed} or later.` : !vuln ? "See the advisory for the fixed version." : hasFix(vuln, hit.ecosystem, hit.name) ? "A fixed version exists \u2014 see the advisory for the one on your branch." : "No fixed version has been published yet.";
       const kindNote = hit.direct ? "" : " (transitive dependency)";
       const auxiliary = AUXILIARY_WORKSPACE_RE.test(hit.manifest.replace(/\\/g, "/"));
-      const pathNote = hit.runtime === false ? " Build/test-only path \u2014 not reachable from the production install, so severity is lowered." : auxiliary ? " Declared by the project's docs site, examples or tests, not the published package, so severity is lowered." : "";
+      const onlyFloor = fixed !== null && rangeAllows(hit.range, fixed);
+      const pathNote = onlyFloor ? ` No lockfile: \`${hit.range?.trim()}\` also allows the fixed version, so a fresh install is not affected; raise the minimum and commit a lockfile.` : hit.resolved ? " The version was worked out by OSV-Scanner, not read from a lockfile, so what you have installed may differ and severity is lowered." : hit.runtime === false ? " Build/test-only path \u2014 not reachable from the production install, so severity is lowered." : auxiliary ? " Declared by the project's docs site, examples or tests, not the published package, so severity is lowered." : "";
       const evidence = hit.dependencyPath?.length ? `Dependency path: ${hit.dependencyPath.join(" \u2192 ")}` : void 0;
       const detail = `${summary ? `${summary} ` : ""}${hit.name}@${hit.version} (${hit.ecosystem}) is affected by ${id}${label ? ` (${label.toLowerCase()} severity)` : ""}. ${fixHint}${kindNote}${pathNote} Advisory: https://osv.dev/${hit.vulnId}`;
       const issue2 = {
@@ -95788,7 +96081,7 @@ var vulnerableDepsScanner = {
         // from whichever GHSA happened to come back first.
         id: `vuln-${hit.name}-${id}`,
         category: "security",
-        severity: auxiliary ? downgrade(mapSeverity(label, { runtime: hit.runtime, direct: hit.direct })) : mapSeverity(label, { runtime: hit.runtime, direct: hit.direct }),
+        severity: onlyFloor ? "info" : auxiliary || hit.resolved ? downgrade(mapSeverity(label, { runtime: hit.runtime, direct: hit.direct })) : mapSeverity(label, { runtime: hit.runtime, direct: hit.direct }),
         title: `${hit.name}@${hit.version} has a known vulnerability (${id})`,
         location: hit.manifest,
         ageDays: 0,
@@ -97759,12 +98052,12 @@ var commentedCodeScanner = {
           runLen = 0;
           return;
         }
-        const run = runStart === -1 ? [] : lines.slice(runStart, runStart + runLen);
+        const run2 = runStart === -1 ? [] : lines.slice(runStart, runStart + runLen);
         const docExample = (
           // …unless the line above opens the expression the indented lines continue.
-          run.every(isDocIndent) && !/[({[,]\s*$|=>\s*$/.test(commentBody(lines[runStart - 1] ?? "") ?? "") || run.some((l3) => /^\s*\/\/\s*[*-]\s/.test(l3)) || // introduced by "For example:" / "Testing for these options:"
+          run2.every(isDocIndent) && !/[({[,]\s*$|=>\s*$/.test(commentBody(lines[runStart - 1] ?? "") ?? "") || run2.some((l3) => /^\s*\/\/\s*[*-]\s/.test(l3)) || // introduced by "For example:" / "Testing for these options:"
           /:\s*$/.test(commentBody(lines[runStart - 1] ?? "") ?? "") || /:\s*$/.test(commentBody(lines[runStart - 2] ?? "") ?? "") || // The prose around it presents it: "a la ```…```", "looks like", "e.g.".
-          introducesExample(lines, runStart, runLen, norm22) || isDocumentationNotation(lines, runStart, runLen, norm22) || run.some((l3) => /::=/.test(l3))
+          introducesExample(lines, runStart, runLen, norm22) || isDocumentationNotation(lines, runStart, runLen, norm22) || run2.some((l3) => /::=/.test(l3))
         );
         if (!docExample && runLen >= MIN_RUN && perFile < MAX_PER_FILE4 && issues.length < MAX_TOTAL7) {
           const lineNo = runStart + 1;
@@ -100811,21 +101104,21 @@ function findFilenameConflicts(files22) {
   const sorted = [...dirs.entries()].sort(([a], [b3]) => a.localeCompare(b3));
   for (const [dir, bucket] of sorted) {
     const has = (name) => bucket.get(name);
-    const join42 = (name) => bucket.get(name);
+    const join52 = (name) => bucket.get(name);
     const locks = Object.keys(LOCKFILES3).filter((n) => bucket.has(n));
     const managers = [...new Set(locks.map((n) => LOCKFILES3[n]))];
     if (managers.length > 1) {
-      out.push({ kind: "lockfiles", dir, files: locks.map(join42), labels: managers });
+      out.push({ kind: "lockfiles", dir, files: locks.map(join52), labels: managers });
     }
     const flat32 = ESLINT_FLAT.find(has);
     const legacy22 = ESLINT_LEGACY.find(has);
     if (flat32 && legacy22) {
-      out.push({ kind: "eslint", dir, files: [join42(legacy22), join42(flat32)], labels: [] });
+      out.push({ kind: "eslint", dir, files: [join52(legacy22), join52(flat32)], labels: [] });
     }
     const babelRoot = BABEL_ROOT.find(has);
     const babelLegacy = BABEL_LEGACY.find(has);
     if (babelRoot && babelLegacy) {
-      out.push({ kind: "babel", dir, files: [join42(babelLegacy), join42(babelRoot)], labels: [] });
+      out.push({ kind: "babel", dir, files: [join52(babelLegacy), join52(babelRoot)], labels: [] });
     }
   }
   const norm22 = files22.map((f3) => f3.replace(/\\/g, "/"));
@@ -104300,9 +104593,9 @@ var Project = class {
       return hits.length >= 1 && hits.length <= 6 ? hits : [];
     });
   }
-  cachedInclude(key, run) {
+  cachedInclude(key, run2) {
     let hit = this.includeCache.get(key);
-    if (!hit) this.includeCache.set(key, hit = run());
+    if (!hit) this.includeCache.set(key, hit = run2());
     return hit;
   }
   /** Project files whose name is the last segment of `path`. */
@@ -107415,7 +107708,7 @@ var Runner = class {
     const out = [];
     this.choices = [];
     this.probe = probe;
-    for (let run = 0; run < MAX_RUNS; run++) {
+    for (let run2 = 0; run2 < MAX_RUNS; run2++) {
       this.left = MAX_STEPS2;
       this.taken = 0;
       this.depth = 0;
@@ -107874,7 +108167,7 @@ var Runner = class {
       case "url_parse":
         return typeof a === "string" ? this.made(new Parts(split(a)), a) : NO;
       case "urljoin":
-        return typeof a === "string" && typeof b3 === "string" ? this.from([a, b3], join(a, b3)) : NO;
+        return typeof a === "string" && typeof b3 === "string" ? this.from([a, b3], join2(a, b3)) : NO;
       case "urlunparse":
       case "urlunsplit":
         return Array.isArray(a) && a.every((x3) => typeof x3 === "string") ? this.from(a, unsplit(a)) : NO;
@@ -108093,7 +108386,7 @@ function unsplit(p2) {
   else if (path.startsWith("//")) path = `//${path}`;
   return `${scheme ? `${scheme}:` : ""}${path}${query ? `?${query}` : ""}${fragment ? `#${fragment}` : ""}`;
 }
-function join(base, url2) {
+function join2(base, url2) {
   if (!url2) return base;
   const b3 = split(base), u2 = split(url2);
   if (u2.scheme && u2.scheme !== b3.scheme) return url2;
@@ -108534,18 +108827,18 @@ function sites(text42) {
 var holeText = (h3) => h3.blocked ? ` The check on the way stops \`${h3.blocked}\` but lets \`${h3.value}\` through.` : ` No check on the way stops \`${h3.value}\`.`;
 function holeIn(world, roots22, target22, kind, text42, slashes = true) {
   for (const root of roots22) {
-    const run = new Runner(world, target22);
+    const run2 = new Runner(world, target22);
     const lands = (o2, off) => typeof o2 === "object" && off(o2.reached instanceof URL ? o2.reached.href : String(o2.reached));
     const alike = (a, b3) => {
       for (let i = 0; i < Math.min(a.length, b3.length); i++) if (a[i] !== b3[i]) return false;
       return true;
     };
     const tryAll = (bad, good, attacks, off) => {
-      const plain22 = run.ways(root, bad);
+      const plain22 = run2.ways(root, bad);
       if (plain22.some((x3) => lands(x3.end, off))) return { value: bad };
       if (!plain22.some((x3) => x3.end === "stopped")) return void 0;
-      if (!good.some((g2) => run.ways(root, g2).some((x3) => typeof x3.end === "object"))) return void 0;
-      const value = attacks.find((a) => run.ways(root, a).some((x3) => lands(x3.end, off) && plain22.every((p2) => !alike(p2.choices, x3.choices) || p2.end === "stopped")));
+      if (!good.some((g2) => run2.ways(root, g2).some((x3) => typeof x3.end === "object"))) return void 0;
+      const value = attacks.find((a) => run2.ways(root, a).some((x3) => lands(x3.end, off) && plain22.every((p2) => !alike(p2.choices, x3.choices) || p2.end === "stopped")));
       return value === void 0 ? void 0 : { value, blocked: bad };
     };
     const away = (base) => (v2) => {
@@ -109202,7 +109495,7 @@ var Modules = class {
     if (r2.dir !== void 0 && name && name !== "*" && name !== "default") return this.inPackage(r2.dir, name, hops);
     if (r2.dir !== void 0 || spec.startsWith(".")) return void 0;
     const lib = libName(spec);
-    return { t: "lib", path: !name || name === "default" || name === "*" ? lib : join2(lib, name) };
+    return { t: "lib", path: !name || name === "default" || name === "*" ? lib : join3(lib, name) };
   }
   /** A name exported somewhere in one of our packages, when exactly one file defines it. */
   inPackage(dir, name, hops) {
@@ -109452,7 +109745,7 @@ var Modules = class {
     if (hops > MAX_HOPS) return void 0;
     switch (ent.t) {
       case "lib":
-        return { t: "lib", path: prop === "default" || prop === "promises" && ent.path === "fs" || prop === "posix" && ent.path === "path" ? ent.path : join2(ent.path, prop) };
+        return { t: "lib", path: prop === "default" || prop === "promises" && ent.path === "fs" || prop === "posix" && ent.path === "path" ? ent.path : join3(ent.path, prop) };
       case "module":
         return this.exportOf(ent.file, prop, hops + 1);
       case "obj":
@@ -109485,7 +109778,7 @@ var Modules = class {
     }
   }
 };
-var join2 = (lib, name) => lib === name ? lib : `${lib}.${name}`;
+var join3 = (lib, name) => lib === name ? lib : `${lib}.${name}`;
 function picked(n) {
   return (n.properties ?? []).flatMap((p2) => {
     const v2 = p2.value?.type === "AssignmentPattern" ? p2.value.left : p2.value;
@@ -115292,7 +115585,7 @@ var MAX_KEPT_FILES = 24e6;
 function keepingFiles(ctx) {
   const files22 = /* @__PURE__ */ new Map();
   let size = 0;
-  const readFile = (file2) => {
+  const readFile2 = (file2) => {
     const known = files22.get(file2);
     if (known) return known;
     const reading = ctx.readFile(file2);
@@ -115308,7 +115601,7 @@ function keepingFiles(ctx) {
     }
     return reading;
   };
-  return Object.assign(Object.create(ctx), { readFile });
+  return Object.assign(Object.create(ctx), { readFile: readFile2 });
 }
 async function scanAll(ctx, scanners, onProgress) {
   const issues = [];
@@ -115413,7 +115706,7 @@ async function safeRequest(input2, options = {}) {
     const addresses = await new Promise((resolve22, reject) => {
       const abort = () => reject(new Error("DNS timeout"));
       signal.addEventListener("abort", abort, { once: true });
-      (0, import_promises.lookup)(host22, { all: true }).then(resolve22, reject).finally(() => signal.removeEventListener("abort", abort));
+      (0, import_promises2.lookup)(host22, { all: true }).then(resolve22, reject).finally(() => signal.removeEventListener("abort", abort));
       if (signal.aborted) abort();
     });
     if (!addresses.length || addresses.some((a) => !isPublicAddress(a.address))) throw new Error("Non-public destination");
@@ -115470,7 +115763,7 @@ async function probePublishedUrl(url2, request = safeRequest) {
   return { status: res.status, url: res.url };
 }
 async function getRepoMetadata(git, root) {
-  const folderName = (0, import_path3.basename)(root) || "local-repo";
+  const folderName = (0, import_path4.basename)(root) || "local-repo";
   const currentBranch = async () => {
     try {
       const branch = await git.branch();
@@ -115506,7 +115799,7 @@ async function getRepoMetadata(git, root) {
 function streamLines(cwd, args22, wanted, onLine) {
   const MAX_LINE_BYTES = 1 << 14;
   return new Promise((resolve22, reject) => {
-    const child = (0, import_child_process.spawn)("git", args22, { cwd, stdio: ["ignore", "pipe", "ignore"] });
+    const child = (0, import_child_process2.spawn)("git", args22, { cwd, stdio: ["ignore", "pipe", "ignore"] });
     let pending = null;
     let skipping = false;
     let stopped = false;
@@ -115646,9 +115939,9 @@ async function buildScanContext(root) {
   const readRel = async (relPath) => {
     try {
       const base = await (realRoot ??= import_fs2.promises.realpath(root));
-      const file2 = await import_fs2.promises.realpath((0, import_path3.resolve)(root, relPath));
-      const rel = (0, import_path3.relative)(base, file2);
-      if (!rel || rel === ".." || rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || (0, import_path3.isAbsolute)(rel)) return null;
+      const file2 = await import_fs2.promises.realpath((0, import_path4.resolve)(root, relPath));
+      const rel = (0, import_path4.relative)(base, file2);
+      if (!rel || rel === ".." || rel.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || (0, import_path4.isAbsolute)(rel)) return null;
       const info = await import_fs2.promises.stat(file2);
       if (!info.isFile() || info.size > 2 * 1024 * 1024) return null;
       return await import_fs2.promises.readFile(file2, "utf-8");
@@ -115697,7 +115990,7 @@ async function buildScanContext(root) {
       try {
         for (const part of parts) {
           if (!(await import_fs2.promises.readdir(dir)).includes(part)) return false;
-          dir = (0, import_path3.join)(dir, part);
+          dir = (0, import_path4.join)(dir, part);
         }
         return true;
       } catch {
@@ -115706,7 +115999,7 @@ async function buildScanContext(root) {
     },
     fileSize: async (relPath) => {
       try {
-        const stat2 = await import_fs2.promises.stat((0, import_path3.join)(root, relPath));
+        const stat2 = await import_fs2.promises.stat((0, import_path4.join)(root, relPath));
         return stat2.isFile() ? stat2.size : null;
       } catch {
         return null;
@@ -115899,12 +116192,17 @@ async function buildScanContext(root) {
     }
   };
 }
-async function scanRepo(root, onProgress, scanners) {
+async function scanRepo(root, onProgress, scanners, options = {}) {
   const ctx = await buildScanContext(root);
+  if (options.osvScanner) {
+    const bin = options.osvScanner;
+    ctx.externalPackages = () => osvScannerPackages(bin, root, ctx.log);
+  }
   if (process.env.REPO_ANTI_ROT_OFFLINE === "1") {
     delete ctx.fetchJson;
     delete ctx.postJson;
     delete ctx.headUrl;
+    delete ctx.externalPackages;
   }
   return runScan(ctx, scanners, onProgress);
 }
@@ -117096,6 +117394,133 @@ var dependencyFuneralScanner2 = {
   }
 };
 
+// ../core/src/lockfiles.ts
+var pythonLock2 = (text7, manifest) => {
+  const out = [];
+  for (const block5 of text7.split(/^\[\[packages?\]\][ \t]*$/m).slice(1)) {
+    const head = block5.split(/^\[/m)[0];
+    const name = /^name\s*=\s*"([^"]+)"/m.exec(head)?.[1], version2 = /^version\s*=\s*"([^"]+)"/m.exec(head)?.[1];
+    if (!name || !version2 || /^source\s*=\s*\{\s*(?:editable|virtual|directory|path)\b/m.test(head)) continue;
+    out.push({ ecosystem: "PyPI", name: name.toLowerCase(), version: version2, manifest, direct: false });
+  }
+  return out;
+};
+var mixLock2 = (text7, manifest) => [...text7.matchAll(/^\s*"[^"]+":\s*\{:hex,\s*:"?([\w.-]+)"?,\s*"([^"]+)"/gm)].map((m2) => ({ ecosystem: "Hex", name: m2[1], version: m2[2], manifest, direct: false }));
+var pubLock2 = (text7, manifest) => {
+  const out = [];
+  for (const m2 of text7.matchAll(/^ {2}([\w]+):\r?\n((?: {4}.*(?:\r?\n|$))+)/gm)) {
+    const field = (k2) => new RegExp(`^ {4}${k2}:\\s*"?([^"\\r\\n]+)"?`, "m").exec(m2[2])?.[1].trim();
+    const version2 = field("version"), kind = field("dependency") ?? "";
+    if (field("source") !== "hosted" || !version2) continue;
+    out.push({ ecosystem: "Pub", name: m2[1], version: version2, manifest, direct: kind.startsWith("direct"), ...kind === "direct dev" ? { dev: true } : {} });
+  }
+  return out;
+};
+var swiftResolved2 = (text7, manifest) => {
+  try {
+    const json2 = JSON.parse(text7);
+    return (json2.pins ?? json2.object?.pins ?? []).flatMap((p2) => {
+      const url2 = p2.location ?? p2.repositoryURL, version2 = p2.state?.version;
+      return url2 && version2 ? [{ ecosystem: "SwiftURL", name: url2.replace(/^\w+:\/\//, "").replace(/\.git$/, ""), version: version2, manifest, direct: false }] : [];
+    });
+  } catch {
+    return [];
+  }
+};
+var bunLock2 = (text7, manifest) => [...text7.matchAll(/^\s+"[^"]+":\s*\["((?:@[^/"]+\/)?[^@"/]+)@(\d+\.\d+\.\d+[^"]*)"/gm)].map((m2) => ({ ecosystem: "npm", name: m2[1], version: m2[2], manifest, direct: false }));
+var nugetLock2 = (text7, manifest) => {
+  try {
+    const json2 = JSON.parse(text7);
+    return Object.values(json2.dependencies ?? {}).flatMap((group) => Object.entries(group).flatMap(([name, v2]) => v2?.resolved ? [{ ecosystem: "NuGet", name, version: v2.resolved, manifest, direct: v2.type === "Direct" }] : []));
+  } catch {
+    return [];
+  }
+};
+var nugetProject2 = (text7, manifest) => {
+  const out = [], xml = text7.replace(/<!--[\s\S]*?-->/g, "");
+  for (const m2 of xml.matchAll(/<(?:package|PackageReference|PackageVersion|GlobalPackageReference)\s([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:PackageReference|PackageVersion|GlobalPackageReference)>|>)/g)) {
+    const attr = (k2) => new RegExp(`\\b${k2}\\s*=\\s*"([^"]+)"`, "i").exec(m2[1])?.[1];
+    const name = attr("id") ?? attr("Include") ?? attr("Update"), version2 = attr("version") ?? attr("VersionOverride") ?? /<Version>\s*([^<]+?)\s*<\/Version>/i.exec(m2[2] ?? "")?.[1];
+    const exact = version2 && /^\[?(\d+(?:\.\d+)+(?:-[\w.-]+)?)\]?$/.exec(version2)?.[1];
+    if (!name || !exact) continue;
+    out.push({ ecosystem: "NuGet", name, version: exact, manifest, direct: true, .../PrivateAssets\s*=\s*"all"/i.test(m2[1]) || /<PrivateAssets>\s*all\s*</i.test(m2[2] ?? "") ? { dev: true } : {} });
+  }
+  return out;
+};
+var gradleLock2 = (text7, manifest) => [...text7.matchAll(/^([\w.-]+:[\w.-]+):([\w.+-]+)=(.*)$/gm)].map((m2) => ({ ecosystem: "Maven", name: m2[1], version: m2[2], manifest, direct: false, ...m2[3] && m2[3].split(",").every((c3) => /test/i.test(c3)) ? { dev: true } : {} }));
+var gradleBuild2 = (text7, manifest) => {
+  const code5 = text7.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+  return [...code5.matchAll(/\b(\w*(?:implementation|api|compileOnly|runtimeOnly|compile|kapt|ksp|classpath|annotationProcessor))\b\s*\(?\s*(?:platform\s*\(\s*)?["']([\w.-]+:[\w.-]+):(\d[\w.-]*)(?:@\w+)?["']/gi)].filter((m2) => !/^(?:kapt|ksp|classpath|annotationProcessor)$/i.test(m2[1])).map((m2) => ({ ecosystem: "Maven", name: m2[2], version: m2[3], manifest, direct: true, .../test/i.test(m2[1]) ? { dev: true } : {} }));
+};
+function readerFor2(path) {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  switch (base) {
+    case "uv.lock":
+    case "pdm.lock":
+    case "pylock.toml":
+      return pythonLock2;
+    case "mix.lock":
+      return mixLock2;
+    case "pubspec.lock":
+      return pubLock2;
+    case "Package.resolved":
+      return swiftResolved2;
+    case "bun.lock":
+      return bunLock2;
+    case "packages.lock.json":
+      return nugetLock2;
+    case "packages.config":
+    case "Directory.Packages.props":
+      return nugetProject2;
+    case "gradle.lockfile":
+      return gradleLock2;
+    case "build.gradle":
+    case "build.gradle.kts":
+      return gradleBuild2;
+  }
+  return /\.(?:cs|fs|vb)proj$/.test(base) ? nugetProject2 : void 0;
+}
+function readPom2(path, text7) {
+  const xml = text7.replace(/<!--[\s\S]*?-->/g, "");
+  const props = /* @__PURE__ */ new Map();
+  for (const block5 of xml.matchAll(/<properties>([\s\S]*?)<\/properties>/g))
+    for (const m2 of block5[1].matchAll(/<([\w.-]+)>\s*([^<]*?)\s*<\/\1>/g)) if (!props.has(m2[1])) props.set(m2[1], m2[2]);
+  const parentBlock = /<parent>([\s\S]*?)<\/parent>/.exec(xml)?.[1];
+  const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  let parent;
+  if (parentBlock) {
+    const rel = /<relativePath>\s*([^<]*?)\s*<\/relativePath>/.exec(parentBlock)?.[1] ?? "../pom.xml";
+    const parts = dir ? dir.split("/") : [];
+    for (const p2 of (rel.endsWith(".xml") ? rel : `${rel}/pom.xml`).split("/")) {
+      if (p2 === "..") parts.pop();
+      else if (p2 && p2 !== ".") parts.push(p2);
+    }
+    parent = parts.join("/");
+  }
+  return { path, props, parent, own: xml.replace(/<build>[\s\S]*?<\/build>|<reporting>[\s\S]*?<\/reporting>|<exclusions>[\s\S]*?<\/exclusions>/g, "") };
+}
+function readPoms2(files3) {
+  const poms = new Map([...files3].map(([path, text7]) => [path, readPom2(path, text7)]));
+  const out = [];
+  for (const pom of poms.values()) {
+    const chain = [];
+    for (let p2 = pom; p2 && chain.length < 8 && !chain.includes(p2); p2 = p2.parent !== void 0 ? poms.get(p2.parent) : void 0) chain.push(p2);
+    const value = (s, depth = 0) => {
+      const m2 = /^\$\{([\w.-]+)\}$/.exec(s);
+      if (!m2) return /^\[?\d[\w.+-]*\]?$/.test(s) ? s.replace(/[[\]]/g, "") : void 0;
+      const next = depth < 5 ? chain.find((p2) => p2.props.has(m2[1]))?.props.get(m2[1]) : void 0;
+      return next === void 0 ? void 0 : value(next, depth + 1);
+    };
+    for (const m2 of pom.own.matchAll(/<dependency>([\s\S]*?)<\/dependency>/g)) {
+      const field = (k2) => new RegExp(`<${k2}>\\s*([^<]*?)\\s*</${k2}>`).exec(m2[1])?.[1];
+      const group = field("groupId"), artifact = field("artifactId"), raw = field("version"), version2 = raw && value(raw);
+      if (!group || !artifact || !version2 || /\$\{/.test(group + artifact) || field("scope") === "import") continue;
+      out.push({ ecosystem: "Maven", name: `${group}:${artifact}`, version: version2, manifest: pom.path, direct: true, ...field("scope") === "test" ? { dev: true } : {} });
+    }
+  }
+  return out;
+}
+
 // ../core/src/manifests.ts
 function firstVersion2(s) {
   const m2 = (s ?? "").match(/(\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.-]+)?)/);
@@ -117120,15 +117545,17 @@ function parsePyRequirement2(line3) {
   const name = m2[1].toLowerCase();
   const version2 = firstVersion2(m2[2]);
   if (!version2) return null;
-  return { name, version: version2 };
+  const range = m2[2].split(",").map((x3) => x3.trim()).join(", ");
+  return { name, version: version2, .../^===?[^,*]*$/.test(range) ? {} : { range } };
 }
-async function collectPython2(ctx, fileSet) {
+var PY_REQUIREMENTS2 = /^(?:[\w.-]*requirements[\w.-]*\.txt|requirements\/[\w.-]+\.txt)$/;
+async function collectPython2(ctx, fileSet, pinned = false) {
   const deps = [];
   const have = /* @__PURE__ */ new Map();
-  const add = (name, version2, manifest) => {
+  const add = (name, version2, manifest, range) => {
     if (!have.has(name)) {
       have.set(name, version2);
-      deps.push({ ecosystem: "PyPI", name, version: version2, manifest });
+      deps.push({ ecosystem: "PyPI", name, version: version2, manifest, ...range ? { range } : {} });
     }
   };
   if (fileSet.has("poetry.lock")) {
@@ -117154,13 +117581,13 @@ async function collectPython2(ctx, fileSet) {
       }
     }
   }
-  for (const f3 of ["requirements.txt", "requirements-dev.txt", "requirements/base.txt"]) {
-    if (!fileSet.has(f3)) continue;
+  for (const f3 of [...fileSet].filter((x3) => PY_REQUIREMENTS2.test(x3))) {
     const txt = await ctx.readFile(f3);
     if (!txt) continue;
     for (const line3 of txt.split(/\r?\n/)) {
+      if (pinned && !/^\s*[\w.[\],-]+\s*===?\s*\d/.test(line3)) continue;
       const r2 = parsePyRequirement2(line3);
-      if (r2) add(r2.name, r2.version, f3);
+      if (r2) add(r2.name, r2.version, f3, r2.range);
     }
   }
   if (fileSet.has("pyproject.toml")) {
@@ -117170,7 +117597,7 @@ async function collectPython2(ctx, fileSet) {
       if (arr) {
         for (const item3 of arr[1].split(",")) {
           const r2 = parsePyRequirement2(item3.replace(/['"]/g, ""));
-          if (r2) add(r2.name, r2.version, "pyproject.toml");
+          if (r2) add(r2.name, r2.version, "pyproject.toml", r2.range);
         }
       }
       const sec = txt.match(/\[tool\.poetry\.dependencies\]([\s\S]*?)(?:\n\[|$)/);
@@ -117179,7 +117606,7 @@ async function collectPython2(ctx, fileSet) {
           const m2 = line3.match(/^\s*([A-Za-z0-9._-]+)\s*=\s*["']?([^"'\n{]*)/);
           if (!m2 || m2[1].toLowerCase() === "python") continue;
           const v2 = firstVersion2(m2[2]);
-          if (v2) add(m2[1].toLowerCase(), v2, "pyproject.toml");
+          if (v2) add(m2[1].toLowerCase(), v2, "pyproject.toml", m2[2].trim());
         }
       }
     }
@@ -117191,10 +117618,10 @@ async function collectGo2(ctx, fileSet) {
   const txt = await ctx.readFile("go.mod");
   if (!txt) return [];
   const deps = [];
-  const re2 = /^\s*(?:require\s+)?([a-z0-9][\w.\-/]+\.[\w.\-/]+)\s+v(\d+\.\d+\.\d+[\w.\-+]*)/gm;
+  const re2 = /^\s*(?:require\s+)?([a-z0-9][\w.\-/]+\.[\w.\-/]+)\s+v(\d+\.\d+\.\d+[\w.\-+]*)[^\S\n]*(\/\/[^\S\n]*indirect)?/gm;
   let m2;
   while (m2 = re2.exec(txt)) {
-    deps.push({ ecosystem: "Go", name: m2[1], version: m2[2], manifest: "go.mod" });
+    deps.push({ ecosystem: "Go", name: m2[1], version: m2[2], manifest: "go.mod", direct: !m2[3] });
   }
   return deps;
 }
@@ -117219,7 +117646,7 @@ async function collectRust2(ctx, fileSet) {
           const m2 = line3.match(/^\s*([A-Za-z0-9._-]+)\s*=\s*(?:"([^"]+)"|\{[^}]*version\s*=\s*"([^"]+)")/);
           if (!m2) continue;
           const v2 = firstVersion2(m2[2] ?? m2[3]);
-          if (v2) deps.push({ ecosystem: "crates.io", name: m2[1], version: v2, manifest: "Cargo.toml" });
+          if (v2) deps.push({ ecosystem: "crates.io", name: m2[1], version: v2, manifest: "Cargo.toml", range: /^[\d]/.test((m2[2] ?? m2[3]).trim()) ? `^${(m2[2] ?? m2[3]).trim()}` : m2[2] ?? m2[3] });
         }
       }
       return deps;
@@ -117238,7 +117665,7 @@ async function collectRuby2(ctx, fileSet) {
       while (m2 = re2.exec(txt)) {
         if (seen.has(m2[1])) continue;
         seen.add(m2[1]);
-        deps.push({ ecosystem: "RubyGems", name: m2[1], version: m2[2], manifest: "Gemfile.lock" });
+        deps.push({ ecosystem: "RubyGems", name: m2[1], version: m2[2].replace(/-(?:x86|x64|arm|aarch64|java|jruby|mswin|mingw|universal|linux|darwin).*$/, ""), manifest: "Gemfile.lock" });
       }
       if (deps.length) return deps;
     }
@@ -117251,7 +117678,7 @@ async function collectRuby2(ctx, fileSet) {
       let m2;
       while (m2 = re2.exec(txt)) {
         const v2 = firstVersion2(m2[2]);
-        if (v2) deps.push({ ecosystem: "RubyGems", name: m2[1], version: v2, manifest: "Gemfile" });
+        if (v2) deps.push({ ecosystem: "RubyGems", name: m2[1], version: v2, manifest: "Gemfile", range: m2[2] });
       }
       return deps;
     }
@@ -117264,11 +117691,11 @@ function isComposerPlatform2(name) {
 async function collectPhp2(ctx, fileSet) {
   const deps = [];
   const have = /* @__PURE__ */ new Set();
-  const add = (name, version2, manifest) => {
+  const add = (name, version2, manifest, range) => {
     const n = name.toLowerCase();
     if (!have.has(n)) {
       have.add(n);
-      deps.push({ ecosystem: "Packagist", name: n, version: version2, manifest });
+      deps.push({ ecosystem: "Packagist", name: n, version: version2, manifest, ...range ? { range } : {} });
     }
   };
   if (fileSet.has("composer.lock")) {
@@ -117294,7 +117721,7 @@ async function collectPhp2(ctx, fileSet) {
           for (const [name, range] of Object.entries(json2[grp] ?? {})) {
             if (isComposerPlatform2(name)) continue;
             const v2 = firstVersion2(range);
-            if (v2) add(name, v2, "composer.json");
+            if (v2) add(name, v2, "composer.json", range);
           }
         }
       } catch {
@@ -117304,15 +117731,54 @@ async function collectPhp2(ctx, fileSet) {
   return deps;
 }
 async function collectManifestDeps2(ctx) {
-  const fileSet = new Set(ctx.files);
-  const groups = await Promise.all([
-    collectPython2(ctx, fileSet),
-    collectGo2(ctx, fileSet),
-    collectRust2(ctx, fileSet),
-    collectRuby2(ctx, fileSet),
-    collectPhp2(ctx, fileSet)
-  ]);
-  return dedupe2(groups.flat());
+  const out = [];
+  for (const dir of await projectDirs2(ctx)) {
+    const sub = dir ? inDir2(ctx, dir) : ctx;
+    let files3 = new Set(sub.files);
+    if (dir) files3 = new Set([...files3].filter((f3) => !/^(?:pyproject\.toml|Cargo\.toml|Gemfile|composer\.json)$/.test(f3)));
+    const groups = await Promise.all([
+      collectPython2(sub, files3, dir !== ""),
+      collectGo2(sub, files3),
+      collectRust2(sub, files3),
+      collectRuby2(sub, files3),
+      collectPhp2(sub, files3)
+    ]);
+    for (const d2 of groups.flat()) out.push(dir ? { ...d2, manifest: `${dir}/${d2.manifest}` } : d2);
+  }
+  const poms = /* @__PURE__ */ new Map();
+  for (const f3 of ctx.files) {
+    if (NOT_OURS2.test(f3)) continue;
+    if (/(?:^|\/)pom\.xml$/.test(f3)) {
+      const text8 = poms.size < 500 ? await ctx.readFile(f3) : null;
+      if (text8) poms.set(f3, text8);
+      continue;
+    }
+    const read = readerFor2(f3), text7 = read && await ctx.readFile(f3);
+    if (read && text7) out.push(...read(text7, f3));
+  }
+  out.push(...readPoms2(poms));
+  return dedupe2(out);
+}
+var NOT_OURS2 = /(?:^|\/)(?:node_modules|vendor|third_party|testdata|test-?data|__fixtures__|fixtures?|__tests__|\.yarn|bower_components|site-packages|target)\//i;
+var LOCKFILE2 = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|go\.mod|Cargo\.lock|Gemfile\.lock|composer\.lock|requirements\/[\w.-]+\.txt|[\w.-]*requirements[\w.-]*\.txt)$/;
+var MAX_DIRS2 = 60;
+async function projectDirs2(ctx) {
+  const dirs = /* @__PURE__ */ new Set();
+  for (const f3 of ctx.files) {
+    if (!LOCKFILE2.test(f3) || NOT_OURS2.test(f3)) continue;
+    const dir = f3.replace(/(?:^|\/)(?:requirements\/)?[^/]+$/, "");
+    if (dir) dirs.add(dir);
+  }
+  const depth = (d2) => d2.split("/").length;
+  return ["", ...[...dirs].sort((a, b3) => depth(a) - depth(b3) || (a < b3 ? -1 : 1)).slice(0, MAX_DIRS2)];
+}
+function inDir2(ctx, dir) {
+  const prefix = `${dir}/`;
+  return {
+    ...ctx,
+    files: ctx.files.filter((f3) => f3.startsWith(prefix)).map((f3) => f3.slice(prefix.length)),
+    readFile: (f3) => ctx.readFile(prefix + f3)
+  };
 }
 async function collectDirectDeps2(ctx) {
   const fileSet = new Set(ctx.files);
@@ -117967,7 +118433,8 @@ function parseYarnDependencyResearch2(text7, manifests, options = {}) {
 // ../core/src/scanners/vulnerable-deps.ts
 var OSV_BATCH_URL2 = "https://api.osv.dev/v1/querybatch";
 var OSV_VULN_URL2 = "https://api.osv.dev/v1/vulns/";
-var MAX_DETAILS2 = 60;
+var MAX_DETAILS2 = 400;
+var DETAILS_AT_ONCE2 = 16;
 var OSV_BATCH_MAX2 = 1e3;
 var MAX_QUERIES2 = 6e3;
 function rangeFloor2(range) {
@@ -118061,20 +118528,24 @@ function mapSeverity2(label, opts) {
 }
 function severityLabel2(vuln, ecosystem, name) {
   return vuln.database_specific?.severity ?? vuln.affected?.find(
-    (aff) => aff.package?.ecosystem === ecosystem && aff.package?.name === name
+    (aff) => aff.package?.ecosystem === ecosystem && sameName2(ecosystem, aff.package?.name, name)
   )?.database_specific?.severity;
 }
 function compareVersions2(a, b3) {
-  const parse5 = (value) => value.match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/)?.slice(1).map(Number);
+  const parse5 = (value) => value.match(/^v?(\d+(?:\.\d+)*)(?:[-+].*|\.?[A-Za-z].*)?$/)?.[1].split(".").map(Number);
   const av = parse5(a);
   const bv = parse5(b3);
   if (!av || !bv) return null;
-  for (let i = 0; i < 3; i++) if (av[i] !== bv[i]) return av[i] - bv[i];
+  for (let i = 0; i < Math.max(av.length, bv.length); i++) if ((av[i] ?? 0) !== (bv[i] ?? 0)) return (av[i] ?? 0) - (bv[i] ?? 0);
   return 0;
+}
+function sameName2(ecosystem, a, b3) {
+  if (ecosystem === "PyPI") return a?.toLowerCase().replace(/[-_.]+/g, "-") === b3.toLowerCase().replace(/[-_.]+/g, "-");
+  return ecosystem === "NuGet" || ecosystem === "Packagist" || ecosystem === "SwiftURL" ? a?.toLowerCase() === b3.toLowerCase() : a === b3;
 }
 function fixedVersion2(vuln, ecosystem, name, version2) {
   for (const aff of vuln.affected ?? []) {
-    if (aff.package?.ecosystem !== ecosystem || aff.package?.name !== name) continue;
+    if (aff.package?.ecosystem !== ecosystem || !sameName2(ecosystem, aff.package?.name, name)) continue;
     for (const range of aff.ranges ?? []) {
       let active = false;
       for (const ev of range.events ?? []) {
@@ -118093,6 +118564,26 @@ function fixedVersion2(vuln, ecosystem, name, version2) {
     }
   }
   return null;
+}
+function rangeAllows2(range, fixed) {
+  if (!range) return false;
+  const num = (v2) => v2.split(/[-+]/)[0].split(".").map(Number);
+  return range.split("||").some((alt) => {
+    const parts = [...alt.matchAll(/(\^|~>|~=|~|>=|<=|===?|!=|>|<|)\s*v?(\d+(?:\.\d+)*)/g)];
+    if (!parts.length || !parts.some((p2) => /^(?:\^|~>|~=|~|>=|>)$/.test(p2[1]))) return false;
+    return parts.every(([, op, v2]) => {
+      const cmp = compareVersions2(fixed, v2);
+      if (cmp === null) return false;
+      const base = num(v2);
+      const same = op === "^" ? Math.max(1, base.findIndex((n) => n > 0) + 1) : op === "~>" || op === "~=" ? Math.max(1, base.length - 1) : op === "~" ? Math.min(2, base.length) : 0;
+      const f3 = num(fixed);
+      if (same) return cmp >= 0 && base.slice(0, same).every((n, i) => (f3[i] ?? 0) === n);
+      return op === ">=" ? cmp >= 0 : op === ">" ? cmp > 0 : op === "<" ? cmp < 0 : op === "<=" ? cmp <= 0 : op === "!=" ? cmp !== 0 : cmp === 0;
+    });
+  });
+}
+function hasFix2(vuln, ecosystem, name) {
+  return (vuln.affected ?? []).some((a) => a.package?.ecosystem === ecosystem && sameName2(ecosystem, a.package?.name, name) && (a.ranges ?? []).some((x3) => x3.type !== "GIT" && (x3.events ?? []).some((e) => e.fixed)));
 }
 function displayId2(vuln) {
   return (vuln.aliases ?? []).find((a) => a.startsWith("CVE-")) ?? vuln.id;
@@ -118138,18 +118629,28 @@ async function enumerateNpmInstalled2(ctx, fileSet) {
     const txt = await ctx.readFile("pnpm-lock.yaml");
     if (txt) {
       sawLockfile = true;
-      const re2 = /(?:^|\n) {2,}\/?((?:@[^/\s@]+\/)?[^/\s@]+)@(\d+\.\d+\.\d+[^\s:(]*)(?:\([^)]*\))?:/g;
+      const re2 = /^ {2}['"]?\/?((?:@[^/\s@'"]+\/)?[^/\s@'"]+)[@/](\d+\.\d+\.\d+[^\s:(_'"]*)[^\n]*:[^\S\n]*(?:\{\})?\r?$((?:\r?\n {4}.*)*)/gm;
       let m2;
-      while (m2 = re2.exec(txt)) add(m2[1], m2[2], false);
+      while (m2 = re2.exec(txt)) add(m2[1], m2[2], /^ {4}dev: true\s*$/m.test(m2[3]));
     }
   }
   if (fileSet.has("yarn.lock")) {
     const txt = await ctx.readFile("yarn.lock");
     if (txt) {
       sawLockfile = true;
-      const re2 = /(?:^|\n)"?((?:@[^/\s@]+\/)?[^@\s,"]+)@[^\n]*(?:,[^\n]*)*\n(?:[^\n]*\n)*?\s+version:?\s+"?(\d+\.\d+\.\d+[^\s"]*)/g;
-      let m2;
-      while (m2 = re2.exec(txt)) add(m2[1], m2[2], false);
+      let name;
+      for (const line3 of txt.split(/\r?\n/)) {
+        const head = /^"?((?:@[^/\s@"]+\/)?[^@\s,"]+)@(?:npm:((?:@[^/\s@"]+\/)?[^@\s,"]+)@)?.*:$/.exec(line3);
+        if (head) {
+          name = head[2] ?? head[1];
+          continue;
+        }
+        const version2 = name && /^ {2}version:?\s+"?(\d+\.\d+\.\d+[^\s"]*)/.exec(line3);
+        if (name && version2) {
+          add(name, version2[1], false);
+          name = void 0;
+        }
+      }
     }
   }
   return sawLockfile ? [...installed.values()] : null;
@@ -118186,85 +118687,108 @@ async function enumerateYarnInstalled2(ctx, fileSet) {
     };
   });
 }
+async function collectNpm2(ctx) {
+  const queryList = [];
+  const fileSet = new Set(ctx.files);
+  const raw = await ctx.readFile("package.json");
+  let pkgJson = {};
+  if (raw) {
+    try {
+      pkgJson = JSON.parse(raw);
+    } catch {
+    }
+  }
+  const declared = {};
+  const devNames = /* @__PURE__ */ new Set();
+  const prodNames = /* @__PURE__ */ new Set();
+  for (const [name, range] of Object.entries(pkgJson.devDependencies ?? {})) {
+    const normalized = normalizeNpmDeclaration2(name, range);
+    declared[normalized.name] = normalized.range;
+    devNames.add(normalized.name);
+  }
+  for (const group of [pkgJson.dependencies ?? {}, pkgJson.optionalDependencies ?? {}]) {
+    for (const [name, range] of Object.entries(group)) {
+      const normalized = normalizeNpmDeclaration2(name, range);
+      declared[normalized.name] = normalized.range;
+      prodNames.add(normalized.name);
+    }
+  }
+  const declaredNames = new Set(Object.keys(declared));
+  const prodSet = await computeNpmProdSet2(ctx, fileSet);
+  const exactInstances = await computeNpmPackageInstances2(ctx, fileSet);
+  const yarnInstances = exactInstances ? null : await enumerateYarnInstalled2(ctx, fileSet);
+  const graphInstances = exactInstances ?? yarnInstances;
+  const exactRuntime = graphInstances ? /* @__PURE__ */ new Map() : null;
+  for (const item3 of graphInstances ?? []) {
+    const key = `${item3.name}\0${item3.version}`;
+    exactRuntime.set(key, (exactRuntime.get(key) ?? false) || item3.runtime);
+  }
+  const isRuntime = (name, version2) => {
+    if (version2 && exactRuntime?.has(`${name}\0${version2}`)) return exactRuntime.get(`${name}\0${version2}`);
+    if (prodNames.has(name)) return true;
+    if (prodSet) return prodSet.has(name);
+    if (devNames.has(name)) return false;
+    return null;
+  };
+  const installed = graphInstances ?? await enumerateNpmInstalled2(ctx, fileSet);
+  if (installed) {
+    for (const item3 of installed) {
+      const { name, version: version2 } = item3;
+      const exact = "runtime" in item3;
+      queryList.push({
+        ecosystem: "npm",
+        name,
+        version: version2,
+        manifest: exact ? item3.manifest : "package.json",
+        runtime: isRuntime(name, version2) ?? (!exact && item3.dev ? false : null),
+        direct: exact ? item3.direct && (item3.manifest !== "package.json" || declaredNames.has(name)) : declaredNames.has(name),
+        dependencyPath: exact ? item3.paths : void 0
+      });
+    }
+  } else if (Object.keys(declared).length > 0) {
+    const versions = await resolveVersions2(ctx, declared);
+    for (const [name, version2] of versions) {
+      queryList.push({ ecosystem: "npm", name, version: version2, manifest: "package.json", runtime: isRuntime(name), direct: true, range: declared[name] });
+    }
+  }
+  return queryList;
+}
 var vulnerableDepsScanner2 = {
   id: "vulnerable-deps",
   category: "security",
   async run(ctx) {
     if (!ctx.postJson) return [];
     const queryList = [];
-    const fileSet = new Set(ctx.files);
-    const raw = await ctx.readFile("package.json");
-    let pkgJson = {};
-    if (raw) {
-      try {
-        pkgJson = JSON.parse(raw);
-      } catch {
+    for (const dir of await projectDirs2(ctx)) {
+      if (!dir) {
+        queryList.push(...await collectNpm2(ctx));
+        continue;
       }
-    }
-    const declared = {};
-    const devNames = /* @__PURE__ */ new Set();
-    const prodNames = /* @__PURE__ */ new Set();
-    for (const [name, range] of Object.entries(pkgJson.devDependencies ?? {})) {
-      const normalized = normalizeNpmDeclaration2(name, range);
-      declared[normalized.name] = normalized.range;
-      devNames.add(normalized.name);
-    }
-    for (const group of [pkgJson.dependencies ?? {}, pkgJson.optionalDependencies ?? {}]) {
-      for (const [name, range] of Object.entries(group)) {
-        const normalized = normalizeNpmDeclaration2(name, range);
-        declared[normalized.name] = normalized.range;
-        prodNames.add(normalized.name);
-      }
-    }
-    const declaredNames = new Set(Object.keys(declared));
-    const prodSet = await computeNpmProdSet2(ctx, fileSet);
-    const exactInstances = await computeNpmPackageInstances2(ctx, fileSet);
-    const yarnInstances = exactInstances ? null : await enumerateYarnInstalled2(ctx, fileSet);
-    const graphInstances = exactInstances ?? yarnInstances;
-    const exactRuntime = graphInstances ? /* @__PURE__ */ new Map() : null;
-    for (const item3 of graphInstances ?? []) {
-      const key = `${item3.name}\0${item3.version}`;
-      exactRuntime.set(key, (exactRuntime.get(key) ?? false) || item3.runtime);
-    }
-    const isRuntime = (name, version2) => {
-      if (version2 && exactRuntime?.has(`${name}\0${version2}`)) return exactRuntime.get(`${name}\0${version2}`);
-      if (prodNames.has(name)) return true;
-      if (prodSet) return prodSet.has(name);
-      if (devNames.has(name)) return false;
-      return null;
-    };
-    const installed = graphInstances ?? await enumerateNpmInstalled2(ctx, fileSet);
-    if (installed) {
-      for (const item3 of installed) {
-        const { name, version: version2 } = item3;
-        const exact = "runtime" in item3;
-        queryList.push({
-          ecosystem: "npm",
-          name,
-          version: version2,
-          manifest: exact ? item3.manifest : "package.json",
-          runtime: isRuntime(name, version2),
-          direct: exact ? item3.direct && (item3.manifest !== "package.json" || declaredNames.has(name)) : declaredNames.has(name),
-          dependencyPath: exact ? item3.paths : void 0
-        });
-      }
-    } else if (Object.keys(declared).length > 0) {
-      const versions = await resolveVersions2(ctx, declared);
-      for (const [name, version2] of versions) {
-        queryList.push({ ecosystem: "npm", name, version: version2, manifest: "package.json", runtime: isRuntime(name), direct: true });
-      }
+      const sub = inDir2(ctx, dir);
+      if (sub.files.some((f3) => /^(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f3)))
+        queryList.push(...(await collectNpm2(sub)).map((q3) => ({ ...q3, manifest: `${dir}/${q3.manifest}` })));
     }
     for (const d2 of await collectManifestDeps2(ctx)) {
       const fromLockfile = /(?:\.lock|lock$)/i.test(d2.manifest);
-      const devOnly = /(?:^|[-/])dev(?:\.|[-/])/i.test(d2.manifest);
+      const devOnly = d2.dev || /(?:^|[-/])dev(?:\.|[-/])/i.test(d2.manifest);
       queryList.push({
         ecosystem: d2.ecosystem,
         name: d2.name,
         version: d2.version,
         manifest: d2.manifest,
         runtime: devOnly ? false : null,
-        direct: !fromLockfile
+        direct: d2.direct ?? !fromLockfile,
+        range: d2.range
       });
+    }
+    if (ctx.externalPackages) {
+      const key = (q3) => `${q3.ecosystem}\0${q3.name.toLowerCase()}\0${q3.version}`;
+      const known = new Set(queryList.map(key));
+      for (const p2 of await ctx.externalPackages() ?? []) {
+        if (known.has(key(p2))) continue;
+        known.add(key(p2));
+        queryList.push({ ecosystem: p2.ecosystem, name: p2.name, version: p2.version, manifest: p2.manifest, runtime: p2.dev ? false : null, direct: false, resolved: p2.resolved });
+      }
     }
     if (queryList.length === 0) return [];
     if (queryList.length > MAX_QUERIES2) queryList.length = MAX_QUERIES2;
@@ -118288,12 +118812,13 @@ var vulnerableDepsScanner2 = {
     if (hits.length === 0) return [];
     const details = /* @__PURE__ */ new Map();
     const uniqueIds = [...new Set(hits.map((h3) => h3.vulnId))].slice(0, MAX_DETAILS2);
-    await Promise.all(
-      uniqueIds.map(async (id) => {
-        const v2 = ctx.fetchJson ? await ctx.fetchJson(`${OSV_VULN_URL2}${encodeURIComponent(id)}`) : null;
-        details.set(id, v2);
-      })
-    );
+    let next = 0;
+    await Promise.all(Array.from({ length: DETAILS_AT_ONCE2 }, async () => {
+      while (next < uniqueIds.length) {
+        const id = uniqueIds[next++];
+        details.set(id, ctx.fetchJson ? await ctx.fetchJson(`${OSV_VULN_URL2}${encodeURIComponent(id)}`) : null);
+      }
+    }));
     const byDisplayId = /* @__PURE__ */ new Map();
     const seen = /* @__PURE__ */ new Set();
     for (const hit of hits) {
@@ -118305,10 +118830,11 @@ var vulnerableDepsScanner2 = {
       const id = vuln ? displayId2(vuln) : hit.vulnId;
       const summary = vuln?.summary?.trim();
       const fixed = vuln ? fixedVersion2(vuln, hit.ecosystem, hit.name, hit.version) : null;
-      const fixHint = fixed ? `Fixed in ${fixed} \u2014 upgrade to ${fixed} or later.` : "No fixed version has been published yet.";
+      const fixHint = fixed ? `Fixed in ${fixed} \u2014 upgrade to ${fixed} or later.` : !vuln ? "See the advisory for the fixed version." : hasFix2(vuln, hit.ecosystem, hit.name) ? "A fixed version exists \u2014 see the advisory for the one on your branch." : "No fixed version has been published yet.";
       const kindNote = hit.direct ? "" : " (transitive dependency)";
       const auxiliary = AUXILIARY_WORKSPACE_RE2.test(hit.manifest.replace(/\\/g, "/"));
-      const pathNote = hit.runtime === false ? " Build/test-only path \u2014 not reachable from the production install, so severity is lowered." : auxiliary ? " Declared by the project's docs site, examples or tests, not the published package, so severity is lowered." : "";
+      const onlyFloor = fixed !== null && rangeAllows2(hit.range, fixed);
+      const pathNote = onlyFloor ? ` No lockfile: \`${hit.range?.trim()}\` also allows the fixed version, so a fresh install is not affected; raise the minimum and commit a lockfile.` : hit.resolved ? " The version was worked out by OSV-Scanner, not read from a lockfile, so what you have installed may differ and severity is lowered." : hit.runtime === false ? " Build/test-only path \u2014 not reachable from the production install, so severity is lowered." : auxiliary ? " Declared by the project's docs site, examples or tests, not the published package, so severity is lowered." : "";
       const evidence = hit.dependencyPath?.length ? `Dependency path: ${hit.dependencyPath.join(" \u2192 ")}` : void 0;
       const detail = `${summary ? `${summary} ` : ""}${hit.name}@${hit.version} (${hit.ecosystem}) is affected by ${id}${label ? ` (${label.toLowerCase()} severity)` : ""}. ${fixHint}${kindNote}${pathNote} Advisory: https://osv.dev/${hit.vulnId}`;
       const issue2 = {
@@ -118316,7 +118842,7 @@ var vulnerableDepsScanner2 = {
         // from whichever GHSA happened to come back first.
         id: `vuln-${hit.name}-${id}`,
         category: "security",
-        severity: auxiliary ? downgrade2(mapSeverity2(label, { runtime: hit.runtime, direct: hit.direct })) : mapSeverity2(label, { runtime: hit.runtime, direct: hit.direct }),
+        severity: onlyFloor ? "info" : auxiliary || hit.resolved ? downgrade2(mapSeverity2(label, { runtime: hit.runtime, direct: hit.direct })) : mapSeverity2(label, { runtime: hit.runtime, direct: hit.direct }),
         title: `${hit.name}@${hit.version} has a known vulnerability (${id})`,
         location: hit.manifest,
         ageDays: 0,
@@ -120311,12 +120837,12 @@ var commentedCodeScanner2 = {
           runLen = 0;
           return;
         }
-        const run = runStart === -1 ? [] : lines.slice(runStart, runStart + runLen);
+        const run2 = runStart === -1 ? [] : lines.slice(runStart, runStart + runLen);
         const docExample = (
           // …unless the line above opens the expression the indented lines continue.
-          run.every(isDocIndent2) && !/[({[,]\s*$|=>\s*$/.test(commentBody2(lines[runStart - 1] ?? "") ?? "") || run.some((l3) => /^\s*\/\/\s*[*-]\s/.test(l3)) || // introduced by "For example:" / "Testing for these options:"
+          run2.every(isDocIndent2) && !/[({[,]\s*$|=>\s*$/.test(commentBody2(lines[runStart - 1] ?? "") ?? "") || run2.some((l3) => /^\s*\/\/\s*[*-]\s/.test(l3)) || // introduced by "For example:" / "Testing for these options:"
           /:\s*$/.test(commentBody2(lines[runStart - 1] ?? "") ?? "") || /:\s*$/.test(commentBody2(lines[runStart - 2] ?? "") ?? "") || // The prose around it presents it: "a la ```…```", "looks like", "e.g.".
-          introducesExample2(lines, runStart, runLen, norm3) || isDocumentationNotation2(lines, runStart, runLen, norm3) || run.some((l3) => /::=/.test(l3))
+          introducesExample2(lines, runStart, runLen, norm3) || isDocumentationNotation2(lines, runStart, runLen, norm3) || run2.some((l3) => /::=/.test(l3))
         );
         if (!docExample && runLen >= MIN_RUN2 && perFile < MAX_PER_FILE9 && issues.length < MAX_TOTAL15) {
           const lineNo = runStart + 1;
@@ -123389,21 +123915,21 @@ function findFilenameConflicts2(files3) {
   const sorted = [...dirs.entries()].sort(([a], [b3]) => a.localeCompare(b3));
   for (const [dir, bucket] of sorted) {
     const has = (name) => bucket.get(name);
-    const join6 = (name) => bucket.get(name);
+    const join7 = (name) => bucket.get(name);
     const locks = Object.keys(LOCKFILES6).filter((n) => bucket.has(n));
     const managers = [...new Set(locks.map((n) => LOCKFILES6[n]))];
     if (managers.length > 1) {
-      out.push({ kind: "lockfiles", dir, files: locks.map(join6), labels: managers });
+      out.push({ kind: "lockfiles", dir, files: locks.map(join7), labels: managers });
     }
     const flat5 = ESLINT_FLAT2.find(has);
     const legacy3 = ESLINT_LEGACY2.find(has);
     if (flat5 && legacy3) {
-      out.push({ kind: "eslint", dir, files: [join6(legacy3), join6(flat5)], labels: [] });
+      out.push({ kind: "eslint", dir, files: [join7(legacy3), join7(flat5)], labels: [] });
     }
     const babelRoot = BABEL_ROOT2.find(has);
     const babelLegacy = BABEL_LEGACY2.find(has);
     if (babelRoot && babelLegacy) {
-      out.push({ kind: "babel", dir, files: [join6(babelLegacy), join6(babelRoot)], labels: [] });
+      out.push({ kind: "babel", dir, files: [join7(babelLegacy), join7(babelRoot)], labels: [] });
     }
   }
   const norm3 = files3.map((f3) => f3.replace(/\\/g, "/"));
@@ -126931,9 +127457,9 @@ var Project4 = class {
       return hits.length >= 1 && hits.length <= 6 ? hits : [];
     });
   }
-  cachedInclude(key, run) {
+  cachedInclude(key, run2) {
     let hit = this.includeCache.get(key);
-    if (!hit) this.includeCache.set(key, hit = run());
+    if (!hit) this.includeCache.set(key, hit = run2());
     return hit;
   }
   /** Project files whose name is the last segment of `path`. */
@@ -130081,7 +130607,7 @@ var Runner2 = class {
     const out = [];
     this.choices = [];
     this.probe = probe;
-    for (let run = 0; run < MAX_RUNS2; run++) {
+    for (let run2 = 0; run2 < MAX_RUNS2; run2++) {
       this.left = MAX_STEPS4;
       this.taken = 0;
       this.depth = 0;
@@ -130540,7 +131066,7 @@ var Runner2 = class {
       case "url_parse":
         return typeof a === "string" ? this.made(new Parts2(split2(a)), a) : NO2;
       case "urljoin":
-        return typeof a === "string" && typeof b3 === "string" ? this.from([a, b3], join4(a, b3)) : NO2;
+        return typeof a === "string" && typeof b3 === "string" ? this.from([a, b3], join5(a, b3)) : NO2;
       case "urlunparse":
       case "urlunsplit":
         return Array.isArray(a) && a.every((x3) => typeof x3 === "string") ? this.from(a, unsplit2(a)) : NO2;
@@ -130759,7 +131285,7 @@ function unsplit2(p2) {
   else if (path.startsWith("//")) path = `//${path}`;
   return `${scheme ? `${scheme}:` : ""}${path}${query ? `?${query}` : ""}${fragment ? `#${fragment}` : ""}`;
 }
-function join4(base, url2) {
+function join5(base, url2) {
   if (!url2) return base;
   const b3 = split2(base), u2 = split2(url2);
   if (u2.scheme && u2.scheme !== b3.scheme) return url2;
@@ -131206,18 +131732,18 @@ function sites2(text7) {
 var holeText2 = (h3) => h3.blocked ? ` The check on the way stops \`${h3.blocked}\` but lets \`${h3.value}\` through.` : ` No check on the way stops \`${h3.value}\`.`;
 function holeIn2(world, roots3, target3, kind, text7, slashes = true) {
   for (const root of roots3) {
-    const run = new Runner2(world, target3);
+    const run2 = new Runner2(world, target3);
     const lands = (o2, off) => typeof o2 === "object" && off(o2.reached instanceof URL ? o2.reached.href : String(o2.reached));
     const alike = (a, b3) => {
       for (let i = 0; i < Math.min(a.length, b3.length); i++) if (a[i] !== b3[i]) return false;
       return true;
     };
     const tryAll = (bad, good, attacks, off) => {
-      const plain3 = run.ways(root, bad);
+      const plain3 = run2.ways(root, bad);
       if (plain3.some((x3) => lands(x3.end, off))) return { value: bad };
       if (!plain3.some((x3) => x3.end === "stopped")) return void 0;
-      if (!good.some((g2) => run.ways(root, g2).some((x3) => typeof x3.end === "object"))) return void 0;
-      const value = attacks.find((a) => run.ways(root, a).some((x3) => lands(x3.end, off) && plain3.every((p2) => !alike(p2.choices, x3.choices) || p2.end === "stopped")));
+      if (!good.some((g2) => run2.ways(root, g2).some((x3) => typeof x3.end === "object"))) return void 0;
+      const value = attacks.find((a) => run2.ways(root, a).some((x3) => lands(x3.end, off) && plain3.every((p2) => !alike(p2.choices, x3.choices) || p2.end === "stopped")));
       return value === void 0 ? void 0 : { value, blocked: bad };
     };
     const away = (base) => (v2) => {
@@ -131885,7 +132411,7 @@ var Modules3 = class {
     if (r2.dir !== void 0 && name && name !== "*" && name !== "default") return this.inPackage(r2.dir, name, hops);
     if (r2.dir !== void 0 || spec.startsWith(".")) return void 0;
     const lib = libName2(spec);
-    return { t: "lib", path: !name || name === "default" || name === "*" ? lib : join5(lib, name) };
+    return { t: "lib", path: !name || name === "default" || name === "*" ? lib : join6(lib, name) };
   }
   /** A name exported somewhere in one of our packages, when exactly one file defines it. */
   inPackage(dir, name, hops) {
@@ -132135,7 +132661,7 @@ var Modules3 = class {
     if (hops > MAX_HOPS2) return void 0;
     switch (ent.t) {
       case "lib":
-        return { t: "lib", path: prop === "default" || prop === "promises" && ent.path === "fs" || prop === "posix" && ent.path === "path" ? ent.path : join5(ent.path, prop) };
+        return { t: "lib", path: prop === "default" || prop === "promises" && ent.path === "fs" || prop === "posix" && ent.path === "path" ? ent.path : join6(ent.path, prop) };
       case "module":
         return this.exportOf(ent.file, prop, hops + 1);
       case "obj":
@@ -132168,7 +132694,7 @@ var Modules3 = class {
     }
   }
 };
-var join5 = (lib, name) => lib === name ? lib : `${lib}.${name}`;
+var join6 = (lib, name) => lib === name ? lib : `${lib}.${name}`;
 function picked2(n) {
   return (n.properties ?? []).flatMap((p2) => {
     const v2 = p2.value?.type === "AssignmentPattern" ? p2.value.left : p2.value;
@@ -138349,7 +138875,9 @@ async function main() {
   const sarifFile = getInput("sarif-file");
   const root = await import_fs3.promises.realpath(path);
   console.log(`Repo Anti-Rot scanning ${root}`);
-  const report2 = await scanRepo(root);
+  const osvScanner = getInput("osv-scanner");
+  if (osvScanner) await checkOsvScanner(osvScanner);
+  const report2 = await scanRepo(root, void 0, void 0, { osvScanner: osvScanner || void 0 });
   console.log(renderTerminal(report2));
   await setOutputs(report2);
   await writeSummary(report2);

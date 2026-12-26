@@ -1,4 +1,5 @@
 import { promises as fs } from "fs";
+import { osvScannerPackages } from "./osv-scanner";
 import { spawn } from "child_process";
 import { glob } from "tinyglobby";
 import { simpleGit, type SimpleGit } from "simple-git";
@@ -523,19 +524,27 @@ export async function buildScanContext(root: string): Promise<ScanContext> {
   };
 }
 
+export { checkOsvScanner } from "./osv-scanner";
+
 /** Scan a single repository path and return its validated report. */
 export async function scanRepo(
   root: string,
   onProgress?: (p: ScanProgress) => void,
   scanners?: Scanner[],
+  options: { osvScanner?: string } = {},
 ): Promise<ScanReport> {
   const ctx = await buildScanContext(root);
+  if (options.osvScanner) {
+    const bin = options.osvScanner;
+    ctx.externalPackages = () => osvScannerPackages(bin, root, ctx.log);
+  }
   // Reproducible runs (the scanner benchmark): no registry, OSV or link checks,
   // so results depend only on the checked-out tree.
   if (process.env.REPO_ANTI_ROT_OFFLINE === "1") {
     delete ctx.fetchJson;
     delete ctx.postJson;
     delete ctx.headUrl;
+    delete ctx.externalPackages;
   }
   return runScan(ctx, scanners, onProgress);
 }

@@ -5,6 +5,8 @@ Notable changes. Format follows [Keep a Changelog](https://keepachangelog.com/en
 ## [Unreleased]
 
 ### Added
+- `vulnerable-deps`: lockfiles and pinned versions in every directory, not only the root; Maven, Gradle, NuGet, Hex, Pub, Swift, bun and uv.
+- `--osv-scanner [path]` (CLI) and `osv-scanner` (Action): use an installed OSV-Scanner to resolve more dependencies.
 - `/state`: vulnerable dependencies broken down by ecosystem.
 - Benchmark: `BENCH_SHARD=k/n` to split rescans and OSV checks across parallel jobs; `BENCH_DATA_BRANCH` for staging archives.
 - Local rescan dashboard (`pnpm local:rescan`).
@@ -15,6 +17,7 @@ Notable changes. Format follows [Keep a Changelog](https://keepachangelog.com/en
 - Calibration: fewer false positives in `commented-code` and `insecure-sql-interpolated`.
 
 ### Fixed
+- `vulnerable-deps`: scoped packages in some pnpm lockfiles were skipped; a range that also allows the fixed version is a note, not a finding; versions such as `1.55` no longer read as "no fix published"; indirect Go modules are not called direct.
 - Java diagnostic-string SQL, prose/maths comment, read-only Docker socket and PHP provenance false positives/negatives.
 
 ### Security

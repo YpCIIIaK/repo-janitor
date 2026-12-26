@@ -93,6 +93,12 @@ export interface ScanContext {
    * different fixes. When omitted, link liveness is not checked.
    */
   headUrl?: (url: string) => Promise<{ status: number; url?: string } | null>
+  /**
+   * Optional: packages resolved by an external tool (OSV-Scanner), for ecosystems
+   * and lockfiles this code does not read. `resolved`:
+   * worked out by the tool, not read from a lockfile. Null when it could not run.
+   */
+  externalPackages?: () => Promise<{ ecosystem: string; name: string; version: string; manifest: string; dev?: boolean; resolved?: boolean }[] | null>
   /** structured logger; no-op in tests */
   log: (msg: string) => void
 }

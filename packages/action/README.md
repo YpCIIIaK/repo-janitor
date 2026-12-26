@@ -15,6 +15,7 @@ Runs the Repo Anti-Rot health scan in your CI, prints a report to the job summar
 | `comment-on-pr` | `true`    | Post/update a summary comment on the PR (requires `github-token` and a `pull_request` event). When a baseline is available the comment shows a score/finding delta vs the last stored scan. |
 | `read-token`    | `""`      | Bearer token for reading stored reports (must match `REPO_ANTI_ROT_READ_TOKEN`). Lets the PR comment compute a delta against the dashboard's last scan; only needed when the read endpoint is gated. |
 | `sarif-file`    | `""`      | Write findings as SARIF 2.1.0 to this path for `github/codeql-action/upload-sarif`. Empty → skip. |
+| `osv-scanner`   | `""`      | Name or path of an installed OSV-Scanner v2, used to resolve more dependencies. Not installed by the Action. Empty → off. |
 
 ## Outputs
 

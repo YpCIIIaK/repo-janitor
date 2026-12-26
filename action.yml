@@ -37,6 +37,10 @@ inputs:
     description: "Bearer token for reading the dashboard's stored reports (matches REPO_ANTI_ROT_READ_TOKEN). Lets the PR comment show a score delta vs the last stored scan; only needed when the read endpoint is gated."
     required: false
     default: ""
+  osv-scanner:
+    description: "Name or path of an installed OSV-Scanner v2 (e.g. osv-scanner), used to resolve more dependencies. The Action does not install it. Leave empty to use only the built-in readers."
+    required: false
+    default: ""
 outputs:
   score:
     description: "Health score 0-100"

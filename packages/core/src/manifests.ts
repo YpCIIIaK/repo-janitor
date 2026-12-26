@@ -1,3 +1,4 @@
+import { readerFor, readPoms } from "./lockfiles"
 import type { ScanContext } from "./scanner"
 
 /**
@@ -14,7 +15,7 @@ import type { ScanContext } from "./scanner"
  */
 
 /** OSV ecosystem identifiers we support (exact strings the OSV API expects). */
-export type OsvEcosystem = "npm" | "PyPI" | "Go" | "crates.io" | "RubyGems" | "Packagist"
+export type OsvEcosystem = "npm" | "PyPI" | "Go" | "crates.io" | "RubyGems" | "Packagist" | "Maven" | "NuGet" | "Hex" | "Pub" | "SwiftURL"
 
 export interface ManifestDep {
   ecosystem: OsvEcosystem
@@ -22,6 +23,12 @@ export interface ManifestDep {
   version: string
   /** the file this dependency was read from, e.g. "requirements.txt" */
   manifest: string
+  /** Declared by the project itself; left out when the file does not say. */
+  direct?: boolean
+  /** The declared range, when `version` is only the lowest one it allows. */
+  range?: string
+  /** Only used to build or test. */
+  dev?: boolean
 }
 
 /** First semver-ish version token in a string, e.g. ">=1.2.3,<2" → "1.2.3". */
@@ -48,7 +55,7 @@ function dedupe(deps: ManifestDep[]): ManifestDep[] {
 // ---------------------------------------------------------------------------
 
 /** Parse a single PEP 508 requirement string → name + floor version, or null. */
-function parsePyRequirement(line: string): { name: string; version: string } | null {
+function parsePyRequirement(line: string): { name: string; version: string; range?: string } | null {
   const stripped = line.split("#")[0].trim()
   if (!stripped || stripped.startsWith("-")) return null // options / -r includes / -e
   // name[extras] <op> version ; markers
@@ -57,17 +64,20 @@ function parsePyRequirement(line: string): { name: string; version: string } | n
   const name = m[1].toLowerCase()
   const version = firstVersion(m[2])
   if (!version) return null // unpinned (no concrete version) → can't query precisely
-  return { name, version }
+  const range = m[2].split(",").map((x) => x.trim()).join(", ")
+  return { name, version, ...(/^===?[^,*]*$/.test(range) ? {} : { range }) }
 }
 
-async function collectPython(ctx: ScanContext, fileSet: Set<string>): Promise<ManifestDep[]> {
+const PY_REQUIREMENTS = /^(?:[\w.-]*requirements[\w.-]*\.txt|requirements\/[\w.-]+\.txt)$/
+
+async function collectPython(ctx: ScanContext, fileSet: Set<string>, pinned = false): Promise<ManifestDep[]> {
   const deps: ManifestDep[] = []
   const have = new Map<string, string>() // name → version (lockfile precedence)
 
-  const add = (name: string, version: string, manifest: string) => {
+  const add = (name: string, version: string, manifest: string, range?: string) => {
     if (!have.has(name)) {
       have.set(name, version)
-      deps.push({ ecosystem: "PyPI", name, version, manifest })
+      deps.push({ ecosystem: "PyPI", name, version, manifest, ...(range ? { range } : {}) })
     }
   }
 
@@ -100,13 +110,14 @@ async function collectPython(ctx: ScanContext, fileSet: Set<string>): Promise<Ma
   }
 
   // 3) requirements.txt (and common variants) — fallback to declared pins.
-  for (const f of ["requirements.txt", "requirements-dev.txt", "requirements/base.txt"]) {
-    if (!fileSet.has(f)) continue
+  for (const f of [...fileSet].filter((x) => PY_REQUIREMENTS.test(x))) {
     const txt = await ctx.readFile(f)
     if (!txt) continue
     for (const line of txt.split(/\r?\n/)) {
+      // Outside the root nothing but a pin is certain enough: `>=1.2` installs the newest one.
+      if (pinned && !/^\s*[\w.[\],-]+\s*===?\s*\d/.test(line)) continue
       const r = parsePyRequirement(line)
-      if (r) add(r.name, r.version, f)
+      if (r) add(r.name, r.version, f, r.range)
     }
   }
 
@@ -119,7 +130,7 @@ async function collectPython(ctx: ScanContext, fileSet: Set<string>): Promise<Ma
       if (arr) {
         for (const item of arr[1].split(",")) {
           const r = parsePyRequirement(item.replace(/['"]/g, ""))
-          if (r) add(r.name, r.version, "pyproject.toml")
+          if (r) add(r.name, r.version, "pyproject.toml", r.range)
         }
       }
       // Poetry: [tool.poetry.dependencies]\n requests = "^2.0"
@@ -129,7 +140,7 @@ async function collectPython(ctx: ScanContext, fileSet: Set<string>): Promise<Ma
           const m = line.match(/^\s*([A-Za-z0-9._-]+)\s*=\s*["']?([^"'\n{]*)/)
           if (!m || m[1].toLowerCase() === "python") continue
           const v = firstVersion(m[2])
-          if (v) add(m[1].toLowerCase(), v, "pyproject.toml")
+          if (v) add(m[1].toLowerCase(), v, "pyproject.toml", m[2].trim())
         }
       }
     }
@@ -149,11 +160,11 @@ async function collectGo(ctx: ScanContext, fileSet: Set<string>): Promise<Manife
 
   const deps: ManifestDep[] = []
   // Matches both `require module v1.2.3` and entries inside a `require ( ... )` block.
-  const re = /^\s*(?:require\s+)?([a-z0-9][\w.\-/]+\.[\w.\-/]+)\s+v(\d+\.\d+\.\d+[\w.\-+]*)/gm
+  const re = /^\s*(?:require\s+)?([a-z0-9][\w.\-/]+\.[\w.\-/]+)\s+v(\d+\.\d+\.\d+[\w.\-+]*)[^\S\n]*(\/\/[^\S\n]*indirect)?/gm
   let m: RegExpExecArray | null
   while ((m = re.exec(txt))) {
     // OSV's Go ecosystem accepts the bare semver (no leading "v").
-    deps.push({ ecosystem: "Go", name: m[1], version: m[2], manifest: "go.mod" })
+    deps.push({ ecosystem: "Go", name: m[1], version: m[2], manifest: "go.mod", direct: !m[3] })
   }
   return deps
 }
@@ -186,7 +197,7 @@ async function collectRust(ctx: ScanContext, fileSet: Set<string>): Promise<Mani
           const m = line.match(/^\s*([A-Za-z0-9._-]+)\s*=\s*(?:"([^"]+)"|\{[^}]*version\s*=\s*"([^"]+)")/)
           if (!m) continue
           const v = firstVersion(m[2] ?? m[3])
-          if (v) deps.push({ ecosystem: "crates.io", name: m[1], version: v, manifest: "Cargo.toml" })
+          if (v) deps.push({ ecosystem: "crates.io", name: m[1], version: v, manifest: "Cargo.toml", range: /^[\d]/.test((m[2] ?? m[3]).trim()) ? `^${(m[2] ?? m[3]).trim()}` : m[2] ?? m[3] })
         }
       }
       return deps
@@ -214,7 +225,7 @@ async function collectRuby(ctx: ScanContext, fileSet: Set<string>): Promise<Mani
       while ((m = re.exec(txt))) {
         if (seen.has(m[1])) continue
         seen.add(m[1])
-        deps.push({ ecosystem: "RubyGems", name: m[1], version: m[2], manifest: "Gemfile.lock" })
+        deps.push({ ecosystem: "RubyGems", name: m[1], version: m[2].replace(/-(?:x86|x64|arm|aarch64|java|jruby|mswin|mingw|universal|linux|darwin).*$/, ""), manifest: "Gemfile.lock" })
       }
       if (deps.length) return deps
     }
@@ -229,7 +240,7 @@ async function collectRuby(ctx: ScanContext, fileSet: Set<string>): Promise<Mani
       let m: RegExpExecArray | null
       while ((m = re.exec(txt))) {
         const v = firstVersion(m[2])
-        if (v) deps.push({ ecosystem: "RubyGems", name: m[1], version: v, manifest: "Gemfile" })
+        if (v) deps.push({ ecosystem: "RubyGems", name: m[1], version: v, manifest: "Gemfile", range: m[2] })
       }
       return deps
     }
@@ -250,11 +261,11 @@ function isComposerPlatform(name: string): boolean {
 async function collectPhp(ctx: ScanContext, fileSet: Set<string>): Promise<ManifestDep[]> {
   const deps: ManifestDep[] = []
   const have = new Set<string>()
-  const add = (name: string, version: string, manifest: string) => {
+  const add = (name: string, version: string, manifest: string, range?: string) => {
     const n = name.toLowerCase()
     if (!have.has(n)) {
       have.add(n)
-      deps.push({ ecosystem: "Packagist", name: n, version, manifest })
+      deps.push({ ecosystem: "Packagist", name: n, version, manifest, ...(range ? { range } : {}) })
     }
   }
 
@@ -285,7 +296,7 @@ async function collectPhp(ctx: ScanContext, fileSet: Set<string>): Promise<Manif
           for (const [name, range] of Object.entries(json[grp] ?? {})) {
             if (isComposerPlatform(name)) continue
             const v = firstVersion(range)
-            if (v) add(name, v, "composer.json")
+            if (v) add(name, v, "composer.json", range)
           }
         }
       } catch {
@@ -303,15 +314,59 @@ async function collectPhp(ctx: ScanContext, fileSet: Set<string>): Promise<Manif
  * JS lockfiles and tracks dev dependencies).
  */
 export async function collectManifestDeps(ctx: ScanContext): Promise<ManifestDep[]> {
-  const fileSet = new Set(ctx.files)
-  const groups = await Promise.all([
-    collectPython(ctx, fileSet),
-    collectGo(ctx, fileSet),
-    collectRust(ctx, fileSet),
-    collectRuby(ctx, fileSet),
-    collectPhp(ctx, fileSet),
-  ])
-  return dedupe(groups.flat())
+  const out: ManifestDep[] = []
+  for (const dir of await projectDirs(ctx)) {
+    const sub = dir ? inDir(ctx, dir) : ctx
+    let files = new Set(sub.files)
+    // Away from the root a manifest without its lockfile is a member of a workspace or an example:
+    // the lowest version it allows is not what gets installed.
+    if (dir) files = new Set([...files].filter((f) => !/^(?:pyproject\.toml|Cargo\.toml|Gemfile|composer\.json)$/.test(f)))
+    const groups = await Promise.all([
+      collectPython(sub, files, dir !== ""),
+      collectGo(sub, files),
+      collectRust(sub, files),
+      collectRuby(sub, files),
+      collectPhp(sub, files),
+    ])
+    for (const d of groups.flat()) out.push(dir ? { ...d, manifest: `${dir}/${d.manifest}` } : d)
+  }
+  const poms = new Map<string, string>()
+  for (const f of ctx.files) {
+    if (NOT_OURS.test(f)) continue
+    if (/(?:^|\/)pom\.xml$/.test(f)) { const text = poms.size < 500 ? await ctx.readFile(f) : null; if (text) poms.set(f, text); continue }
+    const read = readerFor(f), text = read && await ctx.readFile(f)
+    if (read && text) out.push(...read(text, f))
+  }
+  out.push(...readPoms(poms))
+  return dedupe(out)
+}
+
+/** Files a tool is tested on, and copies of other people's code. */
+const NOT_OURS = /(?:^|\/)(?:node_modules|vendor|third_party|testdata|test-?data|__fixtures__|fixtures?|__tests__|\.yarn|bower_components|site-packages|target)\//i
+
+const LOCKFILE = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|go\.mod|Cargo\.lock|Gemfile\.lock|composer\.lock|requirements\/[\w.-]+\.txt|[\w.-]*requirements[\w.-]*\.txt)$/
+const MAX_DIRS = 60
+
+/** The root (as "") and every directory with a lockfile of its own, the shallow ones first. */
+export async function projectDirs(ctx: ScanContext): Promise<string[]> {
+  const dirs = new Set<string>()
+  for (const f of ctx.files) {
+    if (!LOCKFILE.test(f) || NOT_OURS.test(f)) continue
+    const dir = f.replace(/(?:^|\/)(?:requirements\/)?[^/]+$/, "")
+    if (dir) dirs.add(dir)
+  }
+  const depth = (d: string) => d.split("/").length
+  return ["", ...[...dirs].sort((a, b) => depth(a) - depth(b) || (a < b ? -1 : 1)).slice(0, MAX_DIRS)]
+}
+
+/** The same context as seen from a directory of the repository. */
+export function inDir(ctx: ScanContext, dir: string): ScanContext {
+  const prefix = `${dir}/`
+  return {
+    ...ctx,
+    files: ctx.files.filter((f) => f.startsWith(prefix)).map((f) => f.slice(prefix.length)),
+    readFile: (f) => ctx.readFile(prefix + f),
+  }
 }
 
 /**

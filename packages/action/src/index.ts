@@ -1,5 +1,5 @@
 import { promises as fs } from "fs"
-import { scanRepo } from "repo-janitor/context"
+import { checkOsvScanner, scanRepo } from "repo-janitor/context"
 import { renderSarif, renderTerminal } from "@repo-anti-rot/core"
 import type { ScanReport } from "@repo-anti-rot/core"
 import {
@@ -187,7 +187,9 @@ async function main(): Promise<void> {
   const root = await fs.realpath(path)
   console.log(`Repo Anti-Rot scanning ${root}`)
 
-  const report = await scanRepo(root)
+  const osvScanner = getInput("osv-scanner")
+  if (osvScanner) await checkOsvScanner(osvScanner)
+  const report = await scanRepo(root, undefined, undefined, { osvScanner: osvScanner || undefined })
   console.log(renderTerminal(report))
 
   await setOutputs(report)

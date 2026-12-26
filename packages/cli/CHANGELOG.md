@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `vulnerable-deps`: lockfiles and pinned versions in every directory, not only the root; Maven, Gradle, NuGet, Hex, Pub, Swift, bun and uv.
+- `--osv-scanner [path]` (CLI) and `osv-scanner` (Action): use an installed OSV-Scanner to resolve more dependencies.
+
 ## 0.3.0 — 2026-10-09
 
 **The package is now published as `repo-janitor`** (`npx repo-janitor scan .`).

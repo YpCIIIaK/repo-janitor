@@ -1,6 +1,6 @@
 import type { Scanner, ScanContext } from "../scanner"
 import type { Issue, Severity } from "../schema"
-import { collectManifestDeps, type OsvEcosystem } from "../manifests"
+import { collectManifestDeps, inDir, projectDirs } from "../manifests"
 import { computeNpmPackageInstances, computeNpmProdSet } from "../lockgraph"
 import { parseYarnDependencyResearch } from "../yarn-dependency-research"
 
@@ -32,7 +32,8 @@ import { parseYarnDependencyResearch } from "../yarn-dependency-research"
 
 const OSV_BATCH_URL = "https://api.osv.dev/v1/querybatch"
 const OSV_VULN_URL = "https://api.osv.dev/v1/vulns/"
-const MAX_DETAILS = 60 // cap advisory-detail fetches so a pathological repo can't spam OSV
+const MAX_DETAILS = 400 // cap advisory-detail fetches so a pathological repo can't spam OSV
+const DETAILS_AT_ONCE = 16
 const OSV_BATCH_MAX = 1000 // OSV querybatch accepts up to 1000 queries per request
 const MAX_QUERIES = 6000 // overall ceiling so a giant lockfile can't spam OSV
 
@@ -202,25 +203,32 @@ function mapSeverity(
 }
 
 /** Pick severity for the package being queried, never from another affected row. */
-function severityLabel(vuln: OsvVuln, ecosystem: OsvEcosystem, name: string): string | undefined {
+function severityLabel(vuln: OsvVuln, ecosystem: string, name: string): string | undefined {
   return vuln.database_specific?.severity ?? vuln.affected?.find(
-    (aff) => aff.package?.ecosystem === ecosystem && aff.package?.name === name,
+    (aff) => aff.package?.ecosystem === ecosystem && sameName(ecosystem, aff.package?.name, name),
   )?.database_specific?.severity
 }
 
 function compareVersions(a: string, b: string): number | null {
-  const parse = (value: string) => value.match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/)?.slice(1).map(Number)
+  // 1.55, 1.2.3, 2.9.10.8, 31.1-jre, 5.3.0.RELEASE
+  const parse = (value: string) => value.match(/^v?(\d+(?:\.\d+)*)(?:[-+].*|\.?[A-Za-z].*)?$/)?.[1].split(".").map(Number)
   const av = parse(a)
   const bv = parse(b)
   if (!av || !bv) return null
-  for (let i = 0; i < 3; i++) if (av[i] !== bv[i]) return av[i] - bv[i]
+  for (let i = 0; i < Math.max(av.length, bv.length); i++) if ((av[i] ?? 0) !== (bv[i] ?? 0)) return (av[i] ?? 0) - (bv[i] ?? 0)
   return 0
 }
 
+/** One package can be written in several ways: `Foo_Bar` and `foo-bar` on PyPI. */
+function sameName(ecosystem: string, a: string | undefined, b: string): boolean {
+  if (ecosystem === "PyPI") return a?.toLowerCase().replace(/[-_.]+/g, "-") === b.toLowerCase().replace(/[-_.]+/g, "-")
+  return ecosystem === "NuGet" || ecosystem === "Packagist" || ecosystem === "SwiftURL" ? a?.toLowerCase() === b.toLowerCase() : a === b
+}
+
 /** Fixed version for the affected interval containing the queried version. */
-function fixedVersion(vuln: OsvVuln, ecosystem: OsvEcosystem, name: string, version: string): string | null {
+function fixedVersion(vuln: OsvVuln, ecosystem: string, name: string, version: string): string | null {
   for (const aff of vuln.affected ?? []) {
-    if (aff.package?.ecosystem !== ecosystem || aff.package?.name !== name) continue
+    if (aff.package?.ecosystem !== ecosystem || !sameName(ecosystem, aff.package?.name, name)) continue
     for (const range of aff.ranges ?? []) {
       let active = false
       for (const ev of range.events ?? []) {
@@ -241,13 +249,41 @@ function fixedVersion(vuln: OsvVuln, ecosystem: OsvEcosystem, name: string, vers
   return null
 }
 
+/**
+ * Without a lockfile a range installs its newest version. Does `^6.4` allow the fixed one?
+ * Then the project is not known to be vulnerable: only its declared minimum is.
+ */
+function rangeAllows(range: string | undefined, fixed: string): boolean {
+  if (!range) return false
+  const num = (v: string) => v.split(/[-+]/)[0].split(".").map(Number)
+  return range.split("||").some((alt) => {
+    const parts = [...alt.matchAll(/(\^|~>|~=|~|>=|<=|===?|!=|>|<|)\s*v?(\d+(?:\.\d+)*)/g)]
+    if (!parts.length || !parts.some((p) => /^(?:\^|~>|~=|~|>=|>)$/.test(p[1]))) return false
+    return parts.every(([, op, v]) => {
+      const cmp = compareVersions(fixed, v)
+      if (cmp === null) return false
+      const base = num(v)
+      // The number of leading parts that must stay the same.
+      const same = op === "^" ? Math.max(1, base.findIndex((n) => n > 0) + 1) : op === "~>" || op === "~=" ? Math.max(1, base.length - 1) : op === "~" ? Math.min(2, base.length) : 0
+      const f = num(fixed)
+      if (same) return cmp >= 0 && base.slice(0, same).every((n, i) => (f[i] ?? 0) === n)
+      return op === ">=" ? cmp >= 0 : op === ">" ? cmp > 0 : op === "<" ? cmp < 0 : op === "<=" ? cmp <= 0 : op === "!=" ? cmp !== 0 : cmp === 0
+    })
+  })
+}
+
+/** Some version is recorded as fixed, whether or not it can be compared with ours. */
+function hasFix(vuln: OsvVuln, ecosystem: string, name: string): boolean {
+  return (vuln.affected ?? []).some((a) => a.package?.ecosystem === ecosystem && sameName(ecosystem, a.package?.name, name) && (a.ranges ?? []).some((x) => x.type !== "GIT" && (x.events ?? []).some((e) => e.fixed)))
+}
+
 /** Prefer a CVE alias for display; fall back to the OSV/GHSA id. */
 function displayId(vuln: OsvVuln): string {
   return (vuln.aliases ?? []).find((a) => a.startsWith("CVE-")) ?? vuln.id
 }
 
 interface QueryItem {
-  ecosystem: OsvEcosystem
+  ecosystem: string
   name: string
   version: string
   /** manifest the dependency was declared in — becomes the finding location */
@@ -260,6 +296,10 @@ interface QueryItem {
   runtime: boolean | null
   /** declared directly in the manifest (false = pulled in transitively) */
   direct: boolean
+  /** the declared range, when `version` is only the lowest one it allows */
+  range?: string
+  /** worked out by an external resolver, not read from a file */
+  resolved?: boolean
   /** lockfile install path or pnpm importer/snapshot chain */
   dependencyPath?: string[]
 }
@@ -329,9 +369,10 @@ async function enumerateNpmInstalled(
     const txt = await ctx.readFile("pnpm-lock.yaml")
     if (txt) {
       sawLockfile = true
-      const re = /(?:^|\n) {2,}\/?((?:@[^/\s@]+\/)?[^/\s@]+)@(\d+\.\d+\.\d+[^\s:(]*)(?:\([^)]*\))?:/g
+      // `/name@1.2.3:`, `'@scope/name@1.2.3(peer@1)':` and, before v6, `/@scope/name/1.2.3_peer@1:`.
+      const re = /^ {2}['"]?\/?((?:@[^/\s@'"]+\/)?[^/\s@'"]+)[@/](\d+\.\d+\.\d+[^\s:(_'"]*)[^\n]*:[^\S\n]*(?:\{\})?\r?$((?:\r?\n {4}.*)*)/gm
       let m: RegExpExecArray | null
-      while ((m = re.exec(txt))) add(m[1], m[2], false)
+      while ((m = re.exec(txt))) add(m[1], m[2], /^ {4}dev: true\s*$/m.test(m[3]))
     }
   }
 
@@ -340,9 +381,14 @@ async function enumerateNpmInstalled(
     const txt = await ctx.readFile("yarn.lock")
     if (txt) {
       sawLockfile = true
-      const re = /(?:^|\n)"?((?:@[^/\s@]+\/)?[^@\s,"]+)@[^\n]*(?:,[^\n]*)*\n(?:[^\n]*\n)*?\s+version:?\s+"?(\d+\.\d+\.\d+[^\s"]*)/g
-      let m: RegExpExecArray | null
-      while ((m = re.exec(txt))) add(m[1], m[2], false)
+      let name: string | undefined
+      for (const line of txt.split(/\r?\n/)) {
+        // `"@scope/name@^1.0.0", "@scope/name@^1.2.0":`, `alias@npm:real@^1.0.0:`
+        const head = /^"?((?:@[^/\s@"]+\/)?[^@\s,"]+)@(?:npm:((?:@[^/\s@"]+\/)?[^@\s,"]+)@)?.*:$/.exec(line)
+        if (head) { name = head[2] ?? head[1]; continue }
+        const version = name && /^ {2}version:?\s+"?(\d+\.\d+\.\d+[^\s"]*)/.exec(line)
+        if (name && version) { add(name, version[1], false); name = undefined }
+      }
     }
   }
 
@@ -379,6 +425,81 @@ async function enumerateYarnInstalled(ctx: ScanContext, fileSet: Set<string>) {
   })
 }
 
+/** npm packages of one project directory, exact versions from its lockfile when there is one. */
+async function collectNpm(ctx: ScanContext): Promise<QueryItem[]> {
+  const queryList: QueryItem[] = []
+  const fileSet = new Set(ctx.files)
+  const raw = await ctx.readFile("package.json")
+  let pkgJson: {
+    dependencies?: Record<string, string>
+    devDependencies?: Record<string, string>
+    optionalDependencies?: Record<string, string>
+  } = {}
+  if (raw) {
+    try { pkgJson = JSON.parse(raw) as typeof pkgJson } catch { /* lockfile analysis still works */ }
+  }
+      const declared: Record<string, string> = {}
+      const devNames = new Set<string>()
+      const prodNames = new Set<string>()
+      for (const [name, range] of Object.entries(pkgJson.devDependencies ?? {})) {
+        const normalized = normalizeNpmDeclaration(name, range)
+        declared[normalized.name] = normalized.range
+        devNames.add(normalized.name)
+      }
+      for (const group of [pkgJson.dependencies ?? {}, pkgJson.optionalDependencies ?? {}]) {
+        for (const [name, range] of Object.entries(group)) {
+          const normalized = normalizeNpmDeclaration(name, range)
+          declared[normalized.name] = normalized.range
+          prodNames.add(normalized.name)
+        }
+      }
+      const declaredNames = new Set(Object.keys(declared))
+      // Production reachability from the lockfile graph; null when unreadable.
+      const prodSet = await computeNpmProdSet(ctx, fileSet)
+      const exactInstances = await computeNpmPackageInstances(ctx, fileSet)
+      const yarnInstances = exactInstances ? null : await enumerateYarnInstalled(ctx, fileSet)
+      const graphInstances = exactInstances ?? yarnInstances
+      const exactRuntime = graphInstances ? new Map<string, boolean>() : null
+      for (const item of graphInstances ?? []) {
+        const key = `${item.name}\0${item.version}`
+        exactRuntime!.set(key, (exactRuntime!.get(key) ?? false) || item.runtime)
+      }
+      const isRuntime = (name: string, version?: string): boolean | null => {
+        if (version && exactRuntime?.has(`${name}\0${version}`)) return exactRuntime.get(`${name}\0${version}`)!
+        // A package declared in this manifest's production groups ships when
+        // no exact lockfile instance classification is available.
+        if (prodNames.has(name)) return true
+        if (prodSet) return prodSet.has(name)
+        // No graph: the manifest still tells us about its own direct deps.
+        if (devNames.has(name)) return false
+        return null
+      }
+      // Prefer the FULL installed tree from a lockfile (transitive included,
+      // like `npm audit`); fall back to declared-only floors with no lockfile.
+      const installed = graphInstances ?? await enumerateNpmInstalled(ctx, fileSet)
+      if (installed) {
+        for (const item of installed) {
+          const { name, version } = item
+          const exact = "runtime" in item
+          queryList.push({
+            ecosystem: "npm",
+            name,
+            version,
+            manifest: exact ? item.manifest : "package.json",
+            runtime: isRuntime(name, version) ?? (!exact && item.dev ? false : null),
+            direct: exact ? item.direct && (item.manifest !== "package.json" || declaredNames.has(name)) : declaredNames.has(name),
+            dependencyPath: exact ? item.paths : undefined,
+          })
+        }
+      } else if (Object.keys(declared).length > 0) {
+        const versions = await resolveVersions(ctx, declared)
+        for (const [name, version] of versions) {
+          queryList.push({ ecosystem: "npm", name, version, manifest: "package.json", runtime: isRuntime(name), direct: true, range: declared[name] })
+        }
+      }
+  return queryList
+}
+
 export const vulnerableDepsScanner: Scanner = {
   id: "vulnerable-deps",
   category: "security",
@@ -387,81 +508,18 @@ export const vulnerableDepsScanner: Scanner = {
 
     const queryList: QueryItem[] = []
 
-    // 1) npm — resolve exact versions from package.json + JS lockfiles.
-    const fileSet = new Set(ctx.files)
-    const raw = await ctx.readFile("package.json")
-    let pkgJson: {
-      dependencies?: Record<string, string>
-      devDependencies?: Record<string, string>
-      optionalDependencies?: Record<string, string>
-    } = {}
-    if (raw) {
-      try { pkgJson = JSON.parse(raw) as typeof pkgJson } catch { /* lockfile analysis still works */ }
+    // 1) npm — the root, and every directory with a JS lockfile of its own.
+    for (const dir of await projectDirs(ctx)) {
+      if (!dir) { queryList.push(...await collectNpm(ctx)); continue }
+      const sub = inDir(ctx, dir)
+      if (sub.files.some((f) => /^(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f)))
+        queryList.push(...(await collectNpm(sub)).map((q) => ({ ...q, manifest: `${dir}/${q.manifest}` })))
     }
-        const declared: Record<string, string> = {}
-        const devNames = new Set<string>()
-        const prodNames = new Set<string>()
-        for (const [name, range] of Object.entries(pkgJson.devDependencies ?? {})) {
-          const normalized = normalizeNpmDeclaration(name, range)
-          declared[normalized.name] = normalized.range
-          devNames.add(normalized.name)
-        }
-        for (const group of [pkgJson.dependencies ?? {}, pkgJson.optionalDependencies ?? {}]) {
-          for (const [name, range] of Object.entries(group)) {
-            const normalized = normalizeNpmDeclaration(name, range)
-            declared[normalized.name] = normalized.range
-            prodNames.add(normalized.name)
-          }
-        }
-        const declaredNames = new Set(Object.keys(declared))
-        // Production reachability from the lockfile graph; null when unreadable.
-        const prodSet = await computeNpmProdSet(ctx, fileSet)
-        const exactInstances = await computeNpmPackageInstances(ctx, fileSet)
-        const yarnInstances = exactInstances ? null : await enumerateYarnInstalled(ctx, fileSet)
-        const graphInstances = exactInstances ?? yarnInstances
-        const exactRuntime = graphInstances ? new Map<string, boolean>() : null
-        for (const item of graphInstances ?? []) {
-          const key = `${item.name}\0${item.version}`
-          exactRuntime!.set(key, (exactRuntime!.get(key) ?? false) || item.runtime)
-        }
-        const isRuntime = (name: string, version?: string): boolean | null => {
-          if (version && exactRuntime?.has(`${name}\0${version}`)) return exactRuntime.get(`${name}\0${version}`)!
-          // A package declared in this manifest's production groups ships when
-          // no exact lockfile instance classification is available.
-          if (prodNames.has(name)) return true
-          if (prodSet) return prodSet.has(name)
-          // No graph: the manifest still tells us about its own direct deps.
-          if (devNames.has(name)) return false
-          return null
-        }
-        // Prefer the FULL installed tree from a lockfile (transitive included,
-        // like `npm audit`); fall back to declared-only floors with no lockfile.
-        const installed = graphInstances ?? await enumerateNpmInstalled(ctx, fileSet)
-        if (installed) {
-          for (const item of installed) {
-            const { name, version } = item
-            const exact = "runtime" in item
-            queryList.push({
-              ecosystem: "npm",
-              name,
-              version,
-              manifest: exact ? item.manifest : "package.json",
-              runtime: isRuntime(name, version),
-              direct: exact ? item.direct && (item.manifest !== "package.json" || declaredNames.has(name)) : declaredNames.has(name),
-              dependencyPath: exact ? item.paths : undefined,
-            })
-          }
-        } else if (Object.keys(declared).length > 0) {
-          const versions = await resolveVersions(ctx, declared)
-          for (const [name, version] of versions) {
-            queryList.push({ ecosystem: "npm", name, version, manifest: "package.json", runtime: isRuntime(name), direct: true })
-          }
-        }
 
     // 2) Polyglot — Python / Go / Rust / Ruby manifests & lockfiles.
     for (const d of await collectManifestDeps(ctx)) {
       const fromLockfile = /(?:\.lock|lock$)/i.test(d.manifest)
-      const devOnly = /(?:^|[-/])dev(?:\.|[-/])/i.test(d.manifest)
+      const devOnly = d.dev || /(?:^|[-/])dev(?:\.|[-/])/i.test(d.manifest)
       // A lockfile enumerates transitive packages too. Calling every row direct
       // turns ordinary HIGH advisories into false criticals. Without a graph we
       // keep runtime unknown, but directness must stay conservative.
@@ -471,8 +529,20 @@ export const vulnerableDepsScanner: Scanner = {
         version: d.version,
         manifest: d.manifest,
         runtime: devOnly ? false : null,
-        direct: !fromLockfile,
+        direct: d.direct ?? !fromLockfile,
+        range: d.range,
       })
+    }
+
+    // 3) What an external tool resolved: files we do not read, and dependencies of dependencies.
+    if (ctx.externalPackages) {
+      const key = (q: { ecosystem: string; name: string; version: string }) => `${q.ecosystem}\0${q.name.toLowerCase()}\0${q.version}`
+      const known = new Set(queryList.map(key))
+      for (const p of await ctx.externalPackages() ?? []) {
+        if (known.has(key(p))) continue
+        known.add(key(p))
+        queryList.push({ ecosystem: p.ecosystem, name: p.name, version: p.version, manifest: p.manifest, runtime: p.dev ? false : null, direct: false, resolved: p.resolved })
+      }
     }
 
     if (queryList.length === 0) return []
@@ -504,14 +574,13 @@ export const vulnerableDepsScanner: Scanner = {
     // Fetch advisory details once per unique vuln id (GET → ctx.fetchJson).
     const details = new Map<string, OsvVuln | null>()
     const uniqueIds = [...new Set(hits.map((h) => h.vulnId))].slice(0, MAX_DETAILS)
-    await Promise.all(
-      uniqueIds.map(async (id) => {
-        const v = ctx.fetchJson
-          ? ((await ctx.fetchJson(`${OSV_VULN_URL}${encodeURIComponent(id)}`)) as OsvVuln | null)
-          : null
-        details.set(id, v)
-      }),
-    )
+    let next = 0
+    await Promise.all(Array.from({ length: DETAILS_AT_ONCE }, async () => {
+      while (next < uniqueIds.length) {
+        const id = uniqueIds[next++]
+        details.set(id, ctx.fetchJson ? ((await ctx.fetchJson(`${OSV_VULN_URL}${encodeURIComponent(id)}`)) as OsvVuln | null) : null)
+      }
+    }))
 
     // Keyed by what the reader actually sees — package + displayed advisory id —
     // so the same CVE reported under two GHSA rows collapses into one finding.
@@ -533,12 +602,18 @@ export const vulnerableDepsScanner: Scanner = {
 
       const fixHint = fixed
         ? `Fixed in ${fixed} — upgrade to ${fixed} or later.`
-        : "No fixed version has been published yet."
+        : !vuln ? "See the advisory for the fixed version."
+          : hasFix(vuln, hit.ecosystem, hit.name) ? "A fixed version exists — see the advisory for the one on your branch."
+            : "No fixed version has been published yet."
       const kindNote = hit.direct ? "" : " (transitive dependency)"
       // Say plainly why a high-severity advisory may be scored below its label.
       const auxiliary = AUXILIARY_WORKSPACE_RE.test(hit.manifest.replace(/\\/g, "/"))
-      const pathNote =
-        hit.runtime === false
+      const onlyFloor = fixed !== null && rangeAllows(hit.range, fixed)
+      const pathNote = onlyFloor
+        ? ` No lockfile: \`${hit.range?.trim()}\` also allows the fixed version, so a fresh install is not affected; raise the minimum and commit a lockfile.` :
+        hit.resolved
+          ? " The version was worked out by OSV-Scanner, not read from a lockfile, so what you have installed may differ and severity is lowered."
+        : hit.runtime === false
           ? " Build/test-only path — not reachable from the production install, so severity is lowered."
           : auxiliary
             ? " Declared by the project's docs site, examples or tests, not the published package, so severity is lowered."
@@ -556,7 +631,7 @@ export const vulnerableDepsScanner: Scanner = {
         // from whichever GHSA happened to come back first.
         id: `vuln-${hit.name}-${id}`,
         category: "security",
-        severity: auxiliary
+        severity: onlyFloor ? "info" : auxiliary || hit.resolved
           ? downgrade(mapSeverity(label, { runtime: hit.runtime, direct: hit.direct }))
           : mapSeverity(label, { runtime: hit.runtime, direct: hit.direct }),
         title: `${hit.name}@${hit.version} has a known vulnerability (${id})`,

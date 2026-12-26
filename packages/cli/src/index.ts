@@ -15,6 +15,7 @@ import {
 import type { ScanReport, NewFindingThreshold } from "@repo-anti-rot/core";
 import { join } from "path";
 import { scanRepo } from "./context";
+import { checkOsvScanner } from "./osv-scanner";
 import { reportFileName } from "./naming";
 
 // Injected at build time from package.json by tsup (see tsup.config.ts).
@@ -64,6 +65,7 @@ function registerScan(program: Command) {
       "Run only these scanners (comma-separated ids, e.g. secrets,ci-health)",
     )
     .option("--all", "Also list low-confidence findings (rules that are often wrong); they never affect the score")
+    .option("--osv-scanner [path]", "Also use an installed OSV-Scanner (v2) to resolve more dependencies")
     .option("--fix", "After the scan, print the top quick-wins to fix first")
     .option("--baseline <file>", "Previous JSON report; gate only findings absent from this baseline")
     .option("--fail-on-new <severity>", "Exit 2 on new findings at this severity or higher (critical, warning, info, never)", "never")
@@ -102,7 +104,9 @@ function registerScan(program: Command) {
               process.stderr.write(`@@PROGRESS@@${JSON.stringify(p)}\n`)
           : undefined;
 
-        const scanned = await scanRepo(root, onProgress, only ? scanners : undefined);
+        const osvScanner = options.osvScanner === true ? "osv-scanner" : options.osvScanner;
+        if (osvScanner) console.error(`Using OSV-Scanner ${await checkOsvScanner(osvScanner)}`);
+        const scanned = await scanRepo(root, onProgress, only ? scanners : undefined, { osvScanner });
         // --all folds the low-confidence findings back into the list; the score
         // still comes from the confident ones.
         const report = options.all && scanned.lowConfidence?.length

@@ -39,6 +39,9 @@ repo-janitor scan --path . --format sarif --output repo-anti-rot.sarif
 repo-janitor scan --path . --fix
 repo-janitor scan --path . --fix --fix-limit 5
 
+# resolve more dependencies with an installed OSV-Scanner v2
+repo-janitor scan --path . --osv-scanner
+
 # scan many cloned repos under a directory
 repo-janitor batch ./repos --out-dir ./reports
 ```
@@ -49,7 +52,7 @@ repo-janitor batch ./repos --out-dir ./reports
 
 Committed secrets · insecure code (injection, disabled TLS, unsafe
 deserialisation) · vulnerable dependencies (OSV, across npm/PyPI/Go/crates.io/
-RubyGems/Packagist) · outdated & abandoned & unused dependencies · undocumented
+RubyGems/Packagist/Maven/NuGet/Hex/Pub/Swift) · outdated & abandoned & unused dependencies · undocumented
 env vars · dead code · commented-out code · leftover `console`/`debugger` ·
 skipped/focused tests · Dockerfile hygiene · stale branches · aging TODOs ·
 broken doc links · dead external links · bus-factor risk · repo bloat.
