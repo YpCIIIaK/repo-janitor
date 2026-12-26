@@ -331,10 +331,19 @@ const TEMP_FILE = /^(?:filepath|tempFilePath|buffer|mimetype|destination|path)$/
 const NAME = "#k", HELD = "#v"
 /** The names of an object's fields: the client's in a request object, ours in an object literal. */
 const names = (v: Value): Value => v.filter((f) => f.field === undefined || f.field === NAME)
-/** Reading `.prop` of a value: facts held in other fields of an object literal stay behind. */
+/** One level into the fact's place: what sits there, whatever its name was. */
+const inside = (f: Fact): Fact => ({ ...f, field: f.field?.includes(".") ? f.field.slice(f.field.indexOf(".") + 1) : undefined })
+/** Reading `.prop` of a value: facts held in other fields of an object literal stay behind. A record stored under a name
+ * nobody knows (`*`) is read either by that name or, handed out by a loop, by its own field. */
 const pick = (v: Value, prop: string | undefined): Value =>
-  v.filter((f) => !(prop !== undefined && f.typed?.has(prop.split(".")[0])) && (f.field === undefined || prop === undefined || f.field === prop || f.field.startsWith("#") || f.field.startsWith(`${prop}.`)))
-    .map((f) => (f.field === undefined ? (f.typed && prop !== undefined ? { ...f, typed: undefined } : f) : { ...f, field: f.field.includes(".") ? f.field.slice(f.field.indexOf(".") + 1) : undefined }))
+  v.filter((f) => !(prop !== undefined && f.typed?.has(prop.split(".")[0])) && (f.field === undefined || prop === undefined || f.field === prop || /^[#*]/.test(f.field) || f.field.startsWith(`${prop}.`)))
+    .map((f) => {
+      if (f.field === undefined) return f.typed && prop !== undefined ? { ...f, typed: undefined } : f
+      const at = inside(f)
+      return f.field.startsWith("*.") && prop !== undefined && at.field!.split(".")[0] === prop ? inside(at) : at
+    })
+/** `list[0]`: a record of a list keeps its fields apart. */
+const element = (v: Value): Value => v.map((f) => (f.field?.startsWith("#") ? inside(f) : f))
 /** The value put under `.key` of an object: `{ data: { path: x } }` keeps x under `data.path`, three levels deep. */
 const under = (v: Value, key: string): Value => v.map((f) => ({ ...f, field: f.field === undefined ? key : [key, ...f.field.split(".")].slice(0, 3).join(".") }))
 
@@ -864,6 +873,11 @@ class Ctx {
         const rt = s.await ? text(s.right as Node) : ""
         const right = rt && (/^(?:req|request)$/.test(rt) || this.reqNames.has(rt)) ? this.fact(`${rt} body`, s) : this.expr(s.right as Node, env)
         const left = s.left as Node
+        const word = left.type === "VariableDeclaration" ? (left.declarations as Node[])[0]?.id as Node | undefined : undefined
+        if (word?.type === "Identifier") {
+          if (pairs.length && pairs.length <= 12 && pairs.every((p) => p?.type === "StringLiteral" && !String(p.value).includes("."))) this.said.set(String(word.name), pairs.map((p) => String(p.value)))
+          else this.said.delete(String(word.name))
+        }
         if (left.type === "VariableDeclaration") for (const d of (left.declarations as Node[]) ?? []) this.bind(d.id as Node, right, env, d)
         else this.assign(left, right, env)
         this.stmt(s.body as Node, env)
@@ -952,6 +966,8 @@ class Ctx {
     if (this.nest >= MAX_NEST || this.callStack.has(fn)) return []
     const stack = new Set(this.callStack).add(fn)
     const inner = new Ctx(this.project, this.file, this.content, this.calls, this.nest + 1, stack, cls, this.scope, this.reqNames)
+    const own = new Set(((fn.params as Node[]) ?? []).map((q) => String(q?.name ?? "")))
+    for (const [k, words] of this.said) if (!own.has(k)) inner.said.set(k, words)
     inner.outer = this.outer
     inner.pairs = this.pairs
     inner.begun = new Map(this.begun)
@@ -961,14 +977,14 @@ class Ctx {
   }
 
   /** One of the project's functions, with these arguments. The same input is analysed once. */
-  private invoke(def: ModuleFn, args: Value[], ents: (Entity | undefined)[], line: Step, on?: { value: Value }, reqs: number[] = []): Value {
+  private invoke(def: ModuleFn, args: Value[], ents: (Entity | undefined)[], line: Step, on?: { value: Value }, reqs: number[] = [], said: [string, string][] = []): Value {
     const node = def.node
     if (this.calls >= MAX_DEPTH || this.callStack.has(node)) return []
     const content = this.project.contents.get(def.file)
     if (content === undefined) return []
     const key = [...args, on?.value ?? []].map((a) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}/${[...f.safe].sort().join("+")}/${f.html ? "h" : ""}${f.sql ? "q" : ""}${f.str ? "s" : ""}${f.doubt ? "?" : ""}`).join(",")).join("|") +
       // The same helper with another callback is another analysis.
-      ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : e?.t === "inst" ? `@${e.cls.file}:${e.cls.name}` : "")).join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "")
+      ents.map((e) => (e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : e?.t === "inst" ? `@${e.cls.file}:${e.cls.name}` : "")).join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "") + said.map((x) => `|${x.join("=")}`).join("")
     const known = this.project.memo.get(node) ?? new Map<string, Value>()
     this.project.memo.set(node, known)
     const hit = known.get(key)
@@ -986,6 +1002,7 @@ class Ctx {
     const c = new Ctx(this.project, def.file, content, this.calls + 1, 1, stack, def.cls)
     c.own = def.own ?? def.cls
     c.outer = def.scope
+    for (const [k, word] of said) c.said.set(k, [word])
     const fields: Env = new EnvMap()
     for (const f of on?.value ?? []) if (f.field) {
       const k = f.field.split(".")[0]
@@ -1062,8 +1079,23 @@ class Ctx {
     }
   }
 
+  /** Names that stand for keys written in the code: `for (const k of ["a", "b"])`, a parameter called with "a". */
+  private readonly said = new Map<string, string[]>()
+  private wordsOf(n: Node | undefined): string[] | undefined {
+    if (n?.type === "StringLiteral") return String(n.value).includes(".") ? undefined : [String(n.value)]
+    return n?.type === "Identifier" ? this.said.get(String(n.name)) : undefined
+  }
+  /** Parameters a function reads a key by, with the word this call gives them: `pick(data, "name")`. */
+  private wordsFor(def: ModuleFn, args: (Node | undefined)[]): [string, string][] {
+    const content = this.project.contents.get(def.file) ?? ""
+    return ((def.node.params as Node[]) ?? []).flatMap((q, i): [string, string][] => {
+      const a = args[i]
+      return q?.type === "Identifier" && a?.type === "StringLiteral" && /^[^.]{1,60}$/.test(String(a.value)) && mentions(content, `\\[\\s*${String(q.name).replace(/\$/g, "\\$")}\\s*\\]`) ? [[String(q.name), String(a.value)]] : []
+    })
+  }
+
   private assign(left: Node, v: Value, env: Env) {
-    if (left.type === "Identifier") { env.set(String(left.name), v.length ? withStep(v, this.step(left, String(left.name))) : []); return }
+    if (left.type === "Identifier") { this.said.delete(String(left.name)); env.set(String(left.name), v.length ? withStep(v, this.step(left, String(left.name))) : []); return }
     if (left.type === "ObjectPattern" || left.type === "ArrayPattern") { this.bind(left, v, env, left); return }
     if (left.type === "MemberExpression") {
       const prop = (left.property as Node)
@@ -1087,7 +1119,10 @@ class Ctx {
         let kept = v
         for (let m: Node = left; m.type === "MemberExpression"; m = m.object as Node) {
           const key = !m.computed && (m.property as Node)?.type === "Identifier" ? String((m.property as Node).name) : (m.property as Node)?.type === "StringLiteral" ? String((m.property as Node).value) : ""
-          kept = key && !key.includes(".") ? under(kept, key) : pick(kept, undefined)
+          const words = key ? [key] : m.computed ? this.wordsOf(m.property as Node) : undefined
+          // rows[id] = { name: v }: a record under a name of ours; under one the client chose it is anywhere.
+          const record = m.computed && (m.property as Node)?.type !== "NumericLiteral" && kept.some((f) => f.field && !f.field.startsWith("#")) && !this.expr(m.property as Node, env).length
+          kept = words?.length && !words.some((w) => w.includes(".")) ? merge(...words.map((w) => under(kept, w))) : record ? under(kept, "*") : pick(kept, undefined)
         }
         env.set(k, merge(env.get(k) ?? [], withStep(kept, this.step(left, lt))))
       }
@@ -1167,7 +1202,10 @@ class Ctx {
         if (TEMP_FILE.test(prop) && obj.some((f) => UPLOADED.test(f.src))) return obj.filter((f) => !UPLOADED.test(f.src))
         // new URL(document.referrer).origin: a host holds no tag.
         if (/^(?:origin|host|hostname|protocol|port)$/.test(prop) && (n.object as Node)?.type === "NewExpression" && text((n.object as Node).callee as Node) === "URL") return makeSafe(pick(obj, prop), ["xss"])
-        return pick(obj, prop || undefined)
+        if (prop) return pick(obj, prop)
+        const words = this.wordsOf(at)
+        if (words) return merge(...words.map((w) => pick(obj, w)))
+        return at?.type === "NumericLiteral" ? element(obj) : pick(obj, undefined)
       }
       case "TemplateLiteral": {
         // `${API}/users/${id}`: our own base comes first, so later holes no longer choose the site
@@ -1389,6 +1427,11 @@ class Ctx {
       for (const f of merge(...args.slice(1))) { const k = f.field?.split(".")[0] ?? "*"; env.set(`this.${k}`, merge(env.get(`this.${k}`) ?? [], withStep(f.field ? pick([f], k) : [f], line))) }
       return []
     }
+    // Object.assign(target, patch): the target holds it from here on.
+    if (ct === "Object.assign" && argNodes[0]?.type === "Identifier" && args.slice(1).some((a) => a.length)) {
+      const k = String(argNodes[0].name)
+      env.set(k, merge(env.get(k) ?? [], withStep(merge(...args.slice(1)), line)))
+    }
     if (args[0]?.length) {
       if (ct === "Object.keys") return withStep(pick(names(args[0]), undefined), line)
       if (ct === "Object.values") return withStep(pick(args[0], undefined), line)
@@ -1506,7 +1549,7 @@ class Ctx {
     const isFn = (a: Node | undefined) => a?.type === "FunctionExpression" || a?.type === "ArrowFunctionExpression"
     // doProxy(req, res, function (url) { … }): the helper reads the request and hands the value to our callback.
     if (ent?.t === "fn" && !args.some((a) => a.length) && argNodes.some(isFn) && argNodes.some((a) => a?.type === "Identifier" && (REQ_NAME.test(String(a.name)) || this.reqNames.has(String(a.name)))))
-      return this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line)
+      return this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, undefined, [], this.wordsFor(ent.def, argNodes))
     // super(x), super.run(x), this.run(): the same object.
     const up = (callee?.type === "Super" || recvNode?.type === "Super") && this.own ? this.project.modules.above(this.own) : undefined
     const upper = up && (callee?.type === "Super" ? this.project.modules.ctorOf(up, this.cls) : ((e) => (e?.t === "fn" ? { ...e.def, own: e.def.own ?? e.def.cls, cls: this.cls } : undefined))(this.project.modules.member({ t: "inst", cls: up }, method)))
@@ -1514,7 +1557,7 @@ class Ctx {
     if (mine) {
       const on = { value: this.fields(env) }, before = on.value
       if (args.some((a) => a.length) || before.length) {
-        const ret = this.invoke(mine, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on, this.requestArgs(mine, argNodes))
+        const ret = this.invoke(mine, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on, this.requestArgs(mine, argNodes), this.wordsFor(mine, argNodes))
         this.store(env, before, on.value, line)
         this.asserted(mine, argNodes, env)
         return ret
@@ -1532,7 +1575,7 @@ class Ctx {
     if (args.some((a) => a.length) || held.length) {
       if (ent?.t === "fn") {
         const on = ent.def.cls && recvNode?.type === "Identifier" ? { value: held } : undefined
-        const ret = this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on ?? (held.length ? { value: held } : undefined), this.requestArgs(ent.def, argNodes))
+        const ret = this.invoke(ent.def, args, argNodes.map((a) => (a ? this.entity(a) : undefined)), line, on ?? (held.length ? { value: held } : undefined), this.requestArgs(ent.def, argNodes), this.wordsFor(ent.def, argNodes))
         this.asserted(ent.def, argNodes, env)
         // `job.setName(x); job.run()`: the object keeps it.
         if (on?.value.length && env.has(String(recvNode!.name))) env.set(String(recvNode!.name), merge(env.get(String(recvNode!.name)) ?? [], withStep(on.value, line)))

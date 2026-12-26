@@ -17,6 +17,7 @@ Notable changes. Format follows [Keep a Changelog](https://keepachangelog.com/en
 - Deep engines ask who starts a path: a folder or address typed whole by an administrator, or a server that answers only on this machine, is hidden by default; an administrator's id pasted into a path stays, one step lower. The finding says why.
 - Deep engines no longer claim "high" confidence: on 250 hand-labelled findings it was right hardly more often than "medium" (19% and 14%).
 - Deep engines follow checks a value passed on the way: the project's own validators, patterns kept in constants or other files, Laravel and Symfony form rules, upload type rules, same-host helpers, `event.origin`.
+- Deep engines keep the fields of an object apart in more places: records in dicts and lists, nested writes, loops, tuples (Python), records under a computed key (JavaScript), helpers that read a key given by the call (PHP, Python, JavaScript).
 - Benchmark corpus: 10,000 distinct projects (10,007 pinned records), fully rescanned on the current scanners.
 - Calibration: fewer false positives in `commented-code` and `insecure-sql-interpolated`.
 

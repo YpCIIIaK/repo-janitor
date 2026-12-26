@@ -357,9 +357,11 @@ const put = (given: Value, key: string | null): Value => { const v = boxed(given
 const boxed = (v: Value): Value => v.some((f) => f.safe.has("scalar")) ? v.map((f) => (f.safe.has("scalar") ? { ...f, safe: new Set([...f.safe].filter((k) => k !== "scalar")) } : f)) : v
 /** An element whose key is ours, but not known here: `$out[$column] = $x`. Nobody else chose its name. */
 const OUR_KEY = "*"
+/** An element whose key is the function's own parameter: `pick($name, $data)`. The call says which one. */
+const KEY_PARAM = "$p:"
 /** Read element `key` (null: one we cannot name). */
 function take(v: Value, key: string | null): Value {
-  const k = key?.toLowerCase()
+  const asked = key?.toLowerCase(), k = asked?.startsWith(KEY_PARAM) ? undefined : asked
   const out: Value = []
   for (const f of v) {
     if (k !== undefined && f.held?.has(k)) continue
@@ -368,8 +370,8 @@ function take(v: Value, key: string | null): Value {
       // Properties of an object of ours are kept as `->name`; nobody walks over them.
       if (k === undefined ? !head.startsWith("->") : head === k || head === OUR_KEY || head === `->${k}`) out.push({ ...f, at: rest.length ? rest.join(SEP) : undefined })
     } else if (f.param === undefined || f.loose) out.push(f)
-    else if (k === undefined || (f.sel?.split(SEP).length ?? 0) >= 3) out.push({ ...f, loose: true })
-    else out.push({ ...f, sel: f.sel === undefined ? k : f.sel + SEP + k })
+    else if (asked === undefined || (f.sel?.split(SEP).length ?? 0) >= 3) out.push({ ...f, loose: true })
+    else out.push({ ...f, sel: f.sel === undefined ? asked : f.sel + SEP + asked })
   }
   return out
 }
@@ -378,9 +380,9 @@ const flat = (v: Value): Value => v.some((f) => f.at !== undefined || f.param !=
 /** The names of a list's elements: chosen by the client in a request array, by us where an element was put under a key of ours. */
 const namesIn = (v: Value): Value => v.filter((f) => f.at === undefined).map((f) => (f.param === undefined || f.keys ? f : { ...f, loose: true, keys: f.loose ? "deep" : true }))
 /** The part of an argument that a parameter fact of the callee stands for. */
-function chosen(arg: Value, use: { sel?: string; loose?: boolean; keys?: true | "deep" }): Value {
+function chosen(arg: Value, use: { sel?: string; loose?: boolean; keys?: true | "deep" }, word: (param: number) => string | null): Value {
   let v = arg
-  for (const k of use.sel?.split(SEP) ?? []) v = take(v, k)
+  for (const k of use.sel?.split(SEP) ?? []) v = take(v, k.startsWith(KEY_PARAM) ? word(Number(k.slice(KEY_PARAM.length))) : k)
   if (use.keys) return namesIn(use.keys === "deep" ? take(v, null) : v)
   return use.loose ? flat(v) : v
 }
@@ -2123,7 +2125,7 @@ class Ctx {
           return v.map((f) => ({ ...f, src: label, steps: [this.step(n, label)] }))
         }
         // Of an uploaded file, only these two are as the client sent them.
-        const part = litKey(n.offset)
+        const part = this.keyIn(n.offset, env)
         if (part === "full_path" || part === "type") return withStep(take(v, part), this.step(n, `['${part}']`))
         return take(v, part)
       }
@@ -2449,6 +2451,14 @@ class Ctx {
   }
 
   /** `$this->p` → (current class, p); `self::$p` / `Cls::$p` → (class, p). */
+  /** The key an expression names: written here, or a parameter of this function as it was given. */
+  private keyIn(n: Node, env?: Env): string | null {
+    const lit = litKey(n)
+    if (lit !== null || n?.kind !== "variable" || typeof n.name !== "string") return lit
+    const [f, more] = env?.get(n.name.toLowerCase()) ?? []
+    return f && !more && f.param !== undefined && f.param < 1000 && f.at === undefined && f.sel === undefined && !f.loose && !f.keys && f.steps.every((x) => x.text === `$${n.name}`) ? KEY_PARAM + f.param : null
+  }
+
   private fieldOwner(n: Node): { cls: string; prop: string } | null {
     if ((n.kind === "propertylookup" || n.kind === "nullsafepropertylookup") && n.what?.kind === "variable" && n.what.name === "this") {
       const prop = nameOf(n.offset)
@@ -2856,7 +2866,7 @@ class Ctx {
     if ((fn === "wp_insert_user" || fn === "wp_update_user" || fn === "wp_insert_post" || fn === "wp_update_post") && argNodes[0]) {
       // The whole request array as the object's fields: the client picks role / post_author / ID.
       const entries: Node[] | null = argNodes[0].kind === "array" && argNodes[0].items?.length && argNodes[0].items.every((i: Node) => i?.kind === "entry" && i.key?.kind === "string") ? argNodes[0].items : null
-      const whole = (entries ? [] : args[0] ?? []).filter((f) => f.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f.src))
+      const whole = (entries ? [] : args[0] ?? []).filter((f) => f.src && (f.at === undefined || f.at === "role") && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f.src))
       if (whole.length) this.sink("privesc", whole, argNodes[0], n, `${label} with the whole request`)
       // A role entry chosen by the request.
       const target = keyOf(argNodes[0])
@@ -3148,10 +3158,12 @@ class Ctx {
       }
       return v
     }
+    // The key a parameter of the callee stands for in this call.
+    const word = (i: number): string | null => named || spread >= 0 || !given[i] ? null : this.keyIn(given[i], env ?? undefined)
     // Parameters that reach sinks inside the callee.
     for (const use of s.sinks) {
       if ((use.kind === "account" || use.kind === "privesc") && this.guarded) continue
-      const arg = chosen(argOf(use.param), use)
+      const arg = chosen(argOf(use.param), use, word)
       if (!arg.length) continue
       for (const f of arg) {
         if (f.safe.has(use.kind) || use.safe.has(use.kind)) continue
@@ -3175,7 +3187,7 @@ class Ctx {
       for (const r of v) {
         if (r.src) out = merge(out, [{ ...r, steps: keepSteps([...r.steps, callStep]) }])
         else if (r.param !== undefined && argOf(r.param).length) {
-          const part = chosen(argOf(r.param), r)
+          const part = chosen(argOf(r.param), r, word)
           out = merge(out, (r.at === undefined ? part : r.at.split(SEP).reduceRight((v, k) => put(v, k), part)).map((f) => ({ ...f, safe: new Set<SafeKind>([...f.safe, ...r.safe, ...(f.safe.has("sqlq") && r.safe.has("inq") ? ["sql" as const] : [])]), steps: keepSteps([...f.steps, callStep]), weak: f.weak || r.weak })))
         }
       }

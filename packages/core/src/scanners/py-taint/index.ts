@@ -302,12 +302,6 @@ function literalLead(n: Expr | undefined): string {
 const after = (v: Value, before: string, fixed = false): Value =>
   before === "/" ? v.map((f) => (f.noSlash || f.segment ? makeSafe([f], ["redirect"])[0]! : f)) : fixed || siteFixed(before) ? makeSafe(v, ["redirect"]) : v
 
-/** Going over a dict gives its keys: what sits under the ones written in the code stays behind. */
-const elements = (v: Value, iter: Expr | undefined): Value => {
-  const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text(iter.func as Expr))
-  return keys ? v.filter((f) => f.field === undefined || f.field.startsWith("#")) : v
-}
-
 function merge(...vals: Value[]): Value {
   const out: Value = []
   const seen = new Set<string>()
@@ -323,18 +317,35 @@ function merge(...vals: Value[]): Value {
   return out
 }
 
-/** Read `key` of a value: facts under other dict keys stay behind. Tuple positions (`#0`) only
- * count for a positional read; a key or attribute read of a tuple-built container sees all of it. */
+/** One level into the fact's place: what sits there, whatever its key was. */
+const inside = (f: Fact): Fact => {
+  if (f.field === undefined) return f
+  const [next, ...rest] = f.deep?.split("\0") ?? []
+  return { ...f, field: next, deep: rest.length ? rest.join("\0") : undefined }
+}
+/** Read `key` of a value: facts under other dict keys stay behind; no key: the whole of it, as one text. `*` is a key
+ * nobody knows, `[]` any place of a list. Tuple positions (`#0`) only count for a positional read; a key or attribute
+ * read of a tuple-built container sees all of it. */
 const pick = (v: Value, key: string | undefined): Value =>
-  v.filter((f) => f.field === undefined || key === undefined || f.field === key || (f.field === "*" && !key.startsWith("#")) || (f.field.startsWith("#") && !key.startsWith("#")))
-    .map((f) => {
-      if (f.field === undefined) return f
-      const [next, ...rest] = f.deep !== undefined && f.field === key ? f.deep.split("\0") : []
-      return { ...f, field: next, deep: rest.length ? rest.join("\0") : undefined }
-    })
+  v.flatMap((f) => {
+    if (f.field === undefined) return [f]
+    if (key === undefined) return [{ ...f, field: undefined, deep: undefined }]
+    if (f.field === "[]") return key.startsWith("#") ? [inside(f)] : pick([inside(f)], key)
+    return f.field === key || (f.field === "*" && !key.startsWith("#")) || (f.field.startsWith("#") && !key.startsWith("#")) ? [inside(f)] : []
+  })
+/** Read under a key only the running program knows: what sits at any of them. */
+const some = (v: Value): Value => v.map(inside)
 /** The same value, kept under a name of something larger. */
 const under = (f: Fact, key: string): Fact =>
-  ({ ...f, field: key, deep: f.field === undefined || f.field === "*" || f.field.startsWith("#") || (f.deep?.split("\0").length ?? 0) > 2 ? undefined : [f.field, ...(f.deep === undefined ? [] : [f.deep])].join("\0") })
+  ({ ...f, field: key, deep: f.field === undefined || (f.deep?.split("\0").length ?? 0) > 4 ? undefined : [f.field, ...(f.deep === undefined ? [] : [f.deep])].join("\0") })
+/** The same value as an element of a list: a record keeps its fields apart. */
+const inList = (v: Value): Value => v.map((f) => (f.field === undefined ? f : under(f, "[]")))
+/** What a loop hands out one by one. Going over a dict gives its keys: what sits under the ones written in the code
+ * stays behind. `whole`: anything else than a record of a list is one value. */
+const elements = (v: Value, iter: Expr | undefined, whole = false): Value => {
+  const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text(iter.func as Expr))
+  return v.flatMap((f) => (f.field === "[]" ? [inside(f)] : keys && f.field !== undefined && !f.field.startsWith("#") ? [] : whole ? pick([f], undefined) : [f]))
+}
 const withStep = (v: Value, s: Step): Value => v.map((f) => ({ ...f, steps: f.steps.length > 24 ? [...f.steps.slice(0, 6), ...f.steps.slice(-15), s] : [...f.steps, s] }))
 const makeSafe = (v: Value, kinds: Kind[]): Value => v.map((f) => ({ ...f, safe: new Set([...f.safe, ...kinds]) }))
 
@@ -682,8 +693,7 @@ class Ctx {
       if (!list || list.name || list.star) return false
       this.bind(names[0], [], env)
       if (!this.walkPairs(names[1], list.value as Expr, env)) {
-        const v = elements(this.expr(list.value as Expr, env), list.value as Expr)
-        this.bind(names[1], /^(?:Tuple|List)$/.test(names[1]!.type) ? v : pick(v, undefined), env)
+        this.bind(names[1], elements(this.expr(list.value as Expr, env), list.value as Expr, !/^(?:Tuple|List)$/.test(names[1]!.type)), env)
       }
       return true
     }
@@ -694,10 +704,16 @@ class Ctx {
     return true
   }
 
+  /** Names that stand for keys written in the code: `for k in ("a", "b")`, a parameter called with "a". */
+  readonly said = new Map<string, string[]>()
+  private keysOf(n: Expr | undefined): string[] | undefined {
+    if (n?.type === "Str" && !(n.parts as Expr[])?.length) return [String(n.value)]
+    return n?.type === "Name" ? this.said.get(String(n.id)) : undefined
+  }
   private bind(t: Expr | undefined, v: Value, env: Env) {
     if (!t) return
     switch (t.type) {
-      case "Name": env.set(String(t.id), v.length ? withStep(v, this.step(t, String(t.id))) : []); return
+      case "Name": this.said.delete(String(t.id)); env.set(String(t.id), v.length ? withStep(v, this.step(t, String(t.id))) : []); return
       case "Tuple": case "List": {
         const elts = (t.elts as Expr[]) ?? []
         const positional = v.some((f) => f.field?.startsWith("#")) && !elts.some((e) => e.type === "Starred")
@@ -720,14 +736,18 @@ class Ctx {
         if (t.type === "Subscript") this.expr(t.index as Expr, env)
         if (root.type === "Name" && v.length) {
           const k = String(root.id)
-          // self._config['rules'][k] = v: it is in self._config, not in every field of self.
-          let first: Expr = t
-          while ((first.value as Expr) !== root) first = first.value as Expr
-          const deep = first !== t && first.type === "Attribute" && k === "self" ? String(first.attr) : undefined
-          const key = (t.value as Expr) !== root ? deep : t.type === "Attribute" ? String(t.attr) : (t.index as Expr)?.type === "Str" ? String((t.index as Expr).value) : undefined
-          // d[name] = x with a name of ours: x is a value, the names stay ours.
-          const place = key ?? (t.type === "Subscript" && (t.value as Expr) === root && !this.expr(t.index as Expr, env).length && this.isDict(k) ? "*" : undefined)
-          const tagged = place ? v.map((f) => under(f, place)) : v
+          // cfg.rules['x'][k] = v: the way from the root, up to a key the client chose.
+          const chain: Expr[] = []
+          for (let at: Expr = t; at !== root; at = at.value as Expr) chain.unshift(at)
+          let ways: string[][] = [[]]
+          for (const at of chain) {
+            const idx = at.index as Expr, keys = at.type === "Attribute" ? [String(at.attr)] : this.keysOf(idx)
+            if (!keys && idx?.type !== "Num" && this.expr(idx, env).length) break
+            // d[name] = x with a name of ours: x is a value, the names stay ours. A list has none.
+            const next = keys ?? [idx?.type !== "Num" && at === chain[0] && this.isDict(k) ? "*" : "[]"]
+            ways = ways.flatMap((w) => next.map((q) => [...w, q]))
+          }
+          const tagged = ways.flatMap((w) => v.map((f) => w.reduceRight((x, q) => (q === "[]" ? inList([x])[0]! : under(x, q)), f)))
           env.set(k, merge(env.get(k) ?? [], withStep(tagged, this.step(t, text(t)))))
         }
         return
@@ -841,6 +861,8 @@ class Ctx {
         else if (lists.length > 1 && lists.length === names.length && !lists.some((a) => a.star) && !names.some((e) => e.type === "Starred"))
           names.forEach((e, i) => this.bind(e, elements(this.expr(lists[i]!.value as Expr, env), lists[i]!.value as Expr), env))
         else this.bind(target, it, env)
+        const words = /^(?:Tuple|List|Set)$/.test(over?.type ?? "") ? (over!.elts as Expr[]) : []
+        if (target?.type === "Name" && words.length && words.length <= 12 && words.every((w) => w.type === "Str" && !(w.parts as Expr[])?.length)) this.said.set(String(target.id), words.map((w) => String(w.value)))
         this.block((s.body as Stmt[]) ?? [], env)
         this.block((s.orelse as Stmt[]) ?? [], env)
         return
@@ -1030,7 +1052,10 @@ class Ctx {
         const idx = n.index as Expr
         this.expr(idx, env)
         const obj = this.keyed(this.expr(n.value as Expr, env), idx)
-        return pick(obj, idx?.type === "Str" ? String(idx.value) : idx?.type === "Num" && /^\d+$/.test(String(idx.value)) && obj.some((f) => f.field?.startsWith("#")) ? `#${idx.value}` : undefined)
+        if (idx?.type === "Slice") return obj
+        if (idx?.type === "Num" && /^\d+$/.test(String(idx.value)) && obj.some((f) => f.field?.startsWith("#"))) return pick(obj, `#${idx.value}`)
+        const keys = this.keysOf(idx)
+        return keys ? merge(...keys.map((k) => pick(obj, k))) : some(obj)
       }
       case "Str": {
         const parts = (n.parts as Expr[]) ?? []
@@ -1096,8 +1121,8 @@ class Ctx {
         return v
       }
       // A tuple keeps its positions (`return where, params` → `where, params = f()`); lists and sets mix.
-      case "Tuple": return merge(...((n.elts as Expr[]) ?? []).map((e, i) => pick(this.expr(e, env), undefined).map((f) => ({ ...f, field: `#${i}` }))))
-      case "List": case "Set": return merge(...((n.elts as Expr[]) ?? []).map((e) => pick(this.expr(e, env), undefined)))
+      case "Tuple": return merge(...((n.elts as Expr[]) ?? []).map((e, i) => this.expr(e, env).map((f) => under(f, `#${i}`))))
+      case "List": case "Set": return merge(...((n.elts as Expr[]) ?? []).map((e) => (e.type === "Starred" ? this.expr(e, env) : inList(this.expr(e, env)))))
       case "Dict": {
         const out: Value[] = []
         const keys = (n.keys as (Expr | undefined)[]) ?? []
@@ -1113,15 +1138,15 @@ class Ctx {
         const inner: Env = env.fork(), before = this.pinned
         this.pinned = new Set(before)
         for (const g of (n.gens as PyNode[]) ?? []) {
-          const each = elements(this.expr(g.iter as Expr, inner), g.iter as Expr)
-          if (!this.walkPairs(g.target as Expr, g.iter as Expr, inner)) this.bind(g.target as Expr, /^(?:Tuple|List)$/.test((g.target as Expr).type) || each.some((f) => f.field?.startsWith("#")) ? each : pick(each, undefined), inner)
+          const from = this.expr(g.iter as Expr, inner)
+          if (!this.walkPairs(g.target as Expr, g.iter as Expr, inner)) this.bind(g.target as Expr, elements(from, g.iter as Expr, !/^(?:Tuple|List)$/.test((g.target as Expr).type) && !from.some((f) => f.field?.startsWith("#"))), inner)
           // {k: v for k, v in body.items() if k in ALLOWED}: what is kept passed the condition.
           for (const c of (g.ifs as Expr[]) ?? []) { this.expr(c, inner); this.narrow(inner, this.pins(c, env).yes) }
         }
         const elt = this.expr(n.elt as Expr, inner), val = n.value ? this.expr(n.value as Expr, inner) : []
         this.pinned = before
         // Keys that carry nothing: the values sit under keys of ours.
-        return n.type === "DictComp" && !elt.length ? val.map((f) => ({ ...f, field: "*" })) : merge(elt, val)
+        return n.type === "DictComp" ? merge(elt, elt.length ? val : val.map((f) => under(f, "*"))) : inList(elt)
       }
       case "Lambda": return []
       case "Call": return this.call(n, env)
@@ -1137,10 +1162,10 @@ class Ctx {
 
   /** One of the project's functions with these arguments; the same input is analysed once.
    * `obj` is told what the object holds afterwards. */
-  private invoke(def: FnDef, args: Value[], kwVals: Map<string, Value>, line: Step, on?: string, obj?: { self: Value }): Value {
+  private invoke(def: FnDef, args: Value[], kwVals: Map<string, Value>, line: Step, on?: string, obj?: { self: Value }, said: [string, string][] = []): Value {
     if (this.depth >= MAX_DEPTH || this.callStack.has(def.node)) return []
     const sig = (a: Value) => a.map((f) => `${f.src}@${f.steps[0]?.file}:${f.steps[0]?.line}/${f.field ?? ""}.${f.deep ?? ""}/${[...f.safe].sort().join("+")}/${f.str ? 1 : 0}${f.html ? 1 : 0}${f.upload ? 1 : 0}${f.doubt ? "?" : ""}`).join(",")
-    const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k, v]) => `${k}=${sig(v)}`).join("|")}~${on ?? ""}`
+    const key = `${args.map(sig).join("|")}#${[...kwVals].map(([k, v]) => `${k}=${sig(v)}`).join("|")}~${on ?? ""}${said.map((x) => `~${x.join("=")}`).join("")}`
     const seen = this.project.memo.get(def.node) ?? new Map<string, { ret: Value; self: Value; thrown?: Value }>()
     this.project.memo.set(def.node, seen)
     const hit = seen.get(key)
@@ -1154,6 +1179,7 @@ class Ctx {
     // A method inherited by the object's class: `self.other()` starts from that class.
     c.cls = on ?? def.cls
     c.own = def.cls
+    for (const [k, word] of said) c.said.set(k, [word])
     const ret = c.fn(def.node, args.map((a) => withStep(a, line)), new EnvMap(), new Map([...kwVals].map(([k, v]) => [k, withStep(v, line)])))
     seen.set(key, { ret, self: c.self, thrown: c.thrown })
     if (c.thrown.length) this.thrown = merge(this.thrown, withStep(c.thrown, line))
@@ -1161,10 +1187,20 @@ class Ctx {
     return ret
   }
 
+  /** Parameters a function reads a key by, with the word this call gives them: `pick("name", data)`. */
+  private wordsFor(def: FnDef, skip: number, args: PyNode[]): [string, string][] {
+    if (args.some((a) => a.star)) return []
+    const names = ((def.node.params as PyNode[]) ?? []).map((q) => String(q.name)), pos = args.filter((a) => !a.name)
+    return names.flatMap((name, i): [string, string][] => {
+      const a = (args.find((x) => x.name === name) ?? pos[i - skip])?.value as Expr | undefined
+      return i >= skip && a?.type === "Str" && !(a.parts as Expr[])?.length && String(a.value).length < 60 && mentions(def.content, `(?:\\[\\s*|\\.get\\(\\s*)${name}\\s*[\\],)]`) ? [[name, String(a.value)]] : []
+    })
+  }
+
   /** The object a method ran on now also holds what the method stored in it. */
   private keep(name: string, held: Value, after: Value, line: Step, env: Env) {
-    const had = new Set(held.map((f) => `${f.src}|${f.field ?? ""}`))
-    const added = after.filter((f) => f.field !== undefined && !had.has(`${f.src}|${f.field}`))
+    const had = new Set(held.map((f) => `${f.src}|${f.field ?? ""}|${f.deep ?? ""}`))
+    const added = after.filter((f) => f.field !== undefined && !had.has(`${f.src}|${f.field}|${f.deep ?? ""}`))
     if (added.length) env.set(name, merge(env.get(name) ?? [], withStep(added, line)))
   }
 
@@ -1244,7 +1280,7 @@ class Ctx {
     for (const [k, v] of kw) kwVals.set(k, this.expr(v, env))
     const starVals = argNodes.filter((a) => a.star).map((a) => this.expr(a.value as Expr, env))
     // `f(**{"name": x})`: the keys are the argument names.
-    for (const a of argNodes) if (a.star === 2) for (const f of this.expr(a.value as Expr, env)) if (f.field && f.field !== "*" && !kw.has(f.field)) kwVals.set(f.field, merge(kwVals.get(f.field) ?? [], [{ ...f, field: undefined }]))
+    for (const a of argNodes) if (a.star === 2) for (const f of this.expr(a.value as Expr, env)) if (f.field && f.field !== "*" && !kw.has(f.field)) kwVals.set(f.field, merge(kwVals.get(f.field) ?? [], [inside(f)]))
     const written = text(func)
     // A library member goes by its library's name, whatever the file imported it as.
     const ct = this.project.modules.canonical(written, this.file)
@@ -1260,11 +1296,11 @@ class Ctx {
     // The container now carries what was put into it.
     if (recvNode && allArgs.length && /^(?:append|appendleft|extend|insert|add|update|setdefault|put|put_nowait)$/.test(method)) {
       const root = recvNode.type === "Name" ? String(recvNode.id) : ""
-      if (root && /^[a-z_]\w*$/.test(root) && !env.get(root)?.some((f) => f.upload) && this.isContainer(root)) {
-        const key = method === "setdefault" && pos[0]?.type === "Str" ? String(pos[0].value) : undefined
+      if (root && /^[a-z_]\w*$/.test(root) && !env.get(root)?.some((f) => f.upload) && (this.isContainer(root) || /^(?:update|setdefault)$/.test(method) && !args[0]?.some((f) => f.field === undefined) && (method === "update" || pos[0]?.type === "Str"))) {
         const put = method === "update" ? merge(...args, ...starVals, ...[...kwVals].map(([k, v]) => v.map((f) => under(f, k))))
           : method === "append" && pos[0]?.type === "Tuple" && this.ofTuples(root) ? allArgs
-          : pick(allArgs, undefined).map((f) => ({ ...f, field: key }))
+          : method === "setdefault" ? (pos[0]?.type === "Str" ? (args[1] ?? []).map((f) => under(f, String(pos[0]!.value))) : pick(allArgs, undefined))
+          : method === "extend" ? allArgs : inList(allArgs)
         env.set(root, merge(env.get(root) ?? [], withStep(put, this.step(n, `${root}.${method}()`))))
         if (method === "setdefault") return withStep(allArgs, line)
       }
@@ -1319,13 +1355,14 @@ class Ctx {
       // "…{}…".format(x) / ",".join(xs): the arguments are pasted in.
       const pasted = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : []
       if (method === "get" || method === "getlist" || method === "pop" || method === "setdefault") {
-        const key = pos[0]?.type === "Str" ? String(pos[0].value) : undefined
+        const key = pos[0]?.type === "Str" ? String(pos[0].value) : undefined, keys = this.keysOf(pos[0])
         // Werkzeug: request.args.get("page", 1, type=int)
         const type = kw.get("type") ?? (/^get(?:list)?$/.test(method) ? pos[method === "get" ? 2 : 1] : undefined)
         if (type?.type === "Name" && /^(?:int|float|bool|UUID)$/.test(String(type.id))) return []
-        return withStep(merge(pick(recvVal, key), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`))
+        return withStep(merge(...(keys ? keys.map((k) => pick(recvVal, k)) : [some(recvVal)]), args[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`))
       }
-      if (method === "items") return withStep(merge(recvVal.filter((f) => f.field === undefined).map((f) => ({ ...f, field: "#0" })), pick(recvVal, undefined).map((f) => ({ ...f, field: "#1" }))), line)
+      if (method === "items") return withStep(merge(recvVal.filter((f) => f.field === undefined).map((f) => ({ ...f, field: "#0" })), some(recvVal).map((f) => under(f, "#1"))), line)
+      if (method === "values") return withStep(inList(some(recvVal)), line)
       // body.model_dump(): the keys are the fields the model declares.
       if ((method === "model_dump" || method === "dict") && recvVal.some((f) => f.model && f.field === undefined)) return withStep(recvVal.map((f) => (f.model && f.field === undefined ? { ...f, field: "*" } : f)), line)
       if (method === "keys") return withStep(recvVal.filter((f) => f.field === undefined), line)
@@ -1421,7 +1458,7 @@ class Ctx {
       const bound = (!!def.cls || first === "self" && this.taskBound(def)) && (first === "self" || first === "cls") && !((def.node.decorators as Expr[]) ?? []).some((d) => text(d) === "staticmethod")
       const obj = { self: [] as Value }
       const room = ((def.node.params as PyNode[]) ?? []).length - (bound ? 1 : 0)
-      const ret = withStep(this.invoke(def, bound ? [held, ...filled(room)] : filled(room), given, line, known?.fn ? known.on : undefined, obj), line)
+      const ret = withStep(this.invoke(def, bound ? [held, ...filled(room)] : filled(room), given, line, known?.fn ? known.on : undefined, obj, this.wordsFor(def, bound ? 1 : 0, argNodes)), line)
       if (bound) {
         const name = recv === "self" || above ? "self" : recvNode?.type === "Name" && ofOurs ? String(recvNode.id) : ""
         if (name) this.keep(name, held, obj.self, line, env)

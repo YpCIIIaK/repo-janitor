@@ -9996,7 +9996,7 @@ var require_lib3 = __commonJS({
           case "SpreadElement":
             return this.isAssignable(node2.argument);
           case "ArrayExpression":
-            return node2.elements.every((element) => element === null || this.isAssignable(element));
+            return node2.elements.every((element3) => element3 === null || this.isAssignable(element3));
           case "AssignmentExpression":
             return node2.operator === "=";
           case "ParenthesizedExpression":
@@ -10585,11 +10585,11 @@ var require_lib3 = __commonJS({
             break;
           }
           trailingCommaPos = -1;
-          const element = parseElement();
-          if (element == null) {
+          const element3 = parseElement();
+          if (element3 == null) {
             return void 0;
           }
-          result.push(element);
+          result.push(element3);
           if (this.eat(12)) {
             trailingCommaPos = this.state.lastTokStartLoc.index;
             continue;
@@ -22878,10 +22878,10 @@ ${exception.mark.snippet}`;
       if (isMappingTag(sourceTag)) mergeKeys(state, frame, source, sourceTag);
       else if (sourceTag.nodeKind === "sequence" && Array.isArray(source)) {
         if (source.length > 100) throwError$1(state, "abnormal merge sequence size");
-        for (const element of source) {
-          const elementTag = state.nodeTags.get(element);
+        for (const element3 of source) {
+          const elementTag = state.nodeTags.get(element3);
           if (!elementTag) throwError$1(state, "cannot merge mappings; the provided source object is unacceptable");
-          mergeKeys(state, frame, element, elementTag);
+          mergeKeys(state, frame, element3, elementTag);
         }
       } else throwError$1(state, "cannot merge mappings; the provided source object is unacceptable");
     }
@@ -36050,7 +36050,7 @@ var require_src4 = __commonJS({
 // src/index.ts
 var import_fs3 = require("fs");
 
-// ../cli/dist/chunk-CIKMGGOI.js
+// ../cli/dist/chunk-TNEWKUQK.js
 var import_fs2 = require("fs");
 var import_child_process = require("child_process");
 var import_promises = require("fs/promises");
@@ -55528,10 +55528,10 @@ function _slugify() {
   return /* @__PURE__ */ _overwrite((input2) => slugify(input2));
 }
 // @__NO_SIDE_EFFECTS__
-function _array(Class2, element, params) {
+function _array(Class2, element3, params) {
   return new Class2({
     type: "array",
-    element,
+    element: element3,
     // get element() {
     //   return element;
     // },
@@ -58322,8 +58322,8 @@ var ZodArray = /* @__PURE__ */ $constructor("ZodArray", (inst, def) => {
     return this.element;
   }
 });
-function array(element, params) {
-  return _array(ZodArray, element, params);
+function array(element3, params) {
+  return _array(ZodArray, element3, params);
 }
 function keyof(schema) {
   const shape5 = schema._zod.def.shape;
@@ -59635,8 +59635,8 @@ function convertBaseSchema(schema, ctx) {
           zodSchema = zodSchema.check(z3.maxLength(schema.maxItems));
         }
       } else if (items !== void 0) {
-        const element = convertSchema(items, ctx);
-        let arraySchema = z3.array(element);
+        const element3 = convertSchema(items, ctx);
+        let arraySchema = z3.array(element3);
         if (typeof schema.minItems === "number") {
           arraySchema = arraySchema.min(schema.minItems);
         }
@@ -59988,7 +59988,7 @@ function date4(params) {
   return _coercedDate(ZodDate, params);
 }
 
-// ../cli/dist/chunk-CIKMGGOI.js
+// ../cli/dist/chunk-TNEWKUQK.js
 var import_path4 = require("path");
 var import_promises2 = require("dns/promises");
 var import_net = require("net");
@@ -67343,7 +67343,7 @@ var require_lib = __commonJS2({
           case "SpreadElement":
             return this.isAssignable(node2.argument);
           case "ArrayExpression":
-            return node2.elements.every((element) => element === null || this.isAssignable(element));
+            return node2.elements.every((element22) => element22 === null || this.isAssignable(element22));
           case "AssignmentExpression":
             return node2.operator === "=";
           case "ParenthesizedExpression":
@@ -67932,11 +67932,11 @@ var require_lib = __commonJS2({
             break;
           }
           trailingCommaPos = -1;
-          const element = parseElement();
-          if (element == null) {
+          const element22 = parseElement();
+          if (element22 == null) {
             return void 0;
           }
-          result.push(element);
+          result.push(element22);
           if (this.eat(12)) {
             trailingCommaPos = this.state.lastTokStartLoc.index;
             continue;
@@ -80215,10 +80215,10 @@ ${exception.mark.snippet}`;
       if (isMappingTag(sourceTag)) mergeKeys(state, frame, source, sourceTag);
       else if (sourceTag.nodeKind === "sequence" && Array.isArray(source)) {
         if (source.length > 100) throwError$1(state, "abnormal merge sequence size");
-        for (const element of source) {
-          const elementTag = state.nodeTags.get(element);
+        for (const element22 of source) {
+          const elementTag = state.nodeTags.get(element22);
           if (!elementTag) throwError$1(state, "cannot merge mappings; the provided source object is unacceptable");
-          mergeKeys(state, frame, element, elementTag);
+          mergeKeys(state, frame, element22, elementTag);
         }
       } else throwError$1(state, "cannot merge mappings; the provided source object is unacceptable");
     }
@@ -102831,8 +102831,8 @@ function phpWho(lines, at2, contents) {
       inFn = true;
       const check2 = turnsAway(lines, i, at2) ?? ADMIN.php.exec(lines.slice(i, at2).join("\n"))?.[0];
       if (check2) return { role: "admin", why: check2 };
-      const some = USER.php.exec(lines.slice(i, at2).join("\n"));
-      if (some) user ??= { role: "user", why: some[0].replace(/\($/, "") };
+      const some22 = USER.php.exec(lines.slice(i, at2).join("\n"));
+      if (some22) user ??= { role: "user", why: some22[0].replace(/\($/, "") };
       continue;
     }
     inFn = true;
@@ -103275,9 +103275,9 @@ function common(sets) {
   return new Set([...sets[0] ?? []].filter((k2) => sets.every((s) => s.has(k2))));
 }
 var MANY_CALLERS = 8;
-function mergeSamePath(issues, inside) {
+function mergeSamePath(issues, inside32) {
   const groups = /* @__PURE__ */ new Map();
-  for (const [i, k2] of inside) groups.set(k2, [...groups.get(k2) ?? [], i]);
+  for (const [i, k2] of inside32) groups.set(k2, [...groups.get(k2) ?? [], i]);
   const drop = /* @__PURE__ */ new Set();
   const rank3 = { high: 0, medium: 1, low: 2 };
   for (const l3 of groups.values()) {
@@ -104242,9 +104242,9 @@ function htmlPlace(before) {
   const recent = before.slice(-1500);
   const script = recent.toLowerCase().lastIndexOf("<script");
   if (script >= 0) {
-    const inside = recent.slice(script);
-    if (!/<\/script/i.test(inside) && /^<script\b[^>]*>/i.test(inside)) {
-      const line22 = (inside.split("\n").pop() ?? "").slice(-300);
+    const inside32 = recent.slice(script);
+    if (!/<\/script/i.test(inside32) && /^<script\b[^>]*>/i.test(inside32)) {
+      const line22 = (inside32.split("\n").pop() ?? "").slice(-300);
       return IN_STRING.test(line22) ? "attribute" : "script";
     }
   }
@@ -104501,8 +104501,9 @@ var put = (given, key) => {
 };
 var boxed = (v2) => v2.some((f3) => f3.safe.has("scalar")) ? v2.map((f3) => f3.safe.has("scalar") ? { ...f3, safe: new Set([...f3.safe].filter((k2) => k2 !== "scalar")) } : f3) : v2;
 var OUR_KEY = "*";
+var KEY_PARAM = "$p:";
 function take(v2, key) {
-  const k2 = key?.toLowerCase();
+  const asked = key?.toLowerCase(), k2 = asked?.startsWith(KEY_PARAM) ? void 0 : asked;
   const out = [];
   for (const f3 of v2) {
     if (k2 !== void 0 && f3.held?.has(k2)) continue;
@@ -104510,16 +104511,16 @@ function take(v2, key) {
       const [head, ...rest] = f3.at.split(SEP);
       if (k2 === void 0 ? !head.startsWith("->") : head === k2 || head === OUR_KEY || head === `->${k2}`) out.push({ ...f3, at: rest.length ? rest.join(SEP) : void 0 });
     } else if (f3.param === void 0 || f3.loose) out.push(f3);
-    else if (k2 === void 0 || (f3.sel?.split(SEP).length ?? 0) >= 3) out.push({ ...f3, loose: true });
-    else out.push({ ...f3, sel: f3.sel === void 0 ? k2 : f3.sel + SEP + k2 });
+    else if (asked === void 0 || (f3.sel?.split(SEP).length ?? 0) >= 3) out.push({ ...f3, loose: true });
+    else out.push({ ...f3, sel: f3.sel === void 0 ? asked : f3.sel + SEP + asked });
   }
   return out;
 }
 var flat = (v2) => v2.some((f3) => f3.at !== void 0 || f3.param !== void 0 && !f3.loose) ? v2.filter((f3) => !f3.at?.startsWith("->")).map((f3) => ({ ...f3, at: void 0, loose: f3.param !== void 0 ? true : void 0 })) : v2;
 var namesIn = (v2) => v2.filter((f3) => f3.at === void 0).map((f3) => f3.param === void 0 || f3.keys ? f3 : { ...f3, loose: true, keys: f3.loose ? "deep" : true });
-function chosen(arg, use) {
+function chosen(arg, use, word) {
   let v2 = arg;
-  for (const k2 of use.sel?.split(SEP) ?? []) v2 = take(v2, k2);
+  for (const k2 of use.sel?.split(SEP) ?? []) v2 = take(v2, k2.startsWith(KEY_PARAM) ? word(Number(k2.slice(KEY_PARAM.length))) : k2);
   if (use.keys) return namesIn(use.keys === "deep" ? take(v2, null) : v2);
   return use.loose ? flat(v2) : v2;
 }
@@ -105442,20 +105443,20 @@ var Ctx = class _Ctx {
         const outer = this.thrown;
         this.thrown = [];
         const after32 = this.body(n.body, cloneEnv(env));
-        let inside = this.thrown;
+        let inside32 = this.thrown;
         this.thrown = outer;
         const arms = after32 ? [after32] : [];
         for (const c3 of n.catches ?? []) {
           const start = mergeEnvs([env, after32 ?? env]);
           const types = (c3.what ?? []).map((t2) => lower(shortName(nameOf(t2)) ?? ""));
           const fits = (f3) => !f3.exc || types.some((t2) => t2 === f3.exc || /^(?:exception|throwable|error)$/.test(t2));
-          const got = inside.filter(fits);
-          inside = inside.filter((f3) => !fits(f3));
+          const got = inside32.filter(fits);
+          inside32 = inside32.filter((f3) => !fits(f3));
           if (typeof c3.variable?.name === "string") start.set(c3.variable.name.toLowerCase(), got.map((f3) => ({ ...f3, exc: void 0 })));
           const e = this.body(c3.body, start);
           if (e) arms.push(e);
         }
-        if (inside.length) this.thrown = merge2(this.thrown, inside);
+        if (inside32.length) this.thrown = merge2(this.thrown, inside32);
         let out = arms.length ? mergeEnvs(arms) : null;
         if (n.always) out = this.body(n.always, out ?? cloneEnv(env));
         return out;
@@ -106072,7 +106073,7 @@ var Ctx = class _Ctx {
           const label = `$${base.name}['${n.offset.value}']`;
           return v2.map((f3) => ({ ...f3, src: label, steps: [this.step(n, label)] }));
         }
-        const part = litKey(n.offset);
+        const part = this.keyIn(n.offset, env);
         if (part === "full_path" || part === "type") return withStep(take(v2, part), this.step(n, `['${part}']`));
         return take(v2, part);
       }
@@ -106368,6 +106369,13 @@ var Ctx = class _Ctx {
     return withStep(flat(out), this.step(at2, "string"));
   }
   /** `$this->p` → (current class, p); `self::$p` / `Cls::$p` → (class, p). */
+  /** The key an expression names: written here, or a parameter of this function as it was given. */
+  keyIn(n, env) {
+    const lit = litKey(n);
+    if (lit !== null || n?.kind !== "variable" || typeof n.name !== "string") return lit;
+    const [f3, more] = env?.get(n.name.toLowerCase()) ?? [];
+    return f3 && !more && f3.param !== void 0 && f3.param < 1e3 && f3.at === void 0 && f3.sel === void 0 && !f3.loose && !f3.keys && f3.steps.every((x3) => x3.text === `$${n.name}`) ? KEY_PARAM + f3.param : null;
+  }
   fieldOwner(n) {
     if ((n.kind === "propertylookup" || n.kind === "nullsafepropertylookup") && n.what?.kind === "variable" && n.what.name === "this") {
       const prop = nameOf(n.offset);
@@ -106708,7 +106716,7 @@ var Ctx = class _Ctx {
     }
     if ((fn2 === "wp_insert_user" || fn2 === "wp_update_user" || fn2 === "wp_insert_post" || fn2 === "wp_update_post") && argNodes[0]) {
       const entries = argNodes[0].kind === "array" && argNodes[0].items?.length && argNodes[0].items.every((i) => i?.kind === "entry" && i.key?.kind === "string") ? argNodes[0].items : null;
-      const whole22 = (entries ? [] : args22[0] ?? []).filter((f3) => f3.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f3.src));
+      const whole22 = (entries ? [] : args22[0] ?? []).filter((f3) => f3.src && (f3.at === void 0 || f3.at === "role") && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f3.src));
       if (whole22.length) this.sink("privesc", whole22, argNodes[0], n, `${label} with the whole request`);
       const target22 = keyOf(argNodes[0]);
       const roleNode = argNodes[0].kind === "array" ? argNodes[0].items?.find((i) => i?.kind === "entry" && i.key?.kind === "string" && /^(?:role|user_level|wp_capabilities)$/.test(i.key.value))?.value : null;
@@ -106964,9 +106972,10 @@ var Ctx = class _Ctx {
       }
       return v2;
     };
+    const word = (i) => named || spread >= 0 || !given[i] ? null : this.keyIn(given[i], env ?? void 0);
     for (const use of s.sinks) {
       if ((use.kind === "account" || use.kind === "privesc") && this.guarded) continue;
-      const arg = chosen(argOf(use.param), use);
+      const arg = chosen(argOf(use.param), use, word);
       if (!arg.length) continue;
       for (const f3 of arg) {
         if (f3.safe.has(use.kind) || use.safe.has(use.kind)) continue;
@@ -106987,7 +106996,7 @@ var Ctx = class _Ctx {
       for (const r2 of v2) {
         if (r2.src) out = merge2(out, [{ ...r2, steps: keepSteps([...r2.steps, callStep]) }]);
         else if (r2.param !== void 0 && argOf(r2.param).length) {
-          const part = chosen(argOf(r2.param), r2);
+          const part = chosen(argOf(r2.param), r2, word);
           out = merge2(out, (r2.at === void 0 ? part : r2.at.split(SEP).reduceRight((v22, k2) => put(v22, k2), part)).map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...r2.safe, ...f3.safe.has("sqlq") && r2.safe.has("inq") ? ["sql"] : []]), steps: keepSteps([...f3.steps, callStep]), weak: f3.weak || r2.weak })));
         }
       }
@@ -107681,7 +107690,7 @@ var phpTaintScanner = {
     const issues = [];
     const seen = /* @__PURE__ */ new Set();
     const byId = /* @__PURE__ */ new Map();
-    const inside = /* @__PURE__ */ new Map();
+    const inside32 = /* @__PURE__ */ new Map();
     const reach = reachability(project);
     const judge = roles("php", contents);
     const places = /* @__PURE__ */ new Map();
@@ -107751,10 +107760,10 @@ var phpTaintScanner = {
       const from = f3.steps[0], to2 = f3.steps[f3.steps.length - 1];
       if (from?.file && to2?.file && from.line && to2.line && !(from.file === f3.file && from.line === f3.line) && `${to2.file}:${to2.line}` !== `${f3.file}:${f3.line}`) {
         const built = f3.steps.findLast((s) => s.file && s.line && /^string$|^(?:sprintf|implode|join|vsprintf)\(\)$/.test(s.text)) ?? to2;
-        inside.set(issues[issues.length - 1], `${f3.kind}|${built.file}:${built.line}`);
+        inside32.set(issues[issues.length - 1], `${f3.kind}|${built.file}:${built.line}`);
       }
     }
-    mergeSamePath(issues, inside);
+    mergeSamePath(issues, inside32);
     for (const a of auditAccessControl(project)) {
       if (issues.length >= MAX_FINDINGS2) break;
       const rule = `php-taint-${a.kind}`;
@@ -108490,11 +108499,11 @@ var Runner = class {
     if (/^(?:abort|exit|_exit|die)$/.test(name) || /^(?:sys|process|os)\.exit$/.test(`${on2 instanceof Unknown ? on2.path : ""}.${name}`)) throw new Thrown();
     const r2 = method ? this.method(on2, method, args22, kw) : this.builtin(name, args22);
     if (r2 !== NO) return r2;
-    const inside = this.callbacks(args22);
+    const inside32 = this.callbacks(args22);
     if (on2 instanceof Unknown && !on2.dep && typeof args22[0] === "string" && /^(?:get|getlist|get_argument|getAll|param|pop|header|query|getfirst)$/.test(method)) return this.name(`${on2.path}.${args22[0]}`);
     if (on2 instanceof Unknown && !args22.length) return this.name(`${on2.path}.${method}`, on2.dep);
     if ([on2, ...args22, ...Object.values(kw)].some((v2) => this.dep(v2)) && JUDGES.test(name)) throw new Undecided();
-    return inside ? new Unknown("", true) : this.unknown("", on2, ...args22, ...Object.values(kw));
+    return inside32 ? new Unknown("", true) : this.unknown("", on2, ...args22, ...Object.values(kw));
   }
   builtin(name, args22) {
     const [a, b3] = args22;
@@ -109206,8 +109215,8 @@ function holeIn(world, roots22, target22, kind, text42, slashes = true) {
       const hole = tryAll(`https://${EVIL}/`, ["/home", `${SITE}home`, ...named.map((s) => `https://${s}/`)], slashes ? REDIRECTS : REDIRECTS.filter((x3) => !x3.includes("\\")), away(SITE));
       if (hole) return hole;
     } else {
-      const inside = (v2) => /^(?:127\.|10\.|192\.168\.|172\.16\.|169\.254\.|0\.0\.0\.0$|localhost$|\[::)/.test(host(v2));
-      const hole = tryAll("http://127.0.0.1/", ["https://example.com/"], INTERNAL, inside);
+      const inside32 = (v2) => /^(?:127\.|10\.|192\.168\.|172\.16\.|169\.254\.|0\.0\.0\.0$|localhost$|\[::)/.test(host(v2));
+      const hole = tryAll("http://127.0.0.1/", ["https://example.com/"], INTERNAL, inside32);
       if (hole) return hole;
     }
     for (const s of named) {
@@ -110166,12 +110175,12 @@ var Modules = class {
     if (!m2) this.results.set(def.node, m2 = /* @__PURE__ */ new Map());
     if (m2.has(def.cls)) return m2.get(def.cls);
     m2.set(def.cls, void 0);
-    const inside = new FnScope(this, def.node, def.file, def.cls, scope ?? def.scope);
+    const inside32 = new FnScope(this, def.node, def.file, def.cls, scope ?? def.scope);
     const body = def.node.body;
     let e;
-    if (body?.type !== "BlockStatement") e = this.entity(body, def.file, inside, def.cls, 4);
+    if (body?.type !== "BlockStatement") e = this.entity(body, def.file, inside32, def.cls, 4);
     else ownNodes(body.body, (n) => {
-      if (n.type === "ReturnStatement") e ??= this.entity(n.argument, def.file, inside, def.cls, 4);
+      if (n.type === "ReturnStatement") e ??= this.entity(n.argument, def.file, inside32, def.cls, 4);
     });
     if (e?.t !== "inst" && e?.t !== "obj" && e?.t !== "fn") e = void 0;
     m2.set(def.cls, e);
@@ -110520,7 +110529,13 @@ var TEMP_FILE = /^(?:filepath|tempFilePath|buffer|mimetype|destination|path)$/;
 var NAME3 = "#k";
 var HELD = "#v";
 var names2 = (v2) => v2.filter((f3) => f3.field === void 0 || f3.field === NAME3);
-var pick2 = (v2, prop) => v2.filter((f3) => !(prop !== void 0 && f3.typed?.has(prop.split(".")[0])) && (f3.field === void 0 || prop === void 0 || f3.field === prop || f3.field.startsWith("#") || f3.field.startsWith(`${prop}.`))).map((f3) => f3.field === void 0 ? f3.typed && prop !== void 0 ? { ...f3, typed: void 0 } : f3 : { ...f3, field: f3.field.includes(".") ? f3.field.slice(f3.field.indexOf(".") + 1) : void 0 });
+var inside = (f3) => ({ ...f3, field: f3.field?.includes(".") ? f3.field.slice(f3.field.indexOf(".") + 1) : void 0 });
+var pick2 = (v2, prop) => v2.filter((f3) => !(prop !== void 0 && f3.typed?.has(prop.split(".")[0])) && (f3.field === void 0 || prop === void 0 || f3.field === prop || /^[#*]/.test(f3.field) || f3.field.startsWith(`${prop}.`))).map((f3) => {
+  if (f3.field === void 0) return f3.typed && prop !== void 0 ? { ...f3, typed: void 0 } : f3;
+  const at2 = inside(f3);
+  return f3.field.startsWith("*.") && prop !== void 0 && at2.field.split(".")[0] === prop ? inside(at2) : at2;
+});
+var element = (v2) => v2.map((f3) => f3.field?.startsWith("#") ? inside(f3) : f3);
 var under = (v2, key) => v2.map((f3) => ({ ...f3, field: f3.field === void 0 ? key : [key, ...f3.field.split(".")].slice(0, 3).join(".") }));
 var withStep2 = (v2, s) => v2.map((f3) => ({ ...f3, steps: f3.steps.length > 12 ? [...f3.steps.slice(0, 4), ...f3.steps.slice(-7), s] : [...f3.steps, s] }));
 var flat2 = (v2) => v2.map((f3) => f3.flat ? f3 : { ...f3, flat: true });
@@ -110727,6 +110742,7 @@ var Ctx2 = class _Ctx2 {
       }
     });
     this.conds = /* @__PURE__ */ new Map();
+    this.said = /* @__PURE__ */ new Map();
     this.scope = new Map(scope ?? []);
     this.reqNames = new Set(reqNames ?? []);
   }
@@ -110996,6 +111012,11 @@ var Ctx2 = class _Ctx2 {
         const rt = s.await ? text2(s.right) : "";
         const right = rt && (/^(?:req|request)$/.test(rt) || this.reqNames.has(rt)) ? this.fact(`${rt} body`, s) : this.expr(s.right, env);
         const left = s.left;
+        const word = left.type === "VariableDeclaration" ? left.declarations[0]?.id : void 0;
+        if (word?.type === "Identifier") {
+          if (pairs.length && pairs.length <= 12 && pairs.every((p2) => p2?.type === "StringLiteral" && !String(p2.value).includes("."))) this.said.set(String(word.name), pairs.map((p2) => String(p2.value)));
+          else this.said.delete(String(word.name));
+        }
         if (left.type === "VariableDeclaration") for (const d2 of left.declarations ?? []) this.bind(d2.id, right, env, d2);
         else this.assign(left, right, env);
         this.stmt(s.body, env);
@@ -111011,14 +111032,14 @@ var Ctx2 = class _Ctx2 {
         const outer = this.thrown;
         this.thrown = [];
         this.stmt(s.block, through);
-        const inside = merge22(this.thrown, /\bawait\s+next\(\s*\)/.test(this.content.slice(Number(s.start), Number(s.end))) ? this.project.thrown : []);
-        this.thrown = s.handler ? outer : merge22(outer, inside);
+        const inside32 = merge22(this.thrown, /\bawait\s+next\(\s*\)/.test(this.content.slice(Number(s.start), Number(s.end))) ? this.project.thrown : []);
+        this.thrown = s.handler ? outer : merge22(outer, inside32);
         const handler = s.handler?.body;
         if (!handler) env.adopt(through);
         else {
           const caught = Env.join([before, through], merge22).fork();
           const param = s.handler.param;
-          if (param && inside.length) this.bind(param, inside, caught, param);
+          if (param && inside32.length) this.bind(param, inside32, caught, param);
           this.stmt(handler, caught);
           const outs = [...leaves(s.block) ? [] : [through], ...leaves(handler) ? [] : [caught]];
           if (outs.length) env.adopt(Env.join(outs, merge22));
@@ -111089,6 +111110,8 @@ var Ctx2 = class _Ctx2 {
     if (this.nest >= MAX_NEST || this.callStack.has(fn2)) return [];
     const stack = new Set(this.callStack).add(fn2);
     const inner = new _Ctx2(this.project, this.file, this.content, this.calls, this.nest + 1, stack, cls, this.scope, this.reqNames);
+    const own2 = new Set((fn2.params ?? []).map((q3) => String(q3?.name ?? "")));
+    for (const [k2, words] of this.said) if (!own2.has(k2)) inner.said.set(k2, words);
     inner.outer = this.outer;
     inner.pairs = this.pairs;
     inner.begun = new Map(this.begun);
@@ -111097,13 +111120,13 @@ var Ctx2 = class _Ctx2 {
     return out;
   }
   /** One of the project's functions, with these arguments. The same input is analysed once. */
-  invoke(def, args22, ents, line22, on2, reqs = []) {
+  invoke(def, args22, ents, line22, on2, reqs = [], said = []) {
     const node2 = def.node;
     if (this.calls >= MAX_DEPTH2 || this.callStack.has(node2)) return [];
     const content = this.project.contents.get(def.file);
     if (content === void 0) return [];
     const key = [...args22, on2?.value ?? []].map((a) => a.map((f3) => `${f3.src}@${f3.steps[0]?.file}:${f3.steps[0]?.line}/${f3.field ?? ""}/${[...f3.safe].sort().join("+")}/${f3.html ? "h" : ""}${f3.sql ? "q" : ""}${f3.str ? "s" : ""}${f3.doubt ? "?" : ""}`).join(",")).join("|") + // The same helper with another callback is another analysis.
-    ents.map((e) => e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : e?.t === "inst" ? `@${e.cls.file}:${e.cls.name}` : "").join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "");
+    ents.map((e) => e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : e?.t === "inst" ? `@${e.cls.file}:${e.cls.name}` : "").join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "") + said.map((x3) => `|${x3.join("=")}`).join("");
     const known = this.project.memo.get(node2) ?? /* @__PURE__ */ new Map();
     this.project.memo.set(node2, known);
     const hit = known.get(key);
@@ -111121,6 +111144,7 @@ var Ctx2 = class _Ctx2 {
     const c3 = new _Ctx2(this.project, def.file, content, this.calls + 1, 1, stack, def.cls);
     c3.own = def.own ?? def.cls;
     c3.outer = def.scope;
+    for (const [k2, word] of said) c3.said.set(k2, [word]);
     const fields = new Env();
     for (const f3 of on2?.value ?? []) if (f3.field) {
       const k2 = f3.field.split(".")[0];
@@ -111199,8 +111223,21 @@ var Ctx2 = class _Ctx2 {
       }
     }
   }
+  wordsOf(n) {
+    if (n?.type === "StringLiteral") return String(n.value).includes(".") ? void 0 : [String(n.value)];
+    return n?.type === "Identifier" ? this.said.get(String(n.name)) : void 0;
+  }
+  /** Parameters a function reads a key by, with the word this call gives them: `pick(data, "name")`. */
+  wordsFor(def, args22) {
+    const content = this.project.contents.get(def.file) ?? "";
+    return (def.node.params ?? []).flatMap((q3, i) => {
+      const a = args22[i];
+      return q3?.type === "Identifier" && a?.type === "StringLiteral" && /^[^.]{1,60}$/.test(String(a.value)) && mentions(content, `\\[\\s*${String(q3.name).replace(/\$/g, "\\$")}\\s*\\]`) ? [[String(q3.name), String(a.value)]] : [];
+    });
+  }
   assign(left, v2, env) {
     if (left.type === "Identifier") {
+      this.said.delete(String(left.name));
       env.set(String(left.name), v2.length ? withStep2(v2, this.step(left, String(left.name))) : []);
       return;
     }
@@ -111230,7 +111267,9 @@ var Ctx2 = class _Ctx2 {
         let kept3 = v2;
         for (let m2 = left; m2.type === "MemberExpression"; m2 = m2.object) {
           const key = !m2.computed && m2.property?.type === "Identifier" ? String(m2.property.name) : m2.property?.type === "StringLiteral" ? String(m2.property.value) : "";
-          kept3 = key && !key.includes(".") ? under(kept3, key) : pick2(kept3, void 0);
+          const words = key ? [key] : m2.computed ? this.wordsOf(m2.property) : void 0;
+          const record2 = m2.computed && m2.property?.type !== "NumericLiteral" && kept3.some((f3) => f3.field && !f3.field.startsWith("#")) && !this.expr(m2.property, env).length;
+          kept3 = words?.length && !words.some((w2) => w2.includes(".")) ? merge22(...words.map((w2) => under(kept3, w2))) : record2 ? under(kept3, "*") : pick2(kept3, void 0);
         }
         env.set(k2, merge22(env.get(k2) ?? [], withStep2(kept3, this.step(left, lt2))));
       }
@@ -111292,7 +111331,10 @@ var Ctx2 = class _Ctx2 {
         if (/^(?:length|size|byteLength)$/.test(prop)) return [];
         if (TEMP_FILE.test(prop) && obj.some((f3) => UPLOADED.test(f3.src))) return obj.filter((f3) => !UPLOADED.test(f3.src));
         if (/^(?:origin|host|hostname|protocol|port)$/.test(prop) && n.object?.type === "NewExpression" && text2(n.object.callee) === "URL") return makeSafe2(pick2(obj, prop), ["xss"]);
-        return pick2(obj, prop || void 0);
+        if (prop) return pick2(obj, prop);
+        const words = this.wordsOf(at2);
+        if (words) return merge22(...words.map((w2) => pick2(obj, w2)));
+        return at2?.type === "NumericLiteral" ? element(obj) : pick2(obj, void 0);
       }
       case "TemplateLiteral": {
         let fixed = false;
@@ -111521,6 +111563,10 @@ var Ctx2 = class _Ctx2 {
       }
       return [];
     }
+    if (ct2 === "Object.assign" && argNodes[0]?.type === "Identifier" && args22.slice(1).some((a) => a.length)) {
+      const k2 = String(argNodes[0].name);
+      env.set(k2, merge22(env.get(k2) ?? [], withStep2(merge22(...args22.slice(1)), line22)));
+    }
     if (args22[0]?.length) {
       if (ct2 === "Object.keys") return withStep2(pick2(names2(args22[0]), void 0), line22);
       if (ct2 === "Object.values") return withStep2(pick2(args22[0], void 0), line22);
@@ -111609,14 +111655,14 @@ var Ctx2 = class _Ctx2 {
     }
     const isFn32 = (a) => a?.type === "FunctionExpression" || a?.type === "ArrowFunctionExpression";
     if (ent?.t === "fn" && !args22.some((a) => a.length) && argNodes.some(isFn32) && argNodes.some((a) => a?.type === "Identifier" && (REQ_NAME.test(String(a.name)) || this.reqNames.has(String(a.name)))))
-      return this.invoke(ent.def, args22, argNodes.map((a) => a ? this.entity(a) : void 0), line22);
+      return this.invoke(ent.def, args22, argNodes.map((a) => a ? this.entity(a) : void 0), line22, void 0, [], this.wordsFor(ent.def, argNodes));
     const up = (callee22?.type === "Super" || recvNode?.type === "Super") && this.own ? this.project.modules.above(this.own) : void 0;
     const upper = up && (callee22?.type === "Super" ? this.project.modules.ctorOf(up, this.cls) : ((e) => e?.t === "fn" ? { ...e.def, own: e.def.own ?? e.def.cls, cls: this.cls } : void 0)(this.project.modules.member({ t: "inst", cls: up }, method)));
     const mine = upper ?? (recvNode?.type === "ThisExpression" && ent?.t === "fn" && ent.def.cls ? ent.def : void 0);
     if (mine) {
       const on2 = { value: this.fields(env) }, before = on2.value;
       if (args22.some((a) => a.length) || before.length) {
-        const ret = this.invoke(mine, args22, argNodes.map((a) => a ? this.entity(a) : void 0), line22, on2, this.requestArgs(mine, argNodes));
+        const ret = this.invoke(mine, args22, argNodes.map((a) => a ? this.entity(a) : void 0), line22, on2, this.requestArgs(mine, argNodes), this.wordsFor(mine, argNodes));
         this.store(env, before, on2.value, line22);
         this.asserted(mine, argNodes, env);
         return ret;
@@ -111633,7 +111679,7 @@ var Ctx2 = class _Ctx2 {
     if (args22.some((a) => a.length) || held.length) {
       if (ent?.t === "fn") {
         const on2 = ent.def.cls && recvNode?.type === "Identifier" ? { value: held } : void 0;
-        const ret = this.invoke(ent.def, args22, argNodes.map((a) => a ? this.entity(a) : void 0), line22, on2 ?? (held.length ? { value: held } : void 0), this.requestArgs(ent.def, argNodes));
+        const ret = this.invoke(ent.def, args22, argNodes.map((a) => a ? this.entity(a) : void 0), line22, on2 ?? (held.length ? { value: held } : void 0), this.requestArgs(ent.def, argNodes), this.wordsFor(ent.def, argNodes));
         this.asserted(ent.def, argNodes, env);
         if (on2?.value.length && env.has(String(recvNode.name))) env.set(String(recvNode.name), merge22(env.get(String(recvNode.name)) ?? [], withStep2(on2.value, line22)));
         return ret;
@@ -113825,14 +113871,14 @@ var Modules2 = class {
   }
   /** What a function gives back: declared, or made in its `return` / `yield`. */
   result(fn2, on2, depth) {
-    const inside = { file: fn2.file, fn: fn2, cls: on2 ?? (fn2.cls ? this.files.get(fn2.file)?.classes.get(fn2.cls) : void 0) };
+    const inside32 = { file: fn2.file, fn: fn2, cls: on2 ?? (fn2.cls ? this.files.get(fn2.file)?.classes.get(fn2.cls) : void 0) };
     return this.once(fn2.node, `returns ${on2?.name ?? ""}`, () => {
       const said = this.declared(fn2.node.returns, fn2.file);
       if (said) return said;
       let t2;
       eachStmt(fn2.node.body, (s) => {
         const v2 = s.type === "Return" ? s.value : s.type === "ExprStmt" && s.value?.type === "Yield" ? s.value.value : void 0;
-        if (v2) t2 ??= this.typeOf(v2, inside, depth + 1);
+        if (v2) t2 ??= this.typeOf(v2, inside32, depth + 1);
       });
       return t2;
     });
@@ -114425,10 +114471,6 @@ function literalLead2(n) {
   return "";
 }
 var after2 = (v2, before, fixed = false) => before === "/" ? v2.map((f3) => f3.noSlash || f3.segment ? makeSafe3([f3], ["redirect"])[0] : f3) : fixed || siteFixed(before) ? makeSafe3(v2, ["redirect"]) : v2;
-var elements = (v2, iter) => {
-  const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text3(iter.func));
-  return keys ? v2.filter((f3) => f3.field === void 0 || f3.field.startsWith("#")) : v2;
-};
 function merge3(...vals) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
@@ -114442,12 +114484,24 @@ function merge3(...vals) {
   }
   return out;
 }
-var pick22 = (v2, key) => v2.filter((f3) => f3.field === void 0 || key === void 0 || f3.field === key || f3.field === "*" && !key.startsWith("#") || f3.field.startsWith("#") && !key.startsWith("#")).map((f3) => {
+var inside2 = (f3) => {
   if (f3.field === void 0) return f3;
-  const [next, ...rest] = f3.deep !== void 0 && f3.field === key ? f3.deep.split("\0") : [];
+  const [next, ...rest] = f3.deep?.split("\0") ?? [];
   return { ...f3, field: next, deep: rest.length ? rest.join("\0") : void 0 };
+};
+var pick22 = (v2, key) => v2.flatMap((f3) => {
+  if (f3.field === void 0) return [f3];
+  if (key === void 0) return [{ ...f3, field: void 0, deep: void 0 }];
+  if (f3.field === "[]") return key.startsWith("#") ? [inside2(f3)] : pick22([inside2(f3)], key);
+  return f3.field === key || f3.field === "*" && !key.startsWith("#") || f3.field.startsWith("#") && !key.startsWith("#") ? [inside2(f3)] : [];
 });
-var under2 = (f3, key) => ({ ...f3, field: key, deep: f3.field === void 0 || f3.field === "*" || f3.field.startsWith("#") || (f3.deep?.split("\0").length ?? 0) > 2 ? void 0 : [f3.field, ...f3.deep === void 0 ? [] : [f3.deep]].join("\0") });
+var some = (v2) => v2.map(inside2);
+var under2 = (f3, key) => ({ ...f3, field: key, deep: f3.field === void 0 || (f3.deep?.split("\0").length ?? 0) > 4 ? void 0 : [f3.field, ...f3.deep === void 0 ? [] : [f3.deep]].join("\0") });
+var inList = (v2) => v2.map((f3) => f3.field === void 0 ? f3 : under2(f3, "[]"));
+var elements = (v2, iter, whole22 = false) => {
+  const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text3(iter.func));
+  return v2.flatMap((f3) => f3.field === "[]" ? [inside2(f3)] : keys && f3.field !== void 0 && !f3.field.startsWith("#") ? [] : whole22 ? pick22([f3], void 0) : [f3]);
+};
 var withStep3 = (v2, s) => v2.map((f3) => ({ ...f3, steps: f3.steps.length > 24 ? [...f3.steps.slice(0, 6), ...f3.steps.slice(-15), s] : [...f3.steps, s] }));
 var makeSafe3 = (v2, kinds) => v2.map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...kinds]) }));
 var GENERIC2 = /* @__PURE__ */ new Set(["get", "set", "run", "main", "init", "handler", "handle", "render", "load", "save", "find", "create", "update", "delete", "remove", "add", "call", "apply", "exec", "execute", "query", "send", "fetch", "request", "start", "stop", "close", "open", "write", "read", "parse", "post", "put", "patch", "dispatch", "process", "validate", "clean", "__init__", "__call__", "setup", "list", "retrieve", "destroy", "perform_create", "get_queryset", "get_object", "form_valid", "get_context_data", "to_representation", "to_internal_value", "items", "keys", "values", "format", "join", "split", "strip", "replace", "lower", "upper", "encode", "decode", "copy", "pop", "append", "extend"]);
@@ -114640,6 +114694,7 @@ var Ctx3 = class _Ctx3 {
     this.lambdas = /* @__PURE__ */ new Map();
     this.self = [];
     this.name = "";
+    this.said = /* @__PURE__ */ new Map();
     this.pinned = /* @__PURE__ */ new Set();
     this.matches = /* @__PURE__ */ new Map();
     this.world = this.project.knownIn("", (e) => this.project.modules.resolve(e, this.file, this.cls, this.types)?.fn);
@@ -114759,8 +114814,7 @@ var Ctx3 = class _Ctx3 {
       if (!list || list.name || list.star) return false;
       this.bind(names32[0], [], env);
       if (!this.walkPairs(names32[1], list.value, env)) {
-        const v2 = elements(this.expr(list.value, env), list.value);
-        this.bind(names32[1], /^(?:Tuple|List)$/.test(names32[1].type) ? v2 : pick22(v2, void 0), env);
+        this.bind(names32[1], elements(this.expr(list.value, env), list.value, !/^(?:Tuple|List)$/.test(names32[1].type)), env);
       }
       return true;
     }
@@ -114773,10 +114827,15 @@ var Ctx3 = class _Ctx3 {
     names32.forEach((e, i) => this.bind(e, merge3(...rows.map((r2) => this.expr(r2.elts[i], env))), env));
     return true;
   }
+  keysOf(n) {
+    if (n?.type === "Str" && !n.parts?.length) return [String(n.value)];
+    return n?.type === "Name" ? this.said.get(String(n.id)) : void 0;
+  }
   bind(t2, v2, env) {
     if (!t2) return;
     switch (t2.type) {
       case "Name":
+        this.said.delete(String(t2.id));
         env.set(String(t2.id), v2.length ? withStep3(v2, this.step(t2, String(t2.id))) : []);
         return;
       case "Tuple":
@@ -114802,12 +114861,16 @@ var Ctx3 = class _Ctx3 {
         if (t2.type === "Subscript") this.expr(t2.index, env);
         if (root.type === "Name" && v2.length) {
           const k2 = String(root.id);
-          let first = t2;
-          while (first.value !== root) first = first.value;
-          const deep = first !== t2 && first.type === "Attribute" && k2 === "self" ? String(first.attr) : void 0;
-          const key = t2.value !== root ? deep : t2.type === "Attribute" ? String(t2.attr) : t2.index?.type === "Str" ? String(t2.index.value) : void 0;
-          const place = key ?? (t2.type === "Subscript" && t2.value === root && !this.expr(t2.index, env).length && this.isDict(k2) ? "*" : void 0);
-          const tagged = place ? v2.map((f3) => under2(f3, place)) : v2;
+          const chain = [];
+          for (let at2 = t2; at2 !== root; at2 = at2.value) chain.unshift(at2);
+          let ways = [[]];
+          for (const at2 of chain) {
+            const idx = at2.index, keys = at2.type === "Attribute" ? [String(at2.attr)] : this.keysOf(idx);
+            if (!keys && idx?.type !== "Num" && this.expr(idx, env).length) break;
+            const next = keys ?? [idx?.type !== "Num" && at2 === chain[0] && this.isDict(k2) ? "*" : "[]"];
+            ways = ways.flatMap((w2) => next.map((q3) => [...w2, q3]));
+          }
+          const tagged = ways.flatMap((w2) => v2.map((f3) => w2.reduceRight((x3, q3) => q3 === "[]" ? inList([x3])[0] : under2(x3, q3), f3)));
           env.set(k2, merge3(env.get(k2) ?? [], withStep3(tagged, this.step(t2, text3(t2)))));
         }
         return;
@@ -114932,6 +114995,8 @@ var Ctx3 = class _Ctx3 {
         } else if (lists.length > 1 && lists.length === names32.length && !lists.some((a) => a.star) && !names32.some((e) => e.type === "Starred"))
           names32.forEach((e, i) => this.bind(e, elements(this.expr(lists[i].value, env), lists[i].value), env));
         else this.bind(target22, it2, env);
+        const words = /^(?:Tuple|List|Set)$/.test(over?.type ?? "") ? over.elts : [];
+        if (target22?.type === "Name" && words.length && words.length <= 12 && words.every((w2) => w2.type === "Str" && !w2.parts?.length)) this.said.set(String(target22.id), words.map((w2) => String(w2.value)));
         this.block(s.body ?? [], env);
         this.block(s.orelse ?? [], env);
         return;
@@ -114943,7 +115008,7 @@ var Ctx3 = class _Ctx3 {
         const outer = this.thrown;
         this.thrown = [];
         this.block(body, through);
-        let inside = this.thrown;
+        let inside32 = this.thrown;
         this.thrown = outer;
         const outs = leaves2(body) ? [] : [through];
         const at2 = Env.join([before, through], merge3);
@@ -114951,13 +115016,13 @@ var Ctx3 = class _Ctx3 {
           const e = at2.fork();
           const types = h3.etype ? text3(h3.etype).replace(/[()\s]/g, "").split(",").map((t2) => t2.split(".").pop()) : [];
           const fits = (f3) => !types.length || !f3.exc || types.some((t2) => t2 === f3.exc || /^(?:Base)?Exception$/.test(t2));
-          const got = inside.filter(fits);
-          inside = inside.filter((f3) => !fits(f3));
+          const got = inside32.filter(fits);
+          inside32 = inside32.filter((f3) => !fits(f3));
           if (h3.name) e.set(String(h3.name), got.map((f3) => ({ ...f3, exc: void 0 })));
           this.block(h3.body ?? [], e);
           if (!leaves2(h3.body ?? [])) outs.push(e);
         }
-        if (inside.length) this.thrown = merge3(this.thrown, inside);
+        if (inside32.length) this.thrown = merge3(this.thrown, inside32);
         env.adopt(outs.length ? Env.join(outs, merge3) : at2);
         this.block(s.final ?? [], env);
         return;
@@ -115102,7 +115167,10 @@ var Ctx3 = class _Ctx3 {
         const idx = n.index;
         this.expr(idx, env);
         const obj = this.keyed(this.expr(n.value, env), idx);
-        return pick22(obj, idx?.type === "Str" ? String(idx.value) : idx?.type === "Num" && /^\d+$/.test(String(idx.value)) && obj.some((f3) => f3.field?.startsWith("#")) ? `#${idx.value}` : void 0);
+        if (idx?.type === "Slice") return obj;
+        if (idx?.type === "Num" && /^\d+$/.test(String(idx.value)) && obj.some((f3) => f3.field?.startsWith("#"))) return pick22(obj, `#${idx.value}`);
+        const keys = this.keysOf(idx);
+        return keys ? merge3(...keys.map((k2) => pick22(obj, k2))) : some(obj);
       }
       case "Str": {
         const parts = n.parts ?? [];
@@ -115171,10 +115239,10 @@ var Ctx3 = class _Ctx3 {
       }
       // A tuple keeps its positions (`return where, params` → `where, params = f()`); lists and sets mix.
       case "Tuple":
-        return merge3(...(n.elts ?? []).map((e, i) => pick22(this.expr(e, env), void 0).map((f3) => ({ ...f3, field: `#${i}` }))));
+        return merge3(...(n.elts ?? []).map((e, i) => this.expr(e, env).map((f3) => under2(f3, `#${i}`))));
       case "List":
       case "Set":
-        return merge3(...(n.elts ?? []).map((e) => pick22(this.expr(e, env), void 0)));
+        return merge3(...(n.elts ?? []).map((e) => e.type === "Starred" ? this.expr(e, env) : inList(this.expr(e, env))));
       case "Dict": {
         const out = [];
         const keys = n.keys ?? [];
@@ -115193,8 +115261,8 @@ var Ctx3 = class _Ctx3 {
         const inner = env.fork(), before = this.pinned;
         this.pinned = new Set(before);
         for (const g2 of n.gens ?? []) {
-          const each = elements(this.expr(g2.iter, inner), g2.iter);
-          if (!this.walkPairs(g2.target, g2.iter, inner)) this.bind(g2.target, /^(?:Tuple|List)$/.test(g2.target.type) || each.some((f3) => f3.field?.startsWith("#")) ? each : pick22(each, void 0), inner);
+          const from = this.expr(g2.iter, inner);
+          if (!this.walkPairs(g2.target, g2.iter, inner)) this.bind(g2.target, elements(from, g2.iter, !/^(?:Tuple|List)$/.test(g2.target.type) && !from.some((f3) => f3.field?.startsWith("#"))), inner);
           for (const c3 of g2.ifs ?? []) {
             this.expr(c3, inner);
             this.narrow(inner, this.pins(c3, env).yes);
@@ -115202,7 +115270,7 @@ var Ctx3 = class _Ctx3 {
         }
         const elt = this.expr(n.elt, inner), val = n.value ? this.expr(n.value, inner) : [];
         this.pinned = before;
-        return n.type === "DictComp" && !elt.length ? val.map((f3) => ({ ...f3, field: "*" })) : merge3(elt, val);
+        return n.type === "DictComp" ? merge3(elt, elt.length ? val : val.map((f3) => under2(f3, "*"))) : inList(elt);
       }
       case "Lambda":
         return [];
@@ -115220,10 +115288,10 @@ var Ctx3 = class _Ctx3 {
   }
   /** One of the project's functions with these arguments; the same input is analysed once.
    * `obj` is told what the object holds afterwards. */
-  invoke(def, args22, kwVals, line22, on2, obj) {
+  invoke(def, args22, kwVals, line22, on2, obj, said = []) {
     if (this.depth >= MAX_DEPTH3 || this.callStack.has(def.node)) return [];
     const sig = (a) => a.map((f3) => `${f3.src}@${f3.steps[0]?.file}:${f3.steps[0]?.line}/${f3.field ?? ""}.${f3.deep ?? ""}/${[...f3.safe].sort().join("+")}/${f3.str ? 1 : 0}${f3.html ? 1 : 0}${f3.upload ? 1 : 0}${f3.doubt ? "?" : ""}`).join(",");
-    const key = `${args22.map(sig).join("|")}#${[...kwVals].map(([k2, v2]) => `${k2}=${sig(v2)}`).join("|")}~${on2 ?? ""}`;
+    const key = `${args22.map(sig).join("|")}#${[...kwVals].map(([k2, v2]) => `${k2}=${sig(v2)}`).join("|")}~${on2 ?? ""}${said.map((x3) => `~${x3.join("=")}`).join("")}`;
     const seen = this.project.memo.get(def.node) ?? /* @__PURE__ */ new Map();
     this.project.memo.set(def.node, seen);
     const hit = seen.get(key);
@@ -115236,16 +115304,26 @@ var Ctx3 = class _Ctx3 {
     const c3 = new _Ctx3(this.project, def.file, def.content, this.depth + 1, new Set(this.callStack).add(def.node));
     c3.cls = on2 ?? def.cls;
     c3.own = def.cls;
+    for (const [k2, word] of said) c3.said.set(k2, [word]);
     const ret = c3.fn(def.node, args22.map((a) => withStep3(a, line22)), new Env(), new Map([...kwVals].map(([k2, v2]) => [k2, withStep3(v2, line22)])));
     seen.set(key, { ret, self: c3.self, thrown: c3.thrown });
     if (c3.thrown.length) this.thrown = merge3(this.thrown, withStep3(c3.thrown, line22));
     if (obj) obj.self = c3.self;
     return ret;
   }
+  /** Parameters a function reads a key by, with the word this call gives them: `pick("name", data)`. */
+  wordsFor(def, skip, args22) {
+    if (args22.some((a) => a.star)) return [];
+    const names32 = (def.node.params ?? []).map((q3) => String(q3.name)), pos = args22.filter((a) => !a.name);
+    return names32.flatMap((name, i) => {
+      const a = (args22.find((x3) => x3.name === name) ?? pos[i - skip])?.value;
+      return i >= skip && a?.type === "Str" && !a.parts?.length && String(a.value).length < 60 && mentions(def.content, `(?:\\[\\s*|\\.get\\(\\s*)${name}\\s*[\\],)]`) ? [[name, String(a.value)]] : [];
+    });
+  }
   /** The object a method ran on now also holds what the method stored in it. */
   keep(name, held, after32, line22, env) {
-    const had = new Set(held.map((f3) => `${f3.src}|${f3.field ?? ""}`));
-    const added = after32.filter((f3) => f3.field !== void 0 && !had.has(`${f3.src}|${f3.field}`));
+    const had = new Set(held.map((f3) => `${f3.src}|${f3.field ?? ""}|${f3.deep ?? ""}`));
+    const added = after32.filter((f3) => f3.field !== void 0 && !had.has(`${f3.src}|${f3.field}|${f3.deep ?? ""}`));
     if (added.length) env.set(name, merge3(env.get(name) ?? [], withStep3(added, line22)));
   }
   /** The project class of the object an expression stands for. */
@@ -115315,7 +115393,7 @@ var Ctx3 = class _Ctx3 {
     for (const [k2, v2] of kw) kwVals.set(k2, this.expr(v2, env));
     const starVals = argNodes.filter((a) => a.star).map((a) => this.expr(a.value, env));
     for (const a of argNodes) if (a.star === 2) {
-      for (const f3 of this.expr(a.value, env)) if (f3.field && f3.field !== "*" && !kw.has(f3.field)) kwVals.set(f3.field, merge3(kwVals.get(f3.field) ?? [], [{ ...f3, field: void 0 }]));
+      for (const f3 of this.expr(a.value, env)) if (f3.field && f3.field !== "*" && !kw.has(f3.field)) kwVals.set(f3.field, merge3(kwVals.get(f3.field) ?? [], [inside2(f3)]));
     }
     const written = text3(func);
     const ct2 = this.project.modules.canonical(written, this.file);
@@ -115328,9 +115406,8 @@ var Ctx3 = class _Ctx3 {
     this.sinks(n, ct2, method, recv, args22, pos, kw, kwVals, env);
     if (recvNode && allArgs.length && /^(?:append|appendleft|extend|insert|add|update|setdefault|put|put_nowait)$/.test(method)) {
       const root = recvNode.type === "Name" ? String(recvNode.id) : "";
-      if (root && /^[a-z_]\w*$/.test(root) && !env.get(root)?.some((f3) => f3.upload) && this.isContainer(root)) {
-        const key = method === "setdefault" && pos[0]?.type === "Str" ? String(pos[0].value) : void 0;
-        const put22 = method === "update" ? merge3(...args22, ...starVals, ...[...kwVals].map(([k2, v2]) => v2.map((f3) => under2(f3, k2)))) : method === "append" && pos[0]?.type === "Tuple" && this.ofTuples(root) ? allArgs : pick22(allArgs, void 0).map((f3) => ({ ...f3, field: key }));
+      if (root && /^[a-z_]\w*$/.test(root) && !env.get(root)?.some((f3) => f3.upload) && (this.isContainer(root) || /^(?:update|setdefault)$/.test(method) && !args22[0]?.some((f3) => f3.field === void 0) && (method === "update" || pos[0]?.type === "Str"))) {
+        const put22 = method === "update" ? merge3(...args22, ...starVals, ...[...kwVals].map(([k2, v2]) => v2.map((f3) => under2(f3, k2)))) : method === "append" && pos[0]?.type === "Tuple" && this.ofTuples(root) ? allArgs : method === "setdefault" ? pos[0]?.type === "Str" ? (args22[1] ?? []).map((f3) => under2(f3, String(pos[0].value))) : pick22(allArgs, void 0) : method === "extend" ? allArgs : inList(allArgs);
         env.set(root, merge3(env.get(root) ?? [], withStep3(put22, this.step(n, `${root}.${method}()`))));
         if (method === "setdefault") return withStep3(allArgs, line22);
       }
@@ -115370,12 +115447,13 @@ var Ctx3 = class _Ctx3 {
     if (recvVal.length && STRING_METHODS2.has(method)) {
       const pasted22 = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : [];
       if (method === "get" || method === "getlist" || method === "pop" || method === "setdefault") {
-        const key = pos[0]?.type === "Str" ? String(pos[0].value) : void 0;
+        const key = pos[0]?.type === "Str" ? String(pos[0].value) : void 0, keys = this.keysOf(pos[0]);
         const type = kw.get("type") ?? (/^get(?:list)?$/.test(method) ? pos[method === "get" ? 2 : 1] : void 0);
         if (type?.type === "Name" && /^(?:int|float|bool|UUID)$/.test(String(type.id))) return [];
-        return withStep3(merge3(pick22(recvVal, key), args22[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
+        return withStep3(merge3(...keys ? keys.map((k2) => pick22(recvVal, k2)) : [some(recvVal)], args22[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
       }
-      if (method === "items") return withStep3(merge3(recvVal.filter((f3) => f3.field === void 0).map((f3) => ({ ...f3, field: "#0" })), pick22(recvVal, void 0).map((f3) => ({ ...f3, field: "#1" }))), line22);
+      if (method === "items") return withStep3(merge3(recvVal.filter((f3) => f3.field === void 0).map((f3) => ({ ...f3, field: "#0" })), some(recvVal).map((f3) => under2(f3, "#1"))), line22);
+      if (method === "values") return withStep3(inList(some(recvVal)), line22);
       if ((method === "model_dump" || method === "dict") && recvVal.some((f3) => f3.model && f3.field === void 0)) return withStep3(recvVal.map((f3) => f3.model && f3.field === void 0 ? { ...f3, field: "*" } : f3), line22);
       if (method === "keys") return withStep3(recvVal.filter((f3) => f3.field === void 0), line22);
       const bare = /^l?strip$/.test(method) && pos[0]?.type === "Str" && String(pos[0].value).includes("/");
@@ -115453,7 +115531,7 @@ var Ctx3 = class _Ctx3 {
       const bound = (!!def.cls || first === "self" && this.taskBound(def)) && (first === "self" || first === "cls") && !(def.node.decorators ?? []).some((d2) => text3(d2) === "staticmethod");
       const obj = { self: [] };
       const room = (def.node.params ?? []).length - (bound ? 1 : 0);
-      const ret = withStep3(this.invoke(def, bound ? [held, ...filled(room)] : filled(room), given, line22, known?.fn ? known.on : void 0, obj), line22);
+      const ret = withStep3(this.invoke(def, bound ? [held, ...filled(room)] : filled(room), given, line22, known?.fn ? known.on : void 0, obj, this.wordsFor(def, bound ? 1 : 0, argNodes)), line22);
       if (bound) {
         const name = recv === "self" || above22 ? "self" : recvNode?.type === "Name" && ofOurs ? String(recvNode.id) : "";
         if (name) this.keep(name, held, obj.self, line22, env);
@@ -126258,8 +126336,8 @@ function phpWho2(lines, at2, contents) {
       inFn = true;
       const check2 = turnsAway2(lines, i, at2) ?? ADMIN2.php.exec(lines.slice(i, at2).join("\n"))?.[0];
       if (check2) return { role: "admin", why: check2 };
-      const some = USER2.php.exec(lines.slice(i, at2).join("\n"));
-      if (some) user ??= { role: "user", why: some[0].replace(/\($/, "") };
+      const some3 = USER2.php.exec(lines.slice(i, at2).join("\n"));
+      if (some3) user ??= { role: "user", why: some3[0].replace(/\($/, "") };
       continue;
     }
     inFn = true;
@@ -126711,9 +126789,9 @@ function common2(sets) {
 
 // ../core/src/scanners/merge-paths.ts
 var MANY_CALLERS2 = 8;
-function mergeSamePath2(issues, inside) {
+function mergeSamePath2(issues, inside5) {
   const groups = /* @__PURE__ */ new Map();
-  for (const [i, k2] of inside) groups.set(k2, [...groups.get(k2) ?? [], i]);
+  for (const [i, k2] of inside5) groups.set(k2, [...groups.get(k2) ?? [], i]);
   const drop = /* @__PURE__ */ new Set();
   const rank3 = { high: 0, medium: 1, low: 2 };
   for (const l3 of groups.values()) {
@@ -127694,9 +127772,9 @@ function htmlPlace2(before) {
   const recent = before.slice(-1500);
   const script = recent.toLowerCase().lastIndexOf("<script");
   if (script >= 0) {
-    const inside = recent.slice(script);
-    if (!/<\/script/i.test(inside) && /^<script\b[^>]*>/i.test(inside)) {
-      const line3 = (inside.split("\n").pop() ?? "").slice(-300);
+    const inside5 = recent.slice(script);
+    if (!/<\/script/i.test(inside5) && /^<script\b[^>]*>/i.test(inside5)) {
+      const line3 = (inside5.split("\n").pop() ?? "").slice(-300);
       return IN_STRING2.test(line3) ? "attribute" : "script";
     }
   }
@@ -127957,8 +128035,9 @@ var put2 = (given, key) => {
 };
 var boxed2 = (v2) => v2.some((f3) => f3.safe.has("scalar")) ? v2.map((f3) => f3.safe.has("scalar") ? { ...f3, safe: new Set([...f3.safe].filter((k2) => k2 !== "scalar")) } : f3) : v2;
 var OUR_KEY2 = "*";
+var KEY_PARAM2 = "$p:";
 function take2(v2, key) {
-  const k2 = key?.toLowerCase();
+  const asked = key?.toLowerCase(), k2 = asked?.startsWith(KEY_PARAM2) ? void 0 : asked;
   const out = [];
   for (const f3 of v2) {
     if (k2 !== void 0 && f3.held?.has(k2)) continue;
@@ -127966,16 +128045,16 @@ function take2(v2, key) {
       const [head, ...rest] = f3.at.split(SEP2);
       if (k2 === void 0 ? !head.startsWith("->") : head === k2 || head === OUR_KEY2 || head === `->${k2}`) out.push({ ...f3, at: rest.length ? rest.join(SEP2) : void 0 });
     } else if (f3.param === void 0 || f3.loose) out.push(f3);
-    else if (k2 === void 0 || (f3.sel?.split(SEP2).length ?? 0) >= 3) out.push({ ...f3, loose: true });
-    else out.push({ ...f3, sel: f3.sel === void 0 ? k2 : f3.sel + SEP2 + k2 });
+    else if (asked === void 0 || (f3.sel?.split(SEP2).length ?? 0) >= 3) out.push({ ...f3, loose: true });
+    else out.push({ ...f3, sel: f3.sel === void 0 ? asked : f3.sel + SEP2 + asked });
   }
   return out;
 }
 var flat3 = (v2) => v2.some((f3) => f3.at !== void 0 || f3.param !== void 0 && !f3.loose) ? v2.filter((f3) => !f3.at?.startsWith("->")).map((f3) => ({ ...f3, at: void 0, loose: f3.param !== void 0 ? true : void 0 })) : v2;
 var namesIn2 = (v2) => v2.filter((f3) => f3.at === void 0).map((f3) => f3.param === void 0 || f3.keys ? f3 : { ...f3, loose: true, keys: f3.loose ? "deep" : true });
-function chosen2(arg, use) {
+function chosen2(arg, use, word) {
   let v2 = arg;
-  for (const k2 of use.sel?.split(SEP2) ?? []) v2 = take2(v2, k2);
+  for (const k2 of use.sel?.split(SEP2) ?? []) v2 = take2(v2, k2.startsWith(KEY_PARAM2) ? word(Number(k2.slice(KEY_PARAM2.length))) : k2);
   if (use.keys) return namesIn2(use.keys === "deep" ? take2(v2, null) : v2);
   return use.loose ? flat3(v2) : v2;
 }
@@ -128922,20 +129001,20 @@ var Ctx4 = class _Ctx4 {
         const outer = this.thrown;
         this.thrown = [];
         const after5 = this.body(n.body, cloneEnv2(env));
-        let inside = this.thrown;
+        let inside5 = this.thrown;
         this.thrown = outer;
         const arms = after5 ? [after5] : [];
         for (const c3 of n.catches ?? []) {
           const start = mergeEnvs2([env, after5 ?? env]);
           const types = (c3.what ?? []).map((t2) => lower4(shortName2(nameOf3(t2)) ?? ""));
           const fits = (f3) => !f3.exc || types.some((t2) => t2 === f3.exc || /^(?:exception|throwable|error)$/.test(t2));
-          const got = inside.filter(fits);
-          inside = inside.filter((f3) => !fits(f3));
+          const got = inside5.filter(fits);
+          inside5 = inside5.filter((f3) => !fits(f3));
           if (typeof c3.variable?.name === "string") start.set(c3.variable.name.toLowerCase(), got.map((f3) => ({ ...f3, exc: void 0 })));
           const e = this.body(c3.body, start);
           if (e) arms.push(e);
         }
-        if (inside.length) this.thrown = merge4(this.thrown, inside);
+        if (inside5.length) this.thrown = merge4(this.thrown, inside5);
         let out = arms.length ? mergeEnvs2(arms) : null;
         if (n.always) out = this.body(n.always, out ?? cloneEnv2(env));
         return out;
@@ -129552,7 +129631,7 @@ var Ctx4 = class _Ctx4 {
           const label = `$${base.name}['${n.offset.value}']`;
           return v2.map((f3) => ({ ...f3, src: label, steps: [this.step(n, label)] }));
         }
-        const part = litKey2(n.offset);
+        const part = this.keyIn(n.offset, env);
         if (part === "full_path" || part === "type") return withStep4(take2(v2, part), this.step(n, `['${part}']`));
         return take2(v2, part);
       }
@@ -129848,6 +129927,13 @@ var Ctx4 = class _Ctx4 {
     return withStep4(flat3(out), this.step(at2, "string"));
   }
   /** `$this->p` → (current class, p); `self::$p` / `Cls::$p` → (class, p). */
+  /** The key an expression names: written here, or a parameter of this function as it was given. */
+  keyIn(n, env) {
+    const lit = litKey2(n);
+    if (lit !== null || n?.kind !== "variable" || typeof n.name !== "string") return lit;
+    const [f3, more] = env?.get(n.name.toLowerCase()) ?? [];
+    return f3 && !more && f3.param !== void 0 && f3.param < 1e3 && f3.at === void 0 && f3.sel === void 0 && !f3.loose && !f3.keys && f3.steps.every((x3) => x3.text === `$${n.name}`) ? KEY_PARAM2 + f3.param : null;
+  }
   fieldOwner(n) {
     if ((n.kind === "propertylookup" || n.kind === "nullsafepropertylookup") && n.what?.kind === "variable" && n.what.name === "this") {
       const prop = nameOf3(n.offset);
@@ -130188,7 +130274,7 @@ var Ctx4 = class _Ctx4 {
     }
     if ((fn2 === "wp_insert_user" || fn2 === "wp_update_user" || fn2 === "wp_insert_post" || fn2 === "wp_update_post") && argNodes[0]) {
       const entries = argNodes[0].kind === "array" && argNodes[0].items?.length && argNodes[0].items.every((i) => i?.kind === "entry" && i.key?.kind === "string") ? argNodes[0].items : null;
-      const whole3 = (entries ? [] : args3[0] ?? []).filter((f3) => f3.src && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f3.src));
+      const whole3 = (entries ? [] : args3[0] ?? []).filter((f3) => f3.src && (f3.at === void 0 || f3.at === "role") && /^\$_(?:POST|GET|REQUEST)$|->(?:get_params|get_json_params|get_body_params|all|input)\(\)$/i.test(f3.src));
       if (whole3.length) this.sink("privesc", whole3, argNodes[0], n, `${label} with the whole request`);
       const target3 = keyOf2(argNodes[0]);
       const roleNode = argNodes[0].kind === "array" ? argNodes[0].items?.find((i) => i?.kind === "entry" && i.key?.kind === "string" && /^(?:role|user_level|wp_capabilities)$/.test(i.key.value))?.value : null;
@@ -130444,9 +130530,10 @@ var Ctx4 = class _Ctx4 {
       }
       return v2;
     };
+    const word = (i) => named || spread >= 0 || !given[i] ? null : this.keyIn(given[i], env ?? void 0);
     for (const use of s.sinks) {
       if ((use.kind === "account" || use.kind === "privesc") && this.guarded) continue;
-      const arg = chosen2(argOf(use.param), use);
+      const arg = chosen2(argOf(use.param), use, word);
       if (!arg.length) continue;
       for (const f3 of arg) {
         if (f3.safe.has(use.kind) || use.safe.has(use.kind)) continue;
@@ -130467,7 +130554,7 @@ var Ctx4 = class _Ctx4 {
       for (const r2 of v2) {
         if (r2.src) out = merge4(out, [{ ...r2, steps: keepSteps2([...r2.steps, callStep]) }]);
         else if (r2.param !== void 0 && argOf(r2.param).length) {
-          const part = chosen2(argOf(r2.param), r2);
+          const part = chosen2(argOf(r2.param), r2, word);
           out = merge4(out, (r2.at === void 0 ? part : r2.at.split(SEP2).reduceRight((v3, k2) => put2(v3, k2), part)).map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...r2.safe, ...f3.safe.has("sqlq") && r2.safe.has("inq") ? ["sql"] : []]), steps: keepSteps2([...f3.steps, callStep]), weak: f3.weak || r2.weak })));
         }
       }
@@ -131167,7 +131254,7 @@ var phpTaintScanner2 = {
     const issues = [];
     const seen = /* @__PURE__ */ new Set();
     const byId = /* @__PURE__ */ new Map();
-    const inside = /* @__PURE__ */ new Map();
+    const inside5 = /* @__PURE__ */ new Map();
     const reach = reachability2(project);
     const judge = roles2("php", contents);
     const places = /* @__PURE__ */ new Map();
@@ -131237,10 +131324,10 @@ var phpTaintScanner2 = {
       const from = f3.steps[0], to2 = f3.steps[f3.steps.length - 1];
       if (from?.file && to2?.file && from.line && to2.line && !(from.file === f3.file && from.line === f3.line) && `${to2.file}:${to2.line}` !== `${f3.file}:${f3.line}`) {
         const built = f3.steps.findLast((s) => s.file && s.line && /^string$|^(?:sprintf|implode|join|vsprintf)\(\)$/.test(s.text)) ?? to2;
-        inside.set(issues[issues.length - 1], `${f3.kind}|${built.file}:${built.line}`);
+        inside5.set(issues[issues.length - 1], `${f3.kind}|${built.file}:${built.line}`);
       }
     }
-    mergeSamePath2(issues, inside);
+    mergeSamePath2(issues, inside5);
     for (const a of auditAccessControl2(project)) {
       if (issues.length >= MAX_FINDINGS6) break;
       const rule = `php-taint-${a.kind}`;
@@ -131991,11 +132078,11 @@ var Runner2 = class {
     if (/^(?:abort|exit|_exit|die)$/.test(name) || /^(?:sys|process|os)\.exit$/.test(`${on2 instanceof Unknown2 ? on2.path : ""}.${name}`)) throw new Thrown2();
     const r2 = method ? this.method(on2, method, args3, kw) : this.builtin(name, args3);
     if (r2 !== NO2) return r2;
-    const inside = this.callbacks(args3);
+    const inside5 = this.callbacks(args3);
     if (on2 instanceof Unknown2 && !on2.dep && typeof args3[0] === "string" && /^(?:get|getlist|get_argument|getAll|param|pop|header|query|getfirst)$/.test(method)) return this.name(`${on2.path}.${args3[0]}`);
     if (on2 instanceof Unknown2 && !args3.length) return this.name(`${on2.path}.${method}`, on2.dep);
     if ([on2, ...args3, ...Object.values(kw)].some((v2) => this.dep(v2)) && JUDGES2.test(name)) throw new Undecided2();
-    return inside ? new Unknown2("", true) : this.unknown("", on2, ...args3, ...Object.values(kw));
+    return inside5 ? new Unknown2("", true) : this.unknown("", on2, ...args3, ...Object.values(kw));
   }
   builtin(name, args3) {
     const [a, b3] = args3;
@@ -132713,8 +132800,8 @@ function holeIn2(world, roots3, target3, kind, text7, slashes = true) {
       const hole = tryAll(`https://${EVIL2}/`, ["/home", `${SITE2}home`, ...named.map((s) => `https://${s}/`)], slashes ? REDIRECTS2 : REDIRECTS2.filter((x3) => !x3.includes("\\")), away(SITE2));
       if (hole) return hole;
     } else {
-      const inside = (v2) => /^(?:127\.|10\.|192\.168\.|172\.16\.|169\.254\.|0\.0\.0\.0$|localhost$|\[::)/.test(host2(v2));
-      const hole = tryAll("http://127.0.0.1/", ["https://example.com/"], INTERNAL2, inside);
+      const inside5 = (v2) => /^(?:127\.|10\.|192\.168\.|172\.16\.|169\.254\.|0\.0\.0\.0$|localhost$|\[::)/.test(host2(v2));
+      const hole = tryAll("http://127.0.0.1/", ["https://example.com/"], INTERNAL2, inside5);
       if (hole) return hole;
     }
     for (const s of named) {
@@ -133684,12 +133771,12 @@ var Modules3 = class {
     if (!m2) this.results.set(def.node, m2 = /* @__PURE__ */ new Map());
     if (m2.has(def.cls)) return m2.get(def.cls);
     m2.set(def.cls, void 0);
-    const inside = new FnScope2(this, def.node, def.file, def.cls, scope ?? def.scope);
+    const inside5 = new FnScope2(this, def.node, def.file, def.cls, scope ?? def.scope);
     const body = def.node.body;
     let e;
-    if (body?.type !== "BlockStatement") e = this.entity(body, def.file, inside, def.cls, 4);
+    if (body?.type !== "BlockStatement") e = this.entity(body, def.file, inside5, def.cls, 4);
     else ownNodes2(body.body, (n) => {
-      if (n.type === "ReturnStatement") e ??= this.entity(n.argument, def.file, inside, def.cls, 4);
+      if (n.type === "ReturnStatement") e ??= this.entity(n.argument, def.file, inside5, def.cls, 4);
     });
     if (e?.t !== "inst" && e?.t !== "obj" && e?.t !== "fn") e = void 0;
     m2.set(def.cls, e);
@@ -134040,7 +134127,13 @@ var TEMP_FILE2 = /^(?:filepath|tempFilePath|buffer|mimetype|destination|path)$/;
 var NAME6 = "#k";
 var HELD2 = "#v";
 var names4 = (v2) => v2.filter((f3) => f3.field === void 0 || f3.field === NAME6);
-var pick3 = (v2, prop) => v2.filter((f3) => !(prop !== void 0 && f3.typed?.has(prop.split(".")[0])) && (f3.field === void 0 || prop === void 0 || f3.field === prop || f3.field.startsWith("#") || f3.field.startsWith(`${prop}.`))).map((f3) => f3.field === void 0 ? f3.typed && prop !== void 0 ? { ...f3, typed: void 0 } : f3 : { ...f3, field: f3.field.includes(".") ? f3.field.slice(f3.field.indexOf(".") + 1) : void 0 });
+var inside3 = (f3) => ({ ...f3, field: f3.field?.includes(".") ? f3.field.slice(f3.field.indexOf(".") + 1) : void 0 });
+var pick3 = (v2, prop) => v2.filter((f3) => !(prop !== void 0 && f3.typed?.has(prop.split(".")[0])) && (f3.field === void 0 || prop === void 0 || f3.field === prop || /^[#*]/.test(f3.field) || f3.field.startsWith(`${prop}.`))).map((f3) => {
+  if (f3.field === void 0) return f3.typed && prop !== void 0 ? { ...f3, typed: void 0 } : f3;
+  const at2 = inside3(f3);
+  return f3.field.startsWith("*.") && prop !== void 0 && at2.field.split(".")[0] === prop ? inside3(at2) : at2;
+});
+var element2 = (v2) => v2.map((f3) => f3.field?.startsWith("#") ? inside3(f3) : f3);
 var under3 = (v2, key) => v2.map((f3) => ({ ...f3, field: f3.field === void 0 ? key : [key, ...f3.field.split(".")].slice(0, 3).join(".") }));
 var withStep5 = (v2, s) => v2.map((f3) => ({ ...f3, steps: f3.steps.length > 12 ? [...f3.steps.slice(0, 4), ...f3.steps.slice(-7), s] : [...f3.steps, s] }));
 var flat4 = (v2) => v2.map((f3) => f3.flat ? f3 : { ...f3, flat: true });
@@ -134265,6 +134358,8 @@ var Ctx5 = class _Ctx4 {
     });
     /** `const ok = NAME.test(x)`: conditions that were given a name. */
     this.conds = /* @__PURE__ */ new Map();
+    /** Names that stand for keys written in the code: `for (const k of ["a", "b"])`, a parameter called with "a". */
+    this.said = /* @__PURE__ */ new Map();
     this.scope = new Map(scope ?? []);
     this.reqNames = new Set(reqNames ?? []);
   }
@@ -134534,6 +134629,11 @@ var Ctx5 = class _Ctx4 {
         const rt = s.await ? text5(s.right) : "";
         const right = rt && (/^(?:req|request)$/.test(rt) || this.reqNames.has(rt)) ? this.fact(`${rt} body`, s) : this.expr(s.right, env);
         const left = s.left;
+        const word = left.type === "VariableDeclaration" ? left.declarations[0]?.id : void 0;
+        if (word?.type === "Identifier") {
+          if (pairs.length && pairs.length <= 12 && pairs.every((p2) => p2?.type === "StringLiteral" && !String(p2.value).includes("."))) this.said.set(String(word.name), pairs.map((p2) => String(p2.value)));
+          else this.said.delete(String(word.name));
+        }
         if (left.type === "VariableDeclaration") for (const d2 of left.declarations ?? []) this.bind(d2.id, right, env, d2);
         else this.assign(left, right, env);
         this.stmt(s.body, env);
@@ -134549,14 +134649,14 @@ var Ctx5 = class _Ctx4 {
         const outer = this.thrown;
         this.thrown = [];
         this.stmt(s.block, through);
-        const inside = merge5(this.thrown, /\bawait\s+next\(\s*\)/.test(this.content.slice(Number(s.start), Number(s.end))) ? this.project.thrown : []);
-        this.thrown = s.handler ? outer : merge5(outer, inside);
+        const inside5 = merge5(this.thrown, /\bawait\s+next\(\s*\)/.test(this.content.slice(Number(s.start), Number(s.end))) ? this.project.thrown : []);
+        this.thrown = s.handler ? outer : merge5(outer, inside5);
         const handler = s.handler?.body;
         if (!handler) env.adopt(through);
         else {
           const caught = Env3.join([before, through], merge5).fork();
           const param = s.handler.param;
-          if (param && inside.length) this.bind(param, inside, caught, param);
+          if (param && inside5.length) this.bind(param, inside5, caught, param);
           this.stmt(handler, caught);
           const outs = [...leaves3(s.block) ? [] : [through], ...leaves3(handler) ? [] : [caught]];
           if (outs.length) env.adopt(Env3.join(outs, merge5));
@@ -134627,6 +134727,8 @@ var Ctx5 = class _Ctx4 {
     if (this.nest >= MAX_NEST2 || this.callStack.has(fn2)) return [];
     const stack = new Set(this.callStack).add(fn2);
     const inner = new _Ctx4(this.project, this.file, this.content, this.calls, this.nest + 1, stack, cls, this.scope, this.reqNames);
+    const own2 = new Set((fn2.params ?? []).map((q3) => String(q3?.name ?? "")));
+    for (const [k2, words] of this.said) if (!own2.has(k2)) inner.said.set(k2, words);
     inner.outer = this.outer;
     inner.pairs = this.pairs;
     inner.begun = new Map(this.begun);
@@ -134635,13 +134737,13 @@ var Ctx5 = class _Ctx4 {
     return out;
   }
   /** One of the project's functions, with these arguments. The same input is analysed once. */
-  invoke(def, args3, ents, line3, on2, reqs = []) {
+  invoke(def, args3, ents, line3, on2, reqs = [], said = []) {
     const node2 = def.node;
     if (this.calls >= MAX_DEPTH5 || this.callStack.has(node2)) return [];
     const content = this.project.contents.get(def.file);
     if (content === void 0) return [];
     const key = [...args3, on2?.value ?? []].map((a) => a.map((f3) => `${f3.src}@${f3.steps[0]?.file}:${f3.steps[0]?.line}/${f3.field ?? ""}/${[...f3.safe].sort().join("+")}/${f3.html ? "h" : ""}${f3.sql ? "q" : ""}${f3.str ? "s" : ""}${f3.doubt ? "?" : ""}`).join(",")).join("|") + // The same helper with another callback is another analysis.
-    ents.map((e) => e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : e?.t === "inst" ? `@${e.cls.file}:${e.cls.name}` : "").join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "");
+    ents.map((e) => e?.t === "fn" ? `#${e.def.file}:${String(e.def.node.start)}` : e?.t === "inst" ? `@${e.cls.file}:${e.cls.name}` : "").join("") + (reqs.length ? `|req ${reqs.join(",")}` : "") + (def.own && def.own !== def.cls ? `|on ${def.cls?.file}:${def.cls?.name}` : "") + said.map((x3) => `|${x3.join("=")}`).join("");
     const known = this.project.memo.get(node2) ?? /* @__PURE__ */ new Map();
     this.project.memo.set(node2, known);
     const hit = known.get(key);
@@ -134659,6 +134761,7 @@ var Ctx5 = class _Ctx4 {
     const c3 = new _Ctx4(this.project, def.file, content, this.calls + 1, 1, stack, def.cls);
     c3.own = def.own ?? def.cls;
     c3.outer = def.scope;
+    for (const [k2, word] of said) c3.said.set(k2, [word]);
     const fields = new Env3();
     for (const f3 of on2?.value ?? []) if (f3.field) {
       const k2 = f3.field.split(".")[0];
@@ -134737,8 +134840,21 @@ var Ctx5 = class _Ctx4 {
       }
     }
   }
+  wordsOf(n) {
+    if (n?.type === "StringLiteral") return String(n.value).includes(".") ? void 0 : [String(n.value)];
+    return n?.type === "Identifier" ? this.said.get(String(n.name)) : void 0;
+  }
+  /** Parameters a function reads a key by, with the word this call gives them: `pick(data, "name")`. */
+  wordsFor(def, args3) {
+    const content = this.project.contents.get(def.file) ?? "";
+    return (def.node.params ?? []).flatMap((q3, i) => {
+      const a = args3[i];
+      return q3?.type === "Identifier" && a?.type === "StringLiteral" && /^[^.]{1,60}$/.test(String(a.value)) && mentions2(content, `\\[\\s*${String(q3.name).replace(/\$/g, "\\$")}\\s*\\]`) ? [[String(q3.name), String(a.value)]] : [];
+    });
+  }
   assign(left, v2, env) {
     if (left.type === "Identifier") {
+      this.said.delete(String(left.name));
       env.set(String(left.name), v2.length ? withStep5(v2, this.step(left, String(left.name))) : []);
       return;
     }
@@ -134768,7 +134884,9 @@ var Ctx5 = class _Ctx4 {
         let kept4 = v2;
         for (let m2 = left; m2.type === "MemberExpression"; m2 = m2.object) {
           const key = !m2.computed && m2.property?.type === "Identifier" ? String(m2.property.name) : m2.property?.type === "StringLiteral" ? String(m2.property.value) : "";
-          kept4 = key && !key.includes(".") ? under3(kept4, key) : pick3(kept4, void 0);
+          const words = key ? [key] : m2.computed ? this.wordsOf(m2.property) : void 0;
+          const record2 = m2.computed && m2.property?.type !== "NumericLiteral" && kept4.some((f3) => f3.field && !f3.field.startsWith("#")) && !this.expr(m2.property, env).length;
+          kept4 = words?.length && !words.some((w2) => w2.includes(".")) ? merge5(...words.map((w2) => under3(kept4, w2))) : record2 ? under3(kept4, "*") : pick3(kept4, void 0);
         }
         env.set(k2, merge5(env.get(k2) ?? [], withStep5(kept4, this.step(left, lt2))));
       }
@@ -134830,7 +134948,10 @@ var Ctx5 = class _Ctx4 {
         if (/^(?:length|size|byteLength)$/.test(prop)) return [];
         if (TEMP_FILE2.test(prop) && obj.some((f3) => UPLOADED2.test(f3.src))) return obj.filter((f3) => !UPLOADED2.test(f3.src));
         if (/^(?:origin|host|hostname|protocol|port)$/.test(prop) && n.object?.type === "NewExpression" && text5(n.object.callee) === "URL") return makeSafe5(pick3(obj, prop), ["xss"]);
-        return pick3(obj, prop || void 0);
+        if (prop) return pick3(obj, prop);
+        const words = this.wordsOf(at2);
+        if (words) return merge5(...words.map((w2) => pick3(obj, w2)));
+        return at2?.type === "NumericLiteral" ? element2(obj) : pick3(obj, void 0);
       }
       case "TemplateLiteral": {
         let fixed = false;
@@ -135059,6 +135180,10 @@ var Ctx5 = class _Ctx4 {
       }
       return [];
     }
+    if (ct2 === "Object.assign" && argNodes[0]?.type === "Identifier" && args3.slice(1).some((a) => a.length)) {
+      const k2 = String(argNodes[0].name);
+      env.set(k2, merge5(env.get(k2) ?? [], withStep5(merge5(...args3.slice(1)), line3)));
+    }
     if (args3[0]?.length) {
       if (ct2 === "Object.keys") return withStep5(pick3(names4(args3[0]), void 0), line3);
       if (ct2 === "Object.values") return withStep5(pick3(args3[0], void 0), line3);
@@ -135147,14 +135272,14 @@ var Ctx5 = class _Ctx4 {
     }
     const isFn5 = (a) => a?.type === "FunctionExpression" || a?.type === "ArrowFunctionExpression";
     if (ent?.t === "fn" && !args3.some((a) => a.length) && argNodes.some(isFn5) && argNodes.some((a) => a?.type === "Identifier" && (REQ_NAME3.test(String(a.name)) || this.reqNames.has(String(a.name)))))
-      return this.invoke(ent.def, args3, argNodes.map((a) => a ? this.entity(a) : void 0), line3);
+      return this.invoke(ent.def, args3, argNodes.map((a) => a ? this.entity(a) : void 0), line3, void 0, [], this.wordsFor(ent.def, argNodes));
     const up = (callee3?.type === "Super" || recvNode?.type === "Super") && this.own ? this.project.modules.above(this.own) : void 0;
     const upper = up && (callee3?.type === "Super" ? this.project.modules.ctorOf(up, this.cls) : ((e) => e?.t === "fn" ? { ...e.def, own: e.def.own ?? e.def.cls, cls: this.cls } : void 0)(this.project.modules.member({ t: "inst", cls: up }, method)));
     const mine = upper ?? (recvNode?.type === "ThisExpression" && ent?.t === "fn" && ent.def.cls ? ent.def : void 0);
     if (mine) {
       const on2 = { value: this.fields(env) }, before = on2.value;
       if (args3.some((a) => a.length) || before.length) {
-        const ret = this.invoke(mine, args3, argNodes.map((a) => a ? this.entity(a) : void 0), line3, on2, this.requestArgs(mine, argNodes));
+        const ret = this.invoke(mine, args3, argNodes.map((a) => a ? this.entity(a) : void 0), line3, on2, this.requestArgs(mine, argNodes), this.wordsFor(mine, argNodes));
         this.store(env, before, on2.value, line3);
         this.asserted(mine, argNodes, env);
         return ret;
@@ -135171,7 +135296,7 @@ var Ctx5 = class _Ctx4 {
     if (args3.some((a) => a.length) || held.length) {
       if (ent?.t === "fn") {
         const on2 = ent.def.cls && recvNode?.type === "Identifier" ? { value: held } : void 0;
-        const ret = this.invoke(ent.def, args3, argNodes.map((a) => a ? this.entity(a) : void 0), line3, on2 ?? (held.length ? { value: held } : void 0), this.requestArgs(ent.def, argNodes));
+        const ret = this.invoke(ent.def, args3, argNodes.map((a) => a ? this.entity(a) : void 0), line3, on2 ?? (held.length ? { value: held } : void 0), this.requestArgs(ent.def, argNodes), this.wordsFor(ent.def, argNodes));
         this.asserted(ent.def, argNodes, env);
         if (on2?.value.length && env.has(String(recvNode.name))) env.set(String(recvNode.name), merge5(env.get(String(recvNode.name)) ?? [], withStep5(on2.value, line3)));
         return ret;
@@ -137290,14 +137415,14 @@ var Modules4 = class {
   }
   /** What a function gives back: declared, or made in its `return` / `yield`. */
   result(fn2, on2, depth) {
-    const inside = { file: fn2.file, fn: fn2, cls: on2 ?? (fn2.cls ? this.files.get(fn2.file)?.classes.get(fn2.cls) : void 0) };
+    const inside5 = { file: fn2.file, fn: fn2, cls: on2 ?? (fn2.cls ? this.files.get(fn2.file)?.classes.get(fn2.cls) : void 0) };
     return this.once(fn2.node, `returns ${on2?.name ?? ""}`, () => {
       const said = this.declared(fn2.node.returns, fn2.file);
       if (said) return said;
       let t2;
       eachStmt2(fn2.node.body, (s) => {
         const v2 = s.type === "Return" ? s.value : s.type === "ExprStmt" && s.value?.type === "Yield" ? s.value.value : void 0;
-        if (v2) t2 ??= this.typeOf(v2, inside, depth + 1);
+        if (v2) t2 ??= this.typeOf(v2, inside5, depth + 1);
       });
       return t2;
     });
@@ -137892,10 +138017,6 @@ function literalLead4(n) {
   return "";
 }
 var after4 = (v2, before, fixed = false) => before === "/" ? v2.map((f3) => f3.noSlash || f3.segment ? makeSafe6([f3], ["redirect"])[0] : f3) : fixed || siteFixed2(before) ? makeSafe6(v2, ["redirect"]) : v2;
-var elements2 = (v2, iter) => {
-  const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text6(iter.func));
-  return keys ? v2.filter((f3) => f3.field === void 0 || f3.field.startsWith("#")) : v2;
-};
 function merge6(...vals) {
   const out = [];
   const seen = /* @__PURE__ */ new Set();
@@ -137909,12 +138030,24 @@ function merge6(...vals) {
   }
   return out;
 }
-var pick4 = (v2, key) => v2.filter((f3) => f3.field === void 0 || key === void 0 || f3.field === key || f3.field === "*" && !key.startsWith("#") || f3.field.startsWith("#") && !key.startsWith("#")).map((f3) => {
+var inside4 = (f3) => {
   if (f3.field === void 0) return f3;
-  const [next, ...rest] = f3.deep !== void 0 && f3.field === key ? f3.deep.split("\0") : [];
+  const [next, ...rest] = f3.deep?.split("\0") ?? [];
   return { ...f3, field: next, deep: rest.length ? rest.join("\0") : void 0 };
+};
+var pick4 = (v2, key) => v2.flatMap((f3) => {
+  if (f3.field === void 0) return [f3];
+  if (key === void 0) return [{ ...f3, field: void 0, deep: void 0 }];
+  if (f3.field === "[]") return key.startsWith("#") ? [inside4(f3)] : pick4([inside4(f3)], key);
+  return f3.field === key || f3.field === "*" && !key.startsWith("#") || f3.field.startsWith("#") && !key.startsWith("#") ? [inside4(f3)] : [];
 });
-var under4 = (f3, key) => ({ ...f3, field: key, deep: f3.field === void 0 || f3.field === "*" || f3.field.startsWith("#") || (f3.deep?.split("\0").length ?? 0) > 2 ? void 0 : [f3.field, ...f3.deep === void 0 ? [] : [f3.deep]].join("\0") });
+var some2 = (v2) => v2.map(inside4);
+var under4 = (f3, key) => ({ ...f3, field: key, deep: f3.field === void 0 || (f3.deep?.split("\0").length ?? 0) > 4 ? void 0 : [f3.field, ...f3.deep === void 0 ? [] : [f3.deep]].join("\0") });
+var inList2 = (v2) => v2.map((f3) => f3.field === void 0 ? f3 : under4(f3, "[]"));
+var elements2 = (v2, iter, whole3 = false) => {
+  const keys = iter?.type === "Name" || iter?.type === "Call" && /\.keys$/.test(text6(iter.func));
+  return v2.flatMap((f3) => f3.field === "[]" ? [inside4(f3)] : keys && f3.field !== void 0 && !f3.field.startsWith("#") ? [] : whole3 ? pick4([f3], void 0) : [f3]);
+};
 var withStep6 = (v2, s) => v2.map((f3) => ({ ...f3, steps: f3.steps.length > 24 ? [...f3.steps.slice(0, 6), ...f3.steps.slice(-15), s] : [...f3.steps, s] }));
 var makeSafe6 = (v2, kinds) => v2.map((f3) => ({ ...f3, safe: /* @__PURE__ */ new Set([...f3.safe, ...kinds]) }));
 var GENERIC4 = /* @__PURE__ */ new Set(["get", "set", "run", "main", "init", "handler", "handle", "render", "load", "save", "find", "create", "update", "delete", "remove", "add", "call", "apply", "exec", "execute", "query", "send", "fetch", "request", "start", "stop", "close", "open", "write", "read", "parse", "post", "put", "patch", "dispatch", "process", "validate", "clean", "__init__", "__call__", "setup", "list", "retrieve", "destroy", "perform_create", "get_queryset", "get_object", "form_valid", "get_context_data", "to_representation", "to_internal_value", "items", "keys", "values", "format", "join", "split", "strip", "replace", "lower", "upper", "encode", "decode", "copy", "pop", "append", "extend"]);
@@ -138117,6 +138250,8 @@ var Ctx6 = class _Ctx4 {
     this.self = [];
     /** The function being analysed, and the expression whose value is being assigned. */
     this.name = "";
+    /** Names that stand for keys written in the code: `for k in ("a", "b")`, a parameter called with "a". */
+    this.said = /* @__PURE__ */ new Map();
     /** Members of a request (`body.kind`) a condition around or above has pinned. */
     this.pinned = /* @__PURE__ */ new Set();
     /** `m = SITE.match(url)`, by the name it was given: `if not m` asks what the match asked. */
@@ -138239,8 +138374,7 @@ var Ctx6 = class _Ctx4 {
       if (!list || list.name || list.star) return false;
       this.bind(names5[0], [], env);
       if (!this.walkPairs(names5[1], list.value, env)) {
-        const v2 = elements2(this.expr(list.value, env), list.value);
-        this.bind(names5[1], /^(?:Tuple|List)$/.test(names5[1].type) ? v2 : pick4(v2, void 0), env);
+        this.bind(names5[1], elements2(this.expr(list.value, env), list.value, !/^(?:Tuple|List)$/.test(names5[1].type)), env);
       }
       return true;
     }
@@ -138253,10 +138387,15 @@ var Ctx6 = class _Ctx4 {
     names5.forEach((e, i) => this.bind(e, merge6(...rows.map((r2) => this.expr(r2.elts[i], env))), env));
     return true;
   }
+  keysOf(n) {
+    if (n?.type === "Str" && !n.parts?.length) return [String(n.value)];
+    return n?.type === "Name" ? this.said.get(String(n.id)) : void 0;
+  }
   bind(t2, v2, env) {
     if (!t2) return;
     switch (t2.type) {
       case "Name":
+        this.said.delete(String(t2.id));
         env.set(String(t2.id), v2.length ? withStep6(v2, this.step(t2, String(t2.id))) : []);
         return;
       case "Tuple":
@@ -138282,12 +138421,16 @@ var Ctx6 = class _Ctx4 {
         if (t2.type === "Subscript") this.expr(t2.index, env);
         if (root.type === "Name" && v2.length) {
           const k2 = String(root.id);
-          let first = t2;
-          while (first.value !== root) first = first.value;
-          const deep = first !== t2 && first.type === "Attribute" && k2 === "self" ? String(first.attr) : void 0;
-          const key = t2.value !== root ? deep : t2.type === "Attribute" ? String(t2.attr) : t2.index?.type === "Str" ? String(t2.index.value) : void 0;
-          const place = key ?? (t2.type === "Subscript" && t2.value === root && !this.expr(t2.index, env).length && this.isDict(k2) ? "*" : void 0);
-          const tagged = place ? v2.map((f3) => under4(f3, place)) : v2;
+          const chain = [];
+          for (let at2 = t2; at2 !== root; at2 = at2.value) chain.unshift(at2);
+          let ways = [[]];
+          for (const at2 of chain) {
+            const idx = at2.index, keys = at2.type === "Attribute" ? [String(at2.attr)] : this.keysOf(idx);
+            if (!keys && idx?.type !== "Num" && this.expr(idx, env).length) break;
+            const next = keys ?? [idx?.type !== "Num" && at2 === chain[0] && this.isDict(k2) ? "*" : "[]"];
+            ways = ways.flatMap((w2) => next.map((q3) => [...w2, q3]));
+          }
+          const tagged = ways.flatMap((w2) => v2.map((f3) => w2.reduceRight((x3, q3) => q3 === "[]" ? inList2([x3])[0] : under4(x3, q3), f3)));
           env.set(k2, merge6(env.get(k2) ?? [], withStep6(tagged, this.step(t2, text6(t2)))));
         }
         return;
@@ -138412,6 +138555,8 @@ var Ctx6 = class _Ctx4 {
         } else if (lists.length > 1 && lists.length === names5.length && !lists.some((a) => a.star) && !names5.some((e) => e.type === "Starred"))
           names5.forEach((e, i) => this.bind(e, elements2(this.expr(lists[i].value, env), lists[i].value), env));
         else this.bind(target3, it2, env);
+        const words = /^(?:Tuple|List|Set)$/.test(over?.type ?? "") ? over.elts : [];
+        if (target3?.type === "Name" && words.length && words.length <= 12 && words.every((w2) => w2.type === "Str" && !w2.parts?.length)) this.said.set(String(target3.id), words.map((w2) => String(w2.value)));
         this.block(s.body ?? [], env);
         this.block(s.orelse ?? [], env);
         return;
@@ -138423,7 +138568,7 @@ var Ctx6 = class _Ctx4 {
         const outer = this.thrown;
         this.thrown = [];
         this.block(body, through);
-        let inside = this.thrown;
+        let inside5 = this.thrown;
         this.thrown = outer;
         const outs = leaves4(body) ? [] : [through];
         const at2 = Env3.join([before, through], merge6);
@@ -138431,13 +138576,13 @@ var Ctx6 = class _Ctx4 {
           const e = at2.fork();
           const types = h3.etype ? text6(h3.etype).replace(/[()\s]/g, "").split(",").map((t2) => t2.split(".").pop()) : [];
           const fits = (f3) => !types.length || !f3.exc || types.some((t2) => t2 === f3.exc || /^(?:Base)?Exception$/.test(t2));
-          const got = inside.filter(fits);
-          inside = inside.filter((f3) => !fits(f3));
+          const got = inside5.filter(fits);
+          inside5 = inside5.filter((f3) => !fits(f3));
           if (h3.name) e.set(String(h3.name), got.map((f3) => ({ ...f3, exc: void 0 })));
           this.block(h3.body ?? [], e);
           if (!leaves4(h3.body ?? [])) outs.push(e);
         }
-        if (inside.length) this.thrown = merge6(this.thrown, inside);
+        if (inside5.length) this.thrown = merge6(this.thrown, inside5);
         env.adopt(outs.length ? Env3.join(outs, merge6) : at2);
         this.block(s.final ?? [], env);
         return;
@@ -138582,7 +138727,10 @@ var Ctx6 = class _Ctx4 {
         const idx = n.index;
         this.expr(idx, env);
         const obj = this.keyed(this.expr(n.value, env), idx);
-        return pick4(obj, idx?.type === "Str" ? String(idx.value) : idx?.type === "Num" && /^\d+$/.test(String(idx.value)) && obj.some((f3) => f3.field?.startsWith("#")) ? `#${idx.value}` : void 0);
+        if (idx?.type === "Slice") return obj;
+        if (idx?.type === "Num" && /^\d+$/.test(String(idx.value)) && obj.some((f3) => f3.field?.startsWith("#"))) return pick4(obj, `#${idx.value}`);
+        const keys = this.keysOf(idx);
+        return keys ? merge6(...keys.map((k2) => pick4(obj, k2))) : some2(obj);
       }
       case "Str": {
         const parts = n.parts ?? [];
@@ -138651,10 +138799,10 @@ var Ctx6 = class _Ctx4 {
       }
       // A tuple keeps its positions (`return where, params` → `where, params = f()`); lists and sets mix.
       case "Tuple":
-        return merge6(...(n.elts ?? []).map((e, i) => pick4(this.expr(e, env), void 0).map((f3) => ({ ...f3, field: `#${i}` }))));
+        return merge6(...(n.elts ?? []).map((e, i) => this.expr(e, env).map((f3) => under4(f3, `#${i}`))));
       case "List":
       case "Set":
-        return merge6(...(n.elts ?? []).map((e) => pick4(this.expr(e, env), void 0)));
+        return merge6(...(n.elts ?? []).map((e) => e.type === "Starred" ? this.expr(e, env) : inList2(this.expr(e, env))));
       case "Dict": {
         const out = [];
         const keys = n.keys ?? [];
@@ -138673,8 +138821,8 @@ var Ctx6 = class _Ctx4 {
         const inner = env.fork(), before = this.pinned;
         this.pinned = new Set(before);
         for (const g2 of n.gens ?? []) {
-          const each = elements2(this.expr(g2.iter, inner), g2.iter);
-          if (!this.walkPairs(g2.target, g2.iter, inner)) this.bind(g2.target, /^(?:Tuple|List)$/.test(g2.target.type) || each.some((f3) => f3.field?.startsWith("#")) ? each : pick4(each, void 0), inner);
+          const from = this.expr(g2.iter, inner);
+          if (!this.walkPairs(g2.target, g2.iter, inner)) this.bind(g2.target, elements2(from, g2.iter, !/^(?:Tuple|List)$/.test(g2.target.type) && !from.some((f3) => f3.field?.startsWith("#"))), inner);
           for (const c3 of g2.ifs ?? []) {
             this.expr(c3, inner);
             this.narrow(inner, this.pins(c3, env).yes);
@@ -138682,7 +138830,7 @@ var Ctx6 = class _Ctx4 {
         }
         const elt = this.expr(n.elt, inner), val = n.value ? this.expr(n.value, inner) : [];
         this.pinned = before;
-        return n.type === "DictComp" && !elt.length ? val.map((f3) => ({ ...f3, field: "*" })) : merge6(elt, val);
+        return n.type === "DictComp" ? merge6(elt, elt.length ? val : val.map((f3) => under4(f3, "*"))) : inList2(elt);
       }
       case "Lambda":
         return [];
@@ -138700,10 +138848,10 @@ var Ctx6 = class _Ctx4 {
   }
   /** One of the project's functions with these arguments; the same input is analysed once.
    * `obj` is told what the object holds afterwards. */
-  invoke(def, args3, kwVals, line3, on2, obj) {
+  invoke(def, args3, kwVals, line3, on2, obj, said = []) {
     if (this.depth >= MAX_DEPTH6 || this.callStack.has(def.node)) return [];
     const sig = (a) => a.map((f3) => `${f3.src}@${f3.steps[0]?.file}:${f3.steps[0]?.line}/${f3.field ?? ""}.${f3.deep ?? ""}/${[...f3.safe].sort().join("+")}/${f3.str ? 1 : 0}${f3.html ? 1 : 0}${f3.upload ? 1 : 0}${f3.doubt ? "?" : ""}`).join(",");
-    const key = `${args3.map(sig).join("|")}#${[...kwVals].map(([k2, v2]) => `${k2}=${sig(v2)}`).join("|")}~${on2 ?? ""}`;
+    const key = `${args3.map(sig).join("|")}#${[...kwVals].map(([k2, v2]) => `${k2}=${sig(v2)}`).join("|")}~${on2 ?? ""}${said.map((x3) => `~${x3.join("=")}`).join("")}`;
     const seen = this.project.memo.get(def.node) ?? /* @__PURE__ */ new Map();
     this.project.memo.set(def.node, seen);
     const hit = seen.get(key);
@@ -138716,16 +138864,26 @@ var Ctx6 = class _Ctx4 {
     const c3 = new _Ctx4(this.project, def.file, def.content, this.depth + 1, new Set(this.callStack).add(def.node));
     c3.cls = on2 ?? def.cls;
     c3.own = def.cls;
+    for (const [k2, word] of said) c3.said.set(k2, [word]);
     const ret = c3.fn(def.node, args3.map((a) => withStep6(a, line3)), new Env3(), new Map([...kwVals].map(([k2, v2]) => [k2, withStep6(v2, line3)])));
     seen.set(key, { ret, self: c3.self, thrown: c3.thrown });
     if (c3.thrown.length) this.thrown = merge6(this.thrown, withStep6(c3.thrown, line3));
     if (obj) obj.self = c3.self;
     return ret;
   }
+  /** Parameters a function reads a key by, with the word this call gives them: `pick("name", data)`. */
+  wordsFor(def, skip, args3) {
+    if (args3.some((a) => a.star)) return [];
+    const names5 = (def.node.params ?? []).map((q3) => String(q3.name)), pos = args3.filter((a) => !a.name);
+    return names5.flatMap((name, i) => {
+      const a = (args3.find((x3) => x3.name === name) ?? pos[i - skip])?.value;
+      return i >= skip && a?.type === "Str" && !a.parts?.length && String(a.value).length < 60 && mentions2(def.content, `(?:\\[\\s*|\\.get\\(\\s*)${name}\\s*[\\],)]`) ? [[name, String(a.value)]] : [];
+    });
+  }
   /** The object a method ran on now also holds what the method stored in it. */
   keep(name, held, after5, line3, env) {
-    const had = new Set(held.map((f3) => `${f3.src}|${f3.field ?? ""}`));
-    const added = after5.filter((f3) => f3.field !== void 0 && !had.has(`${f3.src}|${f3.field}`));
+    const had = new Set(held.map((f3) => `${f3.src}|${f3.field ?? ""}|${f3.deep ?? ""}`));
+    const added = after5.filter((f3) => f3.field !== void 0 && !had.has(`${f3.src}|${f3.field}|${f3.deep ?? ""}`));
     if (added.length) env.set(name, merge6(env.get(name) ?? [], withStep6(added, line3)));
   }
   /** The project class of the object an expression stands for. */
@@ -138795,7 +138953,7 @@ var Ctx6 = class _Ctx4 {
     for (const [k2, v2] of kw) kwVals.set(k2, this.expr(v2, env));
     const starVals = argNodes.filter((a) => a.star).map((a) => this.expr(a.value, env));
     for (const a of argNodes) if (a.star === 2) {
-      for (const f3 of this.expr(a.value, env)) if (f3.field && f3.field !== "*" && !kw.has(f3.field)) kwVals.set(f3.field, merge6(kwVals.get(f3.field) ?? [], [{ ...f3, field: void 0 }]));
+      for (const f3 of this.expr(a.value, env)) if (f3.field && f3.field !== "*" && !kw.has(f3.field)) kwVals.set(f3.field, merge6(kwVals.get(f3.field) ?? [], [inside4(f3)]));
     }
     const written = text6(func);
     const ct2 = this.project.modules.canonical(written, this.file);
@@ -138808,9 +138966,8 @@ var Ctx6 = class _Ctx4 {
     this.sinks(n, ct2, method, recv, args3, pos, kw, kwVals, env);
     if (recvNode && allArgs.length && /^(?:append|appendleft|extend|insert|add|update|setdefault|put|put_nowait)$/.test(method)) {
       const root = recvNode.type === "Name" ? String(recvNode.id) : "";
-      if (root && /^[a-z_]\w*$/.test(root) && !env.get(root)?.some((f3) => f3.upload) && this.isContainer(root)) {
-        const key = method === "setdefault" && pos[0]?.type === "Str" ? String(pos[0].value) : void 0;
-        const put3 = method === "update" ? merge6(...args3, ...starVals, ...[...kwVals].map(([k2, v2]) => v2.map((f3) => under4(f3, k2)))) : method === "append" && pos[0]?.type === "Tuple" && this.ofTuples(root) ? allArgs : pick4(allArgs, void 0).map((f3) => ({ ...f3, field: key }));
+      if (root && /^[a-z_]\w*$/.test(root) && !env.get(root)?.some((f3) => f3.upload) && (this.isContainer(root) || /^(?:update|setdefault)$/.test(method) && !args3[0]?.some((f3) => f3.field === void 0) && (method === "update" || pos[0]?.type === "Str"))) {
+        const put3 = method === "update" ? merge6(...args3, ...starVals, ...[...kwVals].map(([k2, v2]) => v2.map((f3) => under4(f3, k2)))) : method === "append" && pos[0]?.type === "Tuple" && this.ofTuples(root) ? allArgs : method === "setdefault" ? pos[0]?.type === "Str" ? (args3[1] ?? []).map((f3) => under4(f3, String(pos[0].value))) : pick4(allArgs, void 0) : method === "extend" ? allArgs : inList2(allArgs);
         env.set(root, merge6(env.get(root) ?? [], withStep6(put3, this.step(n, `${root}.${method}()`))));
         if (method === "setdefault") return withStep6(allArgs, line3);
       }
@@ -138850,12 +139007,13 @@ var Ctx6 = class _Ctx4 {
     if (recvVal.length && STRING_METHODS4.has(method)) {
       const pasted3 = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : [];
       if (method === "get" || method === "getlist" || method === "pop" || method === "setdefault") {
-        const key = pos[0]?.type === "Str" ? String(pos[0].value) : void 0;
+        const key = pos[0]?.type === "Str" ? String(pos[0].value) : void 0, keys = this.keysOf(pos[0]);
         const type = kw.get("type") ?? (/^get(?:list)?$/.test(method) ? pos[method === "get" ? 2 : 1] : void 0);
         if (type?.type === "Name" && /^(?:int|float|bool|UUID)$/.test(String(type.id))) return [];
-        return withStep6(merge6(pick4(recvVal, key), args3[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
+        return withStep6(merge6(...keys ? keys.map((k2) => pick4(recvVal, k2)) : [some2(recvVal)], args3[1] ?? []), this.step(n, `${recv.length > 30 ? "" : recv}.${method}(${key ? `'${key}'` : ""})`));
       }
-      if (method === "items") return withStep6(merge6(recvVal.filter((f3) => f3.field === void 0).map((f3) => ({ ...f3, field: "#0" })), pick4(recvVal, void 0).map((f3) => ({ ...f3, field: "#1" }))), line3);
+      if (method === "items") return withStep6(merge6(recvVal.filter((f3) => f3.field === void 0).map((f3) => ({ ...f3, field: "#0" })), some2(recvVal).map((f3) => under4(f3, "#1"))), line3);
+      if (method === "values") return withStep6(inList2(some2(recvVal)), line3);
       if ((method === "model_dump" || method === "dict") && recvVal.some((f3) => f3.model && f3.field === void 0)) return withStep6(recvVal.map((f3) => f3.model && f3.field === void 0 ? { ...f3, field: "*" } : f3), line3);
       if (method === "keys") return withStep6(recvVal.filter((f3) => f3.field === void 0), line3);
       const bare = /^l?strip$/.test(method) && pos[0]?.type === "Str" && String(pos[0].value).includes("/");
@@ -138933,7 +139091,7 @@ var Ctx6 = class _Ctx4 {
       const bound = (!!def.cls || first === "self" && this.taskBound(def)) && (first === "self" || first === "cls") && !(def.node.decorators ?? []).some((d2) => text6(d2) === "staticmethod");
       const obj = { self: [] };
       const room = (def.node.params ?? []).length - (bound ? 1 : 0);
-      const ret = withStep6(this.invoke(def, bound ? [held, ...filled(room)] : filled(room), given, line3, known?.fn ? known.on : void 0, obj), line3);
+      const ret = withStep6(this.invoke(def, bound ? [held, ...filled(room)] : filled(room), given, line3, known?.fn ? known.on : void 0, obj, this.wordsFor(def, bound ? 1 : 0, argNodes)), line3);
       if (bound) {
         const name = recv === "self" || above3 ? "self" : recvNode?.type === "Name" && ofOurs ? String(recvNode.id) : "";
         if (name) this.keep(name, held, obj.self, line3, env);
