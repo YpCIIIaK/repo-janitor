@@ -141,7 +141,7 @@ export const phpTaintScanner: Scanner = {
       // Commands typed by whoever runs the server.
       if (/(?:^|\/)cli\/|\.cli\.php$/i.test(f.steps[0]?.file ?? f.file)) confidence = "low"
       // The installer runs once, before the application exists, and asks its operator for these very values.
-      if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f.file) || f.kind === "xss" && /(?:^|\/)(?:install|installer|setup)\.php$/i.test(f.file)) confidence = "low"
+      if (/(?:^|\/)(?:(?:\w+[_-])?install|installer|installation|setup)\//i.test(f.file) || /(?:^|\/)Install(?:er|ation)?Controller\.php$/.test(f.file) || f.kind === "xss" && /(?:^|\/)(?:install|installer|setup)\.php$/i.test(f.file)) confidence = "low"
       // Request values packed into a query string behind a fixed URL (http_build_query) choose
       // parameters, not where the browser goes: 2 of 2 reviewed "open redirects".
       if (f.kind === "redirect" && f.steps.some((s) => /http_build_query/.test(s.text))) confidence = "low"

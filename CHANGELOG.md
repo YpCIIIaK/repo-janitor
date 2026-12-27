@@ -19,6 +19,7 @@ Notable changes. Format follows [Keep a Changelog](https://keepachangelog.com/en
 - Deep engines follow checks a value passed on the way: the project's own validators, patterns kept in constants or other files, Laravel and Symfony form rules, upload type rules, same-host helpers, `event.origin`.
 - Deep engines keep the fields of an object apart in more places: records in dicts and lists, nested writes, loops, tuples (Python), records under a computed key (JavaScript), helpers that read a key given by the call (PHP, Python, JavaScript).
 - Deep engines read checks a project writes itself: a helper that gives the path back only from its own folder, a decorator, a loop over what is allowed, known field names, names quoted for SQL by hand, Joi schemas on a route, `regex:` rules that fix the site (Laravel). Python: functions that come by `import *`.
+- Deep engines find a check for an administrator in other files: on the route that names the handler, where a router is mounted, in a parent class, in the page included at the top, and `requireAdmin()` inside the handler. A folder or an address called `admin` is not a check, and one open way in is enough to leave a finding as it was.
 - Benchmark corpus: 10,000 distinct projects (10,007 pinned records), fully rescanned on the current scanners.
 - Calibration: fewer false positives in `commented-code` and `insecure-sql-interpolated`.
 

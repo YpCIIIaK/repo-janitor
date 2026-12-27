@@ -2,13 +2,16 @@
  * Who is at the start of a path: anyone, a user who logged in, an administrator, or the owner of the machine.
  *
  * An administrator who types a folder, an address or a query into a form that asks for exactly that uses a
- * feature. The same administrator's `id` pasted behind a base folder is still a bug. So two questions are asked:
- * who can send the value (`whoStarts`), and whether the value is the whole path, address or query (`isWhole`).
+ * feature. The same administrator's `id` pasted behind a base folder is still a bug: projects do publish and fix
+ * those. So two questions are asked: who can send the value (`whoStarts`), and whether the value is the whole path,
+ * address or query (`isWhole`).
  *
  * Read from the text around each step of the path: the route and what stands in front of its handler, the
  * decorators and attributes of the function, a check above the line that ends the request. Not finding a role
  * means "unknown" and changes nothing.
  */
+import { jsAcross, phpPage, phpParents, pyIncluded, pyParents, type Contents } from "./roles-across"
+
 export type Lang = "js" | "py" | "php"
 export type Role = "admin" | "user"
 export interface Who { role: Role; why: string }
@@ -32,10 +35,15 @@ const ADMIN: Record<Lang, RegExp> = {
     String.raw`\broles?_(?:required|accepted)\(\s*\[?\s*['"](?:super_?)?admin`,
     String.raw`\buser_passes_test\([^\n]*(?:is_superuser|is_staff|is_admin)`,
     String.raw`@(?:commands\.|\w+\.)?is_owner\(`,
+    String.raw`\b(?:require|check|has|auth)\w*\([^\n)]*\b(?:roles?|perms?|permissions?|scopes?)\s*=\s*\[?\s*(?:\w*ROLE_(?:SUPER_?)?ADMIN\b|['"](?:super_?)?admin(?:istrator)?['"])`,
   ].join("|")),
   php: new RegExp([
     String.raw`\b(?:IsGranted|is_granted|denyAccessUnlessGranted|Security)\([^\n]{0,30}ROLE_(?:SUPER_?)?ADMIN`,
     String.raw`(?:middleware|->can|authorize)\([^\n]{0,60}['"](?:(?:role|can|permission|auth|ability)\s*:\s*)?(?:is_?)?(?:super[_-]?)?admin(?:istrator)?s?\b`,
+    // Laravel's array form of a group, a middleware class, a route registered for administrators.
+    String.raw`['"]middleware['"]\s*=>\s*\[?[^\n\]]{0,60}['"](?:(?:role|can|permission|auth|ability)\s*:\s*)?(?:is_?)?(?:super[_-]?)?admin(?:istrator)?s?['"]`,
+    String.raw`\b(?:\w*(?:Is|Require|Ensure|Check|Verify|Only)\w{0,14}Admin\w*|(?:Super)?Admin(?:Auth\w*|Only|Middleware))::class`,
+    String.raw`->register(?:Super)?AdminRoute\w*\(`,
   ].join("|"), "i"),
 }
 const USER: Record<Lang, RegExp> = {
@@ -50,6 +58,28 @@ const ENDS = /\b(?:return|throw|raise|abort|exit|die|redirect|show_404|show_erro
 
 const indentOf = (l: string) => /^\s*/.exec(l)![0].replace(/\t/g, "    ").length
 const blank = (l: string) => !l.trim()
+
+/** `requireAdmin()`: what it is called says that it lets nobody else through. */
+const INSISTS = /(?<![\w$])(?:require|ensure|assert|enforce|deny_?(?:unless|if_?not))_?\w{0,12}(?:[aA]dmin|[sS]uper_?[uU]ser)\w*\(/
+/**
+ * `await requireAdmin(req)` as a statement, or an answer that is looked at: `if (denied = requireAdmin()) return
+ * denied`, `const gate = await requireAdmin(); if (!gate.ok) return`. An answer nobody reads proves nothing.
+ */
+function insists(lines: string[], from: number, to: number): string | undefined {
+  for (let i = Math.max(0, from); i < to; i++) {
+    const l = lines[i]!, m = INSISTS.exec(l)
+    if (!m || /^\s*(?:\/\/|#|\*)/.test(l) || /\b(?:function|def)\s*&?\s*$/.test(l.slice(0, m.index)) || /&&|\band\b|\|\||\bor\b/.test(l)) continue
+    // Only what every request passes: not a line inside another condition.
+    if (lines.slice(i + 1, to + 1).some((x) => x.trim() && indentOf(x) < indentOf(l))) continue
+    const before = l.slice(0, m.index), end = lines.slice(i, Math.min(to, i + 5)).join("\n")
+    if (/^\s*(?:await\s+|yield\s+)?(?:(?:\$|this|self|\w)+(?:->|\.|::))*$/.test(before)) return l.trim().slice(0, 80)
+    if (/^\s*if\b/.test(before) ? ENDS.test(end.slice(m.index + m[0].length)) : false) return l.trim().slice(0, 80)
+    const name = /(?:const|let|var|^)\s*(\$?\w+|\{[^}]*\})\s*(?::[^=]+)?=\s*(?:await\s+)?(?:(?:\$|this|self|\w)+(?:->|\.|::))*$/.exec(before)?.[1]
+    const read = name && (name.startsWith("{") ? name.match(/\w+/g) ?? [] : [name])
+    if (read && read.some((n) => new RegExp(`\\bif\\s*\\(?[^\\n]*(?<!\\w)${n.replace("$", "\\$")}\\b[^\\n]*(?:\\n[^\\n]*){0,2}`).test(end) && ENDS.test(end.slice(l.length)))) return l.trim().slice(0, 80)
+  }
+  return undefined
+}
 
 /** `if (!user.isAdmin) return …` between two lines. */
 function turnsAway(lines: string[], from: number, to: number): string | undefined {
@@ -66,7 +96,13 @@ function turnsAway(lines: string[], from: number, to: number): string | undefine
 const ROUTE = /\.\s*(?:get|post|put|patch|delete|all|route)\s*\(|\b\w*[pP]rocedure\b|^\s*export\s+(?:default\s+)?(?:async\s+)?(?:function|const)\b|@(?:Get|Post|Put|Patch|Delete|All)\(/
 const JS_FN = /\bfunction\b|=>\s*\{?\s*$|^\s*(?:(?:public|private|protected|static|async)\s+)*[\w$]+\s*\([^;]*\)\s*(?::[^{;]+)?\{\s*$/
 
-function jsWho(lines: string[], at: number): Who | undefined {
+function jsWho(lines: string[], at: number, contents: Contents, file: string): Who | undefined {
+  const own = jsHere(lines, at)
+  if (own?.role === "admin") return own
+  const why = jsAcross(contents, file, lines, at, (text) => ADMIN.js.exec(text.replace(/\/\/[^\n]*/g, ""))?.[0])
+  return why ? { role: "admin", why } : own
+}
+function jsHere(lines: string[], at: number): Who | undefined {
   const own = indentOf(lines[at] ?? "")
   let from = at
   for (let i = at, seen = own; i >= 0 && at - i < 500; i--) {
@@ -82,12 +118,12 @@ function jsWho(lines: string[], at: number): Who | undefined {
     const text = head.join("\n").replace(/(?:=>|\bfunction\b)[^]*$/, "").replace(/\/\/[^\n]*/g, "")
     const m = ADMIN.js.exec(text)
     if (m) return { role: "admin", why: m[0] }
-    const check = turnsAway(lines, i, at)
+    const check = turnsAway(lines, i, at) ?? insists(lines, i + 1, at)
     if (check) return { role: "admin", why: check }
     if (USER.js.test(text)) return { role: "user", why: USER.js.exec(text)![0] }
     if (!seen) break
   }
-  const check = turnsAway(lines, from, at)
+  const check = turnsAway(lines, from, at) ?? insists(lines, from + 1, at)
   if (check) return { role: "admin", why: check }
   // `router.use(auth, requireAdmin)` above; with a path it covers only that path.
   for (let i = 0; i < at; i++) {
@@ -105,7 +141,7 @@ function jsWho(lines: string[], at: number): Who | undefined {
   return undefined
 }
 
-function pyWho(lines: string[], at: number): Who | undefined {
+function pyWho(lines: string[], at: number, contents: Contents, file: string): Who | undefined {
   let seen = indentOf(lines[at] ?? "") + (/^\s*(?:async\s+)?def\b/.test(lines[at] ?? "") ? 1 : 0), user: Who | undefined
   // The value may be a parameter: its line stands inside the signature.
   for (let i = at; i >= 0 && at - i < 500; i--) {
@@ -125,31 +161,34 @@ function pyWho(lines: string[], at: number): Who | undefined {
     const text = deco.join("\n"), hit = ADMIN.py.exec(text)
     if (hit) return { role: "admin", why: hit[0] }
     if (def) {
-      const check = turnsAway(lines, body, at)
+      const check = turnsAway(lines, body, at) ?? insists(lines, body + 1, at)
       if (check) return { role: "admin", why: check }
       const call = lines.slice(body, at).find((x) => /^\s*(?:await\s+)?[\w.]*(?:require|ensure|assert|verify|check)_\w*admin\w*\(/.test(x))
       if (call) return { role: "admin", why: call.trim().slice(0, 80) }
     }
+    const parent = cls ? pyParents(contents, file, l, (t) => ADMIN.py.exec(t)?.[0]) : undefined
+    if (parent) return { role: "admin", why: parent }
     if (USER.py.test(text)) user ??= { role: "user", why: USER.py.exec(text)![0] }
     if (!seen) break
   }
   // `router = APIRouter(dependencies=[Depends(require_admin)])`
   const router = /\bAPIRouter\((?:[^()]|\([^()]*\))*\)/.exec(lines.slice(0, at).join("\n"))
-  const hit = router && ADMIN.py.exec(router[0])
-  return hit ? { role: "admin", why: hit[0] } : user
+  const why = (router && ADMIN.py.exec(router[0]))?.[0] ?? pyIncluded(contents, file, (t) => ADMIN.py.exec(t)?.[0])
+  return why ? { role: "admin", why } : user
 }
 
 /** Routes files: is every mention of the controller inside a group for administrators? */
-function behindAdminRoutes(contents: ReadonlyMap<string, string>, controller: string): string | undefined {
+function behindAdminRoutes(contents: Contents, controller: string, method: string | undefined): string | undefined {
   let found: string | undefined
   for (const [file, content] of contents) {
-    if (!/(?:^|\/)routes\/.*\.php$/.test(file) || !content.includes(controller)) continue
+    if (!/(?:^|\/)routes?(?:\/.*)?\.php$/i.test(file) || !content.includes(controller)) continue
     const groups: (string | undefined)[] = []
     let stmt = ""
     for (const l of content.split("\n")) {
       stmt += `${l}\n`
       const own = ADMIN.php.exec(stmt)?.[0]
-      if (new RegExp(`\\b${controller}(?:::class|@)`).test(l) && !/^\s*(?:use|\/\/|\*)/.test(l)) {
+      const other = method && new RegExp(`\\b${controller}(?:::class\\s*,\\s*['"]|@|\\(\\)\\)?->)(\\w+)`).exec(l)?.[1]
+      if (new RegExp(`\\b${controller}(?:::class|@|\\(\\))`).test(l) && (!other || other === method) && !/^\s*(?:use|\/\/|\*)/.test(l)) {
         const by = groups.find(Boolean) ?? own
         if (!by) return undefined
         found = by
@@ -162,14 +201,14 @@ function behindAdminRoutes(contents: ReadonlyMap<string, string>, controller: st
   return found
 }
 
-function phpWho(lines: string[], at: number, contents: ReadonlyMap<string, string>): Who | undefined {
+function phpWho(lines: string[], at: number, contents: Contents, file: string): Who | undefined {
   const above = (i: number) => {
     const out: string[] = []
     for (let k = i - 1; k >= 0 && i - k < 40 && /^\s*(?:#\[|\/?\*|@|\)|\]|['"\w]+\s*[:=(]|'|")/.test(lines[k]!); k--) out.unshift(lines[k]!)
     return out.join("\n")
   }
   const FN = /\bfunction\b\s*&?\s*\w+\s*\(/
-  let seen = indentOf(lines[at] ?? "") + 1, inFn = false, user: Who | undefined
+  let seen = indentOf(lines[at] ?? "") + 1, inFn = false, method: string | undefined, user: Who | undefined
   for (let i = at; i >= 0; i--) {
     const l = lines[i]!
     if (blank(l) || indentOf(l) >= seen) continue
@@ -181,7 +220,8 @@ function phpWho(lines: string[], at: number, contents: ReadonlyMap<string, strin
     if (USER.php.test(above(i))) user ??= { role: "user", why: USER.php.exec(above(i))![0] }
     if (fn) {
       inFn = true
-      const check = turnsAway(lines, i, at) ?? ADMIN.php.exec(lines.slice(i, at).join("\n"))?.[0]
+      method = /\bfunction\b\s*&?\s*(\w+)/.exec(l)![1]
+      const check = turnsAway(lines, i, at) ?? insists(lines, i + 1, at) ?? ADMIN.php.exec(lines.slice(i, at).join("\n"))?.[0]
       if (check) return { role: "admin", why: check }
       const some = USER.php.exec(lines.slice(i, at).join("\n"))
       if (some) user ??= { role: "user", why: some[0].replace(/\($/, "") }
@@ -197,11 +237,12 @@ function phpWho(lines: string[], at: number, contents: ReadonlyMap<string, strin
       const check = turnsAway(lines, ctor, stop) ?? (line && ADMIN.php.exec(line)![0])
       if (check) return { role: "admin", why: check }
     }
-    const routed = /Controller$/.test(cls![1]!) ? behindAdminRoutes(contents, cls![1]!) : undefined
+    const routed = (/Controller$/.test(cls![1]!) ? behindAdminRoutes(contents, cls![1]!, method) : undefined)
+      ?? phpParents(contents, lines, i, turnsAway, (t) => ADMIN.php.exec(t)?.[0])
     return routed ? { role: "admin", why: routed } : user
   }
   // A page of its own: the check stands at the top of the file.
-  if (!inFn) { const check = turnsAway(lines, 0, at); if (check) return { role: "admin", why: check } }
+  if (!inFn) { const check = turnsAway(lines, 0, at) ?? phpPage(contents, file, at, turnsAway); if (check) return { role: "admin", why: check } }
   return user
 }
 
@@ -217,7 +258,7 @@ function whoStarts(lang: Lang, contents: ReadonlyMap<string, string>, linesOf: L
     seen.add(key)
     const lines = linesOf(s.file)
     if (s.line > lines.length) continue
-    const who = lang === "js" ? jsWho(lines, s.line - 1) : lang === "py" ? pyWho(lines, s.line - 1) : phpWho(lines, s.line - 1, contents)
+    const who = lang === "js" ? jsWho(lines, s.line - 1, contents, s.file) : lang === "py" ? pyWho(lines, s.line - 1, contents, s.file) : phpWho(lines, s.line - 1, contents, s.file)
     if (who?.role === "admin") return who
     user ??= who
   }
