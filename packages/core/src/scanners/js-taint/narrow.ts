@@ -3,6 +3,24 @@ import type { Node } from "../../ast"
 import { both, either, fixesSite, isNarrow, isNegated, KNOWN_LIST, meet, not, NOTHING, pin, type Pins, readsHost, SITE_CHECK } from "../narrow"
 
 
+/** `root + path.sep`, `${root}/`, `root + "/"`: a folder of ours, closed with a separator. */
+function endsWithSeparator(n: Node, text: (n: Node | undefined) => string): boolean {
+  const sep = (e: Node | undefined) => e?.type === "StringLiteral" && /^[/\\]$/.test(String(e.value)) || /^(?:path\.)?sep$/.test(text(e))
+  if (n.type === "BinaryExpression" && n.operator === "+") return sep(n.right as Node) && (n.left as Node).type !== "StringLiteral"
+  if (n.type !== "TemplateLiteral") return false
+  const holes = (n.expressions as Node[]) ?? [], lits = ((n.quasis as Node[]) ?? []).map((q) => String((q.value as { cooked?: string })?.cooked ?? ""))
+  return holes.length > 1 && lits.at(-1) === "" && lits.at(-2) === "" && sep(holes.at(-1)) || holes.length > 0 && lits.at(-1) === "/"
+}
+
+/** It matches `//host` and `/\\host`, and a path of ours not. Tried out rather than read. */
+function findsSecondSlash(pattern: string): boolean {
+  if (!pattern.includes("/") || pattern.length > 80) return false
+  try {
+    const re = new RegExp(pattern)
+    return re.test("//h.co") && re.test("/\\h.co") && !re.test("/a/b?c=1")
+  } catch { return false }
+}
+
 /** The pattern of `const SAFE = /^\w+$/`, when this file holds it. */
 export function constPattern(name: string, content: string): string | undefined {
   const m = new RegExp(`\\b${name.replace(/\W/g, "\\$&")}\\s*(?::\\s*RegExp\\s*)?=\\s*/((?:[^/\\\\\\n[]|\\\\.|\\[(?:[^\\]\\\\\\n]|\\\\.)*\\])+)/([a-z]*)`).exec(content)
@@ -105,7 +123,7 @@ function provedBy(fn: Node, text: (n: Node | undefined) => string, content: stri
   if (read(((fn.body as Node).body as Node[]) ?? [], []) === false || !ways.length) return []
   const own = names(fn)
   const back = (k: string) => {
-    const m = /^(host:|path:)?(.*)$/.exec(k)!
+    const m = /^((?:host|path|dir|keys|root|single):)?(.*)$/.exec(k)!
     let n = m[2]!
     for (let i = 0; i < 4 && from.has(n) && !own.includes(n); i++) n = from.get(n)!
     return own.includes(n) ? [(m[1] ?? "") + n] : []
@@ -284,9 +302,21 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
   const member = callee?.type === "MemberExpression" || callee?.type === "OptionalMemberExpression"
   const method = member ? text(callee!.property as Node) : ct
   const on = member ? strip(callee!.object as Node) : undefined
+  const plain = (e: Node | undefined) => subject(e).filter((k) => !k.startsWith("host:"))
+  /** All elements of a list are known: the list itself, or the names of the object's fields. */
+  const every = (e: Node | undefined) => (e?.type === "CallExpression" && text(e.callee as Node) === "Object.keys" ? plain(((e.arguments as Node[]) ?? [])[0]).map((k) => `keys:${k}`) : subject(e))
   // `x.startsWith("/api/")`, `x.startsWith("https://ours.com/")`: the site is settled.
   if (method === "startsWith" && args.length === 1 && args[0].type === "StringLiteral" && /^(?:https?:\/\/[^/]+)?\/[\w.-]+\/|^https?:\/\/[^/]+\/$/.test(String(args[0].value)))
     return { yes: subject(on).filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] }
+  // `file.startsWith(root + path.sep)`: a resolved path stays in the folder. Without the separator `/srv/files-old` passes too.
+  if (method === "startsWith" && args.length === 1 && endsWithSeparator(args[0], text)) return { yes: plain(on).map((k) => `dir:${k}`), no: [] }
+  if (method === "startsWith" && args.length === 1 && args[0].type === "StringLiteral" && args[0].value === "/") return { yes: plain(on).map((k) => `root:${k}`), no: [] }
+  // `path.relative(root, file).startsWith("..")`, also under a name of its own.
+  if (method === "startsWith" && args.length === 1 && args[0].type === "StringLiteral" && /^\.\.[/\\]?$/.test(String(args[0].value))) {
+    const rel = on?.type === "Identifier" ? new RegExp(`\\b${on.name}\\s*=\\s*path\\.relative\\(\\s*[^,;\\n]+,\\s*(\\w+)\\s*\\)`).exec(content.slice(0, Number(n.start ?? 0)).split(/\bfunction\b/).at(-1) ?? "")?.[1]
+      : on?.type === "CallExpression" && text(on.callee as Node) === "path.relative" ? text(((on.arguments as Node[]) ?? [])[1]) : undefined
+    return rel && /^\w+$/.test(rel) ? { yes: [], no: [`dir:${rel}`] } : NOTHING
+  }
   if (method === "includes" && args.length === 1 && member && isDots(args[0])) return { yes: [], no: dotless(on) }
   // x.split('/').some((part) => part === '..')
   if (method === "some" && args.length === 1 && /Function|Arrow/.test(String(args[0].type)) && /\.split$/.test(text(on?.callee as Node | undefined))) {
@@ -309,6 +339,8 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
     const pattern = re?.type === "RegExpLiteral" ? String(re.pattern) + (/m/.test(String(re.flags ?? "")) ? "m" : "")
       : re?.type === "Identifier" || re?.type === "MemberExpression" ? constPattern(last(text(re)), content) ?? fnOf?.pattern?.(last(text(re))) ?? "" : ""
     const names = subject(method === "test" ? args[0] : on)
+    // `/^\/[/\\]/`: what it does not find does not lead to another site, once it starts with a slash.
+    if (findsSecondSlash(pattern)) return { yes: [], no: names.filter((k) => !k.startsWith("host:")).map((k) => `single:${k}`) }
     if (findsDots(pattern)) return { yes: [], no: names.filter((k) => !k.startsWith("host:")).map((k) => `path:${k}`) }
     return isNarrow(pattern) ? { yes: names, no: [] } : isNegated(pattern) ? { yes: [], no: names }
       : fixesSite(pattern) && !pattern.endsWith("m") ? { yes: names.filter((k) => !k.startsWith("host:")).map((k) => `host:${k}`), no: [] } : NOTHING
@@ -318,7 +350,12 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
   // `ids.every((id) => isUUID(id))`: every one of them.
   if (method === "every" && args.length === 1 && member && /Function|Arrow/.test(String(args[0].type)) && ((args[0].params as Node[]) ?? [])[0]?.type === "Identifier") {
     const one = String((args[0].params as Node[])[0].name), says = answer(args[0])
-    return says && pinsOf(says, text, content, fnOf, depth + 1).yes.includes(one) ? { yes: subject(on), no: [] } : NOTHING
+    return says && pinsOf(says, text, content, fnOf, depth + 1).yes.includes(one) ? { yes: every(on), no: [] } : NOTHING
+  }
+  // `Object.keys(o).some((k) => !NAMES.has(k))`: where it fails, every one of them is known.
+  if (method === "some" && args.length === 1 && member && /Function|Arrow/.test(String(args[0].type)) && ((args[0].params as Node[]) ?? [])[0]?.type === "Identifier") {
+    const one = String((args[0].params as Node[])[0].name), says = answer(args[0])
+    return says && pinsOf(says, text, content, fnOf, depth + 1).no.includes(one) ? { yes: [], no: every(on) } : NOTHING
   }
   // `if (!validFilename(name)) throw`: the project's own one-line check, read where it is written.
   const def = callee && depth < 4 ? fnOf?.(callee) : undefined
@@ -328,7 +365,7 @@ export function pinsOf(test: Node | undefined, text: (n: Node | undefined) => st
       return { yes: subject(args[0]).filter((k) => !k.startsWith("host:")).flatMap((k) => [k, ...madeFrom(k, content, Number(n.start ?? 0))]).map((k) => `host:${k}`), no: [] }
     const p = says && says.type !== "BlockStatement" ? pinsOf(says, text, def.content, def.fnOf, depth + 1) : { yes: provedBy(def.node, text, def.content, def.fnOf, depth), no: [] }, at = names(def.node)
     const back = (ks: string[]) => ks.flatMap((k) => {
-      const m = /^(host:|path:)?(.*)$/.exec(k)!
+      const m = /^((?:host|path|dir|keys|root|single):)?(.*)$/.exec(k)!
       return at.includes(m[2]!) ? subject(args[at.indexOf(m[2]!)]).filter((x) => !m[1] || !x.startsWith("host:")).map((x) => (m[1] ?? "") + x) : []
     })
     return { yes: back(p.yes), no: back(p.no) }

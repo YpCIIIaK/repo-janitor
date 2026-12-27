@@ -25,11 +25,21 @@ export interface Known {
 const holds = (n: unknown, type: string): boolean => Array.isArray(n) ? n.some((x) => holds(x, type)) : !!n && typeof n === "object" && ((n as PyNode).type === type || (n as PyNode).type !== "FunctionDef" && Object.values(n as object).some((x) => holds(x, type)))
 const paramsOf = (fn: Stmt) => ((fn.params as PyNode[]) ?? []).map((p) => String(p.name)).filter((n) => n !== "self" && n !== "cls")
 
+/** `data.get("kind")`, `data["kind"]`: that field of `data`, written one way. */
+function fieldOf(n: Expr | undefined): string | undefined {
+  const at = n?.type === "Subscript" ? strip(n.index as Expr) : undefined, func = n?.type === "Call" ? strip(n.func as Expr) : undefined
+  const key = at ?? (func?.type === "Attribute" && func.attr === "get" ? strip((((n!.args as PyNode[]) ?? [])[0]?.value) as Expr | undefined) : undefined)
+  const of = strip((at ? n!.value : func?.value) as Expr | undefined)
+  return key?.type === "Str" && of?.type === "Name" && /^\w+$/.test(String(key.value)) ? `${of.id}["${key.value}"]` : undefined
+}
+const callOf = (n: Expr | undefined, name: string) => n?.type === "Call" && strip(n.func as Expr)?.type === "Name" && strip(n.func as Expr)!.id === name
+
 /**
  * What a function of several statements proves about its parameters: `says`, when it answers yes; `passes`, when it
- * comes back at all (`if not NAME.match(x): raise …`). Known on every way that leads there.
+ * comes back at all (`if not NAME.match(x): raise …`). Known on every way that leads there. With `calls`, a name the
+ * function was given another one by, `says` is what holds where that one is called.
  */
-export function provedBy(fn: Stmt, text: (n: Expr | undefined) => string, content: string, known?: Known, depth = 0): { says: string[]; passes: string[] } {
+export function provedBy(fn: Stmt, text: (n: Expr | undefined) => string, content: string, known?: Known, depth = 0, calls?: string): { says: string[]; passes: string[] } {
   const yes: string[][] = [], back: string[][] = [], from = new Map<string, string>(), none = { says: [], passes: [] }
   const pins = (n: Expr) => pinsOf(n, text, content, undefined, undefined, known, depth + 1)
   const read = (stmts: Stmt[], have: string[]): string[] | null | false => {
@@ -38,14 +48,18 @@ export function provedBy(fn: Stmt, text: (n: Expr | undefined) => string, conten
       if (s.type === "Return") {
         const v = strip(s.value as Expr | undefined), said = v?.type === "Const" ? String(v.value) : ""
         back.push(have)
-        if (v && !/^(?:None|False)$/.test(said)) yes.push(said === "True" ? have : [...have, ...pins(v).yes])
+        if (calls) { if (callOf(v, calls)) yes.push(have) }
+        else if (v && !/^(?:None|False)$/.test(said)) yes.push(said === "True" ? have : [...have, ...pins(v).yes])
         return null
       }
       if (s.type === "Assign") {
         const t = (s.targets as Expr[])[0], v = strip(s.value as Expr)
+        if (calls && callOf(v, calls)) yes.push(have)
         const func = v?.type === "Call" ? strip(v.func as Expr) : undefined, args = v?.type === "Call" ? ((v.args as PyNode[]) ?? []).filter((a) => !a.name).map((a) => (a.value ?? a) as Expr) : []
         const of = func?.type === "Attribute" && !args.length && /^(?:lower|upper|strip|casefold)$/.test(String(func.attr)) ? strip(func.value as Expr) : v?.type === "Call" && text(func) === "str" && args.length === 1 ? strip(args[0]) : v
-        if (t?.type === "Name" && of?.type === "Name") { if (t.id !== of.id) from.set(String(t.id), String(of.id)) } else if (t?.type === "Name" && paramsOf(fn).includes(String(t.id))) return false
+        const at = fieldOf(v)
+        if (t?.type === "Name" && at && !paramsOf(fn).includes(String(t.id))) from.set(String(t.id), at)
+        else if (t?.type === "Name" && of?.type === "Name") { if (t.id !== of.id) from.set(String(t.id), String(of.id)) } else if (t?.type === "Name" && paramsOf(fn).includes(String(t.id))) return false
         continue
       }
       if (s.type === "If") {
@@ -83,10 +97,41 @@ export function provedBy(fn: Stmt, text: (n: Expr | undefined) => string, conten
     const m = /^(host:|path:)?(.*)$/.exec(k)!
     let n = m[2]!
     for (let i = 0; i < 4 && from.has(n) && !own.includes(n); i++) n = from.get(n)!
-    return own.includes(n) ? [(m[1] ?? "") + n] : []
+    return own.includes(n.split("[")[0]!) ? [(m[1] ?? "") + n] : []
   }
   const all = (ways: string[][]) => (ways.length ? ways.map((w) => w.flatMap(home)).reduce((a, b) => meet(a, b)) : [])
   return { says: all(yes), passes: all(back) }
+}
+
+/**
+ * What a decorator proves about the parameters of the function below it: `if lang not in LANGS: return redirect(…)`
+ * in its wrapper, before `return handler(lang, *args, **kwargs)`.
+ */
+export function provedAround(decorator: Stmt, handler: Stmt, text: (n: Expr | undefined) => string, content: string, known?: Known, made = false): string[] {
+  const inner = ((decorator.body as Stmt[]) ?? []).filter((s) => s.type === "FunctionDef"), given = paramsOf(decorator)[0]
+  if (inner.length !== 1 || !given && !made) return []
+  // `@needs("x")`: the function that is called gives back the decorator.
+  if (made) return provedAround(inner[0]!, handler, text, content, known)
+  const wrapper = inner[0]!, says = provedBy(wrapper, text, content, known, 0, given).says
+  if (!says.length) return []
+  const own = ((handler.params as PyNode[]) ?? []).map((p) => String(p.name)), calls: Expr[] = []
+  const find = (n: unknown): void => {
+    if (Array.isArray(n)) { n.forEach(find); return }
+    if (!n || typeof n !== "object") return
+    if ((n as PyNode).type === "Call" && text((n as Expr).func as Expr) === given) calls.push(n as Expr)
+    Object.values(n as object).forEach(find)
+  }
+  find(wrapper.body)
+  if (calls.length !== 1) return []
+  const args = ((calls[0]!.args as PyNode[]) ?? [])
+  return says.flatMap((k) => {
+    const m = /^(host:|path:)?(\w+)(?:\["(\w+)"\])?$/.exec(k)
+    if (!m) return []
+    // handler(*args, **kwargs) after a look at `kwargs["lang"]`.
+    if (m[3]) return args.some((a) => a.star && text(a.value as Expr) === m[2]) && own.includes(m[3]) ? [(m[1] ?? "") + m[3]] : []
+    const i = args.findIndex((a) => !a.star && text((a.value ?? a) as Expr) === m[2]), to = i < 0 ? undefined : args[i]!.name ?? (args.slice(0, i).some((a) => a.star || a.name) ? undefined : own[i])
+    return to && own.includes(String(to)) ? [(m[1] ?? "") + String(to)] : []
+  })
 }
 
 /** The arguments of a call that what is proved about the parameters speaks of. */
@@ -94,7 +139,10 @@ export function handBack(fn: Stmt, call: Expr, names: string[], subject: (e: Exp
   const own = paramsOf(fn), args = ((call.args as PyNode[]) ?? [])
   return names.flatMap((k) => {
     const m = /^(host:|path:)?(.*)$/.exec(k)!
-    const a = args.find((x) => x.name === m[2]) ?? args.filter((x) => !x.name)[own.indexOf(m[2]!)]
+    // `check(settings)` looks at `settings["kind"]`.
+    const [, root, field] = /^(\w+)(\[.*)?$/.exec(m[2]!) ?? [undefined, m[2]!]
+    const a = args.find((x) => x.name === root) ?? args.filter((x) => !x.name)[own.indexOf(root!)]
+    if (a && field) return subject((a.value ?? a) as Expr).filter((x) => /^\w+$/.test(x)).map((x) => (m[1] ?? "") + x + field)
     return a ? subject((a.value ?? a) as Expr).filter((x) => !m[1] || !x.startsWith("host:")).map((x) => (m[1] ?? "") + x) : []
   })
 }
@@ -159,6 +207,15 @@ export function pinsOf(test: Expr | undefined, text: (n: Expr | undefined) => st
       return ops[0] === "==" || ops[0] === "is" ? { yes: names, no: [] } : { yes: [], no: names }
     }
     if (ops[0] === "==" || ops[0] === "!=") {
+      // Path(name).name == name, os.path.basename(name) == name: a name without folders.
+      const alone = (a: Expr | undefined, b: Expr | undefined): string[] => {
+        a = strip(a)
+        const made = a?.type === "Attribute" && a.attr === "name" ? strip(a.value as Expr) : a
+        return made?.type === "Call" && (made === a ? /(?:^|\.)basename$/ : /(?:^|\.)(?:Pure)?(?:Posix|Windows)?Path$/).test(text(made.func as Expr)) && positional(made).length === 1 && text(positional(made)[0]) === text(b)
+          ? subject(b).filter((k) => !k.startsWith("host:")).map((k) => `path:${k}`) : []
+      }
+      const one = [...alone(left, right), ...alone(right, left)]
+      if (one.length) return ops[0] === "==" ? { yes: one, no: [] } : { yes: [], no: one }
       const names = known(right) ? subject(left) : known(left) ? subject(right) : []
       return ops[0] === "==" ? { yes: names, no: [] } : { yes: [], no: names }
     }

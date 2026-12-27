@@ -18,6 +18,7 @@ Notable changes. Format follows [Keep a Changelog](https://keepachangelog.com/en
 - Deep engines no longer claim "high" confidence: on 250 hand-labelled findings it was right hardly more often than "medium" (19% and 14%).
 - Deep engines follow checks a value passed on the way: the project's own validators, patterns kept in constants or other files, Laravel and Symfony form rules, upload type rules, same-host helpers, `event.origin`.
 - Deep engines keep the fields of an object apart in more places: records in dicts and lists, nested writes, loops, tuples (Python), records under a computed key (JavaScript), helpers that read a key given by the call (PHP, Python, JavaScript).
+- Deep engines read checks a project writes itself: a helper that gives the path back only from its own folder, a decorator, a loop over what is allowed, known field names, names quoted for SQL by hand, Joi schemas on a route, `regex:` rules that fix the site (Laravel). Python: functions that come by `import *`.
 - Benchmark corpus: 10,000 distinct projects (10,007 pinned records), fully rescanned on the current scanners.
 - Calibration: fewer false positives in `commented-code` and `insecure-sql-interpolated`.
 

@@ -18,7 +18,7 @@ import { forbidden } from "../upload-check"
 import { knownText } from "../known-text"
 import { Views } from "../views"
 import { siteFixed } from "../redirect-check"
-import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, ruleHolds, TYPED_RULE } from "./sources"
+import { controllerArgs, frameworkCall, livewireProperty, MOODLE_TEXT, REQUEST_OWN, requestProperty, ruleFixesSite, ruleHolds, TYPED_RULE } from "./sources"
 import { isNarrow, meet } from "../narrow"
 import { Env as EnvMap } from "./env"
 import { Engine } from "php-parser"
@@ -576,6 +576,9 @@ function mergeEnvs(envs: Env[]): Env {
   if (live.length === 1) return live[0].fork()
   return EnvMap.join(live, (a, b) => merge(a, b))
 }
+
+/** `$request->next` is no variable: what a check has shown of its site is noted under this name, which counts only where every branch has it. */
+const siteMark = (key: string) => `_request[site:${key}]`
 
 /** Stable text for a receiver such as `$this->db` or `DB` (for heuristics only). */
 function exprText(n: Node): string {
@@ -1158,6 +1161,8 @@ export class Project {
 
   /** Texts of constants found project-wide ("" when there is none, or more than one). */
   readonly patterns = new Map<string, string>()
+  /** What a function's yes proves about its parameters, see `vouches`. */
+  readonly vouched = new Map<Node, string[]>()
 
   allFiles() {
     return this.files
@@ -1624,12 +1629,92 @@ class Ctx {
   /** Below a check that this is the command line: no browser reads what is printed, no visitor sends it. */
   private cli = false
 
+  /** What the variables of the loops around run over, in a function read for what it proves. */
+  private listed = new Map<string, string>()
+
+  /** `$pages[$x]` with `$pages = ['a' => …, 'b' => …]` just above: `x`. */
+  private keyOfOurs(n: Node, at: Node): string | null {
+    if (n?.kind !== "offsetlookup" || !n.offset || n.what?.kind !== "variable" || typeof n.what.name !== "string" || n.what.name.startsWith("_")) return null
+    return /^(?:\[|array\s*\()\s*['"][^'"$]*['"]\s*=>/i.test(this.lastGiven(n.what.name, at)) ? keyOf(this.unwrap(n.offset)) : null
+  }
+
+  /**
+   * What a function of the project proves about its parameters when it says yes: `foreach ($c->uris as $a) { if ($a === $u)
+   * return true; } return false;`. Known on every way that leads to a yes; nothing, where the body is not understood.
+   */
+  private vouches(def: FnDef): string[] {
+    const cached = this.project.vouched.get(def.node)
+    if (cached) return cached
+    this.project.vouched.set(def.node, [])
+    const was = [this.content, this.aliases, this.urlParts, this.listed] as const
+    this.content = def.content; this.aliases = new Map(); this.urlParts = new Map(); this.listed = new Map()
+    const yes: string[][] = [], params = new Set(def.params)
+    // null: every way leaves here; false: not understood.
+    const read = (nodes: Node[], have: string[]): string[] | null | false => {
+      for (const s of nodes) {
+        if (s?.kind === "return") {
+          const v = s.expr, no = v?.kind === "boolean" && !v.value || !v || v.kind === "nullkeyword" || v.kind === "number" && Number(v.value) === 0
+          if (!no) yes.push(v.kind === "boolean" ? have : [...have, ...this.guards(v).whenTrue])
+          return null
+        }
+        if (s?.kind === "throw" || s?.kind === "expressionstatement" && this.exits(s.expression)) return null
+        if (s?.kind === "block") { const h = read(s.children ?? [], have); if (h === false || h === null) return h; have = h; continue }
+        if (s?.kind === "if") {
+          const g = this.guards(s.test), a = read([s.body], [...have, ...g.whenTrue]), b = s.alternate ? read([s.alternate], [...have, ...g.whenFalse]) : [...have, ...g.whenFalse]
+          if (a === false || b === false) return false
+          if (!a && !b) return null
+          have = !a ? b! : !b ? a : meet(a, b)
+          continue
+        }
+        if (s?.kind === "foreach") {
+          const name = s.value?.kind === "variable" && typeof s.value.name === "string" ? s.value.name.toLowerCase() : ""
+          if (!name || params.has(name)) return false
+          this.listed.set(name, this.textOf(s.source))
+          if (read([s.body], have) === false) return false
+          this.listed.delete(name)
+          continue
+        }
+        if (s?.kind === "expressionstatement") {
+          const to = s.expression?.kind === "assign" ? s.expression.left : null
+          if (to && (to.kind !== "variable" || params.has(lower(String(to.name))) || this.listed.has(lower(String(to.name))))) return false
+          continue
+        }
+        if (s?.kind === "continue" || s?.kind === "break") return null
+        if (/\breturn\b/.test(this.textOf(s))) return false
+      }
+      return have
+    }
+    const end = read(def.node.body?.children ?? [], [])
+    ;[this.content, this.aliases, this.urlParts, this.listed] = was
+    const out = end === false || !yes.length ? [] : yes.reduce((a, b) => meet(a, b)).filter((k) => params.has(k.replace(/^\w+:/, "")))
+    this.project.vouched.set(def.node, out)
+    return out
+  }
+  private textOf(n: Node): string { return this.content.slice(n?.loc?.start?.offset ?? 0, n?.loc?.end?.offset ?? 0) }
+
+  /** The arguments a yes of the project's own function settles: `if ($this->uriAllowed($client, $uri))`. */
+  private vouchedArgs(test: Node): string[] {
+    const w = test.what, def = this.defOf(w)
+    if (!def) return []
+    return this.vouches(def).flatMap((k) => {
+      const [, how, name] = /^(\w+:)?(.*)$/.exec(k)!, a = test.arguments?.[def.params.indexOf(name!)], key = a && a.kind !== "namedargument" && a.kind !== "variadic" ? keyOf(this.unwrap(a)) : null
+      return key ? [(how ?? "") + key] : []
+    })
+  }
+  private defOf(w: Node): FnDef | null {
+    return w?.kind === "name" ? this.project.lookup(lower(nameOf(w)).split("\\").pop()!, false)
+      : w?.kind === "staticlookup" || w?.kind === "propertylookup" ? this.project.methodOf(this.classOf(w.what), lower(nameOf(w.offset))) : null
+  }
+
   /** Variables a condition proves safe when it holds (and when it fails). */
   private guards(test: Node): { whenTrue: string[]; whenFalse: string[] } {
     if (!test) return { whenTrue: [], whenFalse: [] }
     // `if ($x) … else …`: where it fails, $x is empty.
     if (test.kind === "variable") { const k = keyOf(test); return { whenTrue: [], whenFalse: k ? [k] : [] } }
-    if (test.kind === "empty") { const k = keyOf(this.unwrap(test.expression)); return { whenTrue: k ? [k] : [], whenFalse: [] } }
+    if (test.kind === "empty") {
+      const k = keyOf(this.unwrap(test.expression)), known = this.keyOfOurs(test.expression, test)
+      return { whenTrue: k ? [k] : [], whenFalse: known ? [known] : [] }
+    }
     if (test.kind === "unary" && test.type === "!") {
       const g = this.guards(test.what)
       return { whenTrue: g.whenFalse, whenFalse: g.whenTrue }
@@ -1662,8 +1747,9 @@ class Ctx {
         if (k) return negated ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
       }
       // parse_url($x, PHP_URL_HOST) === 'example.com'
-      if (call?.kind === "call" && lower(nameOf(call.what)) === "parse_url" && /HOST/.test(nameOf(call.arguments?.[1]) + exprText(call.arguments?.[1])) && other && !["boolean", "nullkeyword"].includes(other.kind) && literalText(other) !== "") {
-        const k = keyOf(this.unwrap(call.arguments?.[0]))
+      if (call?.kind === "call" && lower(nameOf(call.what)) === "parse_url" && /HOST/.test(nameOf(call.arguments?.[1]) + exprText(call.arguments?.[1])) && other && !["boolean", "nullkeyword"].includes(other.kind) && (literalText(other) !== "" || /->gethost\(\)$|\$_SERVER\[/i.test(exprText(other)))) {
+        // Laravel's url($x) leaves a whole address as it is.
+        const asked = call.arguments?.[0], k = keyOf(this.unwrap(asked?.kind === "call" && nameOf(asked.what) === "url" ? asked.arguments?.[0] : asked))
         if (k) return negated ? { whenTrue: [], whenFalse: [`site:${k}`] } : { whenTrue: [`site:${k}`], whenFalse: [] }
       }
       // (string) (int) $x === (string) $x: a number.
@@ -1688,6 +1774,11 @@ class Ctx {
       const v = [test.left, test.right].find((s: Node) => s?.kind === "variable")
       const lit = [test.left, test.right].find((s: Node) => ["string", "number", "boolean"].includes(s?.kind))
       if (v && lit && typeof v.name === "string") return negated ? { whenTrue: [], whenFalse: [v.name.toLowerCase()] } : { whenTrue: [v.name.toLowerCase()], whenFalse: [] }
+      // foreach ($client->uris as $one) if ($one === $uri) return true: one of those we have.
+      const [l, r] = [exprText(test.left), exprText(test.right)], from = (t: string) => this.listed.get(/^\$(\w+)/.exec(t)?.[1]?.toLowerCase() ?? "")
+      const [of, asked] = from(l) !== undefined ? [from(l)!, test.right] : from(r) !== undefined ? [from(r)!, test.left] : ["", null]
+      const one = asked && keyOf(this.unwrap(asked))
+      if (one && !new RegExp(`\\$${one.replace(/\W/g, "\\$&")}\\b`, "i").test(of)) return negated ? { whenTrue: [], whenFalse: [one] } : { whenTrue: [one], whenFalse: [] }
       return { whenTrue: [], whenFalse: [] }
     }
     if (test.kind === "call" && /^(?:str_starts_with|wp_is_stream|validate_file)$/.test(lower(nameOf(test.what)))) {
@@ -1696,6 +1787,16 @@ class Ctx {
       // validate_file() returns 0 when the path is fine: `if (validate_file($p) !== 0) die` / `if (0 === validate_file($p))`.
       if (!k) return { whenTrue: [], whenFalse: [] }
       return fn === "validate_file" ? { whenTrue: [], whenFalse: [k] } : { whenTrue: [k], whenFalse: [] }
+    }
+    // $client->redirectUris()->where('uri', $uri)->exists(): an address they have on record.
+    if (test.kind === "call" && test.what?.kind === "propertylookup" && lower(nameOf(test.what.offset)) === "exists" && !test.arguments?.length) {
+      const sites: string[] = []
+      for (let c = test.what.what; c?.kind === "call"; c = c.what?.what) {
+        const [col, x] = c.arguments ?? [], k = /^where$/i.test(nameOf(c.what?.offset)) && c.arguments.length === 2 && /(?:^|[._])(?:ur[il]|redirect(?:_ur[il])?|host|domain|origin)$/i.test(literalText(col)) ? keyOf(this.unwrap(x)) : null
+        if (/^orWhere/i.test(nameOf(c.what?.offset))) return { whenTrue: [], whenFalse: [] }
+        if (k) sites.push(`site:${k}`)
+      }
+      if (sites.length) return { whenTrue: sites, whenFalse: [] }
     }
     // is_a($class, Form::class, true), is_subclass_of($class, Form::class): one of our own classes.
     if (test.kind === "call" && /^(?:is_a|is_subclass_of)$/.test(lower(nameOf(test.what))) && test.arguments?.length >= 2) {
@@ -1707,6 +1808,8 @@ class Ctx {
     // isset($map[$x]): x is one of the keys written down (or loaded) there.
     if (test.kind === "isset" && test.variables?.length === 1 && test.variables[0]?.kind === "offsetlookup") {
       const at = test.variables[0]
+      const ours = this.keyOfOurs(at, test)
+      if (ours) return { whenTrue: [ours], whenFalse: [] }
       const k = /^(?:variable|offsetlookup|propertylookup)$/.test(at.offset?.kind) ? keyOf(this.unwrap(at.offset)) : null
       const base = exprText(at.what)
       return k && !/^\$_|\[/.test(base) && (at.what?.kind === "staticlookup" || at.what?.kind === "name" || at.what?.kind === "call" && at.what.what?.kind === "name" && !!this.project.lookup(lower(nameOf(at.what.what)), false) || at.what?.kind === "call" && at.what.what?.kind === "propertylookup" && at.what.what.what?.name === "this" && !at.what.arguments?.length && !/request|input|query|params|post|data/i.test(nameOf(at.what.what.offset)) || KNOWN_MAP.test(base) || new RegExp(`${base.replace(/\W/g, "\\$&")}\\s*=\\s*(?:\\[|array\\()\\s*['"]`).test(this.content)) ? { whenTrue: [k], whenFalse: [] }
@@ -1727,6 +1830,10 @@ class Ctx {
     if (/^(?:is_?)?(?:path_?)?(?:inside|within|contained_?in)(?:_?(?:dir(?:ectory)?|folder|root|base|path))?$/i.test(says)) {
       const ks = test.arguments.map((a: Node) => keyOf(this.unwrap(a))).filter((x: string | null): x is string => !!x)
       if (ks.length) return { whenTrue: ks.flatMap((k: string) => [`path:${k}`, `vet:${k}`]), whenFalse: [] }
+    }
+    if (test.kind === "call" && !VALIDATORS.has(lower(nameOf(test.what)))) {
+      const ks = this.vouchedArgs(test)
+      if (ks.length) return { whenTrue: ks, whenFalse: [] }
     }
     // if (!$this->isValidFilename($name)) return: how good the check is, we do not know; that there is one, we do.
     if (test.kind === "call" && VETS.test(nameOf(test.what?.offset ?? test.what)) && !VALIDATORS.has(lower(nameOf(test.what)))) {
@@ -1822,6 +1929,7 @@ class Ctx {
     for (const n of names) {
       const part = /^(path|site|vet|lead|array):(.*)$/.exec(n)
       const v = part && env.get(part[2])
+      if (part?.[1] === "site" && !v && /^request->\w+$/.test(part[2])) env.set(siteMark(`$${part[2]}`), [])
       // Without a directory in front, a name with no dots can still be an absolute path.
       if (v) env.set(part[2], part[1] === "array" ? makeSafe(v.filter((f) => f.at !== undefined || !f.safe.has("scalar")), ["array"]) : part[1] === "vet" ? makeSafe(v, ["vetted"]) : part[1] === "site" ? makeSafe(v, ["ssrf", "redirect", "file"]) : part[1] === "lead" ? makeSafe(v, ["ssrf", "redirect"]) : v.map((f) => ({ ...f, noClimb: true })))
     }
@@ -2134,9 +2242,9 @@ class Ctx {
       case "staticlookup": {
         const key = exprText(n).toLowerCase()
         if (env.has(key)) return env.get(key)!
-        const own = (weak = false): Value => [{ src: exprText(n), safe: new Set(), steps: [this.step(n, exprText(n))], weak }]
+        const own = (weak = false): Value => [{ src: exprText(n), safe: new Set<SafeKind>(env.has(siteMark(key)) ? ["ssrf", "redirect"] : []), steps: [this.step(n, exprText(n))], weak }]
         // Laravel's `$request->name`, CakePHP's `$this->request->data`, OpenCart's `$this->request->get`.
-        if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && /Illuminate\\Http\\Request|Http\\Requests\\/.test(this.content) && typeof n.offset?.name === "string") return REQUEST_OWN.test(n.offset.name) || exprText(n.what) === "$request" && this.checked(n.offset.name, n.what) ? [] : own()
+        if (n.kind === "propertylookup" && /^\$(?:request|req)$/i.test(exprText(n.what)) && /Illuminate\\Http\\Request|Http\\Requests\\/.test(this.content) && typeof n.offset?.name === "string") return REQUEST_OWN.test(n.offset.name) || exprText(n.what) === "$request" && this.checked(n.offset.name, n.what) ? [] : exprText(n.what) === "$request" && this.siteChecked(n.offset.name, n.what) ? makeSafe(own(), ["ssrf", "redirect"]) : own()
         if (n.kind === "propertylookup" && requestProperty(exprText(n.what), nameOf(n.offset))) return own()
         // Livewire: the browser can set any public property that is not locked.
         if (n.kind === "propertylookup" && n.what?.name === "this" && livewireProperty(nameOf(n.offset), this.content)) return own(true)
@@ -2254,7 +2362,9 @@ class Ctx {
         if (n.operator === "=" || n.operator === "??=") this.assignTo(n.left, v, env, n.operator === "??=")
         if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string" && leadingLiteral(n.right)) this.prefixedVars.set(n.left.name.toLowerCase(), true)
         if (n.operator === "=" && n.left?.kind === "variable" && typeof n.left.name === "string") {
-          const r = n.right?.kind === "call" && /^(?:realpath|wp_normalize_path|trim|rtrim|untrailingslashit|trailingslashit|str_replace|wp_unslash|stripslashes|urldecode|rawurldecode)$/.test(lower(nameOf(n.right.what))) ? n.right.arguments?.[n.right.what && lower(nameOf(n.right.what)) === "str_replace" ? 2 : 0] : null
+          // `$name = $real ? str_replace('\\', '/', $real) : ''`
+          const given = n.right?.kind === "retif" && n.right.trueExpr && n.right.falseExpr?.kind === "string" ? n.right.trueExpr : n.right
+          const r = given?.kind === "call" && /^(?:realpath|wp_normalize_path|trim|rtrim|untrailingslashit|trailingslashit|str_replace|wp_unslash|stripslashes|urldecode|rawurldecode)$/.test(lower(nameOf(given.what))) ? given.arguments?.[given.what && lower(nameOf(given.what)) === "str_replace" ? 2 : 0] : null
           const src = r?.kind === "variable" && typeof r.name === "string" ? r.name.toLowerCase() : null
           const whole = n.right?.kind === "call" && lower(nameOf(n.right.what)) === "parse_url" && n.right.arguments?.length === 1 ? keyOf(this.unwrap(n.right.arguments[0])) : null
           if (whole) this.urlParts.set(n.left.name.toLowerCase(), whole)
@@ -2525,6 +2635,12 @@ class Ctx {
     const rules = this.project.returnedArray(this.classOf(request), "rules")
     return rules?.kind === "array" && this.rulesOf(rules).some(([k, r]) => k === field && ruleHolds(r))
   }
+  /** The same of a rule that leaves only the path of an address open. */
+  private siteChecked(field: string, request: Node): boolean {
+    if (this.checkedInput.has(`site:${field}`)) return true
+    const rules = this.project.returnedArray(this.classOf(request), "rules")
+    return rules?.kind === "array" && this.rulesOf(rules).some(([k, r]) => k === field && ruleFixesSite(r))
+  }
 
   /** An HTTP client by its class or by how the chain starts: `new Client` (Guzzle), Laravel's `Http::…->`, `createGuzzleClient()`. */
   private isHttpClient(n: Node): boolean {
@@ -2596,6 +2712,7 @@ class Ctx {
   private call(n: Node, env: Env): Value {
     let v = this.callInner(n, env)
     if (!v.length) return v
+    if (n.what?.kind === "propertylookup" && exprText(n.what.what) === "$request" && n.arguments?.[0]?.kind === "string" && this.siteChecked(String(n.arguments[0].value), n.what.what)) v = makeSafe(v, ["ssrf", "redirect"])
     // self::sanitize_identifier($column), quoteTableName($t): a name made fit for SQL text.
     if (/^(?:sanitize|quote|escape|validate|check)_?\w*(?:identifier|column|table|field)(?:_?name)?s?$/i.test(nameOf(n.what?.offset ?? n.what))) v = makeSafe(v, ["sql", "sqlq"])
     const filters = (n.arguments ?? []).map((a: Node) => exprText(a) + nameOf(a)).join(" ")
@@ -2627,7 +2744,7 @@ class Ctx {
       if (/^(?:validate|validated|safe)$/.test(method) && (REQUEST_RECEIVER.test(recv) || recv === "$this" && method === "validate" && /^\$request$/.test(exprText(argNodes[0])))) {
         const own = method === "validate" ? argNodes[recv === "$this" ? 1 : 0] : this.project.returnedArray(this.classOf(what.what), "rules")
         const label = `${recv}->${nameOf(what.offset)}()`
-        if (own?.kind === "array" && recv === "$request") for (const [k, rules] of this.rulesOf(own)) if (ruleHolds(rules)) this.checkedInput.add(k)
+        if (own?.kind === "array" && recv === "$request") for (const [k, rules] of this.rulesOf(own)) if (ruleHolds(rules)) this.checkedInput.add(k); else if (ruleFixesSite(rules)) this.checkedInput.add(`site:${k}`)
         const fact = (at?: string): Fact => ({ src: label, safe: new Set(), steps: [{ line, text: label, file: this.file }], weak: false, ...(at === undefined ? {} : { at }) })
         if (own?.kind !== "array") return /validate/.test(method) || method === "safe" ? [fact()] : []
         if (own.partial) {
@@ -2683,6 +2800,9 @@ class Ctx {
       // esc_like() only escapes % _ and \: the result still needs prepare() / esc_sql().
       if (method === "esc_like" || method === "escape_like_str") return withStep(merge(...args), { line, text: `${recv}->${method}()`, file: this.file })
       if (["quote", "escape", "escape_string", "real_escape_string", "escape_str", "prepare"].includes(method) && DB_RECEIVER.test(recv)) {
+        // The project's own `prepare($text)` that hands back PDO's quote() of it.
+        const own = this.project.methodOf(this.classOf(what.what), method), body = own?.content.slice(own.node.loc?.start?.offset ?? 0, own.node.loc?.end?.offset ?? 0) ?? ""
+        if (own && /\breturn\s+[$\w>()-]+->quote\(\s*(?:\(string\)\s*)?\$\w+\s*\)\s*;/.test(body) && !/->(?:prepare|query|exec)\(/.test(body)) return makeSafe(merge(...args), ["sql"])
         if (method === "prepare" && /wpdb/i.test(recv)) {
           const first = argNodes[0]
           if (args[0]?.length) this.sink("sql", args[0], first, n, "$wpdb->prepare")
@@ -2727,7 +2847,8 @@ class Ctx {
         const dbLike = DB_RECEIVER.test(recv) || what.what?.kind === "offsetlookup" && DB_RECEIVER.test(literalText(what.what.offset)) || /^(?:DB|\\?Illuminate\\Support\\Facades\\DB)$/i.test(recv)
         // whereRaw(), orderByRaw()…: the name says that what follows is SQL.
         if ((sqlLike || dbLike || method.endsWith("raw") && method !== "raw") && (!SQL_METHOD_NEEDS_DB.has(method) || dbLike || sqlLike) && (!SQL_METHOD_NEEDS_TEXT.has(method) || sqlLike || built(args[0] ?? []))) {
-          this.sink("sql", args[0] ?? [], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`)
+          // whereRaw(...like('name', $x)): of the two it gives back, the second is bound.
+          this.sink("sql", argNodes[0]?.kind === "variadic" ? take(args[0] ?? [], "0") : args[0] ?? [], argNodes[0], n, `${recv}->${nameOf(what.offset)}()`)
           return this.storedRead(argNodes[0], n)
         }
       }
@@ -3109,6 +3230,16 @@ class Ctx {
   }
 
   /** The project class an expression is an object of (or names), when the text says so. */
+  /** `function database() { return new Db(); }`, `function database(): Db`. */
+  private madeBy(def: FnDef | null): string {
+    if (!def) return ""
+    const type = shortName(String(def.node.type?.name ?? "")), body = def.node.body?.children ?? []
+    if (type && this.project.classInfo(type)) return type
+    const made = body.length === 1 && body[0]?.kind === "return" ? body[0].expr : null
+    // return Database::getConnection(): the project's own class, that keeps one of itself.
+    if (made?.kind === "call" && made.what?.kind === "staticlookup" && /^get(?:connection|db|database)$/i.test(nameOf(made.what.offset))) return this.project.classInfo(shortName(nameOf(made.what.what))) ? shortName(nameOf(made.what.what)) : ""
+    return made?.kind === "new" ? shortName(made.what?.name) : ""
+  }
   private classOf(n: Node): string {
     switch (n?.kind) {
       case "variable": return n.name === "this" ? this.cls : typeof n.name === "string" ? this.varTypes.get(n.name.toLowerCase()) ?? "" : ""
@@ -3122,7 +3253,8 @@ class Ctx {
         return c ? this.project.propType(c, lower(nameOf(n.offset))) : ""
       }
       // Mailer::getInstance()->send(): the usual singleton.
-      case "call": return n.what?.kind === "staticlookup" && /^(?:get)?(?:instance|singleton|self)$|^make$|^create$/i.test(nameOf(n.what.offset)) ? this.classOf(n.what.what) : ""
+      case "call": return n.what?.kind === "staticlookup" && /^(?:get)?(?:instance|singleton|self)$|^make$|^create$/i.test(nameOf(n.what.offset)) ? this.classOf(n.what.what)
+        : n.what?.kind === "name" ? this.madeBy(this.project.lookup(lower(nameOf(n.what)).split("\\").pop()!, false)) : ""
       default: return ""
     }
   }

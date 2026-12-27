@@ -16,7 +16,7 @@ import type { Scanner, ScanContext } from "../../scanner"
 import type { FlowStep, Issue, Severity } from "../../schema"
 import { Env as EnvMap } from "../php-taint/env"
 import { common, isNarrow, mayGuard, narrow, NOTHING, patternName, type Pins, readsHost, SITE_CHECK } from "../narrow"
-import { constPattern, handBack, type Known, pinsOf, provedBy, whole } from "./narrow"
+import { constPattern, handBack, type Known, pinsOf, provedAround, provedBy, whole } from "./narrow"
 import { parsePython, type PyNode, type Expr, type Stmt } from "./parse"
 import { Modules, type FnDef } from "./modules"
 
@@ -60,6 +60,10 @@ interface Fact {
   segment?: boolean
   /** Its leading slashes were cut off: after a `/` of ours it stays on the site. */
   noSlash?: boolean
+  /** Every one of these quotes in it is doubled: between two of them it is one name. */
+  doubled?: string
+  /** Fields of this object that a check has shown to hold one of our own words. */
+  known?: string[]
   /** The path of the request itself: redirecting to it is only a hole with a second leading slash. */
   ownPath?: boolean
   /** The Pydantic model this is an object of: its fields have declared types. */
@@ -82,6 +86,8 @@ type Value = Fact[]
 type Env = EnvMap<Value>
 
 /** The value was pasted into this literal text. */
+/** A name whose quotes are doubled, put behind such a quote: it cannot leave it. */
+const quoted = (v: Value, before: string): Value => v.map((f) => (f.doubled ? { ...f, doubled: undefined, ...(before.endsWith(f.doubled) ? { safe: new Set<Kind>([...f.safe, "sql"]) } : {}) } : f))
 const pasted = (v: Value, lit: string): Value => (v.length ? v.map((f) => ({ ...f, str: true, html: f.html || HTML_TEXT.test(lit) })) : v)
 
 interface Finding { kind: Kind; file: string; line: number; sink: string; fact: Fact; guarded: boolean; prefix?: boolean }
@@ -308,7 +314,7 @@ function merge(...vals: Value[]): Value {
   for (const v of vals) for (const f of v) {
     // A fact safe for every sink can never be reported: do not let it crowd out the others.
     if (f.safe.size >= ALL_KINDS.length) continue
-    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.deep ? `.${f.deep}` : ""}${f.noSlash ? "|/" : ""}`
+    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.deep ? `.${f.deep}` : ""}${f.noSlash ? "|/" : ""}${f.doubled ?? ""}${f.known ? `|${f.known}` : ""}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(f)
@@ -328,7 +334,7 @@ const inside = (f: Fact): Fact => {
  * read of a tuple-built container sees all of it. */
 const pick = (v: Value, key: string | undefined): Value =>
   v.flatMap((f) => {
-    if (f.field === undefined) return [f]
+    if (f.field === undefined) return !f.known ? [f] : key !== undefined && f.known.includes(key) ? [] : [{ ...f, known: undefined }]
     if (key === undefined) return [{ ...f, field: undefined, deep: undefined }]
     if (f.field === "[]") return key.startsWith("#") ? [inside(f)] : pick([inside(f)], key)
     return f.field === key || (f.field === "*" && !key.startsWith("#")) || (f.field.startsWith("#") && !key.startsWith("#")) ? [inside(f)] : []
@@ -628,6 +634,10 @@ class Ctx {
       if (p.default) v = merge(v, this.expr(p.default as Expr, env).filter(() => false))
       env.set(name, v.length ? withStep(v, this.step(p, name)) : [])
     }
+    if (this.depth === 0) for (const d of (node.decorators as Expr[]) ?? []) {
+      const by = d.type === "Call" ? d.func as Expr : d, def = /^(?:Name|Attribute)$/.test(by?.type) ? this.world.fn!(by) : undefined
+      if (def) this.narrow(env, provedAround(def.node, node, text, def.content, def.known, d.type === "Call"))
+    }
     const prev = this.route
     this.route = !!route || this.route
     if (node.type === "Lambda") this.returns = merge(this.returns, this.expr(node.body as Expr, env))
@@ -713,7 +723,11 @@ class Ctx {
   private bind(t: Expr | undefined, v: Value, env: Env) {
     if (!t) return
     switch (t.type) {
-      case "Name": this.said.delete(String(t.id)); env.set(String(t.id), v.length ? withStep(v, this.step(t, String(t.id))) : []); return
+      case "Name":
+        this.said.delete(String(t.id))
+        // What was known of the old one's fields says nothing about this one.
+        if (this.pinned.size) this.pinned = new Set([...this.pinned].filter((k) => !k.startsWith(`${t.id}[`) && !k.startsWith(`${t.id}.`)))
+        env.set(String(t.id), v.length ? withStep(v, this.step(t, String(t.id))) : []); return
       case "Tuple": case "List": {
         const elts = (t.elts as Expr[]) ?? []
         const positional = v.some((f) => f.field?.startsWith("#")) && !elts.some((e) => e.type === "Starred")
@@ -790,6 +804,11 @@ class Ctx {
   private narrow(env: Env, names: string[]) {
     for (const n of names) if (n.startsWith("path:")) { const v = env.get(n.slice(5)); if (v?.length) env.set(n.slice(5), makeSafe(v, ["file"])) }
     names = names.filter((n) => !n.startsWith("path:"))
+    // data["kind"] is one of ours, the rest of `data` is not.
+    for (const n of names) {
+      const [, of, key] = /^(\w+)\["(\w+)"\]$/.exec(n) ?? [], v = of && env.get(of)
+      if (v) env.set(of, v.filter((f) => f.field !== key).map((f) => (f.field === undefined && !f.known?.includes(key!) ? { ...f, known: [...f.known ?? [], key!] } : f)))
+    }
     if (names.length) narrow(env, names, this.pinned, (v) => makeSafe(v, ["ssrf", "redirect"]))
   }
 
@@ -1051,6 +1070,7 @@ class Ctx {
       case "Subscript": {
         const idx = n.index as Expr
         this.expr(idx, env)
+        if (this.pinned.size && idx?.type === "Str" && this.pinned.has(text(n))) return []
         const obj = this.keyed(this.expr(n.value as Expr, env), idx)
         if (idx?.type === "Slice") return obj
         if (idx?.type === "Num" && /^\d+$/.test(String(idx.value)) && obj.some((f) => f.field?.startsWith("#"))) return pick(obj, `#${idx.value}`)
@@ -1065,8 +1085,8 @@ class Ctx {
         const lits = String(n.value).split("{}")
         let hostOpen = true
         const vals = parts.map((p, i) => {
-          let v = this.expr(p, env)
           const before = lits[i] ?? ""
+          let v = quoted(this.expr(p, env), before)
           if (before && !/[/\\]$/.test(before)) v = makeSafe(v, ["file"])
           // Only a hole with nothing but a scheme before it picks the host (f"{base}/{id}", f"https://x/{q}" do not).
           const lead = lits.slice(0, i + 1).join("")
@@ -1081,7 +1101,7 @@ class Ctx {
       }
       case "BinOp": {
         const l = this.expr(n.left as Expr, env)
-        const r = this.expr(n.right as Expr, env)
+        const r = n.op === "+" ? quoted(this.expr(n.right as Expr, env), shape(n.left as Expr)) : this.expr(n.right as Expr, env)
         if (n.op === "+") {
           // "https://api.x.com/" + q, base_url + "/" + q: the right side comes after the host.
           const leftLead = literalAll(n.left as Expr)
@@ -1356,6 +1376,7 @@ class Ctx {
       const pasted = method === "format" || method === "format_map" || method === "join" || method === "replace" ? allArgs : []
       if (method === "get" || method === "getlist" || method === "pop" || method === "setdefault") {
         const key = pos[0]?.type === "Str" ? String(pos[0].value) : undefined, keys = this.keysOf(pos[0])
+        if (this.pinned.size && key !== undefined && this.pinned.has(`${recv}[${JSON.stringify(key)}]`)) return args[1] ?? []
         // Werkzeug: request.args.get("page", 1, type=int)
         const type = kw.get("type") ?? (/^get(?:list)?$/.test(method) ? pos[method === "get" ? 2 : 1] : undefined)
         if (type?.type === "Name" && /^(?:int|float|bool|UUID)$/.test(String(type.id))) return []
@@ -1369,7 +1390,10 @@ class Ctx {
       const bare = /^l?strip$/.test(method) && pos[0]?.type === "Str" && String(pos[0].value).includes("/")
       // name.replace("/", "_"): one name without folders, like a segment of the address.
       const flat = method === "replace" && pos[0]?.type === "Str" && pos[0].value === "/" && pos[1]?.type === "Str" && !String(pos[1].value).includes("/")
-      return withStep(merge(pick(recvVal, undefined), pasted), line).map((f) => (bare ? { ...f, noSlash: true } : flat ? { ...f, segment: true } : f))
+      // name.replace('"', '""'): a name for a query, once it stands between two of them. MySQL reads `\'` as a quote inside a text.
+      const q = method === "replace" && pos.length === 2 && pos.every((a) => a.type === "Str" && !(a.parts as Expr[])?.length) ? String(pos[0]!.value) : ""
+      if (/^["'`]$/.test(q) && pos[1]!.value === q + q && (q !== "'" || !/mysql|mariadb/i.test(this.content))) return withStep(pick(recvVal, undefined), line).map((f) => ({ ...f, str: true, doubled: q }))
+      return withStep(merge(pick(recvVal, undefined).map((f) => (f.doubled ? { ...f, doubled: undefined } : f)), pasted), line).map((f) => (bare ? { ...f, noSlash: true } : flat ? { ...f, segment: true } : f))
     }
     if (!recvVal.length && (method === "format" || method === "format_map") && recvNode?.type === "Str") {
       const filled = !(recvNode.parts as Expr[])?.length && !argNodes.some((a) => a.star && !(a.star === 2 && /^(?:locals|vars)\(\)$/.test(text(a.value as Expr)))) ? this.fill(String(recvNode.value), /\{\{|\}\}|\{(\w*)[^{}]*\}/g, (name, i) => (method === "format_map" ? pick(args[0] ?? [], name) : name && !/^\d/.test(name) ? kwVals.get(name) ?? [] : args[name ? Number(name) : i] ?? [])) : undefined

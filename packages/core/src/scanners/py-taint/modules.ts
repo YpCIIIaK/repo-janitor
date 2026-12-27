@@ -11,7 +11,7 @@ import type { Expr, PyNode, Stmt } from "./parse"
 export interface FnDef { name: string; node: Stmt; file: string; content: string; cls?: string }
 interface ClassDef { name: string; file: string; content: string; bases: string[]; methods: Map<string, FnDef>; attrs: Map<string, string>; kept: Map<string, Kept[]> }
 interface Import { module: string; name?: string }
-interface FileInfo { imports: Map<string, Import>; fns: Map<string, FnDef>; classes: Map<string, ClassDef>; vars: Map<string, Expr> }
+interface FileInfo { imports: Map<string, Import>; fns: Map<string, FnDef>; classes: Map<string, ClassDef>; vars: Map<string, Expr>; stars: string[] }
 /** What a class keeps under one attribute: the value or the declared type, and the method that set it. */
 interface Kept { value?: Expr; ann?: Expr; fn?: FnDef }
 /** Where an expression stands: the names it uses mean what they mean there. `types` holds "" for a local that is known not to be the module's. */
@@ -48,7 +48,7 @@ export class Modules {
   private bodies: [string, Stmt[]][] = []
 
   add(file: string, content: string, body: Stmt[]) {
-    const info: FileInfo = { imports: new Map(), fns: new Map(), classes: new Map(), vars: new Map() }
+    const info: FileInfo = { imports: new Map(), fns: new Map(), classes: new Map(), vars: new Map(), stars: [] }
     this.files.set(file, info)
     this.bodies.push([file, body])
     const mod = file.replace(/\.py$/, "").replace(/\/__init__$/, "")
@@ -68,7 +68,10 @@ export class Modules {
             else info.imports.set(name.split(".")[0], { module: name.split(".")[0] })
           }
         } else if (s.type === "ImportFrom") {
-          for (const a of (s.names as PyNode[]) ?? []) info.imports.set(String(a.as ?? a.name), { module: String(s.module ?? ""), name: String(a.name) })
+          for (const a of (s.names as PyNode[]) ?? []) {
+            info.imports.set(String(a.as ?? a.name), { module: String(s.module ?? ""), name: String(a.name) })
+            if (a.name === "*") info.stars.push(String(s.module ?? ""))
+          }
         } else if (s.type === "FunctionDef") {
           if (top) info.fns.set(String(s.name), { name: String(s.name), node: s, file, content })
           // Imports inside a function are the usual way around a cycle.
@@ -143,6 +146,11 @@ export class Modules {
     const own = info.fns.get(name) ?? info.classes.get(name)
     if (own) return own
     const imp = info.imports.get(name)
+    // `from .common import *`: the last one that has it.
+    if (!imp && !name.startsWith("_")) for (const module of [...info.stars].reverse()) {
+      const f = this.fileOf(module, file), found = f && f !== file ? this.member(f, name, hops + 1) : undefined
+      if (found) return found
+    }
     if (!imp?.name) return undefined
     const f = this.fileOf(imp.module, file)
     return f ? this.member(f, imp.name, hops + 1) : undefined

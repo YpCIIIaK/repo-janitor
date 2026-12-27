@@ -1,4 +1,4 @@
-import { isNarrow } from "../narrow"
+import { fixesSite, isNarrow } from "../narrow"
 
 /** Request data by framework, beyond a request object with `get()`: controller arguments, input helpers, properties. */
 
@@ -55,6 +55,11 @@ export function ruleHolds(rules: string): boolean {
   if (TYPED_RULE.test(rules.replace(/(?:^|\|)(?:array|file|image|mimes(?::[^|]*)?)(?=\||$)/g, "|"))) return true
   const m = /(?:^|\|)regex:(.)(.+)\1[a-zA-Z]*(?=\||$)/.exec(rules)
   return !!m && isNarrow(m[2]!)
+}
+/** `regex:#^https://api\.ours\.com/#`: whatever follows, the address is on that site. */
+export function ruleFixesSite(rules: string): boolean {
+  const m = /(?:^|\|)regex:(.)(.+)\1[a-ln-zA-Z]*(?=\||$)/.exec(rules)
+  return !!m && fixesSite(m[2]!)
 }
 export const TYPED_RULE = /(?:^|\|)(?:integer|int|numeric|boolean|bool|date|date_format|uuid|ulid|ip|digits|alpha|alpha_num|alpha_dash|accepted|in|exists|enum|decimal|file|image|mimes|array)(?::|\||$)/
 

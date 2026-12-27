@@ -69,6 +69,12 @@ interface Fact {
   under?: boolean
   /** Its leading slashes were cut off: after a `/` of ours it stays on the site. */
   noSlash?: boolean
+  /** A check has shown that it starts with a slash (`root`), that no second one follows (`single`). */
+  lead?: "root" | "single"
+  /** A check has shown that the names of its fields are known ones. */
+  knownKeys?: boolean
+  /** Every one of these quotes in it is doubled: between two of them it is one name. */
+  doubled?: string
   /** Not an HTTP request: a parameter of an exported function (library use), or an argument of an AI tool. */
   origin?: "lib" | "tool"
 }
@@ -284,6 +290,9 @@ function shape(n: Node | undefined): string {
 const after = (v: Value, before: string): Value =>
   siteFixed(before) ? makeSafe(v, ["redirect"]) : before === "/" ? v.map((f) => (f.noSlash || /\bparams\b/.test(f.src) ? makeSafe([f], ["redirect"])[0]! : f)) : v
 
+/** A name whose quotes are doubled, put behind such a quote: it cannot leave it. */
+const quoted = (v: Value, before: string): Value => v.map((f) => (f.doubled ? { ...f, doubled: undefined, ...(before.endsWith(f.doubled) ? { safe: new Set<Kind>([...f.safe, "sql"]) } : {}) } : f))
+
 const bodyText = (content: string, n: Node) => content.slice(Number(n.start), Number(n.end))
 
 function literalAll(n: Node | undefined): string {
@@ -298,7 +307,7 @@ function merge(...vals: Value[]): Value {
   const out: Value = []
   const seen = new Set<string>()
   for (const v of vals) for (const f of v) {
-    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.noSlash ? "|/" : ""}${f.flat ? "|." : ""}${f.under ? "|_" : ""}`
+    const key = `${f.src}|${[...f.safe].sort().join(",")}|${f.steps[0]?.file}:${f.steps[0]?.line}|${f.field ?? ""}${f.noSlash ? "|/" : ""}${f.flat ? "|." : ""}${f.under ? "|_" : ""}${f.lead ?? ""}${f.knownKeys ? "|k" : ""}${f.doubled ?? ""}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(f)
@@ -349,6 +358,14 @@ const under = (v: Value, key: string): Value => v.map((f) => ({ ...f, field: f.f
 
 const withStep = (v: Value, s: Step): Value => v.map((f) => ({ ...f, steps: f.steps.length > 12 ? [...f.steps.slice(0, 4), ...f.steps.slice(-7), s] : [...f.steps, s] }))
 const flat = (v: Value): Value => v.map((f) => (f.flat ? f : { ...f, flat: true }))
+/** What a check has shown of a value that is not known as a whole. */
+function proved(f: Fact, how: string): Fact {
+  const safe = (kind: Kind): Fact => ({ ...f, safe: new Set<Kind>([...f.safe, kind]) })
+  if (how === "keys") return f.field === undefined ? { ...f, knownKeys: true } : f
+  // `/srv/files/../../etc/passwd` starts with `/srv/files/`: only a resolved path stays there.
+  if (how === "dir") return !f.under && f.steps.some((s) => /(?:^|\.)path\.(?:posix\.|win32\.)?(?:join|resolve|normalize)\(\)$|(?:^|\.)realpath(?:Sync)?\(\)$|^(?:join|resolve|normalize)\(\)$/.test(s.text)) ? safe("file") : f
+  return f.lead && f.lead !== how ? safe("redirect") : { ...f, lead: how as Fact["lead"] }
+}
 /** Behind a folder of ours: what cannot climb stays in it. */
 const underOurs = (v: Value): Value => v.map((f) => ({ ...f, under: true, ...(f.flat ? { safe: new Set<Kind>([...f.safe, "file"]) } : {}) }))
 const makeSafe = (v: Value, kinds: Kind[]): Value => v.map((f) => ({ ...f, safe: new Set([...f.safe, ...kinds]) }))
@@ -476,6 +493,26 @@ class Project {
       this.patterns.set(name, all.size === 1 ? [...all][0] : undefined)
     }
     return this.patterns.get(name)
+  }
+  /**
+   * `router.post('/reset', validate(schemas.reset), users.reset)` with `token: Joi.string()` in `reset`: where the
+   * handler reads the field, it is text. The place is the first step of the value.
+   */
+  textByRoute(f: Fact): boolean {
+    const at = f.steps[0], field = /\.(?:body|query|params)\.(\w+)$/.exec(f.src)?.[1] ?? (/\.(?:body|query|params)$/.test(f.src) ? /^\w+$/.exec(f.steps[1]?.text ?? "")?.[0] : undefined)
+    const own = at && this.contents.get(at.file)
+    if (!field || !own || ![...this.contents.values()].some((c) => /['"](?:joi|@hapi\/joi|celebrate|yup|zod)['"]/.test(c))) return false
+    const name = [...own.split("\n").slice(0, at.line).join("\n").matchAll(/\b(?:exports\.|function\s+|const\s+|static\s+)?(\w+)\s*(?:[:=]\s*(?:\w+\()?\s*(?:async\s*)?(?:function\b|\([^()]*\)\s*=>)|\(\s*_?req\w*\s*,\s*_?res\w*[^)]*\)\s*\{)/g)].map((m) => m[1]!).filter((x) => !/^(?:function|async)$/.test(x)).at(-1)
+    if (!name) return false
+    const route = new RegExp(`\\.(?:get|post|put|patch|delete|all)\\([^;]{0,300}?\\b(?:validate\\w*|celebrate|validator|joi\\w*)\\(\\s*([\\w.]+)[^;]{0,200}?\\b${name}\\b`)
+    for (const c of this.contents.values()) {
+      const schema = c.includes(name) ? route.exec(c)?.[1]?.split(".").pop() : undefined
+      if (schema && [...this.contents.values()].some((s) => {
+        const from = new RegExp(`\\b${schema}\\s*[:=]`).exec(s)
+        return !!from && new RegExp(`\\b${field}\\s*:\\s*(?:Joi|yup|z)\\s*\\.\\s*(?:string|number|boolean|date)\\(`).test(s.slice(from.index, from.index + 1500).split(/\n\}|\n\s{0,2}\w+\s*[:=]\s*(?:\{|Joi)/).slice(0, 2).join("\n"))
+      })) return true
+    }
+    return false
   }
   private helpers: RegExp | null | undefined
   /** One of the project's own containment checks is called just before the sink, or anywhere on the way with this value. */
@@ -747,6 +784,10 @@ class Ctx {
   private narrow(env: Env, names: string[]) {
     if (!names.length) return
     for (const k of names) if (k.startsWith("path:") && env.has(k.slice(5))) env.set(k.slice(5), flat(env.get(k.slice(5))!))
+    for (const k of names) {
+      const [, how, name] = /^(dir|keys|root|single):(.*)$/.exec(k) ?? [], v = name && env.get(name)
+      if (v) env.set(name, v.map((f) => proved(f, how!)))
+    }
     narrow(env, names, this.pinned, (v) => makeSafe(v, ["ssrf", "redirect"]))
   }
 
@@ -1214,7 +1255,7 @@ class Ctx {
         const quasis = (n.quasis as Node[]) ?? []
         const lit = (i: number) => (quasis[i]?.value as { cooked?: string })?.cooked ?? ""
         const v = merge(...((n.expressions as Node[]) ?? []).map((e, i) => {
-          let x = this.expr(e, env)
+          let x = quoted(this.expr(e, env), lit(i))
           if (x.length && (i ? !this.expr(((n.expressions as Node[]) ?? [])[0], env).length || !!lit(0).trim() : !/^[\s/\\]*$/.test(lit(0)))) x = underOurs(x)
           const out = fixed ? makeSafe(x, ["ssrf", "redirect"]) : after(x, quasis.slice(0, i + 1).map((_q, k) => lit(k)).join("\0"))
           if (i === 0 && !lit(0).trim() && !x.length && !/^:?\/\//.test(lit(1)) && !/^['"]?$/.test(text(e))) fixed = true
@@ -1234,7 +1275,7 @@ class Ctx {
       }
       case "BinaryExpression": {
         const l = this.expr(n.left as Node, env)
-        let r = this.expr(n.right as Node, env)
+        let r = quoted(this.expr(n.right as Node, env), literalAll(n.left as Node))
         if (n.operator !== "+") return []
         const left = n.left as Node
         if (!l.length && r.length && !(left.type === "StringLiteral" && /^[\s/\\]*$/.test(String(left.value)))) r = underOurs(r)
@@ -1433,9 +1474,9 @@ class Ctx {
       env.set(k, merge(env.get(k) ?? [], withStep(merge(...args.slice(1)), line)))
     }
     if (args[0]?.length) {
-      if (ct === "Object.keys") return withStep(pick(names(args[0]), undefined), line)
+      if (ct === "Object.keys") return withStep(pick(names(args[0]).filter((f) => !f.knownKeys), undefined), line)
       if (ct === "Object.values") return withStep(pick(args[0], undefined), line)
-      if (ct === "Object.entries") return withStep(merge(pick(names(args[0]), undefined).map((f) => ({ ...f, field: NAME })), pick(args[0], undefined).map((f) => ({ ...f, field: HELD }))), line)
+      if (ct === "Object.entries") return withStep(merge(pick(names(args[0]).filter((f) => !f.knownKeys), undefined).map((f) => ({ ...f, field: NAME })), pick(args[0], undefined).map((f) => ({ ...f, field: HELD }))), line)
       if (ct === "Object.fromEntries") return withStep(args[0].map((f) => (f.field === NAME ? { ...f, field: undefined } : f)), line)
     }
 
@@ -1606,6 +1647,12 @@ class Ctx {
       // Taking something else out can bring two dots together: `.x.`.
       if (by === "" && !/^\^|\$$/.test(re ?? "^") && recvVal.some((f) => f.flat)) recvVal = recvVal.map((f) => ({ ...f, flat: undefined }))
     }
+    // name.replace(/"/g, '""'): a name for a query, once it stands between two of them. MySQL reads `\'` as a quote inside a text.
+    if (/^replace(?:All)?$/.test(method) && recvVal.length && argNodes.length === 2 && argNodes[1].type === "StringLiteral" && /^(["'`])\1$/.test(String(argNodes[1].value))) {
+      const q = String(argNodes[1].value)[0]!, re = argNodes[0]
+      const whole = re.type === "RegExpLiteral" ? /g/.test(String(re.flags ?? "")) && [q, `\\${q}`].includes(String(re.pattern)) : re.type === "StringLiteral" && method === "replaceAll" && re.value === q
+      if (whole && (q !== "'" || !/mysql|mariadb/i.test(this.content))) return withStep(recvVal, line).map((f) => ({ ...f, str: true, doubled: q }))
+    }
     // name.replace(/[^\w.-]/g, '_'): a character allowlist leaves nothing to inject.
     if (/^replace(?:All)?$/.test(method) && recvVal.length && argNodes[0]?.type === "RegExpLiteral") {
       const pat = String(argNodes[0].pattern), all = /g/.test(String(argNodes[0].flags ?? "")) || /\]\+$/.test(pat)
@@ -1646,7 +1693,7 @@ class Ctx {
     // x.replace(/^\/+/, ''): no leading slash is left.
     if (recvVal.length && /^replace(?:All)?$/.test(method) && argNodes[0]?.type === "RegExpLiteral" && /^\^[^a-z]*\/[^a-z]*[+*]\)?$|^\(?\[?\\\/\]?\)?\+?$/.test(String(argNodes[0].pattern)) && (String(argNodes[0].pattern).startsWith("^") || String(argNodes[0].flags ?? "").includes("g")) && literalAll(argNodes[1]) === "")
       return withStep(recvVal, line).map((f) => ({ ...f, noSlash: true }))
-    if (recvVal.length && (STRING_METHODS.has(method) || /^(?:then)$/.test(method))) return withStep(merge(recvVal, method === "concat" || method === "replace" || method === "join" ? merge(...args) : []), line)
+    if (recvVal.length && (STRING_METHODS.has(method) || /^(?:then)$/.test(method))) return withStep(merge(recvVal.map((f) => (f.doubled && !/^(?:trim|toString|toLowerCase|toUpperCase)$/.test(method) ? { ...f, doubled: undefined } : f)), method === "concat" || method === "replace" || method === "join" ? merge(...args) : []), line)
     // `['ping', host].join(' ')`, parts.push(x)
     if (recvNode?.type === "Identifier" && /^(?:push|unshift|append|set|add)$/.test(method) && args.some((a) => a.length)) {
       const k = String(recvNode.name)
@@ -1752,13 +1799,13 @@ class Ctx {
     if (!ownFind && /^(?:find|findOne|findOneAndUpdate|findOneAndDelete|update|updateOne|updateMany|deleteOne|deleteMany|remove|countDocuments|exists)$/.test(method) &&
       node0?.type === "ObjectExpression" && /(?:collection|Collection|model|Model|db\.|\bUser|\bProduct|\bReview)/.test(recv) &&
       ((node0.properties as Node[]) ?? []).some((p) => /^(?:MemberExpression|Identifier)$/.test(String((p.value as Node)?.type)) && /\.(?:body|query)\./.test(text(p.value as Node))))
-      this.sink("nosql", filter.filter((f) => /\.(?:body|query)\./.test(f.src)), n, `${recv}.${method}({ field: request value })`)
+      this.sink("nosql", filter.filter((f) => /\.(?:body|query)\./.test(f.src) && !this.project.textByRoute(f)), n, `${recv}.${method}({ field: request value })`)
 
     // The same through a variable: `const { token } = req.body; User.findOne({ token })`. Shown where the operator
     // decides something: a secret that has to match, or everything that gets changed or removed at once.
     else if (!ownFind && /^(?:find|findOne|findOneAndUpdate|findOneAndDelete|findOneAndRemove|updateMany|deleteMany)$/.test(method) && /^(?:ObjectExpression|Identifier)$/.test(node0?.type ?? "") &&
       /(?:collection|Collection|model|Model|\bdb\.|^[A-Z]\w*$)/.test(recv) && this.project.mongo)
-      this.sink("nosql", filter.filter((f) => !f.client && !f.origin && f.field && !/^(?:where|include|attributes)\b/.test(f.field) && /\.(?:body|query)(?:\.\w|$)/.test(f.src) &&
+      this.sink("nosql", filter.filter((f) => !f.client && !f.origin && f.field && !this.project.textByRoute(f) && !/^(?:where|include|attributes)\b/.test(f.field) && /\.(?:body|query)(?:\.\w|$)/.test(f.src) &&
         (/Many$/.test(method) || /(?:token|passw(?:or)?d|pass|otp|secret|pin|api_?key|(?:reset|verif\w*|invite|activation|confirm\w*)_?(?:code|key|hash))$/i.test(f.field))), n, `${recv.length > 30 ? "" : recv}.${method}({ field: request value })`)
 
     // Shell

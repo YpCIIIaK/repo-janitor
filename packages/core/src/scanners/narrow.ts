@@ -6,7 +6,10 @@
  * it, whatever it is called and however far down it is used; `if (BAD.test(x))
  * return` proves nothing. Each engine reads its own syntax and answers with
  * the expressions that are pinned when the condition holds (`yes`) and when it
- * does not (`no`). `host:u` means that only the site of the URL `u` is known.
+ * does not (`no`). `host:u` means that only the site of the URL `u` is known,
+ * `path:p` that no `..` is in it, `dir:p` that the resolved path `p` lies in a
+ * folder of ours, `keys:o` that the names of the fields of `o` are known ones,
+ * `root:u` that it starts with a slash and `single:u` that no second one follows.
  */
 import type { Env } from "./php-taint/env"
 
@@ -19,7 +22,7 @@ export const not = (p: Pins): Pins => ({ yes: p.no, no: p.yes })
  * or its site is ours (`host:next`), so the weaker of the two is known either way.
  */
 export function meet(a: readonly string[], b: readonly string[]): string[] {
-  const bare = (k: string) => k.replace(/^(?:host|site|path|vet|lead|array):/, "")
+  const bare = (k: string) => k.replace(/^(?:host|site|path|vet|lead|array|dir|keys|root|single):/, "")
   const weaker = (from: readonly string[], than: readonly string[]) => from.filter((k) => bare(k) !== k && than.includes(bare(k)))
   return [...new Set([...a.filter((k) => b.includes(k)), ...weaker(a, b), ...weaker(b, a)])]
 }
@@ -113,7 +116,7 @@ export function narrow<F extends Fact>(env: Env<F[]>, names: string[], members: 
     for (const [k, v] of env) if (v.some((f) => srcs.has(f.src))) env.set(k, v.flatMap((f) => (srcs.has(f.src) ? siteKnown([f]) : [f])))
   }
   for (const n of names) {
-    if (n.startsWith("host:")) continue
+    if (/^(?:host|dir|keys|root|single):/.test(n)) continue
     if (env.has(n)) env.set(n, [])
     else if (/[.[]/.test(n)) members.add(n)
   }
