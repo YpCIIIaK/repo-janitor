@@ -18,11 +18,9 @@ import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 import {
   ALL_CATEGORIES,
-  MODEL_PRESETS,
+  clampLimit,
   readAiSettings,
   saveAiSettings,
-  isLargeContextModel,
-  modelContextTokens,
   type AiSettings,
 } from "@/lib/ai-settings"
 import { categoryLabels } from "@/lib/mock-data"
@@ -35,6 +33,9 @@ import {
 } from "@/lib/schedule-store"
 import { setUsageOptedOut, useUsageOptedOut } from "@/lib/visitor"
 import { OwnerKey } from "./owner-key"
+import { AiModelPicker } from "./ai-model-picker"
+import { useModelStatus } from "@/lib/ai-review-client"
+import { REVIEW_LIMITS } from "@/lib/ai-review/types"
 import { useLocale } from "@/components/i18n/locale-provider"
 
 const CATEGORY_HINT: Record<string, string> = {
@@ -58,6 +59,7 @@ export function SettingsDialog({ trigger }: { trigger?: React.ReactNode } = {}) 
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<AiSettings>(readAiSettings)
   const [sched, setSched] = useState<ScheduleSettings>(readSchedule)
+  const status = useModelStatus(draft.model, open)
   const [showKey, setShowKey] = useState(false)
   const [saved, setSaved] = useState(false)
   // Not part of the draft: this one takes effect the moment it is flipped, with
@@ -129,7 +131,7 @@ export function SettingsDialog({ trigger }: { trigger?: React.ReactNode } = {}) 
               {ru ? "Анализ с ИИ" : "AI analysis"}
             </h3>
             <p className="text-xs text-muted-foreground">
-              {ru ? "Подключите OpenRouter для оценки находок с помощью ИИ. Запросы с вашим ключом проходят через наш сервер к OpenRouter." : "Connect OpenRouter to assess findings with AI. Requests using your key pass through our server to OpenRouter."}
+              {ru ? "Нужен ваш ключ OpenRouter. Он хранится в этом браузере, а запросы идут через наш сервер в OpenRouter и оплачиваются с вашего счёта." : "Needs your own OpenRouter key. It is kept in this browser; requests pass through our server to OpenRouter and are paid by your account."}
             </p>
           </div>
 
@@ -170,43 +172,23 @@ export function SettingsDialog({ trigger }: { trigger?: React.ReactNode } = {}) 
             </p>
           </div>
 
-          {/* Model id */}
+          <AiModelPicker idPrefix="ai" model={draft.model} status={status} onChange={(model) => setDraft({ ...draft, model })} />
+
           <div className="space-y-1.5">
-            <Label htmlFor="ai-model">{ru ? "Идентификатор модели" : "Model ID"}</Label>
+            <Label htmlFor="ai-limit">{ru ? "Лимит расходов на одну проверку, $" : "Spending limit for one review, $"}</Label>
             <Input
-              id="ai-model"
-              value={draft.model}
-              onChange={(e) => setDraft({ ...draft, model: e.target.value })}
-              placeholder="vendor/model-id"
-              className="font-mono text-sm"
-              autoComplete="off"
+              id="ai-limit"
+              type="number"
+              min={REVIEW_LIMITS.min}
+              max={REVIEW_LIMITS.max}
+              step={0.05}
+              value={draft.limitUsd}
+              onChange={(e) => setDraft({ ...draft, limitUsd: Number(e.target.value) })}
+              onBlur={() => setDraft((d) => ({ ...d, limitUsd: clampLimit(d.limitUsd) }))}
+              className="w-28 text-sm"
             />
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {MODEL_PRESETS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setDraft({ ...draft, model: m.id })}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs transition-colors",
-                    draft.model === m.id
-                      ? "border-primary/40 bg-primary/10 text-primary"
-                      : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
-                  )}
-                  title={m.id}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
             <p className="text-xs text-muted-foreground">
-              {ru ? "Введите идентификатор модели OpenRouter или выберите модель выше." : "Paste any OpenRouter model id, or pick a preset above."}
-              {isLargeContextModel(draft.model) ? (
-                <span className="text-primary">
-                  {" "}
-                  {ru ? "Большой контекст" : "Large context"} ({(modelContextTokens(draft.model) / 1_000_000).toFixed(1)}M) — {ru ? "больше находок за один запрос." : "more findings per pass."}
-                </span>
-              ) : null}
+              {ru ? "Проверка кода с ИИ включается только перед сканом или на странице отчёта и каждый раз спрашивает согласие. Расписание и повторный скан деньги не тратят." : "AI review is turned on only before a scan or on the report page, and asks for your consent every time. Scheduled and repeated scans never spend money."}
             </p>
           </div>
 
@@ -231,9 +213,9 @@ export function SettingsDialog({ trigger }: { trigger?: React.ReactNode } = {}) 
           {/* Per-category toggles */}
           <div className="space-y-2">
             <div className="space-y-0.5">
-              <Label>{ru ? "Категории для анализа при сканировании" : "Analyze these categories on scan"}</Label>
+              <Label>{ru ? "Короткие пояснения по категориям" : "Short explanations by category"}</Label>
               <p className="text-xs text-muted-foreground">
-                {ru ? "После сканирования ИИ оценивает предупреждения и критические находки выбранных категорий. Информационные заметки исключены. Передаются только название находки, расположение и фрагмент кода с замаскированными секретами." : "After each scan, warning and critical findings in the enabled categories get an AI verdict. Info notes are excluded. Only the finding's title, location and (redacted) snippet are sent."}
+                {ru ? "Если вы включили ИИ для скана, на остаток лимита он пояснит предупреждения и критические находки выбранных категорий. Информационные заметки исключены. Передаются только название находки, расположение и фрагмент кода с замаскированными секретами." : "When you turn AI on for a scan, what is left of the limit goes to short notes on warning and critical findings in these categories. Info notes are excluded. Only the finding's title, location and (redacted) snippet are sent."}
               </p>
             </div>
             <div className="divide-y divide-border rounded-md border border-border">

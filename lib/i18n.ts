@@ -192,7 +192,7 @@ const en = {
   "landing.privacy.clone":
     "The repository is cloned into a temporary directory on the server, read, and deleted when the scan finishes. History reports are reused from cache for 24 hours; expired entries are removed on later cache writes.",
   "landing.privacy.report":
-    "The current scan report stays in this browser. Sharing stores a summary without file paths or snippets. Optional hosted AI sends finding titles and categories to OpenRouter with your opt-in. Recommendations are reused for 24 hours; expired cache entries and backups have separate retention.",
+    "The current scan report stays in this browser. Sharing stores a summary without file paths or snippets. Optional hosted AI sends finding titles and categories to OpenRouter with your opt-in. AI review also sends pieces of the code: only with your own key and after you confirm. Recommendations are reused for 24 hours; expired cache entries and backups have separate retention.",
   "landing.privacy.usage":
     "Two rows per scan, in two tables that cannot be joined. One counts usage: a random browser id, the event, and the repository name — no score. The other records the result's shape — score, grade, main language, size band, findings per severity — with no name, no address and no browser id, so a score is never attached to a project. Never file paths, code, IP addresses or user agents.",
 
@@ -659,7 +659,7 @@ const ru: Messages = {
   "landing.privacy.clone":
     "Репозиторий клонируется во временную папку на сервере, читается и удаляется по завершении скана. Отчёты истории повторно используются из кэша 24 часа; просроченные записи удаляются при следующих записях в кэш.",
   "landing.privacy.report":
-    "Отчёт текущего скана остаётся в этом браузере. Публикация сохраняет выжимку без путей и фрагментов кода. Серверный ИИ с вашего согласия отправляет названия и категории находок в OpenRouter. Рекомендации повторно используются 24 часа; просроченный кэш и резервные копии хранятся по отдельным правилам.",
+    "Отчёт текущего скана остаётся в этом браузере. Публикация сохраняет выжимку без путей и фрагментов кода. Серверный ИИ с вашего согласия отправляет названия и категории находок в OpenRouter. Проверка с ИИ отправляет туда же и куски кода: только с вашим ключом и после подтверждения. Рекомендации повторно используются 24 часа; просроченный кэш и резервные копии хранятся по отдельным правилам.",
   "landing.privacy.usage":
     "На скан пишутся две строки, в две таблицы, которые нельзя связать. Первая считает использование: случайный идентификатор браузера, событие и имя репозитория — без оценки. Вторая — форму результата: оценку, грейд, основной язык, класс размера, количество находок по severity — без имени, адреса и идентификатора браузера, так что оценка ни к какому проекту не привязывается. Никогда — пути к файлам, код, IP-адреса и user-agent.",
 

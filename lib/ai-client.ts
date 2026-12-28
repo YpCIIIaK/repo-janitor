@@ -1,6 +1,7 @@
 "use client"
 
 import { isUsableAiText } from "@/lib/ai-output"
+import type { Price } from "@/lib/ai-review/budget"
 
 /**
  * Shared transport for AI completions.
@@ -24,12 +25,16 @@ export interface CompletionBody {
   maxTokens: number
   /** Fetch public source metadata directly; no OpenRouter search plugin. */
   web?: boolean
+  /** A confirmed run with a spending limit: refuse dearer providers, never repeat a request. */
+  maxPrice?: Price
 }
 
 /** One proxied completion with retry/backoff. Returns the text, or null on failure. */
 export async function fetchCompletion(
   body: CompletionBody,
   signal?: AbortSignal,
+  /** Called when the price is known; never called for a request that may have been charged unseen. */
+  onCost?: (usd: number) => void,
 ): Promise<string | null> {
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     let res: Response
@@ -45,7 +50,8 @@ export async function fetchCompletion(
     }
 
     if (res.ok) {
-      const data = (await res.json().catch(() => null)) as { text?: string; sources?: { label: string; url: string; status: string }[] } | null
+      const data = (await res.json().catch(() => null)) as { text?: string; costUsd?: number; sources?: { label: string; url: string; status: string }[] } | null
+      if (typeof data?.costUsd === "number") onCost?.(data.costUsd)
       if (!isUsableAiText(data?.text)) return null
       if (!Array.isArray(data.sources)) return data.text
       const checks = data.sources.length ? data.sources.map((s) => `${s.label}: ${s.status === "fetched" ? "fetched" : "not verified"} (${s.url})`).join("; ") : "No supported source identifiers found; not verified."
@@ -56,8 +62,9 @@ export async function fetchCompletion(
         : `${data.text}\n\n${suffix}`
     }
 
+    if (res.status < 500 && res.status !== 422) onCost?.(0) // refused before any work
     // Rate-limited or transient server error → back off and retry.
-    if ((res.status === 429 || res.status >= 500) && attempt < MAX_RETRIES) {
+    if ((res.status === 429 || res.status >= 500) && attempt < MAX_RETRIES && !body.maxPrice) {
       const retryAfter = Number(res.headers.get("retry-after"))
       const backoff =
         Number.isFinite(retryAfter) && retryAfter > 0

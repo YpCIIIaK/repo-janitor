@@ -157,8 +157,11 @@ export function saveReport(report: ScanReport, url?: string): void {
   const existing = list.find((r) => r.id === id)
   if (existing) {
     // Snapshot the outgoing scan's findings so the UI can diff old vs new.
-    existing.prevIssues = existing.latest.issues
-    existing.prevIssueIds = existing.latest.issues.map((i) => i.id)
+    // Saving the same scan again (with AI answers added) is not a new scan.
+    if (existing.latest.generatedAt !== report.generatedAt) {
+      existing.prevIssues = existing.latest.issues
+      existing.prevIssueIds = existing.latest.issues.map((i) => i.id)
+    }
     existing.latest = report
     existing.defaultBranch = defaultBranch
     existing.scannedAt = at
@@ -170,6 +173,19 @@ export function saveReport(report: ScanReport, url?: string): void {
     list.unshift({ id, url, owner, name, defaultBranch, latest: report, history: [point], scannedAt: at })
     writeAll(list)
   }
+}
+
+/**
+ * Add fields to findings of the scan taken at `generatedAt`. A newer scan that
+ * arrived meanwhile is left alone. Throws when the browser's storage is full.
+ */
+export function patchIssues(repoId: string, generatedAt: string, patch: Map<string, Partial<Issue>>): boolean {
+  const list = readFresh()
+  const repo = list.find((r) => r.id === repoId)
+  if (!repo || repo.latest.generatedAt !== generatedAt || patch.size === 0) return false
+  repo.latest.issues = repo.latest.issues.map((i) => (patch.has(i.id) ? { ...i, ...patch.get(i.id) } : i))
+  writeAll(list)
+  return true
 }
 
 /**

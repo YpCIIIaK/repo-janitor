@@ -37,6 +37,7 @@ do not add app replicas with the file-storage backend.
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Optional hosted AI; use an exact currently available model ID |
 | `REPO_ANTI_ROT_AI_PUBLIC=true` | Allows visitors who opt in to use the hosted triage endpoint |
 | `REPO_ANTI_ROT_AI_DAILY_REQUESTS` | Whole-instance daily hosted-triage request ceiling; failures reserve budget too |
+| `REPO_ANTI_ROT_AI_REVIEW=local` | Refuses paid AI requests from the dashboard; review findings with `scripts/ai-review-local.mjs` instead. AI review never uses the server's key in any mode |
 | `RESEND_API_KEY`, `RESEND_FROM` | Optional watch emails; use a verified sender domain |
 | `REPO_ANTI_ROT_OWNER_TOKEN` | Your browser's operator access, entered in Settings |
 | `REPO_ANTI_ROT_INGEST_TOKEN`, `REPO_ANTI_ROT_READ_TOKEN` | CI upload/read API credentials |

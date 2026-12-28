@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 import type { IssueCategory } from "@/lib/mock-data"
+import { REVIEW_LIMITS } from "@/lib/ai-review/types"
 
 /**
  * Client-side AI settings (OpenRouter).
@@ -15,14 +16,16 @@ import type { IssueCategory } from "@/lib/mock-data"
 export interface AiSettings {
   /** OpenRouter API key. Empty string when not configured. */
   apiKey: string
-  /** OpenRouter model id, e.g. "google/gemini-2.0-flash-exp:free". */
+  /** OpenRouter model id, e.g. "deepseek/deepseek-v4.1-flash-1214". */
   model: string
   /**
    * Fetch public OSV/npm/GitHub facts for advisory and dependency findings.
    * No paid search plugin. Kept under the existing key for saved-settings compatibility.
    */
   webSearch: boolean
-  /** Which scanner categories get an AI assessment after a scan. */
+  /** The most one AI review may spend, in dollars. */
+  limitUsd: number
+  /** Categories that also get a short explanation during a confirmed AI scan. */
   categories: Record<IssueCategory, boolean>
 }
 
@@ -37,21 +40,35 @@ export const ALL_CATEGORIES: IssueCategory[] = [
   "hygiene",
 ]
 
+export interface ModelPreset {
+  id: string
+  label: string
+  contextTokens: number
+  note: { en: string; ru: string }
+}
+
 /**
- * Suggested starter models — free/cheap. The field also accepts any custom id.
- * `contextTokens` is the model's context window; the AI pass uses it to scale how
- * much it feeds the model (see `aiBudget`) — a 1M-token model gets far more
- * findings per request than a 32K one.
+ * Suggested models. The field also accepts any other OpenRouter id; Settings asks
+ * the catalogue whether an id still exists, because presets do disappear.
+ * `contextTokens` scales how much the short explanations feed the model.
  */
-export const MODEL_PRESETS: { id: string; label: string; contextTokens: number }[] = [
-  { id: "openai/gpt-oss-120b:free", label: "GPT-OSS 120B (free, best for code)", contextTokens: 131_072 },
-  { id: "nvidia/nemotron-3-ultra-550b-a55b:free", label: "Nemotron 3 Ultra 550B (free, 1M context)", contextTokens: 1_000_000 },
-  { id: "openai/gpt-oss-20b:free", label: "GPT-OSS 20B (free, lighter)", contextTokens: 131_072 },
-  { id: "google/gemini-2.0-flash-exp:free", label: "Gemini 2.0 Flash (free)", contextTokens: 1_000_000 },
-  { id: "meta-llama/llama-3.3-70b-instruct:free", label: "Llama 3.3 70B (free)", contextTokens: 131_072 },
-  { id: "qwen/qwen-2.5-coder-32b-instruct", label: "Qwen 2.5 Coder 32B (cheap)", contextTokens: 32_768 },
-  { id: "anthropic/claude-3.5-haiku", label: "Claude 3.5 Haiku (cheap)", contextTokens: 200_000 },
+export const MODEL_PRESETS: ModelPreset[] = [
+  {
+    id: "deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek V4.1 Flash", contextTokens: 1_048_576,
+    note: { en: "Recommended: the best result for its price in our own test on real findings.", ru: "Рекомендуем: лучшая по цене и качеству в нашей проверке на реальных находках." },
+  },
+  {
+    id: "z-ai/glm-5.3-flash", label: "GLM 5.3 Flash", contextTokens: 1_048_576,
+    note: { en: "Similar price, but weaker in the same test.", ru: "Цена похожая, но в той же проверке результат слабее." },
+  },
+  {
+    id: "openai/gpt-oss-120b", label: "GPT-OSS 120B", contextTokens: 131_072,
+    note: { en: "Cheap, open weights. Not tested by us.", ru: "Недорогая, с открытыми весами. Мы её не проверяли." },
+  },
 ]
+
+/** The model everything was measured with. */
+export const RECOMMENDED_MODEL = MODEL_PRESETS[0].id
 
 const NO_CATEGORIES: Record<IssueCategory, boolean> = {
   "dead-code": false,
@@ -65,13 +82,19 @@ const NO_CATEGORIES: Record<IssueCategory, boolean> = {
 
 export const DEFAULT_SETTINGS: AiSettings = {
   apiKey: "",
-  model: MODEL_PRESETS[0].id,
+  model: RECOMMENDED_MODEL,
   webSearch: false,
+  limitUsd: REVIEW_LIMITS.default,
   categories: { ...NO_CATEGORIES },
 }
 
 const KEY = "repo-anti-rot:ai-settings:v1"
 const EVENT = "repo-anti-rot:ai-settings:changed"
+
+/** A usable spending limit from anything the field or storage holds. */
+export function clampLimit(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.min(REVIEW_LIMITS.max, Math.max(REVIEW_LIMITS.min, v)) : REVIEW_LIMITS.default
+}
 
 function normalize(raw: unknown): AiSettings {
   const o = (raw ?? {}) as Partial<AiSettings> & { deadCodeEnabled?: boolean }
@@ -93,6 +116,7 @@ function normalize(raw: unknown): AiSettings {
     apiKey: typeof o.apiKey === "string" ? o.apiKey : DEFAULT_SETTINGS.apiKey,
     model: typeof o.model === "string" && o.model.trim() ? o.model : DEFAULT_SETTINGS.model,
     webSearch: typeof o.webSearch === "boolean" ? o.webSearch : DEFAULT_SETTINGS.webSearch,
+    limitUsd: clampLimit(o.limitUsd),
     categories,
   }
 }
@@ -172,7 +196,7 @@ export function aiBudget(s: AiSettings): AiBudget {
   return isLargeContextModel(s.model) ? LARGE_BUDGET : SMALL_BUDGET
 }
 
-/** True when a key is set and at least one category is enabled. */
+/** True when a key is set and at least one category is enabled. Never a permission to spend: see lib/ai-review-client.ts. */
 export function isAiEnabled(s: AiSettings): boolean {
   return !!s.apiKey.trim() && ALL_CATEGORIES.some((c) => s.categories[c])
 }

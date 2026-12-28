@@ -182,6 +182,30 @@ function findSecretsInLine(line: string): LineHit[] {
   return hits
 }
 
+const SECRET_FILE = /(?:^|\/)(?:\.env(?:\.(?!example$|sample$|template$)[\w.-]+)?|\.npmrc|\.pypirc|\.netrc|\.htpasswd|\.git-credentials|id_(?:rsa|dsa|ecdsa|ed25519)|credentials(?:\.json)?|service-account[\w-]*\.json)$|\.(?:pem|key|p12|pfx|jks|keystore|ppk)$/i
+
+/** Files that exist to hold credentials: their text must not leave the machine. */
+export function isSecretFile(file: string): boolean {
+  return SECRET_FILE.test(file)
+}
+
+/**
+ * Text with its credentials masked, for sending code to somebody else. Wider
+ * than the scanner on purpose: hiding a harmless value costs nothing here, so
+ * there is no entropy test and no list of placeholders to slip through.
+ */
+export function maskSecrets(text: string): string {
+  let out = text.replace(/(-----BEGIN [A-Z ]*PRIVATE KEY-----)[^]*?(-----END [A-Z ]*PRIVATE KEY-----|$)/g, "$1 [hidden] $2")
+  for (const d of DETECTORS) if (d.id !== "private-key") out = out.replace(new RegExp(d.re.source, "g"), "[hidden]")
+  // key: "value", 'key' => 'value', define('KEY', 'value')
+  out = out.replace(
+    /((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[\w-]*["'`]?\s*(?:=>|:=|[:=,])\s*)(["'`])([^"'`\s$({<]{8,})\2/gi,
+    "$1$2[hidden]$2",
+  )
+  // scheme://user:password@host
+  return out.replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@"'`]+:)([^\s@/"'`${}]{3,})(?=@)/gi, "$1[hidden]")
+}
+
 /** Should this path be skipped entirely (binary/lockfile/.env.example)? */
 function isSkippedSecretFile(file: string): boolean {
   return BINARY_EXT.test(file) || SKIP_NAME.test(file) || file.endsWith(".env.example") || VENDORED.test(file)

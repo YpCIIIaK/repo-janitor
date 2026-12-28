@@ -5,6 +5,7 @@ const fetchCompletion = vi.fn()
 vi.mock("@/lib/ai-client", () => ({ fetchCompletion: (...a: unknown[]) => fetchCompletion(...a) }))
 
 import { enrichReport, aiTargetCount, analyzeOneIssue } from "@/lib/ai-enrich"
+import { Budget } from "@/lib/ai-review/budget"
 import { saveAiSettings, DEFAULT_SETTINGS } from "@/lib/ai-settings"
 import { clearAiCache } from "@/lib/ai-cache"
 import { issue, report, installWindow } from "./helpers"
@@ -27,6 +28,18 @@ function enableAi(categories: string[]) {
 }
 
 describe("enrichReport", () => {
+  it("sends only what a confirmed spending limit covers", async () => {
+    enableAi(["hygiene"])
+    fetchCompletion.mockImplementation(async (_b, _s, onCost) => { onCost(0.001); return "1: Add it" })
+    const max = { prompt: 1, completion: 1 }, r = report([issue({ id: "a" })])
+    expect((await enrichReport(r, { spending: { budget: new Budget(0.0001), max } })).issues[0].aiError).toBeUndefined()
+    expect(fetchCompletion).not.toHaveBeenCalled()
+    const budget = new Budget(0.1)
+    expect((await enrichReport(r, { spending: { budget, max } })).issues[0].aiNote).toBe("Add it")
+    expect(fetchCompletion.mock.calls[0][0].maxPrice).toEqual(max)
+    expect(budget.spent).toBe(0.001)
+  })
+
   it("skips info notes even when their category is enabled", async () => {
     enableAi(["security"])
     const r = report([issue({ id: "note", category: "security", severity: "info" })])

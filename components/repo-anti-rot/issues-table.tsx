@@ -94,7 +94,7 @@ function IssueRow({
   /** Points this finding takes off the score; omitted when unknown. */
   cost?: number
 }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
   const scannerId = resolveScanner(issue)
   const kindLabel = scannerId ? scannerLabel(scannerId) : categoryLabels[issue.category]
   const kindTitle = scannerId
@@ -130,6 +130,11 @@ function IssueRow({
           {snoozed && (
             <span className="shrink-0 rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
               {t("table.snoozed")}
+            </span>
+          )}
+          {issue.aiReview?.quotesTrue && (
+            <span className="shrink-0 rounded-full border border-primary/30 px-1.5 py-0.5 text-[10px] font-medium text-primary" title={issue.aiReview.why}>
+              {locale === "ru" ? (issue.aiReview.verdict === "real" ? "ИИ: настоящая" : "ИИ: ложная") : issue.aiReview.verdict === "real" ? "AI: real" : "AI: false"}
             </span>
           )}
           {issue.confidence === "high" && (

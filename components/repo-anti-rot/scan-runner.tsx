@@ -10,6 +10,7 @@ import {
   FileJson,
   Clock,
   Maximize2,
+  Sparkles,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -18,19 +19,25 @@ import { BatchSummaryCard, repoAnchor } from "./batch-summary"
 import { summariseBatch } from "@/lib/multi-report"
 import { cn } from "@/lib/utils"
 import { saveReport, type ScanReport as StoredScanReport } from "@/lib/reports-store"
-import { enrichReport, aiTargetCount } from "@/lib/ai-enrich"
-import { readAiSettings, isAiEnabled } from "@/lib/ai-settings"
+import { applyCachedNotes, enrichReport } from "@/lib/ai-enrich"
+import { applyCachedReviews, fetchModel, runAiReview, stopMessage, usd } from "@/lib/ai-review-client"
+import { Budget } from "@/lib/ai-review/budget"
+import { isAiEnabled, readAiSettings } from "@/lib/ai-settings"
+import type { AiReview } from "@/lib/ai-review/types"
+import { AiConsentDialog } from "./ai-consent-dialog"
 import { runBackgroundScan, usePendingScan, forgetPendingScan, type PendingScan, type ArchiveNotice } from "@/lib/scan-job-client"
 import { refreshPublishedShare } from "@/lib/share-refresh"
 import { GRADE_CSS_VAR } from "@/lib/grade-style"
 import { PercentileLine } from "@/components/repo-anti-rot/percentile-line"
 import { PenaltyBreakdownList } from "@/components/repo-anti-rot/penalty-breakdown"
 import { Progress } from "@/components/ui/progress"
+import { Switch } from "@/components/ui/switch"
 import { FamousRepos } from "./famous-repos"
 import { ScannerPicker } from "./scanner-picker"
 import { useLocale } from "@/components/i18n/locale-provider"
 import { formatDebtHours, HOURS_PER_SEVERITY } from "@/lib/debt-hours"
 import {
+  DEEP_SCAN_IDS,
   loadScannerSelection,
   onlyForRequest,
   saveScannerSelection,
@@ -50,6 +57,7 @@ interface Issue {
   detail: string
   aiNote?: string
   aiError?: string
+  aiReview?: AiReview
 }
 
 interface ScanReport {
@@ -69,6 +77,8 @@ interface ScanResult {
   ok: boolean
   report?: ScanReport
   error?: string
+  /** How the confirmed AI review of this report ended. */
+  aiMessage?: string
 }
 
 const severityStyle: Record<Severity, string> = {
@@ -185,6 +195,8 @@ function ResultCard({ result, onOpen }: { result: ScanResult; onOpen?: (repoId: 
           )}
         </div>
 
+        {result.aiMessage && <p role="status" className="flex items-start gap-1.5 text-xs text-muted-foreground"><Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" />{result.aiMessage}</p>}
+
         {issues.some((i) => i.aiError) && (
           <p role="status" className="text-xs text-amber-500">
             AI analysis failed for {issues.filter((i) => i.aiError).length} finding(s).
@@ -230,7 +242,11 @@ function ResultCard({ result, onOpen }: { result: ScanResult; onOpen?: (repoId: 
 }
 
 export function ScanRunner({ onOpen }: { onOpen?: (repoId: string) => void }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
+  const ru = locale === "ru"
+  // Off on every visit and after every scan: agreeing once is not agreeing for good.
+  const [aiOn, setAiOn] = useState(false)
+  const [consentOpen, setConsentOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedRepo[]>([])
   const [scannerIds, setScannerIds] = useState<string[]>(() => loadScannerSelection())
   const [loading, setLoading] = useState(false)
@@ -272,10 +288,12 @@ export function ScanRunner({ onOpen }: { onOpen?: (repoId: string) => void }) {
     setProgressLabel(t("scan.starting"))
     setArchiveNotice(null)
 
-    // Reserve the last 20% of the bar for the AI pass when it's enabled.
-    const aiOn = isAiEnabled(readAiSettings())
-    const scanSpan = aiOn ? 0.8 : 1
-    const only = onlyForRequest(scannerIds)
+    // A reconnected scan was started earlier: nobody confirmed AI for it.
+    const withAi = aiOn && !resume
+    setAiOn(false)
+    const scanSpan = withAi ? 0.6 : 1
+    // The review is worth its money on the deep engines' findings.
+    const only = onlyForRequest(withAi ? [...new Set([...scannerIds, ...DEEP_SCAN_IDS])] : scannerIds)
 
     try {
       const scanResults = (await runBackgroundScan(resume?.urls ?? urls, {
@@ -298,33 +316,40 @@ export function ScanRunner({ onOpen }: { onOpen?: (repoId: string) => void }) {
 
       const succeeded = scanResults.filter((r) => r.ok && r.report)
 
-      if (aiOn) {
-        // Enrich each report, mapping completion onto the final 80%→100% slice.
-        const totals = succeeded.map((r) => aiTargetCount(r.report as StoredScanReport))
-        const grand = totals.reduce((a, b) => a + b, 0)
-        let doneGlobal = 0
-        setProgressLabel("AI analysis…")
-        for (let i = 0; i < succeeded.length; i++) {
-          const r = succeeded[i]
-          const report = (await enrichReport(r.report as StoredScanReport, {
-            signal: controller.signal,
-            onProgress: (done) => {
-              const frac = grand > 0 ? (doneGlobal + done) / grand : 1
-              setProgress(0.8 + 0.2 * frac)
+      for (const [i, r] of succeeded.entries()) {
+        let report = applyCachedReviews(applyCachedNotes(r.report as StoredScanReport))
+        if (withAi) {
+          const settings = readAiSettings()
+          const name = `${report.repo.owner}/${report.repo.name}`
+          const out = await runAiReview(report, r.url, {
+            settings, limitUsd: settings.limitUsd, locale: ru ? "ru" : "en", signal: controller.signal,
+            onProgress: (p) => {
+              setProgress(0.6 + 0.4 * ((i + 0.9 * (p.total ? p.done / p.total : 1)) / succeeded.length))
+              setProgressLabel(p.phase === "clone" ? (ru ? `ИИ: скачиваем код ${name}…` : `AI: downloading ${name}…`) : `${ru ? "ИИ" : "AI"} · ${name} · ${p.done}/${p.total} · ${usd(p.spentUsd)}`)
             },
-          })) as unknown as ScanReport
-          doneGlobal += totals[i]
-          r.report = report
-          try { saveReport(report as StoredScanReport, r.url) }
-          catch { setError("Browser storage is full. Download the report JSON below; the server copy does not include this browser's AI enrichment.") }
-          await refreshPublishedShare(report, r.url).catch(() => "failed")
+          })
+          report = out.report
+          r.aiMessage = [
+            out.checked + out.left === 0 ? (ru ? "ИИ: опасных находок для проверки нет, деньги не потрачены." : "AI: no dangerous findings to review, nothing was spent.")
+              : ru ? `ИИ проверил находок: ${out.checked}, осталось: ${out.left}, потрачено ${usd(out.spentUsd)}.` : `AI reviewed ${out.checked} finding(s), ${out.left} left, spent ${usd(out.spentUsd)}.`,
+            stopMessage(out, locale),
+          ].filter(Boolean).join(" ")
+          // Short explanations of the chosen categories, on what is left of the limit.
+          const rest = settings.limitUsd - out.spentUsd
+          if (out.reason === "finished" && !out.error && rest > 0 && isAiEnabled(settings)) {
+            setProgressLabel(ru ? "ИИ: пояснения…" : "AI: explanations…")
+            const model = await fetchModel(settings.model)
+            if (model) {
+              const budget = new Budget(rest)
+              report = await enrichReport(report, { signal: controller.signal, spending: { budget, max: model.max } })
+              if (budget.spent > 0) r.aiMessage += ru ? ` Пояснения: ещё до ${usd(budget.spent)}.` : ` Explanations: up to ${usd(budget.spent)} more.`
+            }
+          }
         }
-      } else {
-        for (const r of succeeded) {
-          try { saveReport(r.report as StoredScanReport, r.url) }
-          catch { setError("Browser storage is full. Download the full JSON below before server retention expires.") }
-          await refreshPublishedShare(r.report, r.url).catch(() => "failed")
-        }
+        r.report = report as unknown as ScanReport
+        try { saveReport(report, r.url) }
+        catch { setError("Browser storage is full. Download the full JSON below before server retention expires; the server copy does not include AI answers.") }
+        await refreshPublishedShare(report, r.url).catch(() => "failed")
       }
 
       setProgress(1)
@@ -363,6 +388,15 @@ export function ScanRunner({ onOpen }: { onOpen?: (repoId: string) => void }) {
             onChange={onScannersChange}
             disabled={loading}
           />
+
+          <div className="flex items-start justify-between gap-4 rounded-md border border-border bg-muted/30 px-3 py-2">
+            <label htmlFor="scan-ai" className="min-w-0 cursor-pointer text-xs">
+              <span className="flex items-center gap-1.5 font-medium text-foreground"><Sparkles className="size-3.5 text-primary" />{ru ? "Проверить находки с ИИ" : "Review findings with AI"}</span>
+              <span className="mt-0.5 block text-muted-foreground">{ru ? "С вашим ключом OpenRouter, лимитом расходов и глубоким анализом. Спросим согласие." : "With your OpenRouter key, a spending limit and deep analysis. We ask before spending."}</span>
+            </label>
+            <Switch id="scan-ai" checked={aiOn} disabled={loading || !!recoverable} onCheckedChange={(v) => (v ? setConsentOpen(true) : setAiOn(false))} />
+          </div>
+          <AiConsentDialog open={consentOpen} onOpenChange={setConsentOpen} count={null} withNotes onConfirm={() => setAiOn(true)} />
 
           <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
             <span className="text-xs text-muted-foreground">

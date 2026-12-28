@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest"
+vi.mock("server-only", () => ({}))
 import { POST } from "@/app/api/ai/complete/route"
 import { clearAiSourcesCache } from "@/lib/ai-sources"
 afterEach(() => vi.unstubAllGlobals())

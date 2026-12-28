@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { aiReviewMode } from "@/lib/ai-models"
 import { checkBearer } from "@/lib/api-auth"
 import { readEnv } from "@/lib/env"
 import { readJson } from "@/lib/request-json"
@@ -36,9 +37,12 @@ interface Body {
   maxTokens?: number
   /** Legacy field name: fetch current facts from OSV/npm/GitHub, never paid web search. */
   web?: boolean
+  /** Highest price per million tokens a confirmed run agreed to. */
+  maxPrice?: { prompt: number; completion: number }
 }
 
 export async function POST(request: Request) {
+  if (aiReviewMode() === "local") return NextResponse.json({ error: "Paid AI requests are switched off on this installation." }, { status: 403 })
   let body: Body
   try {
     body = (await readJson(request)) as Body
@@ -114,6 +118,9 @@ export async function POST(request: Request) {
     { role: "user" as const, content: prompt + sourceContext },
   ]
 
+  const p = body.maxPrice
+  const maxPrice = p && Number.isFinite(p.prompt) && Number.isFinite(p.completion) ? { prompt: p.prompt, completion: p.completion } : null
+
   let res: Response
   try {
     res = await fetch(ENDPOINT, {
@@ -130,6 +137,9 @@ export async function POST(request: Request) {
         messages,
         max_tokens: maxTokens,
         temperature: 0.2,
+        usage: { include: true },
+        // A confirmed run: no provider that is dearer than agreed or keeps the text.
+        ...(maxPrice ? { provider: { data_collection: "deny", max_price: maxPrice } } : {}),
         reasoning: model.startsWith("nvidia/nemotron-")
           ? { enabled: false, exclude: true } : { effort: "low", exclude: true },
       }),
@@ -139,7 +149,7 @@ export async function POST(request: Request) {
   }
 
   const data = (await res.json().catch(() => null)) as
-    | { choices?: { finish_reason?: string; message?: { content?: unknown } }[]; error?: { message?: string } }
+    | { choices?: { finish_reason?: string; message?: { content?: unknown } }[]; error?: { message?: string }; usage?: { cost?: number } }
     | null
 
   if (!res.ok) {
@@ -153,5 +163,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Model returned an incomplete or invalid answer. Try another model or retry.", code: "invalid_completion" }, { status: 422 })
   }
 
-  return NextResponse.json({ text: content.trim(), ...(body.web ? { sources: sources.map(({ facts: _facts, ...source }) => source) } : {}) })
+  const costUsd = data?.usage?.cost
+  return NextResponse.json({ text: content.trim(), ...(typeof costUsd === "number" ? { costUsd } : {}), ...(body.web ? { sources: sources.map(({ facts: _facts, ...source }) => source) } : {}) })
 }

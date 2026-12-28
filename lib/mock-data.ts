@@ -1,3 +1,4 @@
+import type { AiReview } from "@/lib/ai-review/types"
 export type Grade = "A" | "B" | "C" | "D" | "F"
 
 export type Severity = "critical" | "warning" | "info"
@@ -42,6 +43,8 @@ export interface Issue {
   aiNote?: string
   /** Failed automatic analysis; retry is available in the finding drawer. */
   aiError?: string
+  /** Verdict of an AI review that read the code; never changes the score or hides a finding. */
+  aiReview?: AiReview
   /** Benchmark-measured reliability of the rule; `low` ones are hidden by default. */
   confidence?: "high" | "medium" | "low"
   /** Id of the scanner that produced this finding; absent in pre-v1.1 reports. */

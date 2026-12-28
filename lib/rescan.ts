@@ -1,17 +1,17 @@
 "use client"
 
 import { saveReport, type ScanReport, type StoredRepo } from "@/lib/reports-store"
-import { enrichReport, aiTargetCount } from "@/lib/ai-enrich"
-import { readAiSettings, isAiEnabled } from "@/lib/ai-settings"
+import { applyCachedNotes } from "@/lib/ai-enrich"
+import { applyCachedReviews } from "@/lib/ai-review-client"
 import { runScanStream } from "@/lib/scan-client"
 import { refreshPublishedShare } from "@/lib/share-refresh"
 
 /**
  * Shared re-scan pipeline used by the manual Rescan button AND the background
- * scheduler: clone → scan (streamed progress) → optional AI enrichment → persist.
+ * scheduler: clone → scan (streamed progress) → saved AI answers → persist.
  *
- * Keeping it in one place means both entry points apply the AI settings, progress
- * weighting and persistence identically.
+ * Keeping it in one place means both entry points apply saved AI answers, progress
+ * and persistence identically.
  */
 
 export interface RescanHooks {
@@ -29,12 +29,9 @@ export async function rescanRepo(repo: StoredRepo, hooks: RescanHooks = {}): Pro
   const url = repo.url
   if (!url) return null
 
-  const aiOn = isAiEnabled(readAiSettings())
-  const scanSpan = aiOn ? 0.8 : 1 // leave the last 20% for the AI pass when enabled
-
   const results = await runScanStream([url], {
     signal: hooks.signal,
-    onProgress: (s) => hooks.onProgress?.(s.fraction * scanSpan, s.label),
+    onProgress: (s) => hooks.onProgress?.(s.fraction, s.label),
   })
 
   const result = results[0]
@@ -42,14 +39,9 @@ export async function rescanRepo(repo: StoredRepo, hooks: RescanHooks = {}): Pro
     throw new Error(result?.error ?? "Scan failed")
   }
 
-  let report = result.report
-  if (aiOn) {
-    const total = aiTargetCount(report)
-    hooks.onProgress?.(0.8, "AI analysis…")
-    report = await enrichReport(report, {
-      onProgress: (done) => hooks.onProgress?.(0.8 + 0.2 * (total > 0 ? done / total : 1), "AI analysis…"),
-    })
-  }
+  // Nobody confirmed spending here, and the scheduler runs this unattended:
+  // reuse what this browser already has, never ask a model.
+  const report = applyCachedReviews(applyCachedNotes(result.report))
 
   const previous = {
     grade: repo.latest.grade,

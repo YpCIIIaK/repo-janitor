@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import { afterEach, expect, it, vi } from "vitest"
+vi.mock("server-only", () => ({}))
 import { POST } from "@/app/api/ai/complete/route"
 import { analyzeOneIssue } from "@/lib/ai-enrich"
 import { generateSummary } from "@/lib/ai-summary"

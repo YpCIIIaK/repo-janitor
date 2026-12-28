@@ -121,8 +121,8 @@ describe("web search", () => {
 
 describe("context budget", () => {
   it("reports the exact window for a known preset", () => {
-    expect(modelContextTokens("nvidia/nemotron-3-ultra-550b-a55b:free")).toBe(1_000_000)
-    expect(modelContextTokens("qwen/qwen-2.5-coder-32b-instruct")).toBe(32_768)
+    expect(modelContextTokens("deepseek/deepseek-v4.1-flash-1214")).toBe(1_048_576)
+    expect(modelContextTokens("openai/gpt-oss-120b")).toBe(131_072)
   })
 
   it("infers a window from size hints in a custom id", () => {
@@ -135,15 +135,13 @@ describe("context budget", () => {
   })
 
   it("flags large-context models and not small ones", () => {
-    expect(isLargeContextModel("nvidia/nemotron-3-ultra-550b-a55b:free")).toBe(true)
-    expect(isLargeContextModel("google/gemini-2.0-flash-exp:free")).toBe(true)
-    expect(isLargeContextModel("openai/gpt-oss-120b:free")).toBe(false)
-    expect(isLargeContextModel("qwen/qwen-2.5-coder-32b-instruct")).toBe(false)
+    expect(isLargeContextModel("deepseek/deepseek-v4.1-flash-1214")).toBe(true)
+    expect(isLargeContextModel("openai/gpt-oss-120b")).toBe(false)
   })
 
   it("gives a large model a bigger budget than a small one", () => {
-    const big = aiBudget(settings({ model: "nvidia/nemotron-3-ultra-550b-a55b:free" }))
-    const small = aiBudget(settings({ model: "openai/gpt-oss-120b:free" }))
+    const big = aiBudget(settings({ model: "deepseek/deepseek-v4.1-flash-1214" }))
+    const small = aiBudget(settings({ model: "openai/gpt-oss-120b" }))
     expect(big.maxIssues).toBeGreaterThan(small.maxIssues)
     expect(big.batchSize).toBeGreaterThan(small.batchSize)
     expect(big.summaryTopFindings).toBeGreaterThan(small.summaryTopFindings)

@@ -311,6 +311,22 @@ export function IssueDrawer({
                 )
               })()}
 
+              {issue.aiReview && (
+                <div className="space-y-1.5 rounded-md border border-primary/30 bg-primary/5 p-3">
+                  <p className="flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-primary">
+                    <Sparkles className="size-3.5" />
+                    {issue.aiReview.verdict === "real" ? (locale === "ru" ? "ИИ прочитал код: похоже на настоящую" : "AI read the code: looks real") : (locale === "ru" ? "ИИ прочитал код: похоже на ложную" : "AI read the code: looks false")}
+                    <span className="font-normal text-muted-foreground">· {locale === "ru" ? "шанс, что настоящая" : "chance it is real"} {issue.aiReview.chance}%</span>
+                  </p>
+                  <p className="text-sm leading-relaxed text-foreground/90">{issue.aiReview.why}</p>
+                  {issue.aiReview.quotes.map((q) => <pre key={q} className="overflow-x-auto rounded bg-background/60 px-2 py-1 font-mono text-xs"><code>{q}</code></pre>)}
+                  <p className="text-[11px] text-muted-foreground">
+                    {!issue.aiReview.quotesTrue && <span className="text-destructive">{locale === "ru" ? "Цитаты в коде не нашлись: доверять ответу не стоит. " : "The quoted lines were not found in the code: do not rely on this answer. "}</span>}
+                    {locale === "ru" ? "Это мнение модели, а не доказательство." : "A model's opinion, not proof."} {issue.aiReview.model}
+                  </p>
+                </div>
+              )}
+
               {/* AI verdict */}
               {issue.severity !== "info" && <div className="rounded-md border border-primary/30 bg-primary/5 p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">

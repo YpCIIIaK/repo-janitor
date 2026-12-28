@@ -1,5 +1,6 @@
 "use client"
 
+import { worstCost, type Budget, type Price } from "@/lib/ai-review/budget"
 import type { Issue, IssueCategory } from "@/lib/mock-data"
 import type { ScanReport } from "@/lib/reports-store"
 import { readAiSettings, enabledCategories, aiCacheModel, aiBudget, type AiSettings } from "@/lib/ai-settings"
@@ -158,27 +159,31 @@ async function analyzeBatch(
   issues: Issue[],
   settings: AiSettings,
   signal?: AbortSignal,
-): Promise<Map<string, string>> {
+  budget?: SpendingLimit,
+): Promise<Map<string, string> | null> {
   const numbered = issues.map((iss, i) => `[${i + 1}]\n${findingBlock(iss)}`).join("\n\n")
   const prompt =
     `You are given ${issues.length} finding(s), numbered below. Return EXACTLY one verdict per ` +
     `finding, each on its own line, prefixed with its number and a colon (e.g. "1: ..."). ` +
     `Cover every number from 1 to ${issues.length}. Output nothing else.\n\n${numbered}`
 
+  // Headroom for providers that share reasoning and answer token budgets.
+  // The ceiling scales with the model's context budget (bigger batches need more).
+  const maxTokens = Math.min(aiBudget(settings).enrichTokenCap, Math.max(1500, 400 * issues.length))
+  // Web search only for advisory-bearing categories, and only when enabled.
+  const web = settings.webSearch && WEB_SEARCH_CATEGORIES.has(category)
+  const system = CATEGORY_PROMPTS[category]
+  // The server adds its own rules and, for `web`, what it found.
+  const worst = budget ? worstCost(system.length + prompt.length + 2_000 + (web ? 60_000 : 0), maxTokens, budget.max) : 0
+  const settle = await budget?.budget.take(worst).catch(() => null)
+  if (settle === null) return null // the limit does not cover this request
+  let cost = worst
   const text = await fetchCompletion(
-    {
-      apiKey: settings.apiKey,
-      model: settings.model,
-      system: CATEGORY_PROMPTS[category],
-      // Headroom for providers that share reasoning and answer token budgets.
-      // The ceiling scales with the model's context budget (bigger batches need more).
-      maxTokens: Math.min(aiBudget(settings).enrichTokenCap, Math.max(1500, 400 * issues.length)),
-      prompt,
-      // Web search only for advisory-bearing categories, and only when enabled.
-      web: settings.webSearch && WEB_SEARCH_CATEGORIES.has(category),
-    },
+    { apiKey: settings.apiKey, model: settings.model, system, maxTokens, prompt, web, ...(budget ? { maxPrice: budget.max } : {}) },
     signal,
+    (usd) => { cost = usd },
   )
+  settle?.(cost)
   const result = new Map<string, string>()
   if (!text) return result
   const verdicts = parseBatch(text, issues.length)
@@ -217,7 +222,7 @@ export async function analyzeOneIssue(
 ): Promise<string | null> {
   if (!settings.apiKey.trim() || issue.severity === "info") return null
   const verdicts = await analyzeBatch(issue.category, [issue], settings, signal)
-  return verdicts.get(issue.id) ?? null
+  return verdicts?.get(issue.id) ?? null
 }
 
 /** Issues that would trigger a NEW model call given current settings + cache. */
@@ -232,7 +237,23 @@ export function aiTargetCount(report: ScanReport): number {
   return Math.min(misses, aiBudget(settings).maxIssues)
 }
 
+/**
+ * The report with explanations this browser already has. Costs nothing and asks
+ * nobody: the only AI step a plain, repeated or scheduled scan takes.
+ */
+export function applyCachedNotes(report: ScanReport): ScanReport {
+  const settings = readAiSettings()
+  if (!settings.apiKey.trim()) return report
+  const cached = getCachedNotes(aiCacheModel(settings), report.issues.map((i) => i.id))
+  if (cached.size === 0) return report
+  return { ...report, issues: report.issues.map((i) => (cached.has(i.id) ? { ...i, aiNote: cached.get(i.id) } : i)) }
+}
+
+export interface SpendingLimit { budget: Budget; max: Price }
+
 export interface EnrichOptions {
+  /** What a confirmed run may still spend; requests it does not cover are not sent. */
+  spending?: SpendingLimit
   signal?: AbortSignal
   /** Fires as analyses complete, for a progress bar (counts NEW calls only). */
   onProgress?: (done: number, total: number) => void
@@ -279,8 +300,12 @@ export async function enrichReport(report: ScanReport, opts: EnrichOptions = {})
   let done = 0
   opts.onProgress?.(0, total)
   const fresh: Array<[string, string]> = []
+  const attempted = new Set<string>()
   await mapLimit(batches, CONCURRENCY, async (batch) => {
-    const notes = await analyzeBatch(batch.category, batch.issues, settings, opts.signal)
+    if (opts.signal?.aborted) return
+    const notes = await analyzeBatch(batch.category, batch.issues, settings, opts.signal, opts.spending)
+    if (!notes) return
+    batch.issues.forEach((i) => attempted.add(i.id))
     for (const [id, note] of notes) {
       noteById.set(id, note)
       fresh.push([id, note])
@@ -290,7 +315,6 @@ export async function enrichReport(report: ScanReport, opts: EnrichOptions = {})
   })
   putCachedNotes(cacheModel, fresh)
 
-  const attempted = new Set(misses.map((i) => i.id))
   return {
     ...report,
     issues: report.issues.map((i) =>

@@ -311,15 +311,30 @@ pnpm --filter repo-janitor dev -- scan --path .
 
 ## AI analysis (optional)
 
-Open the **Settings** (gear icon), paste an
-[OpenRouter API key](https://openrouter.ai/keys), pick a model id (free presets
-provided — `openai/gpt-oss-120b:free` is the recommended free default and the
-strongest of the free options for code reasoning, or
-`nvidia/nemotron-3-ultra-550b-a55b:free` for a 1M-token window), and enable the
-scanner categories you want analyzed. The key is stored
-only in your browser and is sent through the app's own `/api/ai/complete` proxy —
-never directly to a third party. For secret findings the snippet is redacted
-before it leaves the machine.
+**AI review of findings.** A model reads the code around a dangerous finding and
+says whether it looks real. It is off by default and never starts by itself: turn
+on **Review findings with AI** before a scan, or press **Review** on a report.
+Every time you see whose key pays, the model, its usual price, the spending limit
+and what leaves the site, and you have to agree.
+
+- It needs your own [OpenRouter API key](https://openrouter.ai/keys). The key is
+  stored only in your browser and passes through the app's own server.
+- The default model is DeepSeek V4.1 Flash, the best value in our test: of 145
+  hand-labelled findings of the deep engines 16% were right, of those the model
+  called real 61%, for about $0.001 a finding. It also missed 8 of 22 real ones, so
+  nothing is hidden and the score never changes. Any other OpenRouter model id works.
+- The server keeps the limit: it sets aside the worst price of each request before
+  sending it, and refuses providers that cost more or keep your data.
+- Recognised credentials are masked, and files such as `.env` are never sent.
+- Scheduled and repeated scans never spend money.
+
+**Without OpenRouter.** Set `REPO_ANTI_ROT_AI_REVIEW=local` and paid AI requests
+from the dashboard are refused by this installation. `node scripts/ai-review-local.mjs prepare` writes the
+same questions to a file for any reviewer you already have, `apply` puts the
+answers into the report.
+
+**Short explanations.** With a key in Settings, **Generate** on a finding asks for
+a one-sentence assessment. For secret findings the snippet is redacted first.
 
 A shared key can also be provided server-side via the `OPENROUTER_API_KEY`
 environment variable. To stop that shared key from becoming an open, billable

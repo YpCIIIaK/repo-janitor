@@ -178,7 +178,7 @@ export function toSharedReport(report: ScanReport, repoUrl?: string): SharedRepo
  * Fields that must never appear in a shared payload, named so the guarantee is
  * testable rather than merely intended.
  */
-export const FORBIDDEN_SHARED_FIELDS = ["evidence", "detail", "location", "aiNote", "id"] as const
+export const FORBIDDEN_SHARED_FIELDS = ["evidence", "detail", "location", "aiNote", "aiReview", "id"] as const
 
 /**
  * Assert that a payload carries none of the forbidden fields, at any depth.

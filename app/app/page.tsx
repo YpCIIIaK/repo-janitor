@@ -14,6 +14,7 @@ import { IssuesTable } from "@/components/repo-anti-rot/issues-table"
 import { CategoryScores } from "@/components/repo-anti-rot/category-scores"
 import { HotspotFiles } from "@/components/repo-anti-rot/hotspot-files"
 import { AiSummaryCard } from "@/components/repo-anti-rot/ai-summary-card"
+import { AiReviewCard } from "@/components/repo-anti-rot/ai-review-card"
 import { RemediationPlan } from "@/components/repo-anti-rot/remediation-plan"
 import { RegressionBanner } from "@/components/repo-anti-rot/regression-banner"
 import { AgeHistogram } from "@/components/repo-anti-rot/age-histogram"
@@ -399,6 +400,7 @@ export default function DashboardPage() {
                 liveGrade={liveGrade}
                 onViewIssues={() => setTab("issues")}
               />
+              <AiReviewCard key={`review-${current.id}`} repo={current} />
               <AiSummaryCard
                 repoId={current.id}
                 owner={current.owner}
