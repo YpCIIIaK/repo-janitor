@@ -5,6 +5,7 @@ import { readViews } from "../views"
 import { redirectRule, redirectsFollowed } from "../ssrf-redirect"
 import { mayGuard } from "../narrow"
 import { mergeSamePath } from "../merge-paths"
+import { wordpressCore } from "../not-own-code"
 import { pinnedSite } from "../redirect-check"
 import type { FlowStep, Issue } from "../../schema"
 import type { Scanner, ScanContext } from "../../scanner"
@@ -44,9 +45,10 @@ export const phpTaintScanner: Scanner = {
     // PHPMailer copied by hand: its debug output is the library's business.
     const mailer = ctx.files.map((f) => /^(.*(?:^|\/)PHPMailer[^/]*\/(?:src\/)?)(?:class\.)?(?:phpmailer|smtp)\.php$/i.exec(f.replace(/\\/g, "/"))?.[1]).filter((d): d is string => !!d)
     for (const d of new Set(mailer)) if (ctx.files.some((f) => !f.startsWith(d) && PHP_FILE.test(f) && !/(?:^|\/)(?:tests?|examples?|language|get_oauth_token)/i.test(f))) copied.push(d)
+    const wordpress = wordpressCore(ctx.files)
     for (const file of ctx.files) {
       const norm = file.replace(/\\/g, "/")
-      if (!PHP_FILE.test(norm) || SKIP_PATH.test(norm) || copied.some((d) => norm.startsWith(d))) continue
+      if (!PHP_FILE.test(norm) || SKIP_PATH.test(norm) || wordpress(norm) || copied.some((d) => norm.startsWith(d))) continue
       if (files >= MAX_FILES) break
       const size = await ctx.fileSize?.(file)
       if (size != null && size > MAX_BYTES) continue

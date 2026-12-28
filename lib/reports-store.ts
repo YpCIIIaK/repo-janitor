@@ -1,6 +1,7 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
+import { idsOf } from "@repo-anti-rot/core"
 import type { RepoProfile } from "@/lib/repo-profile"
 import type { Grade, Issue, Severity, StatCard } from "@/lib/mock-data"
 import { estimateDebtHours, formatDebtHours } from "@/lib/debt-hours"
@@ -160,7 +161,7 @@ export function saveReport(report: ScanReport, url?: string): void {
     // Saving the same scan again (with AI answers added) is not a new scan.
     if (existing.latest.generatedAt !== report.generatedAt) {
       existing.prevIssues = existing.latest.issues
-      existing.prevIssueIds = existing.latest.issues.map((i) => i.id)
+      existing.prevIssueIds = existing.latest.issues.flatMap(idsOf)
     }
     existing.latest = report
     existing.defaultBranch = defaultBranch
@@ -276,7 +277,7 @@ export function mergeServerRepos(serverRepos: StoredRepo[]): boolean {
     // newer scan wins as latest
     if (incoming.scannedAt > existing.scannedAt) {
       existing.prevIssues = existing.latest.issues
-      existing.prevIssueIds = existing.latest.issues.map((i) => i.id)
+      existing.prevIssueIds = existing.latest.issues.flatMap(idsOf)
       existing.latest = incoming.latest
       existing.scannedAt = incoming.scannedAt
       existing.defaultBranch = incoming.defaultBranch
@@ -378,10 +379,13 @@ export interface ScanDiff {
 /** Issue ids from the previous scan, preferring full `prevIssues` and falling back
  * to the legacy `prevIssueIds`. Returns null when there's no previous scan. */
 function prevIds(repo: StoredRepo): Set<string> | null {
-  if (repo.prevIssues) return new Set(repo.prevIssues.map((i) => i.id))
+  if (repo.prevIssues) return new Set(repo.prevIssues.flatMap(idsOf))
   if (repo.prevIssueIds) return new Set(repo.prevIssueIds)
   return null
 }
+
+/** New itself, or found in a place it was not in before. */
+const isNewSince = (prev: Set<string>, issue: Issue): boolean => idsOf(issue).some((id) => !prev.has(id))
 
 /**
  * Diff the latest scan against the previous one by issue id (ids are stable and
@@ -390,9 +394,8 @@ function prevIds(repo: StoredRepo): Set<string> | null {
 export function repoDiff(repo: StoredRepo): ScanDiff {
   const prevSet = prevIds(repo)
   if (!prevSet) return { added: 0, fixed: 0, hasPrev: false }
-  const curSet = new Set(repo.latest.issues.map((i) => i.id))
-  let added = 0
-  for (const id of curSet) if (!prevSet.has(id)) added++
+  const curSet = new Set(repo.latest.issues.flatMap(idsOf))
+  const added = repo.latest.issues.filter((i) => isNewSince(prevSet, i)).length
   let fixed = 0
   for (const id of prevSet) if (!curSet.has(id)) fixed++
   return { added, fixed, hasPrev: true }
@@ -420,11 +423,11 @@ export function repoDiffDetail(repo: StoredRepo): ScanDiffDetail {
   const added: Issue[] = []
   const unchanged: Issue[] = []
   for (const issue of repo.latest.issues) {
-    if (prevSet.has(issue.id)) unchanged.push(issue)
-    else added.push(issue)
+    if (isNewSince(prevSet, issue)) added.push(issue)
+    else unchanged.push(issue)
   }
-  const curSet = new Set(repo.latest.issues.map((i) => i.id))
-  const fixed = (repo.prevIssues ?? []).filter((i) => !curSet.has(i.id))
+  const curSet = new Set(repo.latest.issues.flatMap(idsOf))
+  const fixed = (repo.prevIssues ?? []).filter((i) => !idsOf(i).some((id) => curSet.has(id)))
   return { added, unchanged, fixed, hasPrev: true }
 }
 
@@ -433,7 +436,7 @@ export function repoDiffDetail(repo: StoredRepo): ScanDiffDetail {
 export function newIssueIds(repo: StoredRepo): Set<string> {
   const prevSet = prevIds(repo)
   if (!prevSet) return new Set()
-  return new Set(repo.latest.issues.filter((i) => !prevSet.has(i.id)).map((i) => i.id))
+  return new Set(repo.latest.issues.filter((i) => isNewSince(prevSet, i)).map((i) => i.id))
 }
 
 export interface ChartPoint {

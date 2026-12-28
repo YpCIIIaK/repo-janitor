@@ -266,6 +266,14 @@ export function IssueDrawer({
                 )}
                 <dt className="text-muted-foreground">{t("drawer.location")}</dt>
                 <dd className="break-all font-mono text-foreground">{issue.location}</dd>
+                {!!issue.places?.length && (
+                  <>
+                    <dt className="text-muted-foreground">{t("drawer.places")}</dt>
+                    <dd className="max-h-40 overflow-y-auto break-all font-mono text-foreground">
+                      {issue.places.map((place) => <div key={place}>{place}</div>)}
+                    </dd>
+                  </>
+                )}
                 <dt className="text-muted-foreground">{t("drawer.age")}</dt>
                 <dd className="text-foreground">{fullAge(issue.ageDays)}</dd>
                 {issue.confidence && (

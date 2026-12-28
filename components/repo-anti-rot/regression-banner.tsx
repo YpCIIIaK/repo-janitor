@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowLeftRight, ArrowRight, TrendingDown } from "lucide-react"
-import { buildRegressionStory, toStoryIssues } from "@repo-anti-rot/core"
+import { buildRegressionStory, idsOf, toStoryIssues } from "@repo-anti-rot/core"
 import type { StoredRepo } from "@/lib/reports-store"
 import { scoreToGrade } from "@/lib/score"
 import { Button } from "@/components/ui/button"
@@ -27,7 +27,7 @@ export function RegressionBanner({
   const { t } = useLocale()
 
   const prevPoint = repo.history.length > 1 ? repo.history[repo.history.length - 2] : undefined
-  const prevIds = repo.prevIssues?.map((i) => i.id) ?? repo.prevIssueIds
+  const prevIds = repo.prevIssues?.flatMap(idsOf) ?? repo.prevIssueIds
   if (!prevPoint || !prevIds) return null
 
   const story = buildRegressionStory(

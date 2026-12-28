@@ -1,4 +1,4 @@
-import { buildRegressionStory, renderMarkdown, toStoryIssues } from "@repo-anti-rot/core"
+import { buildRegressionStory, idsOf, locationText, renderMarkdown, toStoryIssues } from "@repo-anti-rot/core"
 import type { Grade, ScanReport } from "@repo-anti-rot/core"
 
 /**
@@ -41,9 +41,8 @@ export interface ScanDelta {
 /** Diff a report against a baseline by stable issue id. */
 export function scanDelta(report: ScanReport, baseline: Baseline): ScanDelta {
   const prev = new Set(baseline.issueIds)
-  const cur = new Set(report.issues.map((i) => i.id))
-  let added = 0
-  for (const id of cur) if (!prev.has(id)) added++
+  const cur = new Set(report.issues.flatMap(idsOf))
+  const added = report.issues.filter((i) => idsOf(i).some((id) => !prev.has(id))).length
   let fixed = 0
   for (const id of prev) if (!cur.has(id)) fixed++
   return { scoreDelta: report.score - baseline.score, added, fixed }
@@ -127,7 +126,7 @@ export function renderPrComment(report: ScanReport, dashboardUrl: string, baseli
   } else {
     lines.push("**Open findings**", "", "| Severity | Finding | Location |", "| --- | --- | --- |")
     for (const i of top) {
-      const loc = i.location.replace(/\|/g, "\\|")
+      const loc = locationText(i).replace(/\|/g, "\\|")
       const title = i.title.replace(/\|/g, "\\|")
       lines.push(`| ${i.severity} | ${title} | \`${loc}\` |`)
     }

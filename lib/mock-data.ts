@@ -55,6 +55,8 @@ export interface Issue {
   flow?: FlowStep[]
   /** Other paths into the same sink, each from a different place to fix. */
   altFlows?: FlowStep[][]
+  /** Other places the same cause shows up at, `file:line`. */
+  places?: string[]
 }
 
 export interface FlowStep {

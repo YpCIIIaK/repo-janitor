@@ -137,6 +137,10 @@ export function renderSarif(report: ScanReport): string {
       level: LEVEL[issue.severity],
       message: { text: messageText(issue) },
       ...(locations.length ? { locations } : {}),
+      ...(issue.places?.length ? { relatedLocations: issue.places.flatMap((place, n) => {
+        const at = fileLocation({ ...issue, location: place })
+        return at ? [{ id: n + 1, message: { text: "The same cause" }, physicalLocation: { artifactLocation: { uri: at.uri }, ...(at.line ? { region: { startLine: at.line } } : {}) } }] : []
+      }) } : {}),
       // Stable per-finding id so GitHub tracks alerts across runs rather than
       // closing and re-opening them every scan.
       partialFingerprints: { antiRotId: issue.id },

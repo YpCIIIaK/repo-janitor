@@ -104,8 +104,26 @@ export const issueSchema = z.object({
   flow: z.array(flowStepSchema).optional(),
   /** Other paths into the same sink (each starts at a different place to fix). */
   altFlows: z.array(z.array(flowStepSchema)).optional(),
+  /**
+   * Other places the same cause shows up at (`file:line`): one unchecked value
+   * used by four calls is one finding with three more places.
+   */
+  places: z.array(z.string()).optional(),
 })
 export type Issue = z.infer<typeof issueSchema>
+
+/** `src/a.ts:10`, or `src/a.ts:10 (+4 places)` when one cause shows up in several. */
+export function locationText(issue: Pick<Issue, "location" | "places">): string {
+  const n = issue.places?.length ?? 0
+  return n ? `${issue.location} (+${n} ${n === 1 ? "place" : "places"})` : issue.location
+}
+
+/** The ids a finding answers to: its own, and what each of its other places would be called on its own. */
+export function idsOf(issue: Pick<Issue, "id" | "location" | "places">): string[] {
+  if (!issue.places?.length || !issue.id.endsWith(issue.location)) return [issue.id]
+  const prefix = issue.id.slice(0, issue.id.length - issue.location.length)
+  return [issue.id, ...issue.places.map((p) => prefix + p)]
+}
 export type FlowStep = z.infer<typeof flowStepSchema>
 
 /**

@@ -15,6 +15,7 @@ export function mergeSamePath(issues: Issue[], inside: Map<Issue, string>) {
     if (l.length < MANY_CALLERS) continue
     const [best, ...rest] = [...l].sort((a, b) => (rank[a.confidence ?? "high"] ?? 0) - (rank[b.confidence ?? "high"] ?? 0))
     for (const i of rest) drop.add(i)
+    best.places = rest.map((i) => i.location)
     const named = rest.slice(0, 10).map((i) => i.location).join(", ")
     best.detail += ` The same path is also entered from ${named}${rest.length > 10 ? ` and ${rest.length - 10} more places` : ""}.`
   }

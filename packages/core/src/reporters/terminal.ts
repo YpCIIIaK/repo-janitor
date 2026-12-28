@@ -1,4 +1,4 @@
-import type { Grade, ScanReport, Severity } from "../schema"
+import { locationText, type Grade, type ScanReport, type Severity } from "../schema"
 import { countBySeverity, sortIssues } from "./shared"
 
 /**
@@ -52,7 +52,7 @@ export function renderTerminal(report: ScanReport): string {
     .map((i) => {
       const tag = SEVERITY_COLOR[i.severity](i.severity.toUpperCase().padEnd(8))
       const age = i.ageDays > 0 ? dim(` (${i.ageDays}d)`) : ""
-      return `  ${tag} ${i.title}${age}\n           ${dim(i.location)}`
+      return `  ${tag} ${i.title}${age}\n           ${dim(locationText(i))}`
     })
     .join("\n")
 

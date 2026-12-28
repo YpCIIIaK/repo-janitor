@@ -5,6 +5,7 @@
  * share the same wording. Counts match by stable issue id; titles come only from
  * findings that are new in the current report.
  */
+import { idsOf } from "./schema"
 
 export type StorySeverity = "critical" | "warning" | "info"
 
@@ -13,6 +14,8 @@ export interface StoryIssue {
   title: string
   severity: StorySeverity
   location: string
+  /** Other places of the same cause, as in the report. */
+  places?: string[]
 }
 
 export interface StoryBaseline {
@@ -51,7 +54,7 @@ function isSeverity(s: string): s is StorySeverity {
 
 /** Normalise loose report issues into story rows (drops junk). */
 export function toStoryIssues(
-  issues: { id?: string; title?: string; severity?: string; location?: string }[],
+  issues: { id?: string; title?: string; severity?: string; location?: string; places?: string[] }[],
 ): StoryIssue[] {
   const out: StoryIssue[] = []
   for (const i of issues) {
@@ -63,6 +66,7 @@ export function toStoryIssues(
       title: i.title,
       severity: i.severity,
       location: typeof i.location === "string" ? i.location : "",
+      ...(Array.isArray(i.places) && i.places.length ? { places: i.places } : {}),
     })
   }
   return out
@@ -75,17 +79,18 @@ export function buildRegressionStory(
 ): RegressionStory {
   const newCap = opts?.newCap ?? DEFAULT_NEW_CAP
   const prev = new Set(baseline.issueIds)
-  const curIds = new Set(next.issues.map((i) => i.id))
+  const curIds = new Set(next.issues.flatMap(idsOf))
+  // A new place of a known cause counts: one more call uses the unchecked value.
+  const isNew = (i: StoryIssue) => idsOf(i).some((id) => !prev.has(id))
 
-  let added = 0
-  for (const id of curIds) if (!prev.has(id)) added++
+  const added = next.issues.filter(isNew).length
   let fixed = 0
   for (const id of prev) if (!curIds.has(id)) fixed++
 
   const scoreDelta = next.score - baseline.score
 
   const newFindings = next.issues
-    .filter((i) => !prev.has(i.id))
+    .filter(isNew)
     .sort((a, b) => {
       const sev = SEV_RANK[a.severity] - SEV_RANK[b.severity]
       if (sev !== 0) return sev

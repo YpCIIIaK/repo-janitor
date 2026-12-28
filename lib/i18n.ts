@@ -500,6 +500,7 @@ const en = {
   "table.cost": "Points off the score",
 
   "drawer.location": "Location",
+  "drawer.places": "Also in",
   "drawer.age": "Age",
   "drawer.ai": "AI analysis",
   "drawer.aiNeedsKey": "Add an OpenRouter key in Settings to get a verdict for this finding.",
@@ -959,6 +960,7 @@ const ru: Messages = {
   "table.cost": "Сколько снимает с оценки",
 
   "drawer.location": "Расположение",
+  "drawer.places": "Также в",
   "drawer.age": "Возраст",
   "drawer.ai": "AI-разбор",
   "drawer.aiNeedsKey": "Добавьте ключ OpenRouter в настройках, чтобы получить вердикт по этой находке.",

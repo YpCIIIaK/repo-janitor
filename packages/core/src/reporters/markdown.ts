@@ -1,4 +1,4 @@
-import type { Grade, Issue, ScanReport, Severity } from "../schema"
+import { locationText, type Grade, type Issue, type ScanReport, type Severity } from "../schema"
 import { countBySeverity, sortIssues } from "./shared"
 
 /**
@@ -17,7 +17,7 @@ function issueRow(i: Issue): string {
   const title = i.evidence
     ? `${escapeCell(i.title)}<br>\`${escapeCell(i.evidence)}\``
     : escapeCell(i.title)
-  return `| ${SEVERITY_EMOJI[i.severity]} ${i.severity} | ${title} | \`${escapeCell(i.location)}\` | ${i.ageDays}d |`
+  return `| ${SEVERITY_EMOJI[i.severity]} ${i.severity} | ${title} | \`${escapeCell(locationText(i))}\` | ${i.ageDays}d |`
 }
 
 export function renderMarkdown(report: ScanReport): string {

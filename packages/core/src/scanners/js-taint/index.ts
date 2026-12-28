@@ -1,3 +1,4 @@
+import { skipPath, wordpressCore } from "../not-own-code"
 import { linesOf, mentions } from "../memo"
 import { accessIssues } from "../access-outlier"
 import { uploadIssues } from "../upload-check"
@@ -156,7 +157,7 @@ const WHOLE_URL = /(?:^|\.)(?:req|request|ctx|context|c|r|event)\.(?:url|origina
 const RAW_PATH = /\.(?:url|originalUrl|path)$/
 
 const JS_FILE = /\.(?:[cm]?[jt]sx?)$/i
-const SKIP_PATH = /(?:^|\/)(?:node_modules|dist|build|out|coverage|\.next|\.nuxt|vendor|third[-_]?party|tests?|__tests__|specs?|e2e|cypress|fixtures?|__mocks__|mocks?|examples?|demos?|docs?|stories|storybook|benchmarks?|scripts|evals)\/|\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$/i
+const SKIP_PATH = skipPath(String.raw`dist|build|out|coverage|\.next|\.nuxt|stories|storybook|scripts|evals`, String.raw`\.(?:test|spec|stories|d|config)\.[cm]?[jt]sx?$|\.min\.js$`)
 const WEAK_REDIRECT_RULE = {
   id: "js-taint-open-redirect-weak-check",
   title: "Redirect check lets another site through",
@@ -2111,7 +2112,7 @@ export const jsTaintScanner: Scanner = {
   id: "js-taint",
   category: "security",
   async run(ctx: ScanContext): Promise<Issue[]> {
-    const handled = new Set<string>()
+    const handled = new Set<string>(), copied = wordpressCore(ctx.files)
     const project = new Project()
     const files: { file: string; content: string; ast: Node }[] = []
     for (const file of ctx.files) {
@@ -2120,7 +2121,7 @@ export const jsTaintScanner: Scanner = {
         const name = /"name"\s*:\s*"([^"]+)"/.exec((await ctx.readFile(file)) ?? "")?.[1]
         if (name) project.modules.addPackage(name, norm.replace(/\/?package\.json$/, ""))
       }
-      if (!JS_FILE.test(norm) || SKIP_PATH.test(norm)) continue
+      if (!JS_FILE.test(norm) || SKIP_PATH.test(norm) || copied(norm)) continue
       if (files.length >= MAX_FILES) break
       const size = await ctx.fileSize?.(file)
       if (size != null && size > MAX_BYTES) continue

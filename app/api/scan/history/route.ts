@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { mkdtemp, rm, readFile } from "fs/promises"
 import { tmpdir } from "os"
 import { join } from "path"
+import { idsOf } from "@repo-anti-rot/core"
 import { isPublicGitUrl } from "@/lib/url-guard"
 import {
   CLI_DIST,
@@ -84,8 +85,8 @@ type HistoryEvent =
 
 /** Issue ids from a report payload, for diffing consecutive scans. */
 function issueIds(report: unknown): string[] {
-  const issues = (report as { issues?: { id: string }[] })?.issues
-  return Array.isArray(issues) ? issues.map((i) => i.id) : []
+  const issues = (report as { issues?: { id: string; location: string; places?: string[] }[] })?.issues
+  return Array.isArray(issues) ? issues.flatMap(idsOf) : []
 }
 
 /** Scan a single checked-out commit, using the disk cache when possible. */

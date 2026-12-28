@@ -1,6 +1,6 @@
 import { promises as fs } from "fs"
 import { checkOsvScanner, scanRepo } from "repo-janitor/context"
-import { renderSarif, renderTerminal } from "@repo-anti-rot/core"
+import { idsOf, renderSarif, renderTerminal } from "@repo-anti-rot/core"
 import type { ScanReport } from "@repo-anti-rot/core"
 import {
   getInput,
@@ -107,12 +107,12 @@ async function fetchBaseline(
     })
     if (!res.ok) return null
     const data = (await res.json()) as {
-      repos?: { owner: string; name: string; latest?: { score: number; issues: { id: string }[] } }[]
+      repos?: { owner: string; name: string; latest?: { score: number; issues: { id: string; location: string; places?: string[] }[] } }[]
     }
     const id = `${report.repo.owner}/${report.repo.name}`
     const match = data.repos?.find((r) => `${r.owner}/${r.name}` === id)
     if (!match?.latest) return null
-    return { score: match.latest.score, issueIds: match.latest.issues.map((i) => i.id) }
+    return { score: match.latest.score, issueIds: match.latest.issues.flatMap(idsOf) }
   } catch {
     return null
   }

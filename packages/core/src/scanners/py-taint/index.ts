@@ -1,3 +1,4 @@
+import { skipPath } from "../not-own-code"
 import { accessIssues } from "../access-outlier"
 import { uploadIssues } from "../upload-check"
 import { roles } from "../roles"
@@ -178,7 +179,7 @@ const RULES: Record<Kind, { id: string; title: string; detail: string; severity:
 }
 
 const PY_FILE = /\.py$/i
-const SKIP_PATH = /(?:^|\/)(?:contract[-_]?tests?|site-packages|dist-packages|\.?venv\d*|env|\.tox|\.eggs|build|dist|node_modules|vendor|third[-_]?party|tests?|testing|__tests__|fixtures?|examples?|demos?|docs?|benchmarks?|migrations)\/|(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|noxfile|fabfile)\.py$/i
+const SKIP_PATH = skipPath(String.raw`\.?venv\d*|env|\.tox|\.eggs|build|dist|migrations`, String.raw`(?:^|\/)(?:test_[^/]*|[^/]*_tests?|conftest|noxfile|fabfile)\.py$`)
 /** Development scripts at the top of a repo, but an app's own modules inside a package (`pgadmin/tools/backup`, an agent's `tools/`). */
 const SCRIPT_DIR = /(?:^|\/)(?:scripts|tools)(?=\/)|(?:^|\/)setup\.py$/gi
 function devScript(file: string, all: ReadonlySet<string>): boolean {

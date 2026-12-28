@@ -104,6 +104,7 @@ function scoreIssue(issue: Issue, terms: string[]): number {
     issue.title,
     issue.detail,
     issue.location,
+    ...(issue.places ?? []),
     issue.category,
     categoryLabels[issue.category],
     issue.severity,

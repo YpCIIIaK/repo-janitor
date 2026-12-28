@@ -7,7 +7,7 @@ import { isSignificantDrop } from "@/lib/watch-drop"
 import { scanWatchedRepo } from "@/lib/watch-scan"
 import { listDueWatches, updateWatchCheckpoint } from "@/lib/watch-store"
 import { isPublicGitUrl } from "@/lib/url-guard"
-import { buildRegressionStory, toStoryIssues } from "@repo-anti-rot/core"
+import { buildRegressionStory, idsOf, toStoryIssues } from "@repo-anti-rot/core"
 
 /**
  * Server cron: rescan due watches, email on significant drop.
@@ -157,7 +157,7 @@ async function runBatch(request: Request) {
         lastSha: verdict.dropped && !mailed ? sub.lastSha : scan.sha,
         lastCheckedAt: checkedAt,
         lastNotifiedAt: mailed ? checkedAt : undefined,
-        lastIssueIds: verdict.dropped && !mailed ? sub.lastIssueIds : storyIssues.map((i) => i.id),
+        lastIssueIds: verdict.dropped && !mailed ? sub.lastIssueIds : storyIssues.flatMap(idsOf),
       })
 
       results.push({

@@ -1,3 +1,4 @@
+import { mergeSameCause } from "./scanners/same-cause"
 import { sharingTrees } from "./ast"
 import type { Scanner, ScanContext } from "./scanner"
 import { scanReportSchema, SCHEMA_VERSION, type Grade, type Issue, type RepoProfile, type ScanReport } from "./schema"
@@ -343,7 +344,8 @@ async function scanAll(
   const inlineVisible = await applyInlineIgnores(issues, ctx)
   const visible = mute.length ? inlineVisible.filter((i) => !isMuted(i, mute)) : inlineVisible
   const lowConfidence = visible.filter((i) => i.confidence === "low")
-  const confident = lowConfidence.length ? visible.filter((i) => i.confidence !== "low") : visible
+  // After the suppressions: a place that was accepted must not take the others with it.
+  const confident = await mergeSameCause(visible.filter((i) => i.confidence !== "low"), (f) => ctx.readFile(f))
   const { linesOfCode, profile } = await buildMetricsAndProfile(ctx)
   const factor = sizeFactor(linesOfCode)
   const weights = factor < 1 ? { ...baseWeights, sizeFactor: factor } : baseWeights

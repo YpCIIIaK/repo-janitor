@@ -3,6 +3,7 @@
  * calls are dangerous with it (and in which argument), and which calls make it
  * safe for which kind of sink. Names are matched lower-case.
  */
+import { skipPath } from "../not-own-code"
 
 /** Kinds of sink. A value can be safe for one kind and dangerous for another. */
 export type SinkKind =
@@ -425,4 +426,4 @@ export const DB_RECEIVER = {
 export const SQL_TEXT = /\b(?:select\s[\s\S]*\bfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|replace\s+into|drop\s+table|create\s+table|alter\s+table|where\s|order\s+by|union\s+select)\b/i
 
 /** Paths that are not the project's own shipped code. */
-export const SKIP_PATH = /(?:^|\/)(?:vendor|vendor[-_]prefixed|node_modules|third[-_]?party|thirdparty|bower_components|freemius|tests?|specs?|fixtures?|__tests__|docs?|examples?|demos?|payloads?|static|resources\/static)\//i
+export const SKIP_PATH = skipPath(String.raw`freemius|payloads?|static`)

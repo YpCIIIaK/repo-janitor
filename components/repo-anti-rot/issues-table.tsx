@@ -152,7 +152,7 @@ function IssueRow({
           )}
         </span>
         <span className="block truncate font-mono text-xs text-muted-foreground">
-          {issue.location}
+          {issue.location}{issue.places?.length ? ` +${issue.places.length}` : ""}
         </span>
       </span>
       <span
@@ -608,7 +608,7 @@ export function IssuesTable({
                     <Check className="size-4 shrink-0 text-emerald-500" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm line-through">{issue.title}</span>
-                      <span className="block truncate font-mono text-xs">{issue.location}</span>
+                      <span className="block truncate font-mono text-xs">{issue.location}{issue.places?.length ? ` +${issue.places.length}` : ""}</span>
                     </span>
                     <span className="hidden shrink-0 text-xs md:block">
                       {categoryLabels[issue.category]}
